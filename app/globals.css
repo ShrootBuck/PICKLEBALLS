@@ -374,6 +374,16 @@
   }
 }
 
+/* Keep native date/time controls inside their field on iOS Safari. */
+[data-slot="input"]:is([type="date"], [type="time"], [type="datetime-local"]) {
+  appearance: none;
+  max-width: 100%;
+}
+[data-slot="input"]::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: left;
+}
+
 /* Avoid iOS focus zoom, even where a compact form adds text-sm. */
 @media (pointer: coarse) {
   [data-slot="input"],
