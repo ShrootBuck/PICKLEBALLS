@@ -36,7 +36,6 @@ import {
   type SupportList,
   supportCategoryLabels,
   supportChangedEvent,
-  supportEmail,
 } from "@/lib/support-types";
 import { cn } from "@/lib/utils";
 import { watchRealtime } from "@/lib/watch-realtime";
@@ -496,18 +495,6 @@ export function SupportWorkspace({
                 Next
               </Button>
             </div>
-          )}
-          {!admin && (
-            <p className="border-t p-4 text-xs text-muted-foreground">
-              Can't use the app? Email{" "}
-              <a
-                href={`mailto:${supportEmail}`}
-                className="underline underline-offset-4"
-              >
-                {supportEmail}
-              </a>
-              .
-            </p>
           )}
         </aside>
         <div className="support-detail">

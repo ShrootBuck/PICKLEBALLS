@@ -390,7 +390,10 @@ try {
   );
   await guestPage.goto(`${origin}/help`);
   await guestPage
-    .getByRole("link", { name: "contact@zaydkrunz.com", exact: true })
+    .getByRole("link", {
+      name: "Sign in to send a message and track replies in the app",
+      exact: true,
+    })
     .waitFor();
   await fit(guestPage);
   await guestPage.screenshot({ path: `${output}/signed-out-mobile.png` });

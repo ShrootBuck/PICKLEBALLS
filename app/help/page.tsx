@@ -1,10 +1,8 @@
-import { ArrowLeft, Mail } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { SupportWorkspace } from "@/components/support/support-workspace";
-import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
-  CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
@@ -12,7 +10,6 @@ import {
 } from "@/components/ui/card";
 import { getPageSession } from "@/lib/request";
 import { supportList } from "@/lib/support";
-import { supportEmail } from "@/lib/support-types";
 export default async function HelpPage() {
   const session = await getPageSession();
   if (!session)
@@ -31,19 +28,9 @@ export default async function HelpPage() {
               <h1>Help & feedback</h1>
             </CardTitle>
             <CardDescription>
-              Can't sign in, found a problem, or have a question? You can always
-              reach us by email.
+              Found a problem or have a question? Send us a message in the app.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <a
-              href={`mailto:${supportEmail}`}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <Mail data-icon="inline-start" />
-              {supportEmail}
-            </a>
-          </CardContent>
           <CardFooter>
             <Link
               href="/sign-in"

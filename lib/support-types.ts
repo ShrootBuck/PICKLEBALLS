@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-export const supportEmail = "contact@zaydkrunz.com";
 export const supportCategories = {
   BUG: "Report a problem",
   FEEDBACK: "Share feedback",
