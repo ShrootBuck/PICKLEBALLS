@@ -6,7 +6,6 @@ import { NotificationPreferences } from "@/components/notifications/notification
 import { PushToggle } from "@/components/notifications/push-toggle";
 import { AccountSettings } from "@/components/settings/account-settings";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
-import { SignOutButton } from "@/components/settings/sign-out-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getPrisma } from "@/lib/prisma";
@@ -70,7 +69,7 @@ export default async function SettingsPage() {
           >
             <AccountSettings userId={session.user.id} chatId={chat?.id} />
           </section>
-          <div className="flex max-w-2xl flex-wrap items-center justify-between gap-4">
+          <div className="flex max-w-2xl">
             <Link
               href="/changelog"
               className={buttonVariants({ variant: "ghost" })}
@@ -79,7 +78,6 @@ export default async function SettingsPage() {
               What's new
               <ArrowRight data-icon="inline-end" />
             </Link>
-            <SignOutButton />
           </div>
         </div>
       </div>

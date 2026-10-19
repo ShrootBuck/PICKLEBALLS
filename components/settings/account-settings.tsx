@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { DeleteAction } from "@/components/settings/delete-action";
+import { SignOutButton } from "@/components/settings/sign-out-button";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -72,7 +73,11 @@ export function AccountSettings({
           <Button variant="outline" disabled={busy} onClick={reauthenticate}>
             {busy ? "Opening Discord..." : "Sign in again"}
           </Button>
+          <SignOutButton />
           <DeleteAction
+            triggerVariant="destructive"
+            triggerSize="default"
+            triggerClassName="ml-auto"
             label="Delete account"
             title="Permanently delete your account?"
             description="This removes your profile, sign-ins, personal posts, goals, streaks, Screen Time, and private chat. Your uploaded files are queued for permanent removal. Shared plans and review decisions on other people's proof remain attributed to Deleted member, with your review text removed. This cannot be undone."

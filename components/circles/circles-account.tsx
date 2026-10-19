@@ -2,7 +2,6 @@
 
 import { UserRound } from "lucide-react";
 import { AccountSettings } from "@/components/settings/account-settings";
-import { SignOutButton } from "@/components/settings/sign-out-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -37,9 +36,6 @@ export function CirclesAccount({
           chatId={chatId}
           showCirclesLink={false}
         />
-        <div className="flex justify-start">
-          <SignOutButton />
-        </div>
       </DialogContent>
     </Dialog>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useId, useState } from "react";
+import { type ComponentProps, useId, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +32,9 @@ export function DeleteAction({
   open: controlledOpen,
   onOpenChange,
   hideTrigger = false,
+  triggerVariant = "ghost",
+  triggerSize = "sm",
+  triggerClassName,
 }: {
   label: string;
   title: string;
@@ -45,6 +48,9 @@ export function DeleteAction({
   open?: boolean;
   onOpenChange?: (value: boolean) => void;
   hideTrigger?: boolean;
+  triggerVariant?: ComponentProps<typeof Button>["variant"];
+  triggerSize?: ComponentProps<typeof Button>["size"];
+  triggerClassName?: string;
 }) {
   const inputId = useId();
   const [internalOpen, setInternalOpen] = useState(false);
@@ -101,7 +107,15 @@ export function DeleteAction({
       }}
     >
       {!hideTrigger && (
-        <DialogTrigger render={<Button variant="ghost" size="sm" />}>
+        <DialogTrigger
+          render={
+            <Button
+              variant={triggerVariant}
+              size={triggerSize}
+              className={triggerClassName}
+            />
+          }
+        >
           <Trash2 data-icon="inline-start" />
           {label}
         </DialogTrigger>
