@@ -46,6 +46,7 @@ import {
   type SupportAttachment,
   supportCategoryLabels,
   supportChangedEvent,
+  supportContextEntries,
   type SupportThread as Thread,
 } from "@/lib/support-types";
 import { cn } from "@/lib/utils";
@@ -528,9 +529,9 @@ export function SupportThreadView({
           <details className="text-xs text-muted-foreground">
             <summary className="cursor-pointer">Shared details</summary>
             <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-all">
-              {Object.entries(thread.context).map(([key, value]) => (
-                <div key={key} className="contents">
-                  <dt className="capitalize">{key}</dt>
+              {supportContextEntries(thread.context).map(({ label, value }) => (
+                <div key={label} className="contents">
+                  <dt>{label}</dt>
                   <dd>{value}</dd>
                 </div>
               ))}

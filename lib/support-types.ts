@@ -32,12 +32,38 @@ export const supportContextSchema = z.object({
     .string()
     .regex(/^\d{1,5} x \d{1,5}$/)
     .optional(),
+  screen: z
+    .string()
+    .regex(/^\d{1,5} x \d{1,5}$/)
+    .optional(),
+  pixelRatio: z.number().positive().max(100).optional(),
+  language: z.string().max(100).optional(),
+  timeZone: z.string().max(100).optional(),
+  displayMode: z.enum(["Browser", "Installed app", "Fullscreen"]).optional(),
+  reducedMotion: z.enum(["Reduce", "No preference"]).optional(),
   errorId: z
     .string()
     .regex(/^[a-zA-Z0-9_-]{1,100}$/)
     .optional(),
 });
 export type SupportContext = z.infer<typeof supportContextSchema>;
+export const supportContextLabels: Record<keyof SupportContext, string> = {
+  page: "Page",
+  browser: "Browser",
+  viewport: "Window size",
+  screen: "Screen size",
+  pixelRatio: "Display pixel ratio",
+  language: "Language",
+  timeZone: "Time zone",
+  displayMode: "App mode",
+  reducedMotion: "Motion preference",
+  errorId: "Error reference",
+};
+export function supportContextEntries(context: SupportContext) {
+  return (Object.keys(supportContextLabels) as (keyof SupportContext)[])
+    .filter((key) => context[key] !== undefined)
+    .map((key) => ({ label: supportContextLabels[key], value: context[key] }));
+}
 export const supportMessageSchema = z
   .object({
     clientId: z.string().uuid(),

@@ -5,7 +5,6 @@ import { useEffect, useId, useState } from "react";
 import { SupportAttachments } from "@/components/support/support-attachments";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Field,
   FieldDescription,
@@ -16,11 +15,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { supportMutation, useSupportDraft } from "@/lib/support-client";
+import { collectSupportContext } from "@/lib/support-context";
 import {
   type SupportAttachment,
   type SupportCategory,
   type SupportContext,
-  supportPagePath,
+  supportContextEntries,
 } from "@/lib/support-types";
 
 export function SupportNew({ viewerId }: { viewerId: string }) {
@@ -38,7 +38,6 @@ export function SupportNew({ viewerId }: { viewerId: string }) {
       files: [] as SupportAttachment[],
       clientId: "",
       attempt: "",
-      share: true,
     },
   );
   const [context, setContext] = useState<SupportContext>({});
@@ -48,23 +47,27 @@ export function SupportNew({ viewerId }: { viewerId: string }) {
   const source = search.get("from") || "/help";
   const errorId = search.get("errorId") || undefined;
   useEffect(() => {
-    setContext({
-      page: supportPagePath(source),
-      browser: navigator.userAgent.slice(0, 500),
-      viewport: `${innerWidth} x ${innerHeight}`,
-      ...(errorId && /^[a-zA-Z0-9_-]{1,100}$/.test(errorId) ? { errorId } : {}),
-    });
+    const updateContext = () =>
+      setContext(collectSupportContext(source, errorId));
+    updateContext();
+    window.addEventListener("resize", updateContext);
+    window.addEventListener("focus", updateContext);
+    return () => {
+      window.removeEventListener("resize", updateContext);
+      window.removeEventListener("focus", updateContext);
+    };
   }, [source, errorId]);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy || uploading) return;
+    const submissionContext = collectSupportContext(source, errorId);
+    setContext(submissionContext);
+    // Device changes between retries must not create duplicate conversations.
     const attempt = JSON.stringify([
       draft.subject,
       draft.body,
       draft.category,
       draft.files,
-      draft.share,
-      context,
     ]);
     const clientId =
       draft.clientId && draft.attempt === attempt
@@ -80,7 +83,7 @@ export function SupportNew({ viewerId }: { viewerId: string }) {
         body: draft.body,
         category: draft.category,
         attachmentIds: draft.files.map((file) => file.id),
-        ...(draft.share ? { context } : {}),
+        context: submissionContext,
       });
       setDraft({
         subject: "",
@@ -89,7 +92,6 @@ export function SupportNew({ viewerId }: { viewerId: string }) {
         files: [],
         clientId: "",
         attempt: "",
-        share: true,
       });
       router.push(`/help?thread=${encodeURIComponent(result.id)}`);
     } catch (cause) {
@@ -196,42 +198,27 @@ export function SupportNew({ viewerId }: { viewerId: string }) {
           disabled={busy || !loaded}
           onUploading={setUploading}
         />
-        <Field orientation="horizontal">
-          <Checkbox
-            id={`${id}-details`}
-            checked={draft.share}
-            onCheckedChange={(share) =>
-              setDraft((value) => ({ ...value, share: Boolean(share) }))
-            }
-            disabled={busy}
-          />
-          <div className="flex min-w-0 flex-col gap-1">
-            <FieldLabel htmlFor={`${id}-details`}>
-              Include page and device details
-            </FieldLabel>
-            <details className="text-xs text-muted-foreground">
-              <summary className="cursor-pointer">See what's shared</summary>
-              <dl className="mt-2 flex flex-col gap-1 break-all">
-                <dt>Page</dt>
-                <dd>{context.page}</dd>
-                <dt>Browser</dt>
-                <dd>{context.browser}</dd>
-                <dt>Window size</dt>
-                <dd>{context.viewport}</dd>
-                {context.errorId && (
-                  <>
-                    <dt>Error reference</dt>
-                    <dd>{context.errorId}</dd>
-                  </>
-                )}
-              </dl>
-              <p className="mt-2">
-                Your messages, tasks, and browsing history are not included. The
-                app version is saved with your report.
-              </p>
-            </details>
-          </div>
-        </Field>
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="text-sm">
+            Page and device details are included automatically.
+          </p>
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer">See what's shared</summary>
+            <dl className="mt-2 flex flex-col gap-1 break-all">
+              {supportContextEntries(context).map(({ label, value }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-2">
+              These details help us troubleshoot. Your other messages, tasks,
+              and browsing history are not included. The app version is saved
+              with your report.
+            </p>
+          </details>
+        </div>
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>

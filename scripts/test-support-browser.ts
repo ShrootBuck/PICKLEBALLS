@@ -26,6 +26,8 @@ const userContext = await browser.newContext({
   viewport: { width: 1280, height: 900 },
   serviceWorkers: "block",
   reducedMotion: "reduce",
+  locale: "en-US",
+  timezoneId: "America/Phoenix",
 });
 const otherContext = await browser.newContext({
   viewport: { width: 390, height: 844 },
@@ -120,6 +122,36 @@ try {
     `${origin}/help?new=1&category=BUG&from=%2Ftimeblock%3Finvite%3Dsecret`,
   );
   await user.getByLabel("Subject", { exact: true }).fill(subject);
+  // Old drafts that opted out must still attach diagnostics after upgrading.
+  await user.evaluate(() => {
+    const key = Object.keys(sessionStorage).find(
+      (key) => key.startsWith("pb:support:") && key.endsWith(":new"),
+    );
+    if (!key) throw new Error("Support draft missing");
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({
+        ...JSON.parse(sessionStorage.getItem(key) || "{}"),
+        share: false,
+      }),
+    );
+  });
+  await settle(user);
+  await user.reload();
+  await user.getByLabel("Subject", { exact: true }).waitFor();
+  assert.equal(
+    await user.locator(".support-new").getByRole("checkbox").count(),
+    0,
+  );
+  await user.getByText("See what's shared", { exact: true }).click();
+  for (const width of [320, 390, 768, 1280]) {
+    await user.setViewportSize({ width, height: 900 });
+    await fit(user);
+    await capture(user, `new-details-${width}`);
+    await user.locator(".support-new details").scrollIntoViewIfNeeded();
+    await capture(user, `new-details-expanded-${width}`);
+  }
+  await user.setViewportSize({ width: 1200, height: 850 });
   await user
     .getByRole("button", { name: "Report a problem", exact: true })
     .click();
@@ -156,6 +188,13 @@ try {
     await userContext.request.get(`${origin}/api/support/${threadId}`)
   ).json();
   assert.equal(userState.context.page, "/timeblock");
+  assert.equal(userState.context.viewport, "1200 x 850");
+  assert.equal(userState.context.timeZone, "America/Phoenix");
+  assert.equal(userState.context.language, "en-US");
+  assert.equal(userState.context.displayMode, "Browser");
+  assert.equal(userState.context.reducedMotion, "Reduce");
+  assert(userState.context.pixelRatio > 0);
+  assert.match(userState.context.screen, /^\d+ x \d+$/);
   const attachmentId = userState.messages[0].attachments[0].id;
   assert.equal(
     (

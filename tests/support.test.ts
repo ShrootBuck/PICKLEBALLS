@@ -62,10 +62,33 @@ test("diagnostics only keep approved fields and remove URL secrets", () => {
     supportContextSchema.parse({
       page: "/timeblock?invite=secret#private",
       browser: "Safari",
+      screen: "1440 x 900",
+      pixelRatio: 2,
+      language: "en-US",
+      timeZone: "America/Phoenix",
+      displayMode: "Installed app",
+      reducedMotion: "Reduce",
       cookies: "secret",
       messages: ["private"],
     }),
-  ).toEqual({ page: "/timeblock", browser: "Safari" });
+  ).toEqual({
+    page: "/timeblock",
+    browser: "Safari",
+    screen: "1440 x 900",
+    pixelRatio: 2,
+    language: "en-US",
+    timeZone: "America/Phoenix",
+    displayMode: "Installed app",
+    reducedMotion: "Reduce",
+  });
+  for (const invalid of [
+    { pixelRatio: -1 },
+    { pixelRatio: Infinity },
+    { screen: "arbitrary text" },
+    { displayMode: "unknown" },
+    { language: "x".repeat(101) },
+  ])
+    expect(supportContextSchema.safeParse(invalid).success).toBe(false);
   expect(supportPagePath("/join/secret-invite?from=friend")).toBe(
     "/join/[invite]",
   );
