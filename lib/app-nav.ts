@@ -14,6 +14,7 @@ export type NavItemId =
   | "history"
   | "profile"
   | "settings"
+  | "help"
   | "owner"
   | "changelog"
   | "superadmin";
@@ -23,7 +24,7 @@ export type NavItem = {
   label: string;
   href: string;
   section: NavSectionId;
-  badge?: "verdicts" | "votes" | "messages";
+  badge?: "verdicts" | "votes" | "messages" | "support" | "supportTeam";
   access?: "owner" | "superadmin";
 };
 
@@ -81,6 +82,13 @@ export const navItems: NavItem[] = [
   { id: "profile", label: "Profile", href: "/profile", section: "you" },
   { id: "settings", label: "Settings", href: "/settings", section: "you" },
   {
+    id: "help",
+    label: "Help & feedback",
+    href: "/help",
+    section: "you",
+    badge: "support",
+  },
+  {
     id: "owner",
     label: "Owner tools",
     href: "/admin",
@@ -94,6 +102,7 @@ export const navItems: NavItem[] = [
     href: "/superadmin",
     section: "you",
     access: "superadmin",
+    badge: "supportTeam",
   },
 ];
 
@@ -125,6 +134,7 @@ export function activeNavItem(
   if (under(pathname, "/history")) return "history";
   if (under(pathname, "/profile")) return "profile";
   if (under(pathname, "/settings")) return "settings";
+  if (under(pathname, "/help")) return "help";
   if (under(pathname, "/admin")) return "owner";
   if (under(pathname, "/changelog")) return "changelog";
   if (under(pathname, "/superadmin")) return "superadmin";
@@ -161,6 +171,7 @@ const widePages = new Set<NavItemId>([
   "history",
   "owner",
   "settings",
+  "help",
   "changelog",
   "superadmin",
 ]);

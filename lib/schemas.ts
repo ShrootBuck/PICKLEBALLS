@@ -65,6 +65,7 @@ const reminderHour = z.number().int().min(0).max(23);
 export const notificationPreferencesSchema = z.object({
   directMessages: z.boolean(),
   groupMessages: z.boolean(),
+  supportReplies: z.boolean().default(true),
   proofsSubmitted: z.boolean(),
   streakReminders: z.boolean(),
   streakWarnings: z.boolean(),

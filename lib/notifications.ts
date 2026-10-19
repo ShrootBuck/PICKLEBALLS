@@ -49,6 +49,7 @@ export async function withNotifications<T>(
 export const notificationPrefsSelect = {
   directMessages: true,
   groupMessages: true,
+  supportReplies: true,
   proofsSubmitted: true,
   streakReminders: true,
   streakWarnings: true,

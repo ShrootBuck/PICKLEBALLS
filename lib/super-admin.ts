@@ -7,20 +7,24 @@ import { requireSession } from "@/lib/request";
 
 export const SUPER_ADMIN_DISCORD_ID = "1104218586039455774";
 
+export const superAdminUserFilter = {
+  OR: [
+    { discordId: SUPER_ADMIN_DISCORD_ID },
+    {
+      accounts: {
+        some: { providerId: "discord", accountId: SUPER_ADMIN_DISCORD_ID },
+      },
+    },
+  ],
+};
+
 // The Discord account link is authoritative; User.discordId can be null for
 // accounts created before that column was populated.
 export const isSuperAdmin = cache(async (userId: string) => {
   const match = await getPrisma().user.findFirst({
     where: {
       id: userId,
-      OR: [
-        { discordId: SUPER_ADMIN_DISCORD_ID },
-        {
-          accounts: {
-            some: { providerId: "discord", accountId: SUPER_ADMIN_DISCORD_ID },
-          },
-        },
-      ],
+      ...superAdminUserFilter,
     },
     select: { id: true },
   });

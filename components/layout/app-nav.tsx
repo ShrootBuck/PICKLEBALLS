@@ -8,6 +8,7 @@ import {
   Flame,
   Gauge,
   History,
+  LifeBuoy,
   type LucideIcon,
   Menu,
   MessageCircle,
@@ -81,12 +82,19 @@ export const navIcons: Record<NavItemId, LucideIcon> = {
   history: History,
   profile: UserRound,
   settings: Settings,
+  help: LifeBuoy,
   owner: Shield,
   changelog: ScrollText,
   superadmin: Gauge,
 };
 
-export type NavCounts = { verdicts: number; votes: number; messages: number };
+export type NavCounts = {
+  verdicts: number;
+  votes: number;
+  messages: number;
+  support: number;
+  supportTeam: number;
+};
 type NavigationProps = {
   items: NavItem[];
   active: NavItemId | null;
@@ -100,6 +108,8 @@ const groups: { label: string; sections: NavSectionId[] }[] = [
 ];
 
 function countLabel(item: NavItem, count: number) {
+  if (item.badge === "support" || item.badge === "supportTeam")
+    return `${count} unread support conversations`;
   if (item.badge === "messages") return `${count} unread messages`;
   return item.badge === "verdicts"
     ? `${count} ${count === 1 ? "proof" : "proofs"} to review`

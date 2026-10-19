@@ -161,6 +161,10 @@ model User {
   directMessagesReceived DirectMessage[] @relation("DirectRecipient")
   messagePushDeliveries MessagePushDelivery[]
   directReactions DirectReaction[]
+  supportThreads SupportThread[]
+  supportMessages SupportMessage[]
+  supportAttachments SupportAttachment[]
+  supportPushDeliveries SupportPushDelivery[]
 }
 
 model Session {
@@ -766,6 +770,7 @@ model NotificationPreference {
 
   directMessages Boolean @default(true)
   groupMessages Boolean @default(true)
+  supportReplies Boolean @default(true)
   proofsSubmitted Boolean @default(true)
   streakReminders Boolean @default(true)
   streakWarnings  Boolean @default(true)
@@ -778,6 +783,92 @@ model NotificationPreference {
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum SupportCategory {
+  BUG
+  FEEDBACK
+  QUESTION
+}
+
+enum SupportStatus {
+  OPEN
+  RESOLVED
+}
+
+// Private communication with the team, independent of circle membership.
+model SupportThread {
+  id String @id @default(cuid())
+  userId String
+  clientId String
+  subject String @db.VarChar(160)
+  category SupportCategory
+  status SupportStatus @default(OPEN)
+  priority Boolean @default(false)
+  needsReply Boolean @default(true)
+  userUnread Boolean @default(false)
+  adminUnread Boolean @default(true)
+  sequence Int @default(0)
+  context Json?
+  release String? @db.VarChar(100)
+  createdAt DateTime @default(now())
+  lastMessageAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages SupportMessage[]
+  @@unique([userId, clientId])
+  @@index([userId, lastMessageAt, id])
+  @@index([status, needsReply, lastMessageAt, id])
+  @@index([userId, userUnread])
+  @@index([adminUnread])
+}
+
+model SupportMessage {
+  id String @id @default(cuid())
+  threadId String
+  authorId String?
+  clientId String
+  sequence Int
+  body String @db.VarChar(8000)
+  staff Boolean @default(false)
+  internal Boolean @default(false)
+  system Boolean @default(false)
+  createdAt DateTime @default(now())
+  thread SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  attachments SupportAttachment[]
+  pushes SupportPushDelivery[]
+  @@unique([threadId, sequence])
+  @@unique([threadId, authorId, clientId])
+  @@index([authorId])
+}
+
+model SupportAttachment {
+  id String @id @default(cuid())
+  ownerId String
+  messageId String?
+  objectKey String @unique
+  name String @db.VarChar(160)
+  ready Boolean @default(false)
+  createdAt DateTime @default(now())
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  message SupportMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  @@index([ownerId])
+  @@index([messageId, createdAt])
+}
+
+model SupportPushDelivery {
+  id String @id @default(cuid())
+  messageId String
+  recipientId String
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  completedAt DateTime?
+  createdAt DateTime @default(now())
+  message SupportMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  @@unique([messageId, recipientId])
+  @@index([completedAt, nextAttemptAt])
+  @@index([recipientId])
 }
 
 // Upload tickets belong to either a circle or a private conversation.

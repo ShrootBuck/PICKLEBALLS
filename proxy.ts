@@ -14,6 +14,7 @@ export function proxy(request: NextRequest) {
   // layout and Today page branch on the session themselves.
   if (
     request.nextUrl.pathname === "/" ||
+    request.nextUrl.pathname === "/help" ||
     request.nextUrl.pathname === "/api/health"
   )
     return NextResponse.next();

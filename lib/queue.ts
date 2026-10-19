@@ -17,6 +17,7 @@ export type JobPayloads = {
   "publish-media-proof": { id: string; attempt: number };
   notification: { notificationId: string };
   "message-notification": { deliveryId: string };
+  "support-notification": { deliveryId: string };
   "recover-message-pushes": Record<string, never>;
   "reconcile-missed-tasks": Record<string, never>;
   "prune-expired-data": Record<string, never>;
@@ -43,6 +44,11 @@ export const queues: Record<JobName, Omit<Queue, "name">> = {
     retryLimit: 0,
   },
   "recover-message-pushes": { policy: "exclusive", expireInSeconds: 120 },
+  "support-notification": {
+    policy: "exclusive",
+    expireInSeconds: 120,
+    retryLimit: 0,
+  },
   "reconcile-missed-tasks": { policy: "exclusive", expireInSeconds: 3600 },
   "prune-expired-data": { policy: "exclusive", expireInSeconds: 600 },
   "recover-media-posts": { policy: "exclusive", expireInSeconds: 300 },

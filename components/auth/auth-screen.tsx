@@ -2,6 +2,7 @@ import { ArrowUpRight, Check, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
+import { supportEmail } from "@/lib/support-types";
 
 export function AuthScreen({ children }: { children: ReactNode }) {
   return (
@@ -47,7 +48,18 @@ export function AuthScreen({ children }: { children: ReactNode }) {
         </Link>
       </section>
       <section className="auth-form">
-        <div className="w-full max-w-sm">{children}</div>
+        <div className="flex w-full max-w-sm flex-col gap-5">
+          {children}
+          <p className="text-center text-xs text-muted-foreground">
+            Need help signing in?{" "}
+            <a
+              href={`mailto:${supportEmail}`}
+              className="underline underline-offset-4"
+            >
+              {supportEmail}
+            </a>
+          </p>
+        </div>
       </section>
     </main>
   );

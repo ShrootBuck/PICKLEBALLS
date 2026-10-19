@@ -1,0 +1,116 @@
+import { headers } from "next/headers";
+import Link from "next/link";
+import { Suspense } from "react";
+import { AppShell } from "@/components/layout/app-shell";
+import { BellSlot } from "@/components/layout/bell-slot";
+import { MessageProvider } from "@/components/messages/message-provider";
+import { SocialProvider } from "@/components/social/social-provider";
+import { StreakCelebrationHost } from "@/components/streaks/streak-celebration";
+import { countBucketVotesAwaiting } from "@/lib/bucket-list-data";
+import { listMyCircles } from "@/lib/circles";
+import { getPrisma } from "@/lib/prisma";
+import {
+  getPageSession,
+  getRequestMembership,
+  requirePageMembership,
+} from "@/lib/request";
+import {
+  countProofsAwaitingVerdict,
+  ownTaskInclude,
+  toSocialTask,
+} from "@/lib/social-data";
+import { isSuperAdmin } from "@/lib/super-admin";
+import { currentTaskFilter } from "@/lib/task-policy";
+import { phoenixDateKey } from "@/lib/time";
+import { getActiveWorkSession } from "@/lib/work-sessions";
+
+export async function DashboardShell({
+  children,
+  allowWithoutCircle = false,
+}: {
+  children: React.ReactNode;
+  allowWithoutCircle?: boolean;
+}) {
+  const session = await getPageSession();
+  if (!session)
+    return <div className="min-h-full bg-background">{children}</div>;
+  const context = allowWithoutCircle
+    ? await getRequestMembership(await headers())
+    : await requirePageMembership();
+  if (!context)
+    return (
+      <div className="support-standalone">
+        <header className="flex items-center gap-3 border-b px-5 py-3">
+          <Link href="/circles" className="social-wordmark">
+            <span className="brand-symbol">p.</span> Pickle Balls
+          </Link>
+          <Link
+            href="/circles"
+            className="ml-auto text-sm text-muted-foreground"
+          >
+            Back to circles
+          </Link>
+        </header>
+        <main id="main" className="min-h-0 flex-1">
+          {children}
+        </main>
+      </div>
+    );
+  const { membership } = context;
+  const day = phoenixDateKey();
+  const [
+    memberships,
+    tasks,
+    pendingVerdicts,
+    bucketVotes,
+    superAdmin,
+    activeWorkSession,
+  ] = await Promise.all([
+    listMyCircles(session.user.id),
+    getPrisma().commitment.findMany({
+      where: {
+        userId: session.user.id,
+        circleId: membership.circleId,
+        ...currentTaskFilter(),
+      },
+      orderBy: { createdAt: "asc" },
+      include: ownTaskInclude,
+    }),
+    countProofsAwaitingVerdict(membership.circleId, session.user.id),
+    countBucketVotesAwaiting(membership.circleId, session.user.id),
+    isSuperAdmin(session.user.id),
+    getActiveWorkSession(session.user.id),
+  ]);
+  const { id, name, image, initials } = membership.user;
+  return (
+    <MessageProvider key={id} userId={id}>
+      <SocialProvider
+        key={`${id}:${membership.circleId}`}
+        viewer={{ id, name, image, initials }}
+        circleId={membership.circleId}
+        day={day}
+        tasks={tasks.map(toSocialTask)}
+        initialActiveWorkSession={activeWorkSession}
+      >
+        <AppShell
+          circles={memberships.map(({ circle, role }) => ({
+            id: circle.id,
+            name: circle.name,
+            role,
+          }))}
+          pendingVerdicts={pendingVerdicts}
+          bucketVotes={bucketVotes}
+          superAdmin={superAdmin}
+          bell={
+            <Suspense fallback={null}>
+              <BellSlot circleId={membership.circleId} userId={id} />
+            </Suspense>
+          }
+        >
+          {children}
+        </AppShell>
+        <StreakCelebrationHost />
+      </SocialProvider>
+    </MessageProvider>
+  );
+}

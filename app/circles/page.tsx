@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LifeBuoy } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { CirclesAccount } from "@/components/circles/circles-account";
 import { CirclesManager } from "@/components/circles/circles-manager";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { auth } from "@/lib/auth";
 import { parseActiveCircleId } from "@/lib/circle-cookie";
 import { getPrisma } from "@/lib/prisma";
@@ -57,6 +57,13 @@ export default async function CirclesPage({
           <span className="hidden sm:inline">Pickle Balls</span>
         </Link>
         <div className="flex items-center gap-1 sm:gap-3">
+          <Link
+            href="/help?from=%2Fcircles"
+            className={buttonVariants({ variant: "ghost", size: "icon" })}
+            aria-label="Help & feedback"
+          >
+            <LifeBuoy />
+          </Link>
           {memberships.length > 0 && (
             <Button
               variant="ghost"

@@ -4,6 +4,7 @@ const id = z.string().min(1).max(200);
 export const realtimeEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("refresh"), circleId: id.optional() }),
   z.object({ type: z.literal("messages"), conversationId: id.optional() }),
+  z.object({ type: z.literal("support"), threadId: id.optional() }),
   z.object({
     type: z.literal("typing"),
     conversationId: id,

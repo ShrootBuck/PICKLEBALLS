@@ -5295,3 +5295,191 @@ section:first-child > .mood-group-label {
     column-gap: 0.75rem;
   }
 }
+
+/* Support shares the app frame, with a private inbox and a focused conversation. */
+.app-shell:has(.support-page) .app-scroll {
+  display: flex;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.app-shell:has(.support-page) :is(.app-columns, .app-content) {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  max-width: none;
+  padding: 0;
+  gap: 0;
+}
+.app-shell:has(.support-page) .section-tabs {
+  display: none;
+}
+[data-slot="admin-console"]:has(.support-page) {
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+}
+[data-slot="admin-console"]:has(.support-page) > nav {
+  flex-shrink: 0;
+  margin: 16px 20px 0;
+  max-width: calc(100% - 40px);
+}
+.support-standalone {
+  display: flex;
+  flex-direction: column;
+  height: var(--visual-viewport-height, 100dvh);
+  min-height: 0;
+}
+.support-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.support-heading {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.support-workspace {
+  display: grid;
+  grid-template-columns: minmax(16rem, 19rem) minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.support-inbox {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--border);
+}
+.support-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.support-list-row {
+  display: flex;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--border);
+}
+.support-list-row.is-active {
+  background: var(--accent);
+  box-shadow: inset 3px 0 var(--primary);
+}
+.support-list-link {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  font-size: 14px;
+}
+.support-list-link:hover {
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+.support-list-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+.support-detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+}
+.support-new {
+  display: flex;
+  width: 100%;
+  max-width: 720px;
+  flex-direction: column;
+  gap: 24px;
+  padding: 28px;
+  margin-inline: auto;
+}
+.support-thread {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.support-thread-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.support-composer {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 58%;
+  overflow-y: auto;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border);
+}
+.support-composer textarea {
+  min-height: 64px;
+  max-height: 160px;
+}
+.support-back {
+  display: none;
+}
+@media (width < 48rem) {
+  .support-heading {
+    padding: 16px;
+  }
+  .support-heading h1 {
+    font-size: 22px;
+  }
+  .support-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .support-workspace[data-panel="true"] .support-inbox,
+  .support-workspace[data-panel="false"] .support-detail {
+    display: none;
+  }
+  .support-inbox {
+    border-right: 0;
+  }
+  .support-new {
+    padding: 16px;
+  }
+  .support-thread-header {
+    gap: 8px;
+    padding: 12px;
+    flex-wrap: wrap;
+  }
+  .support-thread-header > div:nth-child(2) {
+    min-width: 140px;
+  }
+  .support-back {
+    display: inline-flex;
+  }
+  .support-composer {
+    padding: 10px 12px max(12px, env(safe-area-inset-bottom, 0px));
+  }
+  .app-shell:has(.support-workspace[data-panel="true"])
+    :is(.app-header, .app-tabbar),
+  [data-slot="admin-console"]:has(.support-workspace[data-panel="true"]) > nav,
+  .support-page:has(.support-workspace[data-panel="true"]) > .support-heading {
+    display: none;
+  }
+}

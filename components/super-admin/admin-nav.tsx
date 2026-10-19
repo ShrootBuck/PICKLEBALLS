@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, LayoutDashboard, Users } from "lucide-react";
+import { Building2, Inbox, LayoutDashboard, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ const sections = [
   { href: "/superadmin", label: "Overview", icon: LayoutDashboard },
   { href: "/superadmin/users", label: "Users", icon: Users },
   { href: "/superadmin/circles", label: "Circles", icon: Building2 },
+  { href: "/superadmin/feedback", label: "Feedback", icon: Inbox },
 ];
 
 export function AdminNav() {

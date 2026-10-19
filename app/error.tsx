@@ -1,6 +1,7 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
+import { ReportProblemLink } from "@/components/support/report-problem-link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -22,6 +23,7 @@ export default function ErrorPage({
           </AlertDescription>
         </Alert>
         <Button onClick={retry}>Try again</Button>
+        <ReportProblemLink errorId={error.digest} />
       </div>
     </div>
   );

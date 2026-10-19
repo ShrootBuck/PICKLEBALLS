@@ -59,6 +59,18 @@ export async function deleteMediaRows(
   await tx.mediaUpload.deleteMany({ where });
 }
 
+export async function deleteSupportAttachments(
+  tx: Prisma.TransactionClient,
+  where: Prisma.SupportAttachmentWhereInput,
+) {
+  const files = await tx.supportAttachment.findMany({
+    where,
+    select: { objectKey: true },
+  });
+  for (const file of files) await queueObjectDeletion(tx, file.objectKey);
+  await tx.supportAttachment.deleteMany({ where });
+}
+
 export async function queueReplyMedia(
   tx: Prisma.TransactionClient,
   where: Prisma.SocialReplyWhereInput,
@@ -75,6 +87,21 @@ export async function queueReplyMedia(
 
 export async function drainObjectDeletions(now = new Date()) {
   const prisma = getPrisma();
+  // Abandoned or interrupted screenshot uploads are never kept indefinitely.
+  await prisma.$transaction(async (tx) => {
+    const abandoned = await tx.supportAttachment.findMany({
+      where: {
+        messageId: null,
+        createdAt: { lt: new Date(now.getTime() - 24 * 60 * 60_000) },
+      },
+      select: { id: true },
+      take: 100,
+    });
+    await deleteSupportAttachments(tx, {
+      id: { in: abandoned.map((file) => file.id) },
+      messageId: null,
+    });
+  });
   const jobs = await prisma.objectDeletion.findMany({
     where: { nextAttemptAt: { lte: now } },
     orderBy: { nextAttemptAt: "asc" },

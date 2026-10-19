@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792383238954,
+    title: "A direct line to the team",
+    description:
+      "Report a problem, share feedback, or ask for help from anywhere in the app. Keep the conversation going with private replies and screenshots, get notified when the team responds, and reopen a conversation whenever you need to.",
+  },
+  {
     timestamp: 1792129242527,
     title: "Watch the server work",
     description:

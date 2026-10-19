@@ -25,6 +25,7 @@ export function notificationInboxSince(now = Date.now()) {
 export type NotificationPrefs = {
   directMessages: boolean;
   groupMessages: boolean;
+  supportReplies: boolean;
   proofsSubmitted: boolean;
   streakReminders: boolean;
   streakWarnings: boolean;
@@ -36,6 +37,7 @@ export type NotificationPrefs = {
 export const defaultNotificationPrefs: NotificationPrefs = {
   directMessages: true,
   groupMessages: true,
+  supportReplies: true,
   proofsSubmitted: true,
   streakReminders: true,
   streakWarnings: true,

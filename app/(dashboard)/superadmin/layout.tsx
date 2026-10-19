@@ -22,7 +22,7 @@ export default async function SuperAdminLayout({
 }) {
   await requireSuperAdmin();
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div data-slot="admin-console" className="flex min-w-0 flex-col gap-6">
       <AdminNav />
       {children}
     </div>

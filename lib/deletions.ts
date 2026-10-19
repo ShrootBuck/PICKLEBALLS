@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   deleteMediaRows,
+  deleteSupportAttachments,
   queueObjectDeletion,
   queueReplyMedia,
 } from "@/lib/deletion-storage";
@@ -352,6 +353,9 @@ export async function deleteOwnAccount(
       });
       await tx.rateLimit.deleteMany({
         where: { key: { startsWith: "app:", endsWith: `:${userId}` } },
+      });
+      await deleteSupportAttachments(tx, {
+        OR: [{ ownerId: userId }, { message: { thread: { userId } } }],
       });
       await tx.user.delete({ where: { id: userId } });
       return { deleted: true };

@@ -24,6 +24,11 @@ import { watchRealtime } from "@/lib/watch-realtime";
 
 const PREF_META = [
   {
+    key: "supportReplies",
+    label: "Help & feedback",
+    hint: "Push alerts for replies and updates to your support conversations.",
+  },
+  {
     key: "directMessages",
     label: "Direct messages",
     hint: "Push alerts for new DMs.",
