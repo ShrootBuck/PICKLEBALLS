@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Lock, Trophy } from "lucide-react";
+import { BellRing, ChevronRight, Lock, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { StreakBreakButton } from "@/components/streaks/streak-break";
@@ -213,6 +213,19 @@ export function StreakCard({
               </p>
             )}
           </div>
+          {!hero && (
+            <Button
+              nativeButton={false}
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Open ${title}`}
+              title={`Open ${title}`}
+              render={<Link href={href} />}
+              className="-mr-2 text-muted-foreground hover:text-foreground"
+            >
+              <ChevronRight />
+            </Button>
+          )}
         </div>
         {!retired && (
           <StreakWeek
