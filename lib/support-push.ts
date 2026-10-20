@@ -3,7 +3,7 @@ import { getNotificationPrefs } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { sendPushToUser } from "@/lib/push";
 import { enqueueJob, usesLocalWorker } from "@/lib/queue";
-import { isSuperAdmin } from "@/lib/super-admin";
+import { isSuperAdmin } from "@/lib/super-admin-policy";
 
 export async function deliverSupportPush(id: string) {
   const prisma = getPrisma();

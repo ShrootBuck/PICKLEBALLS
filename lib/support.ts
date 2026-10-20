@@ -5,7 +5,7 @@ import { DomainError } from "@/lib/errors";
 import { getPrisma } from "@/lib/prisma";
 import { realtimeChannel } from "@/lib/realtime-types";
 import { releaseCommit } from "@/lib/release-id";
-import { superAdminUserFilter } from "@/lib/super-admin";
+import { superAdminUserFilter } from "@/lib/super-admin-policy";
 import {
   type SupportList,
   type SupportListItem,
