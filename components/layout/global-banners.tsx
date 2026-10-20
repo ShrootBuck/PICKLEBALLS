@@ -61,16 +61,17 @@ export function GlobalBanners({
   const snapshot = useBanners(initial, "/api/banners", signedIn);
   const now = useBannerClock(snapshot);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const [checked, setChecked] = useState<Set<string>>(new Set());
   useEffect(() => {
     const read = () => {
+      const keys = snapshot.banners.map(bannerDismissalKey);
       try {
-        const stored = snapshot.banners
-          .map(bannerDismissalKey)
-          .filter((key) => localStorage.getItem(key) === "1");
+        const stored = keys.filter((key) => localStorage.getItem(key) === "1");
         setDismissed((current) => new Set([...current, ...stored]));
       } catch {
         /* Storage is optional; in-memory dismissal still works. */
       }
+      setChecked(new Set(keys));
     };
     read();
     window.addEventListener("storage", read);
@@ -79,7 +80,11 @@ export function GlobalBanners({
   const active = snapshot.banners.filter(
     (banner) =>
       bannerStatus(banner, now) === "Active" &&
-      (!banner.dismissible || !dismissed.has(bannerDismissalKey(banner))),
+      // Wait for browser storage before showing a dismissible banner, including
+      // new versions received through realtime updates.
+      (!banner.dismissible ||
+        (checked.has(bannerDismissalKey(banner)) &&
+          !dismissed.has(bannerDismissalKey(banner)))),
   );
   if (!active.length) return null;
   return (
