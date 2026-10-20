@@ -16,7 +16,6 @@ describe("app navigation", () => {
   test("maps every destination and detail page to one item", () => {
     expect(active("/")).toBe("today");
     expect(active("/timeblock?due=2026-10-12")).toBe("timeblock");
-    expect(active("/goals/abc")).toBe("goals");
     expect(active("/streaks/abc?circle=c")).toBe("streaks");
     expect(active("/feed")).toBe("feed");
     expect(active("/messages?chat=abc")).toBe("messages");
@@ -33,7 +32,7 @@ describe("app navigation", () => {
     expect(active("/admin")).toBe("owner");
     expect(active("/changelog")).toBe("changelog");
     expect(active("/superadmin/users/abc")).toBe("superadmin");
-    expect(active("/goalsx")).toBeNull();
+    expect(active("/streaksx")).toBeNull();
   });
 
   test("groups items into the four tab bar sections", () => {

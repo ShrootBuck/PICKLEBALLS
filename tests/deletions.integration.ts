@@ -112,37 +112,6 @@ async function proof(userId: string, circleId: string, commitmentId: string) {
   });
 }
 
-test("goal deletion checks author and membership and unlinks rather than deletes tasks", async () => {
-  const f = await fixture();
-  const goal = await db.goal.create({
-    data: {
-      userId: f.member,
-      circleId: f.circleId,
-      title: "Goal",
-      milestones: { create: { title: "Step", position: 0 } },
-    },
-  });
-  const linked = await task(f.member, f.circleId);
-  await db.commitment.update({
-    where: { id: linked.id },
-    data: { goalId: goal.id },
-  });
-  for (const user of [f.owner, f.peer, f.outsider])
-    await expect(
-      deleteContent("goal", goal.id, user, f.circleId),
-    ).rejects.toThrow();
-  await expect(
-    deleteContent("goal", goal.id, f.member, "wrong-circle"),
-  ).rejects.toThrow();
-  await deleteContent("goal", goal.id, f.member, f.circleId);
-  expect(await db.goal.findUnique({ where: { id: goal.id } })).toBeNull();
-  expect(
-    (await db.commitment.findUniqueOrThrow({ where: { id: linked.id } }))
-      .goalId,
-  ).toBeNull();
-  expect(await db.goalMilestone.count({ where: { goalId: goal.id } })).toBe(0);
-});
-
 test("old replies can be deleted only by their author, including attachments", async () => {
   const f = await fixture();
   const t = await task(f.member, f.circleId);

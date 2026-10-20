@@ -189,7 +189,9 @@ export function DirectMessage({
           {senderName}
         </MessageHeader>
         {replyTo && !deleted && (
-          <button
+          <Button
+            variant="plain"
+            size={null}
             type="button"
             className="dm-reply-quote"
             aria-label={`Replying to ${replyName}: ${messagePreview(replyTo)}. Show original message`}
@@ -198,7 +200,7 @@ export function DirectMessage({
             <span className="dm-reply-spine" aria-hidden="true" />
             <span className="dm-reply-name">{replyName}</span>
             <span className="dm-reply-text">{messagePreview(replyTo)}</span>
-          </button>
+          </Button>
         )}
         <div className="dm-bubble-row">
           <Bubble
@@ -336,10 +338,12 @@ export function DirectMessage({
               const count = names.length;
               const yours = myReaction === emoji;
               return (
-                <button
+                <Button
+                  variant="plain"
+                  size={null}
                   key={emoji}
                   type="button"
-                  className="dm-reaction pressable"
+                  className="dm-reaction"
                   title={`${nameList.format(names)} reacted ${emoji}`}
                   aria-label={`${emoji} reaction${yours ? ", remove yours" : ", react"}`}
                   aria-description={`${nameList.format(names)} reacted`}
@@ -349,7 +353,7 @@ export function DirectMessage({
                 >
                   <span>{emoji}</span>
                   {count > 1 && <span className="tabular-nums">{count}</span>}
-                </button>
+                </Button>
               );
             })}
           </div>

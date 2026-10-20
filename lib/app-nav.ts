@@ -3,7 +3,6 @@ export type NavSectionId = "today" | "feed" | "squad" | "you";
 export type NavItemId =
   | "today"
   | "timeblock"
-  | "goals"
   | "streaks"
   | "feed"
   | "messages"
@@ -42,7 +41,6 @@ export const navSections: {
 export const navItems: NavItem[] = [
   { id: "today", label: "Today", href: "/", section: "today" },
   { id: "timeblock", label: "Timeblock", href: "/timeblock", section: "today" },
-  { id: "goals", label: "Goals", href: "/goals", section: "today" },
   { id: "streaks", label: "Streaks", href: "/streaks", section: "today" },
   { id: "feed", label: "Feed", href: "/feed", section: "feed" },
   {
@@ -116,7 +114,6 @@ export function activeNavItem(
 ): NavItemId | null {
   if (pathname === "/") return "today";
   if (under(pathname, "/timeblock")) return "timeblock";
-  if (under(pathname, "/goals")) return "goals";
   if (under(pathname, "/streaks")) return "streaks";
   if (under(pathname, "/messages")) return "messages";
   if (under(pathname, "/feed") || under(pathname, "/posts")) return "feed";
@@ -163,7 +160,6 @@ const widePages = new Set<NavItemId>([
   "today",
   "timeblock",
   "messages",
-  "goals",
   "streaks",
   "members",
   "bucket-list",

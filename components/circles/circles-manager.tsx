@@ -144,8 +144,8 @@ export function CirclesManager({
             </EmptyMedia>
             <EmptyTitle>Create your group's space</EmptyTitle>
             <EmptyDescription>
-              A circle is your private group for tasks, goals, habits, and chat.
-              Create one for your classmates or friends.
+              A circle is your private group for tasks, habits, and chat. Create
+              one for your classmates or friends.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>

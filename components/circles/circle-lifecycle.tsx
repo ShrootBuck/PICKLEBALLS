@@ -114,7 +114,7 @@ export function CircleLifecycle({
           <DeleteAction
             label="Delete circle"
             title={`Delete ${circle.name}?`}
-            description="This permanently removes the circle and everyone's tasks, posts, goals, streaks, Screen Time, and bucket-list plans in it. Their accounts and other circles stay intact. Uploaded files are queued for removal. This cannot be undone."
+            description="This permanently removes the circle and everyone's tasks, posts, streaks, Screen Time, and bucket-list plans in it. Their accounts and other circles stay intact. Uploaded files are queued for removal. This cannot be undone."
             endpoint={`/api/circles/${circle.id}`}
             method="PATCH"
             body={{ action: "delete" }}

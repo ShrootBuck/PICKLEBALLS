@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792459616149,
+    title: "Goals are gone",
+    description:
+      "The Goals page, milestones, and goal links on tasks have been removed. Tasks, streaks, screen time, and everything else work the same as before.",
+  },
+  {
     timestamp: 1792383238954,
     title: "A direct line to the team",
     description:

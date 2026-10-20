@@ -94,7 +94,6 @@ export type SocialTask = {
   proofSubmittedAt?: string | null;
   status: TaskStatus;
   proof: { id: string; reviewStatus: ProofStatus } | null;
-  goal?: { id: string; title: string } | null;
   workSessions?: WorkSessionView[];
 };
 

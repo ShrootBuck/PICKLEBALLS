@@ -18,7 +18,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { GoalPicker } from "@/components/goals/goal-picker";
 import { MediaPicker } from "@/components/media/media-picker";
 import {
   UploadStatus,
@@ -76,11 +75,9 @@ type Mode = "choose" | "task" | "proof" | "check-in";
 export type ComposerRequest = {
   mode: Mode;
   task?: SocialTask;
-  goal?: { id: string; title: string };
 };
 export type ComposerDraft = {
   title: string;
-  goalId?: string | null;
   files: File[];
   note: string;
   startedAt: string;
@@ -187,11 +184,6 @@ function ComposerForm({
       (request.mode === "task" ? (request.task?.title ?? "") : ""),
   );
   const [files, setFiles] = useState<File[]>(draft?.files ?? []);
-  const [goalId, setGoalId] = useState<string | null>(
-    draft && "goalId" in draft
-      ? (draft.goalId ?? null)
-      : (request.goal?.id ?? null),
-  );
   const [note, setNote] = useState(draft?.note ?? "");
   const [startedAt, setStartedAt] = useState(
     () =>
@@ -224,7 +216,6 @@ function ComposerForm({
       if (!submitted.current)
         onSaveDraft({
           title,
-          goalId,
           files,
           note,
           startedAt,
@@ -236,7 +227,6 @@ function ComposerForm({
     };
   }, [
     title,
-    goalId,
     files,
     note,
     startedAt,
@@ -284,7 +274,6 @@ function ComposerForm({
             body: JSON.stringify({
               title,
               circleId,
-              ...(!task ? { goalId } : {}),
             }),
           },
         );
@@ -355,9 +344,7 @@ function ComposerForm({
             : undefined,
         type: "success",
       });
-      router.push(
-        mode === "task" ? (!task && goalId ? `/goals/${goalId}` : "/") : "/",
-      );
+      router.push("/");
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -483,15 +470,6 @@ function ComposerForm({
                   </FieldDescription>
                 </FieldContent>
               </Field>
-            )}
-            {!task && (
-              <GoalPicker
-                circleId={circleId}
-                value={goalId}
-                onChange={setGoalId}
-                disabled={pending}
-                initial={request.goal}
-              />
             )}
           </FieldGroup>
         )}

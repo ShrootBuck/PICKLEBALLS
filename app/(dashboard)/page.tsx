@@ -7,7 +7,6 @@ import {
   type AttentionItem,
   AttentionList,
 } from "@/components/today/attention-list";
-import { GoalGlance } from "@/components/today/goal-glance";
 import { TodaySummary } from "@/components/today/today-summary";
 import { TodayTasks } from "@/components/today/today-tasks";
 import { countBucketVotesAwaiting } from "@/lib/bucket-list-data";
@@ -53,43 +52,31 @@ export default async function TodayPage({
   const day = phoenixDateKey();
   const screenWeek = latestScreenTimeWeek();
   const prisma = getPrisma();
-  const [latest, streaks, verdicts, votes, screenTime, goals] =
-    await Promise.all([
-      prisma.checkInUpdate.findFirst({
-        where: {
+  const [latest, streaks, verdicts, votes, screenTime] = await Promise.all([
+    prisma.checkInUpdate.findFirst({
+      where: {
+        userId,
+        circleId,
+        day: requireDateKey(day),
+        valence: { not: null },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { valence: true, createdAt: true },
+    }),
+    getStreaksNeedingLog(circleId, userId),
+    countProofsAwaitingVerdict(circleId, userId),
+    countBucketVotesAwaiting(circleId, userId),
+    prisma.screenTimeSubmission.findUnique({
+      where: {
+        userId_circleId_weekStart: {
           userId,
           circleId,
-          day: requireDateKey(day),
-          valence: { not: null },
+          weekStart: requireDateKey(screenWeek),
         },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        select: { valence: true, createdAt: true },
-      }),
-      getStreaksNeedingLog(circleId, userId),
-      countProofsAwaitingVerdict(circleId, userId),
-      countBucketVotesAwaiting(circleId, userId),
-      prisma.screenTimeSubmission.findUnique({
-        where: {
-          userId_circleId_weekStart: {
-            userId,
-            circleId,
-            weekStart: requireDateKey(screenWeek),
-          },
-        },
-        select: { id: true },
-      }),
-      prisma.goal.findMany({
-        where: { circleId, userId, status: "ACTIVE" },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: 3,
-        select: {
-          id: true,
-          title: true,
-          milestones: { select: { completedAt: true } },
-          _count: { select: { tasks: { where: { status: "VERIFIED" } } } },
-        },
-      }),
-    ]);
+      },
+      select: { id: true },
+    }),
+  ]);
   const { focus } = await searchParams;
   const attention: AttentionItem[] = [];
   if (verdicts > 0)
@@ -152,16 +139,6 @@ export default async function TodayPage({
                     }
                   : null
               }
-            />
-          </div>
-          <div className="today-slot">
-            <GoalGlance
-              goals={goals.map((goal) => ({
-                id: goal.id,
-                title: goal.title,
-                milestones: goal.milestones,
-                verifiedTasks: goal._count.tasks,
-              }))}
             />
           </div>
         </div>

@@ -44,7 +44,6 @@ async function proofFiles(
 }
 
 export type DeletableContent =
-  | "goal"
   | "reply"
   | "proof"
   | "check-in"
@@ -61,10 +60,7 @@ export async function deleteContent(
     async (tx) => {
       const member = await deletionMembership(tx, userId, circleId);
       const own = { id, userId, circleId };
-      if (kind === "goal") {
-        const result = await tx.goal.deleteMany({ where: own });
-        if (!result.count) throw new DomainError("Goal not found.", 404);
-      } else if (kind === "reply") {
+      if (kind === "reply") {
         const reply = await tx.socialReply.findFirst({
           where: { id, authorId: userId, circleId },
         });

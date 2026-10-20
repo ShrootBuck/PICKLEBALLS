@@ -1320,17 +1320,8 @@ li:last-child > .attention-row {
 .attention-row > svg {
   margin-top: 7px;
 }
-.goal-glance-row {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 10px;
-  transition: background-color 160ms ease;
-}
 @media (hover: hover) {
-  .attention-row:hover,
-  .goal-glance-row:hover {
+  .attention-row:hover {
     background: var(--muted);
   }
 }
@@ -4249,6 +4240,13 @@ section:first-child > .mood-group-label {
   flex-direction: row-reverse;
 }
 /* Reply quote: a spine curving into the bubble, then the quoted author and text. */
+.dm-reply-quote,
+.dm-reaction {
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  font-weight: 400;
+}
 .dm-reply-quote {
   display: flex;
   align-items: center;

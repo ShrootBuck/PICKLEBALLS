@@ -95,7 +95,7 @@ export function SocialProvider({
   const [postRevision, setPostRevision] = useState(0);
   const drafts = useRef(new Map<string, ComposerDraft>());
   // Midnight updates the dashboard without remounting an unfinished form.
-  const draftKey = `${composerDay}:${composer?.mode}:${composer?.task?.id ?? composer?.goal?.id ?? "new"}`;
+  const draftKey = `${composerDay}:${composer?.mode}:${composer?.task?.id ?? "new"}`;
   const feeds = useRef(
     new Map<string, FeedPage & { serverSignature: string }>(),
   );

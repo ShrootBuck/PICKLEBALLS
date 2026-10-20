@@ -20,7 +20,6 @@ import {
   Shield,
   Smartphone,
   SunMedium,
-  Target,
   UserRound,
   Users,
   Wrench,
@@ -71,7 +70,6 @@ import { cn } from "@/lib/utils";
 export const navIcons: Record<NavItemId, LucideIcon> = {
   today: SunMedium,
   timeblock: CalendarRange,
-  goals: Target,
   streaks: Flame,
   feed: Newspaper,
   messages: MessageCircle,

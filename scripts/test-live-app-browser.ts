@@ -14,7 +14,7 @@ const taskId = `live-task-${suffix}`;
 const proofId = `live-proof-${suffix}`;
 const title = `Live proof ${suffix}`;
 const errors: string[] = [];
-let goalId: string | undefined;
+let liveTaskId: string | undefined;
 let savedRoutine: unknown;
 try {
   const context = await browser.newContext({
@@ -123,27 +123,30 @@ try {
   );
 
   await page.setViewportSize({ width: 1440, height: 960 });
-  const created = await context.request.post(`${origin}/api/goals`, {
+  const created = await context.request.post(`${origin}/api/commitments`, {
     headers: { origin },
     data: {
       circleId: "demo-circle",
-      title: `Live goal ${suffix}`,
-      milestones: [],
+      title: `Live task ${suffix}`,
     },
   });
   assert.equal(created.status(), 201, await created.text());
-  const { goal } = await created.json();
-  goalId = goal.id;
+  const { task: liveTask } = await created.json();
+  liveTaskId = liveTask.id;
   await page
     .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Goals", exact: true })
+    .getByRole("link", { name: "Today", exact: true })
     .click();
-  await page.getByRole("link", { name: goal.title, exact: true }).waitFor();
+  const liveCard = page.locator(`#task-${liveTask.id}`);
+  await liveCard.waitFor();
   await page.waitForLoadState("networkidle");
   const renamed = `Updated across devices ${suffix}`;
-  await db.query('UPDATE "Goal" SET title=$1 WHERE id=$2', [renamed, goal.id]);
-  await page
-    .getByRole("link", { name: renamed, exact: true })
+  await db.query('UPDATE "Commitment" SET title=$1 WHERE id=$2', [
+    renamed,
+    liveTask.id,
+  ]);
+  await liveCard
+    .getByRole("heading", { name: renamed, exact: true })
     .waitFor({ timeout: 10_000 });
   await page.waitForLoadState("networkidle");
 
@@ -151,39 +154,23 @@ try {
   // recover server-rendered data independently of the socket's ready event.
   suppressChanges = true;
   const missed = `Recovered on focus ${suffix}`;
-  await db.query('UPDATE "Goal" SET title=$1 WHERE id=$2', [missed, goal.id]);
+  await db.query('UPDATE "Commitment" SET title=$1 WHERE id=$2', [
+    missed,
+    liveTask.id,
+  ]);
   await page.waitForTimeout(500);
   assert.equal(
-    await page.getByRole("link", { name: missed, exact: true }).count(),
+    await liveCard.getByRole("heading", { name: missed, exact: true }).count(),
     0,
   );
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await page
-    .getByRole("link", { name: missed, exact: true })
+  await liveCard
+    .getByRole("heading", { name: missed, exact: true })
     .waitFor({ timeout: 10_000 });
   suppressChanges = false;
   await page.waitForLoadState("networkidle");
-  await page.getByRole("link", { name: missed, exact: true }).click();
-  await page.getByRole("button", { name: "Add a task", exact: true }).click();
-  await page
-    .getByLabel("What will you do?", { exact: true })
-    .fill("Keep this task draft");
-  const picker = page.getByRole("combobox");
-  await picker.filter({ hasText: missed }).waitFor();
-  const pickerTitle = `Live picker goal ${suffix}`;
-  await db.query('UPDATE "Goal" SET title=$1 WHERE id=$2', [
-    pickerTitle,
-    goal.id,
-  ]);
-  await picker.filter({ hasText: pickerTitle }).waitFor({ timeout: 10_000 });
-  assert.equal(
-    await page.getByLabel("What will you do?", { exact: true }).inputValue(),
-    "Keep this task draft",
-  );
-  await page.keyboard.press("Escape");
-  await page.waitForLoadState("networkidle");
   console.log(
-    "Goals: cross-device updates, missed-event recovery on focus, and a live goal picker without losing the task draft.",
+    "Today: cross-device task updates and missed-event recovery on focus.",
   );
 
   // Simulate a network/proxy that accepts ordinary HTTP but cannot establish
@@ -191,18 +178,17 @@ try {
   const degraded = await context.newPage();
   degraded.on("pageerror", (error) => errors.push(error.message));
   await degraded.routeWebSocket("**/api/realtime", () => {});
-  await degraded.goto(`${origin}/goals`);
-  await degraded
-    .getByRole("link", { name: pickerTitle, exact: true })
-    .waitFor();
+  await degraded.goto(`${origin}/`);
+  const degradedCard = degraded.locator(`#task-${liveTask.id}`);
+  await degradedCard.waitFor();
   await degraded.waitForLoadState("networkidle");
   const recovered = `Automatic HTTP recovery ${suffix}`;
-  await db.query('UPDATE "Goal" SET title=$1 WHERE id=$2', [
+  await db.query('UPDATE "Commitment" SET title=$1 WHERE id=$2', [
     recovered,
-    goal.id,
+    liveTask.id,
   ]);
-  await degraded
-    .getByRole("link", { name: recovered, exact: true })
+  await degradedCard
+    .getByRole("heading", { name: recovered, exact: true })
     .waitFor({ timeout: 20_000 });
   console.log(
     "Blocked WebSocket: server-rendered data catches up automatically over HTTP.",
@@ -272,7 +258,8 @@ try {
 } finally {
   await browser.close();
   await db.query('DELETE FROM "Commitment" WHERE id=$1', [taskId]);
-  if (goalId) await db.query('DELETE FROM "Goal" WHERE id=$1', [goalId]);
+  if (liveTaskId)
+    await db.query('DELETE FROM "Commitment" WHERE id=$1', [liveTaskId]);
   if (savedRoutine !== undefined)
     await db.query(
       'UPDATE "User" SET "timeblockRoutine"=$1 WHERE id=\'demo-you\'',

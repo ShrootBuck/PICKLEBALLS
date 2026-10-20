@@ -38,8 +38,8 @@ export function LandingPage() {
             Make progress together.
           </h1>
           <p className="max-w-md text-lg leading-relaxed text-muted-foreground">
-            Tasks, goals, habits, and group chat in one place. Organize your
-            schoolwork and everyday plans with a private circle of friends.
+            Tasks, habits, and group chat in one place. Organize your schoolwork
+            and everyday plans with a private circle of friends.
           </p>
           <Button
             size="lg"
@@ -121,11 +121,7 @@ export function LandingPage() {
       </section>
       <ol className="grid gap-8 border-t py-8 sm:grid-cols-3">
         {[
-          [
-            "01",
-            "Plan your work.",
-            "Set daily tasks, break goals into milestones, and track your time.",
-          ],
+          ["01", "Plan your work.", "Set daily tasks and track your time."],
           [
             "02",
             "Build better habits.",

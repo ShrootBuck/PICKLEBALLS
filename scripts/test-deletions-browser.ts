@@ -24,9 +24,6 @@ await db.membership.createMany({
     { userId: member, circleId: circle.id },
   ],
 });
-const goal = await db.goal.create({
-  data: { userId: owner, circleId: circle.id, title: "Delete this goal" },
-});
 const task = await db.commitment.create({
   data: {
     userId: owner,
@@ -34,7 +31,6 @@ const task = await db.commitment.create({
     title: "Cancel this commitment",
     day: requireDateKey(phoenixDateKey()),
     dueAt: new Date(Date.now() + 86400_000),
-    goalId: goal.id,
   },
 });
 const origin = "http://localhost:3317";
@@ -128,7 +124,7 @@ try {
   );
   assert.equal(
     (
-      await call(`/api/content/goal/${goal.id}`, "DELETE", {
+      await call(`/api/content/task/${task.id}`, "DELETE", {
         circleId: "stale-circle",
       })
     ).status,
@@ -143,25 +139,13 @@ try {
   assert.equal(
     (
       await call(
-        `/api/content/goal/${goal.id}`,
+        `/api/content/task/${task.id}`,
         "DELETE",
         { circleId: circle.id },
         peerCookie,
       )
     ).status,
     404,
-  );
-  await page.goto(`${origin}/goals/${goal.id}`);
-  await page.getByRole("button", { name: "Delete goal", exact: true }).click();
-  await page
-    .locator('[data-slot="dialog-content"]')
-    .getByRole("button", { name: "Delete goal", exact: true })
-    .click();
-  await page.waitForURL(`${origin}/goals`);
-  assert.equal(await db.goal.findUnique({ where: { id: goal.id } }), null);
-  assert.equal(
-    (await db.commitment.findUniqueOrThrow({ where: { id: task.id } })).goalId,
-    null,
   );
   await page.goto(origin);
   const article = page.locator(`#task-${task.id}`);
@@ -282,7 +266,7 @@ try {
     .locator('[data-slot="dialog-content"]')
     .getByRole("button", { name: "Leave circle", exact: true })
     .click();
-  await page.getByText("Start with your people", { exact: true }).waitFor();
+  await page.getByText("Create your group's space", { exact: true }).waitFor();
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page
@@ -334,7 +318,7 @@ try {
   assert.equal(await db.circle.findUnique({ where: { id: circle.id } }), null);
   assert.equal(errors.length, 0, errors.join("\n"));
   console.log(
-    "Deletion UI and HTTP checks passed: mobile layout, goal, task, post menu, ownership transfer, leave, circle delete, account delete, expired/cross-origin/foreign requests, and all-session invalidation.",
+    "Deletion UI and HTTP checks passed: mobile layout, task, post menu, ownership transfer, leave, circle delete, account delete, expired/cross-origin/foreign requests, and all-session invalidation.",
   );
 } catch (error) {
   await page.screenshot({

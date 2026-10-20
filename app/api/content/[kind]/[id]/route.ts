@@ -8,7 +8,6 @@ import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 
 const kinds = z.enum([
-  "goal",
   "reply",
   "proof",
   "check-in",

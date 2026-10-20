@@ -60,6 +60,16 @@ const scrollTop = () =>
 try {
   await page.goto("http://localhost:3318/login");
   await ready();
+  assert.equal(await page.locator('a[href^="/goals"]').count(), 0);
+  for (const path of [
+    "/goals",
+    "/goals/removed",
+    "/api/goals",
+    "/api/goals/removed",
+  ]) {
+    const response = await context.request.get(`${origin}${path}`);
+    assert.equal(response.status(), 404, `${path} should be removed`);
+  }
   const destinations = [
     "/feed",
     "/squad",
@@ -67,7 +77,6 @@ try {
     "/bucket-list",
     "/screen-time",
     "/history",
-    "/goals",
     "/streaks",
     "/timeblock",
     "/settings",
@@ -183,7 +192,6 @@ try {
       "/squad?view=members",
       "/profile",
       "/timeblock",
-      "/goals",
       "/streaks",
       "/bucket-list",
       "/screen-time",
@@ -204,7 +212,6 @@ try {
           "/settings",
           "/timeblock",
           "/screen-time",
-          "/goals",
         ].includes(path)
       )
         await page.screenshot({
@@ -221,9 +228,9 @@ try {
   }
   await page
     .getByRole("navigation", { name: "Section pages" })
-    .getByRole("link", { name: "Goals", exact: true })
+    .getByRole("link", { name: "Streaks", exact: true })
     .click();
-  await page.waitForURL(`${origin}/goals`);
+  await page.waitForURL(`${origin}/streaks`);
   await ready();
   await tabs
     .getByRole("button", { name: "Create a task, proof, check-in, or streak" })

@@ -42,7 +42,6 @@ export const socialAuthorSelect = {
   initials: true,
 } as const;
 export const socialTaskInclude = {
-  goal: { select: { id: true, title: true } },
   proofs: {
     where: { replacedById: null },
     orderBy: { submittedAt: "desc" },
@@ -83,7 +82,6 @@ export function toSocialTask(task: {
   proofSubmittedAt?: Date | null;
   status: SocialTask["status"];
   proofs: NonNullable<SocialTask["proof"]>[];
-  goal?: SocialTask["goal"];
   workSessions?: {
     id: string;
     circleId: string;
@@ -107,7 +105,6 @@ export function toSocialTask(task: {
       ? "MISSED"
       : task.status,
     proof: task.proofs[0] ?? null,
-    goal: task.goal ?? null,
     workSessions: task.workSessions?.map((session) => ({
       id: session.id,
       taskId: task.id,

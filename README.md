@@ -1,7 +1,7 @@
 # Pickle Balls
 
 Pickle Balls is a productivity app for student groups. Private, invite-only
-circles bring daily tasks, goals and milestones, habit streaks, timeblocks,
+circles bring daily tasks, habit streaks, timeblocks,
 and group chat into one place. Classmates and friends can share progress,
 compare weekly screen time, and organize plans on a shared bucket list.
 

@@ -80,7 +80,7 @@ export function AccountSettings({
             triggerClassName="ml-auto"
             label="Delete account"
             title="Permanently delete your account?"
-            description="This removes your profile, sign-ins, personal posts, goals, streaks, Screen Time, and private chat. Your uploaded files are queued for permanent removal. Shared plans and review decisions on other people's proof remain attributed to Deleted member, with your review text removed. This cannot be undone."
+            description="This removes your profile, sign-ins, personal posts, streaks, Screen Time, and private chat. Your uploaded files are queued for permanent removal. Shared plans and review decisions on other people's proof remain attributed to Deleted member, with your review text removed. This cannot be undone."
             endpoint="/api/account"
             confirmationText="DELETE"
             redirectTo="/sign-in"
