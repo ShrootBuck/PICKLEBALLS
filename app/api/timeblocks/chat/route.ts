@@ -194,6 +194,7 @@ export async function POST(request: Request) {
       let latest: TimeblockAgentMessage | undefined;
       let savedAt = 0;
       let savedTools = "";
+      let stopped = false;
       const heartbeat = setInterval(async () => {
         try {
           const active = await db.timeblockChat.count({
@@ -209,6 +210,7 @@ export async function POST(request: Request) {
           stream: persistenceStream,
           onError: streamState.recordFailure,
         })) {
+          if (stopped) continue;
           latest = message;
           const completedTools = message.parts
             .filter(
@@ -228,8 +230,10 @@ export async function POST(request: Request) {
           });
           savedAt = Date.now();
           if (!saved.count) {
+            stopped = true;
             controller.abort();
-            break;
+            // Let the aborted stream finish draining. Breaking here cancels
+            // the SDK's snapshot reader while it is still writing to it.
           }
         }
       } catch {

@@ -91,12 +91,28 @@ const languageModel = new MockLanguageModelV4({
 mock.module("@/lib/ai", () => ({ model: () => languageModel }));
 process.env.OPENROUTER_API_KEY = "test-only-not-sent";
 const { getPrisma } = await import("@/lib/prisma");
+let beforeCheckpoint: (() => Promise<void>) | undefined;
+const db = getPrisma().$extends({
+  query: {
+    timeblockChat: {
+      async updateMany({ args, query }) {
+        if (
+          args.data.messages &&
+          !("revision" in args.data) &&
+          !("runId" in args.data)
+        )
+          await beforeCheckpoint?.();
+        return query(args);
+      },
+    },
+  },
+});
+mock.module("@/lib/prisma", () => ({ getPrisma: () => db }));
 const { GET, POST, PATCH } = await import("@/app/api/timeblocks/chat/route");
 const { POST: upload } = await import("@/app/api/timeblocks/chat/files/route");
 const { GET: download } = await import(
   "@/app/api/timeblocks/chat/files/[id]/route"
 );
-const db = getPrisma();
 const origin = "http://localhost:3317";
 function request(method = "GET", body?: unknown, user = owner) {
   return new Request(`${origin}/api/timeblocks/chat`, {
@@ -251,27 +267,44 @@ test("New chat cannot be repopulated by a late response", async () => {
 test("Stop freezes saved history and retry replaces the last answer without duplicating the user turn", async () => {
   const chat = await reset();
   const body = input(chat);
-  const response = await POST(request("POST", body));
-  const stopped = await PATCH(
-    request("PATCH", { id: chat.id, action: "stop" }),
-  );
-  expect(stopped.status).toBe(200);
-  const frozen = await snapshot();
-  expect(frozen.running).toBe(false);
-  await response.text();
-  await settled();
-  expect((await snapshot()).messages).toEqual(frozen.messages);
-  const retry = await POST(
-    request("POST", {
-      ...body,
-      revision: frozen.revision,
-      trigger: "regenerate-message",
-    }),
-  );
-  expect(retry.status).toBe(200);
-  await retry.text();
-  await settled();
-  expect((await snapshot()).messages).toHaveLength(2);
+  const checkpointReached = Promise.withResolvers<void>();
+  const releaseCheckpoint = Promise.withResolvers<void>();
+  beforeCheckpoint = async () => {
+    beforeCheckpoint = undefined;
+    checkpointReached.resolve();
+    // Force Stop to win over an in-flight checkpoint without depending
+    // on the machine's speed or a sleep between streaming chunks.
+    await releaseCheckpoint.promise;
+  };
+  try {
+    const response = await POST(request("POST", body));
+    expect(response.status).toBe(200);
+    await checkpointReached.promise;
+    const stopped = await PATCH(
+      request("PATCH", { id: chat.id, action: "stop" }),
+    );
+    expect(stopped.status).toBe(200);
+    const frozen = await snapshot();
+    expect(frozen.running).toBe(false);
+    releaseCheckpoint.resolve();
+    await response.text();
+    await settled();
+    expect((await snapshot()).messages).toEqual(frozen.messages);
+    const retry = await POST(
+      request("POST", {
+        ...body,
+        revision: frozen.revision,
+        trigger: "regenerate-message",
+      }),
+    );
+    expect(retry.status).toBe(200);
+    await retry.text();
+    await settled();
+    expect((await snapshot()).messages).toHaveLength(2);
+  } finally {
+    releaseCheckpoint.resolve();
+    beforeCheckpoint = undefined;
+  }
 });
 
 test("expired runs release the conversation and preserve existing messages", async () => {
