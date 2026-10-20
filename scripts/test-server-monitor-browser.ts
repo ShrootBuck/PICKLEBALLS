@@ -30,6 +30,7 @@ function snapshot(at: number): MonitorResponse {
       sample: {
         at,
         uptime: 7 * 86400 + 22 * 3600,
+        battery: sensors ? { percent: 82, charging: true } : null,
         cpu: {
           model: "Intel Core i7-5600U @ 2.60GHz",
           percent: firstSample ? null : 33,
@@ -130,6 +131,9 @@ try {
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Server Monitor" });
   await dialog.getByText("Live", { exact: true }).waitFor();
+  await dialog
+    .getByRole("img", { name: "Server battery: 82%, charging", exact: true })
+    .waitFor();
   async function expectFullHistory() {
     const charts = dialog.locator("svg[role=img]");
     assert.equal(await charts.count(), 4);
@@ -176,6 +180,7 @@ try {
         rect.right <= innerWidth &&
         rect.top >= 0 &&
         rect.bottom <= innerHeight + 1 &&
+        (innerWidth < 1024 || node.scrollHeight <= node.clientHeight + 1) &&
         node.scrollWidth <= node.clientWidth + 1
       );
     });
@@ -271,6 +276,11 @@ try {
   phase = "missing sensors";
   await page.clock.fastForward(5000);
   await dialog.getByText("Temperature unavailable").waitFor();
+  assert.equal(
+    await dialog.getByRole("img", { name: /^Server battery:/ }).count(),
+    0,
+    "Missing battery readings should hide the indicator",
+  );
   configured = false;
   phase = "unconfigured";
   await page.clock.fastForward(5000);

@@ -10,6 +10,7 @@ export type HostReading = {
   model: string;
   frequency: number | null;
   temperature: number | null;
+  battery: MonitorSample["battery"];
   load: [number, number, number];
   memory: { used: number; total: number };
   swap: { used: number; total: number };
@@ -127,6 +128,7 @@ export function deriveSample(
   return monitorSampleSchema.parse({
     at,
     uptime: current.uptime,
+    battery: current.battery,
     cpu: {
       model: current.model,
       percent: cpuPercent(
@@ -234,28 +236,63 @@ async function readTemperature(sys: string): Promise<number | null> {
   }
 }
 
+async function readBattery(sys: string): Promise<MonitorSample["battery"]> {
+  const path = join(sys, "class/power_supply");
+  const names = await readdir(path).catch(() => []);
+  for (const name of names.sort()) {
+    const folder = join(path, name);
+    const [type, scope, present, capacity, status] = await Promise.all(
+      ["type", "scope", "present", "capacity", "status"].map((file) =>
+        optionalText(join(folder, file)),
+      ),
+    );
+    if (
+      type?.trim() !== "Battery" ||
+      scope?.trim() === "Device" ||
+      present?.trim() === "0" ||
+      !capacity?.trim()
+    )
+      continue;
+    const percent = Number(capacity.trim());
+    if (!Number.isFinite(percent) || percent < 0 || percent > 100) continue;
+    return { percent, charging: status?.trim() === "Charging" };
+  }
+  return null;
+}
+
 // Only fixed, aggregate host files are read. Never traverse process directories,
 // Docker sockets, configuration, addresses, hostnames, or command lines.
 export async function readHostMetrics(root: string): Promise<HostReading> {
   const proc = join(root, "proc"),
     sys = join(root, "sys");
-  const [stat, mem, uptime, load, cpuinfo, disk, io, network, temperature] =
-    await Promise.all([
-      text(join(proc, "stat")),
-      text(join(proc, "meminfo")),
-      text(join(proc, "uptime")),
-      text(join(proc, "loadavg")),
-      optionalText(join(proc, "cpuinfo")),
-      statfs(join(root, "disk")),
-      Promise.all([
-        text(join(proc, "diskstats")),
-        physicalDevices(join(sys, "block")),
-      ])
-        .then(([data, names]) => parseDiskIo(data, names))
-        .catch(() => null),
-      readNetwork(sys),
-      readTemperature(sys),
-    ]);
+  const [
+    stat,
+    mem,
+    uptime,
+    load,
+    cpuinfo,
+    disk,
+    io,
+    network,
+    temperature,
+    battery,
+  ] = await Promise.all([
+    text(join(proc, "stat")),
+    text(join(proc, "meminfo")),
+    text(join(proc, "uptime")),
+    text(join(proc, "loadavg")),
+    optionalText(join(proc, "cpuinfo")),
+    statfs(join(root, "disk")),
+    Promise.all([
+      text(join(proc, "diskstats")),
+      physicalDevices(join(sys, "block")),
+    ])
+      .then(([data, names]) => parseDiskIo(data, names))
+      .catch(() => null),
+    readNetwork(sys),
+    readTemperature(sys),
+    readBattery(sys),
+  ]);
   const frequencies = [
     ...(cpuinfo ?? "").matchAll(/^cpu MHz\s*:\s*([\d.]+)/gm),
   ].map((match) => Number(match[1]));
@@ -271,6 +308,7 @@ export async function readHostMetrics(root: string): Promise<HostReading> {
       ? frequencies.reduce((sum, value) => sum + value, 0) / frequencies.length
       : null,
     temperature,
+    battery,
     load: load.trim().split(/\s+/).slice(0, 3).map(Number) as [
       number,
       number,

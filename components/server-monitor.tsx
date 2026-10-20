@@ -4,6 +4,8 @@ import {
   Activity,
   ArrowDown,
   ArrowUp,
+  Battery,
+  BatteryCharging,
   Cpu,
   HardDrive,
   MemoryStick,
@@ -543,6 +545,20 @@ export function ServerMonitor() {
                 <span>
                   <Cpu aria-hidden="true" />
                   {(snapshot.sample.cpu.frequency / 1000).toFixed(2)} GHz
+                </span>
+              )}
+              {snapshot.sample.battery && (
+                <span
+                  title={`Server battery${snapshot.sample.battery.charging ? ", charging" : ""}`}
+                  role="img"
+                  aria-label={`Server battery: ${snapshot.sample.battery.percent.toFixed(0)}%${snapshot.sample.battery.charging ? ", charging" : ""}`}
+                >
+                  {snapshot.sample.battery.charging ? (
+                    <BatteryCharging aria-hidden="true" />
+                  ) : (
+                    <Battery aria-hidden="true" />
+                  )}
+                  {snapshot.sample.battery.percent.toFixed(0)}%
                 </span>
               )}
             </div>

@@ -29,6 +29,7 @@ function reading(tick = 0): HostReading {
     model: "CPU",
     frequency: 2300,
     temperature: 53,
+    battery: null,
     load: [0.5, 1, 1.5],
     memory: { used: 2048, total: 8192 },
     swap: { used: 0, total: 0 },
@@ -360,6 +361,7 @@ test("collector reads the configured host tree and tolerates absent optional sen
       "sys/block/sda/device",
       "sys/block/loop0",
       "sys/class/hwmon/hwmon0",
+      "sys/class/power_supply/BAT0",
     ])
       await mkdir(join(root, directory), { recursive: true });
     await Promise.all([
@@ -378,16 +380,30 @@ test("collector reads the configured host tree and tolerates absent optional sen
       put("sys/class/net/docker0/statistics/tx_bytes", "999999"),
       put("sys/class/hwmon/hwmon0/name", "coretemp\n"),
       put("sys/class/hwmon/hwmon0/temp1_input", "51000"),
+      put("sys/class/power_supply/BAT0/type", "Battery\n"),
+      put("sys/class/power_supply/BAT0/capacity", "82\n"),
+      put("sys/class/power_supply/BAT0/status", "Charging\n"),
     ]);
     const collected = await readHostMetrics(root);
     expect(collected.network).toEqual({ eth0: { first: 1024, second: 2048 } });
     expect(collected.temperature).toBe(51);
+    expect(deriveSample(collected, null, 1000).battery).toEqual({
+      percent: 82,
+      charging: true,
+    });
+    await put("sys/class/power_supply/BAT0/status", "Discharging\n");
+    expect((await readHostMetrics(root)).battery?.charging).toBe(false);
+    await put("sys/class/power_supply/BAT0/capacity", "101\n");
+    expect((await readHostMetrics(root)).battery).toBeNull();
+    await put("sys/class/power_supply/BAT0/capacity", "\n");
+    expect((await readHostMetrics(root)).battery).toBeNull();
     expect(collected.frequency).toBe(2000);
     expect(collected.io?.sda.first).toBe(5120);
     expect(deriveSample(collected, null, 1000).cpu.model).toBe("Test CPU");
     await rm(join(root, "sys"), { recursive: true });
     const missing = await readHostMetrics(root);
     expect(missing.temperature).toBeNull();
+    expect(missing.battery).toBeNull();
     expect(missing.network).toBeNull();
     expect(missing.io).toBeNull();
   } finally {

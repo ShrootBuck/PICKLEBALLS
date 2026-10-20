@@ -12,6 +12,14 @@ const capacity = z
 export const monitorSampleSchema = z.object({
   at: amount,
   uptime: amount,
+  // Older collectors can omit this during a rolling deployment.
+  battery: z
+    .object({
+      percent,
+      charging: z.boolean(),
+    })
+    .nullable()
+    .optional(),
   cpu: z.object({
     model: z.string().max(120),
     percent: percent.nullable(),
