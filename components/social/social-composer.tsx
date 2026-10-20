@@ -105,6 +105,7 @@ export function SocialComposer(props: ComposerProps) {
   const task = props.request.task ?? null;
   const [pending, setPending] = useState(false);
   const [open, setOpen] = useState(true);
+  const [taskCount, setTaskCount] = useState(0);
   if (mode === "check-in") return <MoodCheckInSheet onClose={props.onClose} />;
   const heading = {
     choose: "What’s happening?",
@@ -140,9 +141,13 @@ export function SocialComposer(props: ComposerProps) {
           )}
         </SheetHeader>
         <ComposerForm
-          key={props.draftKey}
+          key={`${props.draftKey}:${taskCount}`}
           {...props}
           onClose={() => setOpen(false)}
+          onCreateAnother={() => {
+            props.onRequestChange({ mode: "task" });
+            setTaskCount((count) => count + 1);
+          }}
           pending={pending}
           setPending={setPending}
         />
@@ -162,9 +167,11 @@ function ComposerForm({
   onRequestChange: changeRequest,
   pending,
   setPending,
+  onCreateAnother,
 }: ComposerProps & {
   pending: boolean;
   setPending: (pending: boolean) => void;
+  onCreateAnother: () => void;
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -256,6 +263,12 @@ function ComposerForm({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const createAnother =
+      mode === "task" &&
+      !task &&
+      submitter instanceof HTMLButtonElement &&
+      submitter.value === "create-another";
     if (mode === "task" && !title.trim()) {
       setError("Give your task a title.");
       return;
@@ -328,7 +341,8 @@ function ComposerForm({
         : false;
       submitted.current = true;
       onDiscardDraft();
-      onClose();
+      if (createAnother) onCreateAnother();
+      else onClose();
       toast.add({
         title:
           mode === "task"
@@ -344,7 +358,7 @@ function ComposerForm({
             : undefined,
         type: "success",
       });
-      router.push("/");
+      if (!createAnother) router.push("/");
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -653,7 +667,7 @@ function ComposerForm({
         )}
       </form>
       {mode !== "choose" && (
-        <SheetFooter className="flex-row border-t">
+        <SheetFooter className="flex-row flex-wrap border-t">
           <Button
             variant="outline"
             disabled={pending}
@@ -709,6 +723,18 @@ function ComposerForm({
                   : pending
                     ? "Posting check-in…"
                     : "Post check-in"}
+            </Button>
+          )}
+          {mode === "task" && !task && (
+            <Button
+              variant="outline"
+              className="w-full sm:w-auto"
+              form="social-composer-form"
+              type="submit"
+              value="create-another"
+              disabled={pending || (startTimerOnSave && stopwatch.pending)}
+            >
+              Save and create another
             </Button>
           )}
         </SheetFooter>

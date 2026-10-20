@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792537565187,
+    title: "Add tasks in a batch",
+    description:
+      "Use Save and create another to keep the task form open with a fresh title field after each save. Add your whole list without reopening the form.",
+  },
+  {
     timestamp: 1792459616149,
     title: "Goals are gone",
     description:
