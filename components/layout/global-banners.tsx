@@ -23,14 +23,14 @@ export function BannerStrip({
   return (
     <Alert
       role="status"
-      className="flex items-center justify-center gap-3 rounded-none border-0 px-4 py-2"
+      className="rounded-none border-0 px-14 py-3 font-sans font-normal"
       style={{
         backgroundColor: banner.color,
         color: bannerTextColor(banner.color),
       }}
     >
       <AlertDescription
-        className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]"
+        className="min-w-0 text-center whitespace-pre-wrap [overflow-wrap:anywhere]"
         style={{ color: "inherit" }}
       >
         {banner.message}
@@ -40,6 +40,7 @@ export function BannerStrip({
           type="button"
           variant="plain"
           size="icon-sm"
+          className="absolute top-1/2 right-1 size-11 -translate-y-1/2"
           aria-label="Dismiss banner"
           disabled={!onDismiss}
           onClick={onDismiss}

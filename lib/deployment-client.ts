@@ -90,7 +90,7 @@ export function installDeploymentRecovery() {
       }
     }
   };
-  const hasWork = () => {
+  const hasUnsavedWork = () => {
     for (const element of dirty) {
       if (!element.isConnected || value(element) === baselines.get(element))
         dirty.delete(element);
@@ -99,14 +99,18 @@ export function installDeploymentRecovery() {
       activeMutations() > 0 ||
       blockers.size > 0 ||
       dirty.size > 0 ||
-      !!document.querySelector('[role="dialog"], [role="alertdialog"]') ||
       [
         ...document.querySelectorAll<HTMLInputElement>('input[type="file"]'),
       ].some((input) => !!input.files?.length)
     );
   };
+  // An open dialog delays automatic upgrades, but does not by itself mean
+  // leaving the page would lose work (including during its exit animation).
+  const hasWork = () =>
+    hasUnsavedWork() ||
+    !!document.querySelector('[role="dialog"], [role="alertdialog"]');
   const beforeUnload = (event: BeforeUnloadEvent) => {
-    if (!hasWork()) return;
+    if (!hasUnsavedWork()) return;
     event.preventDefault();
     event.returnValue = "";
   };
