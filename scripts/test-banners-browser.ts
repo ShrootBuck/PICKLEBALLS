@@ -114,6 +114,25 @@ async function fit(page: Page) {
       `Main overflow ${JSON.stringify(sizes)}`,
     );
 }
+async function chooseSchedule(label: string, value: string) {
+  const [day, time] = value.split("T");
+  const [year, month, date] = day.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  await admin.getByLabel(label, { exact: true }).click();
+  await admin
+    .locator(`[data-slot=calendar] button[data-day="${month}/${date}/${year}"]`)
+    .click();
+  for (const [part, option] of [
+    ["hour", String(hour % 12 || 12)],
+    ["minute", String(minute).padStart(2, "0")],
+    ["AM/PM", hour >= 12 ? "PM" : "AM"],
+  ]) {
+    await admin
+      .getByRole("combobox", { name: `${label} ${part}`, exact: true })
+      .click();
+    await admin.getByRole("option", { name: option, exact: true }).click();
+  }
+}
 try {
   await adminContext.request.get("http://localhost:3318/login", {
     maxRedirects: 0,
@@ -131,9 +150,69 @@ try {
   const start = phoenixLocalDateTimeValue(new Date(Date.now() - 300_000));
   const end = phoenixLocalDateTimeValue(new Date(Date.now() + 3600_000));
   await admin.getByLabel("Message", { exact: true }).fill(firstMessage);
+  assert.equal(
+    await admin
+      .locator(
+        'input[type="color"], input[type="datetime-local"], input[type="time"]',
+      )
+      .count(),
+    0,
+  );
+  await admin.getByRole("button", { name: "Blue", exact: true }).click();
+  assert.equal(
+    await admin.getByLabel("Color hex code").inputValue(),
+    "#60a5fa",
+  );
   await admin.getByLabel("Color hex code").fill("#2e1065");
-  await admin.getByLabel("Start banner").fill(start);
-  await admin.getByLabel("End banner").fill(end);
+  assert.equal(
+    await admin
+      .getByRole("button", { name: "Blue", exact: true })
+      .getAttribute("aria-pressed"),
+    "false",
+  );
+  await chooseSchedule("Start banner", `${start.slice(0, 10)}T00:00`);
+  await chooseSchedule("End banner", `${end.slice(0, 10)}T12:00`);
+  assert.equal(
+    await admin
+      .getByRole("combobox", { name: "Start banner AM/PM", exact: true })
+      .innerText(),
+    "AM",
+  );
+  assert.equal(
+    await admin
+      .getByRole("combobox", { name: "End banner AM/PM", exact: true })
+      .innerText(),
+    "PM",
+  );
+  await chooseSchedule("Start banner", start);
+  await chooseSchedule("End banner", end);
+  for (const width of [320, 390]) {
+    await admin.setViewportSize({ width, height: 844 });
+    await admin.getByLabel("Start banner", { exact: true }).click();
+    await fit(admin);
+    const popup = admin.locator("[data-slot=popover-content]");
+    await popup.waitFor();
+    const calendarSize = await popup.evaluate((element) => ({
+      content: element.scrollWidth,
+      width: element.clientWidth,
+    }));
+    assert(
+      calendarSize.content <= calendarSize.width + 1,
+      `Calendar must fit without horizontal scrolling: ${JSON.stringify(calendarSize)}`,
+    );
+    await admin.screenshot({
+      path: `${output}/schedule-${width}.png`,
+      fullPage: true,
+    });
+    await admin.keyboard.press("Escape");
+  }
+  await admin.setViewportSize({ width: 1440, height: 1100 });
+  await admin.getByLabel("Start banner", { exact: true }).click();
+  await admin.screenshot({
+    path: `${output}/schedule-desktop.png`,
+    fullPage: true,
+  });
+  await admin.keyboard.press("Escape");
   await admin
     .getByRole("checkbox", { name: "Dismissible", exact: true })
     .check();
@@ -156,6 +235,7 @@ try {
   assert.equal(phoenixLocalDateTimeValue(saved.startsAt), start);
   assert.equal(phoenixLocalDateTimeValue(saved.endsAt), end);
   assert.equal(saved.dismissible, true);
+  assert.equal(saved.color, "#2e1065");
   // Exercise SSR with a saved schedule, including Safari's date formatting.
   await settle(admin);
   await admin.reload();

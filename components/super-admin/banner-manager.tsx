@@ -1,9 +1,10 @@
 "use client";
 
-import { Megaphone } from "lucide-react";
+import { Check, Megaphone } from "lucide-react";
 import { useRef, useState } from "react";
 import { BannerStrip } from "@/components/layout/global-banners";
 import { PageHeader } from "@/components/layout/page-header";
+import { BannerDateTimePicker } from "@/components/super-admin/banner-date-time-picker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { fetchBanners, useBannerClock, useBanners } from "@/lib/banner-client";
 import {
   type Banner,
@@ -43,6 +45,19 @@ import {
   bannerStatus,
 } from "@/lib/banner-types";
 import { appTimeZone, phoenixLocalDateTimeValue } from "@/lib/time";
+
+const bannerColors = [
+  { label: "Amber", value: "#fbbf24" },
+  { label: "Orange", value: "#fb923c" },
+  { label: "Red", value: "#ef4444" },
+  { label: "Pink", value: "#f472b6" },
+  { label: "Purple", value: "#a78bfa" },
+  { label: "Blue", value: "#60a5fa" },
+  { label: "Cyan", value: "#22d3ee" },
+  { label: "Teal", value: "#2dd4bf" },
+  { label: "Green", value: "#4ade80" },
+  { label: "Slate", value: "#64748b" },
+];
 
 const bannerTimeFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: appTimeZone,
@@ -201,34 +216,61 @@ export function BannerManager({ initial }: { initial: BannerSnapshot }) {
                 </FieldDescription>
               </Field>
               <Field data-invalid={invalid.includes("color")}>
-                <FieldLabel htmlFor="banner-color">Color</FieldLabel>
-                <div className="flex items-center gap-3">
-                  <Input
-                    id="banner-color"
-                    type="color"
-                    className="w-16 shrink-0"
-                    value={previewColor}
-                    disabled={pending}
-                    onChange={(event) =>
-                      setDraft({ ...draft, color: event.target.value })
-                    }
-                  />
-                  <Input
-                    aria-label="Color hex code"
-                    className="max-w-36"
-                    value={draft.color}
-                    maxLength={7}
-                    pattern="#[0-9a-fA-F]{6}"
-                    aria-invalid={invalid.includes("color")}
-                    required
-                    disabled={pending}
-                    onChange={(event) =>
-                      setDraft({ ...draft, color: event.target.value })
-                    }
-                  />
-                </div>
+                <FieldLabel id="banner-color-label">Color</FieldLabel>
+                <ToggleGroup
+                  aria-labelledby="banner-color-label"
+                  variant="outline"
+                  size="lg"
+                  className="flex-wrap"
+                  value={[draft.color.toLowerCase()]}
+                  onValueChange={(values) => {
+                    if (values[0]) setDraft({ ...draft, color: values[0] });
+                  }}
+                >
+                  {bannerColors.map((color) => (
+                    <ToggleGroupItem
+                      key={color.value}
+                      value={color.value}
+                      aria-label={color.label}
+                      disabled={pending}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="size-4 shrink-0 rounded-full border border-current/40"
+                        style={{ backgroundColor: color.value }}
+                      />
+                      {color.label}
+                      {draft.color.toLowerCase() === color.value ? (
+                        <Check data-icon="inline-end" />
+                      ) : null}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
                 <FieldDescription>
                   Text color adjusts automatically for readability.
+                </FieldDescription>
+              </Field>
+              <Field data-invalid={invalid.includes("color")}>
+                <FieldLabel htmlFor="banner-color">Custom hex code</FieldLabel>
+                <Input
+                  id="banner-color"
+                  aria-label="Color hex code"
+                  className="max-w-36"
+                  value={draft.color}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="#fbbf24"
+                  maxLength={7}
+                  pattern="#[0-9a-fA-F]{6}"
+                  aria-invalid={invalid.includes("color")}
+                  required
+                  disabled={pending}
+                  onChange={(event) =>
+                    setDraft({ ...draft, color: event.target.value })
+                  }
+                />
+                <FieldDescription>
+                  Override any preset with a six-digit hex code.
                 </FieldDescription>
               </Field>
               <FieldGroup className="sm:flex-row">
@@ -237,15 +279,14 @@ export function BannerManager({ initial }: { initial: BannerSnapshot }) {
                   data-invalid={invalid.includes("startsAt")}
                 >
                   <FieldLabel htmlFor="banner-start">Start banner</FieldLabel>
-                  <Input
+                  <BannerDateTimePicker
                     id="banner-start"
-                    type="datetime-local"
-                    required
+                    label="Start banner"
                     value={draft.startsAt}
                     disabled={pending}
-                    aria-invalid={invalid.includes("startsAt")}
-                    onChange={(event) =>
-                      setDraft({ ...draft, startsAt: event.target.value })
+                    invalid={invalid.includes("startsAt")}
+                    onChange={(value) =>
+                      setDraft({ ...draft, startsAt: value })
                     }
                   />
                 </Field>
@@ -254,16 +295,13 @@ export function BannerManager({ initial }: { initial: BannerSnapshot }) {
                   data-invalid={invalid.includes("endsAt")}
                 >
                   <FieldLabel htmlFor="banner-end">End banner</FieldLabel>
-                  <Input
+                  <BannerDateTimePicker
                     id="banner-end"
-                    type="datetime-local"
-                    required
+                    label="End banner"
                     value={draft.endsAt}
                     disabled={pending}
-                    aria-invalid={invalid.includes("endsAt")}
-                    onChange={(event) =>
-                      setDraft({ ...draft, endsAt: event.target.value })
-                    }
+                    invalid={invalid.includes("endsAt")}
+                    onChange={(value) => setDraft({ ...draft, endsAt: value })}
                   />
                 </Field>
               </FieldGroup>

@@ -2050,6 +2050,15 @@ li:last-child > .attention-row {
   }
 }
 
+/* Seven calendar columns must fit narrow phones; keep the 44px target height. */
+@media (max-width: 359px) {
+  [data-slot="calendar"] [data-slot="button"][data-size="icon"] {
+    width: var(--cell-size);
+    min-width: var(--cell-size);
+    aspect-ratio: auto;
+  }
+}
+
 /* Stories use recent posts, with a distinct reading surface and unread rings. */
 .post-comments-dialog[data-slot="dialog-content"] {
   width: 1040px;
