@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds an independent banner push delivery table. Existing banners and subscriptions are unchanged. New deliveries commit with newly created banners, and the new worker recovers pending deliveries after rolling overlap with older workers."
+}

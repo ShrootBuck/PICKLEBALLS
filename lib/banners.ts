@@ -2,6 +2,7 @@ import "server-only";
 
 import { jsonError, readJson } from "@/lib/api";
 import { auth } from "@/lib/auth";
+import { dispatchBannerPushes } from "@/lib/banner-push";
 import {
   type Banner,
   type BannerSnapshot,
@@ -11,6 +12,7 @@ import { DomainError } from "@/lib/errors";
 import { getPrisma } from "@/lib/prisma";
 import { hasSameOrigin } from "@/lib/request-origin";
 import { isSuperAdmin } from "@/lib/super-admin-policy";
+import { serializable } from "@/lib/transaction";
 
 const bannerSelect = {
   id: true,
@@ -87,7 +89,23 @@ export function adminBannerRoute(
           });
           if (!result.count) throw new DomainError("Banner not found.", 404);
         } else {
-          await prisma.banner.create({ data: parsed.data });
+          const banner = await serializable(async (tx) => {
+            const created = await tx.banner.create({ data: parsed.data });
+            // One delivery per enrolled user, regardless of device count,
+            // circle membership, category preferences, or banner style.
+            const recipients = await tx.user.findMany({
+              where: { pushSubscriptions: { some: {} } },
+              select: { id: true },
+            });
+            await tx.bannerPushDelivery.createMany({
+              data: recipients.map(({ id: recipientId }) => ({
+                bannerId: created.id,
+                recipientId,
+              })),
+            });
+            return created;
+          });
+          await dispatchBannerPushes(banner.id);
         }
       }
       return bannerSnapshot(true);

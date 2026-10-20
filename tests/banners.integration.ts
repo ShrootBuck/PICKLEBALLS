@@ -8,6 +8,13 @@ if (
 )
   throw new Error("Run bun run test:integration against disposable Postgres.");
 mock.module("server-only", () => ({}));
+const push = mock(
+  async (_userId: string, _payload: unknown, _retry?: boolean) => ({
+    sent: 1,
+    removed: 0,
+  }),
+);
+mock.module("@/lib/push", () => ({ sendPushToUser: push }));
 mock.module("@/lib/auth", () => ({
   auth: {
     api: {
@@ -20,6 +27,9 @@ mock.module("@/lib/auth", () => ({
 }));
 const { getPrisma } = await import("@/lib/prisma");
 const { adminBannerRoute, bannerSnapshot } = await import("@/lib/banners");
+const { deliverBannerPush, recoverBannerPushes } = await import(
+  "@/lib/banner-push"
+);
 const { getRealtimeHub } = await import("@/lib/realtime-server");
 const { phoenixLocalDateTimeValue } = await import("@/lib/time");
 const db = getPrisma();
@@ -222,5 +232,115 @@ test("committed banner changes reach all connected users and rollbacks stay sile
   } finally {
     for (const unsubscribe of subscriptions) unsubscribe();
     await writer.end();
+  }
+});
+
+test("new banners notify every enrolled user once, including the creator and users with all categories off", async () => {
+  await db.banner.deleteMany();
+  await db.pushSubscription.createMany({
+    data: [admin, user, user].map((userId, index) => ({
+      userId,
+      endpoint: `https://fcm.googleapis.com/fcm/send/banner-${index}`,
+      p256dh: "test",
+      auth: "test",
+    })),
+  });
+  await db.notificationPreference.create({
+    data: {
+      userId: user,
+      directMessages: false,
+      groupMessages: false,
+      supportReplies: false,
+      proofsSubmitted: false,
+      streakReminders: false,
+      streakWarnings: false,
+    },
+  });
+  for (const dismissible of [true, false]) {
+    push.mockClear();
+    const input = {
+      ...draft(),
+      dismissible,
+      // A scheduled announcement still notifies at creation.
+      startsAt: phoenixLocalDateTimeValue(new Date(Date.now() + 60_000)),
+    };
+    const response = await adminBannerRoute(request("POST", input));
+    expect(response.status).toBe(201);
+    const banner = await db.banner.findFirstOrThrow();
+    const deliveries = await db.bannerPushDelivery.findMany({
+      where: { bannerId: banner.id },
+    });
+    expect(deliveries.map((row) => row.recipientId).sort()).toEqual(
+      [admin, user].sort(),
+    );
+    expect(push).toHaveBeenCalledTimes(2);
+    for (const recipient of [admin, user])
+      expect(push).toHaveBeenCalledWith(
+        recipient,
+        {
+          title: "New announcement",
+          body: input.message,
+          url: "/",
+          tag: `banner:${banner.id}`,
+        },
+        true,
+      );
+    await recoverBannerPushes();
+    await adminBannerRoute(
+      request("PATCH", { ...input, message: "Edited announcement" }),
+      Promise.resolve({ id: banner.id }),
+    );
+    expect(push).toHaveBeenCalledTimes(2);
+    await adminBannerRoute(
+      request("DELETE"),
+      Promise.resolve({ id: banner.id }),
+    );
+    expect(push).toHaveBeenCalledTimes(2);
+  }
+  await db.pushSubscription.deleteMany({ where: { userId: admin } });
+  push.mockClear();
+  await adminBannerRoute(request("POST", draft()));
+  expect(push.mock.calls.map(([id]) => id)).toEqual([user]);
+});
+
+test("failed pushes remain recoverable; concurrent delivery attempts do not double send", async () => {
+  await db.banner.deleteMany();
+  push.mockClear();
+  push.mockRejectedValueOnce(new Error("Temporary provider outage"));
+  const created = await adminBannerRoute(request("POST", draft()));
+  expect(created.status).toBe(201);
+  const delivery = await db.bannerPushDelivery.findFirstOrThrow();
+  expect(delivery.completedAt).toBeNull();
+  expect(delivery.attempts).toBe(1);
+  await db.bannerPushDelivery.update({
+    where: { id: delivery.id },
+    data: { nextAttemptAt: new Date(0) },
+  });
+  push.mockClear();
+  await Promise.all([
+    deliverBannerPush(delivery.id),
+    deliverBannerPush(delivery.id),
+  ]);
+  expect(push).toHaveBeenCalledTimes(1);
+  expect(
+    (
+      await db.bannerPushDelivery.findUniqueOrThrow({
+        where: { id: delivery.id },
+      })
+    ).completedAt,
+  ).not.toBeNull();
+});
+
+test("banner and delivery records roll back together if recipient persistence fails", async () => {
+  await db.banner.deleteMany();
+  push.mockClear();
+  await db.$executeRaw`ALTER TABLE "BannerPushDelivery" ADD CONSTRAINT "test_delivery_failure" CHECK (false)`;
+  try {
+    expect((await adminBannerRoute(request("POST", draft()))).status).toBe(500);
+    expect(await db.banner.count()).toBe(0);
+    expect(await db.bannerPushDelivery.count()).toBe(0);
+    expect(push).not.toHaveBeenCalled();
+  } finally {
+    await db.$executeRaw`ALTER TABLE "BannerPushDelivery" DROP CONSTRAINT "test_delivery_failure"`;
   }
 });

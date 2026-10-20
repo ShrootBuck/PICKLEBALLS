@@ -23,6 +23,8 @@ model Banner {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  pushDeliveries BannerPushDelivery[]
+
   @@index([endsAt, startsAt])
 }
 
@@ -183,6 +185,7 @@ model User {
   supportMessages SupportMessage[]
   supportAttachments SupportAttachment[]
   supportPushDeliveries SupportPushDelivery[]
+  bannerPushDeliveries BannerPushDelivery[]
 }
 
 model Session {
@@ -1086,4 +1089,19 @@ model ObjectDeletion {
   retryUntil DateTime
   attempts Int @default(0)
   @@index([nextAttemptAt])
+}
+
+model BannerPushDelivery {
+  id String @id @default(cuid())
+  bannerId String
+  recipientId String
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  completedAt DateTime?
+  createdAt DateTime @default(now())
+  banner Banner @relation(fields: [bannerId], references: [id], onDelete: Cascade)
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  @@unique([bannerId, recipientId])
+  @@index([completedAt, nextAttemptAt])
+  @@index([recipientId])
 }

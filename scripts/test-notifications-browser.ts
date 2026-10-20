@@ -90,7 +90,37 @@ try {
     await page.locator(".app-shell").waitFor();
     await page.close();
     page = await context.newPage();
-    await page.goto("http://localhost:3317/settings");
+    const inboxLoaded = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/notifications") && response.ok(),
+    );
+    await page.goto("http://localhost:3317/");
+    await inboxLoaded;
+    await page
+      .getByRole("button", {
+        name: /^(Notifications|\d+ unread notifications)$/,
+      })
+      .click();
+    const notificationSettings = page.getByRole("link", {
+      name: "Notification settings",
+      exact: true,
+    });
+    await notificationSettings.waitFor();
+    assert.equal(await notificationSettings.getAttribute("href"), "/settings");
+    assert.equal(await page.getByRole("checkbox").count(), 0);
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Enable notifications", exact: true })
+        .count(),
+      0,
+    );
+    await page.screenshot({
+      path: `/private/tmp/pb-notification-bell-${ios ? "iphone" : "browser"}.png`,
+      animations: "disabled",
+    });
+    await notificationSettings.click();
+    await page.waitForURL("**/settings");
+    await notificationSettings.waitFor({ state: "hidden" });
     const settings = page.locator("#main").getByRole("region", {
       name: "Notifications",
       exact: true,

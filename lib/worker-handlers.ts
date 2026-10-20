@@ -1,4 +1,5 @@
 import { setTimeout } from "node:timers/promises";
+import { deliverBannerPush, recoverBannerPushes } from "@/lib/banner-push";
 import { drainObjectDeletions } from "@/lib/deletion-storage";
 import { DomainError } from "@/lib/errors";
 import { startMediaProcessing, startPendingProof } from "@/lib/media-dispatch";
@@ -18,6 +19,9 @@ import { deliverSupportPush, recoverSupportPushes } from "@/lib/support-push";
 import { reconcileMissedTasks, submitProof } from "@/lib/tasks";
 
 export const handlers = {
+  "banner-notification": async ({
+    deliveryId,
+  }: JobPayloads["banner-notification"]) => deliverBannerPush(deliveryId),
   "message-notification": async ({
     deliveryId,
   }: JobPayloads["message-notification"]) => deliverMessagePush(deliveryId),
@@ -25,7 +29,11 @@ export const handlers = {
     deliveryId,
   }: JobPayloads["support-notification"]) => deliverSupportPush(deliveryId),
   "recover-message-pushes": async () =>
-    Promise.all([recoverMessagePushes(), recoverSupportPushes()]),
+    Promise.all([
+      recoverMessagePushes(),
+      recoverSupportPushes(),
+      recoverBannerPushes(),
+    ]),
   "read-screen-time": async (data: JobPayloads["read-screen-time"]) => {
     try {
       return {

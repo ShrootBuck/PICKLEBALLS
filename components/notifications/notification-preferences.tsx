@@ -139,7 +139,8 @@ export function NotificationPreferences() {
       <p className="text-sm text-muted-foreground">
         Push alerts arrive when enabled on this device. Chats stay in Messages;
         replies, proof verdicts, and streak nudges appear in your notification
-        inbox.
+        inbox. New banner announcements always send a push alert when
+        notifications are enabled.
       </p>
       {prefs ? (
         <FieldGroup className="gap-3">

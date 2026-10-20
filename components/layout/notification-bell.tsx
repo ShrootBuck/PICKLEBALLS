@@ -1,13 +1,11 @@
 "use client";
 
-import { ArrowLeft, Bell, CheckCheck, Settings2 } from "lucide-react";
+import { Bell, CheckCheck, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { activityIcon } from "@/components/layout/activity-icons";
-import { NotificationPreferences } from "@/components/notifications/notification-preferences";
-import { PushToggle } from "@/components/notifications/push-toggle";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Empty,
   EmptyDescription,
@@ -44,7 +42,6 @@ export type InboxNotification = {
 
 export function NotificationBell({ circleId }: { circleId: string }) {
   const [open, setOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const pendingReads = useRef(new Set<string>());
   const [markingAll, setMarkingAll] = useState(false);
   const requestVersion = useRef(0);
@@ -129,13 +126,7 @@ export function NotificationBell({ circleId }: { circleId: string }) {
   }
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(value) => {
-        setOpen(value);
-        if (!value) setSettingsOpen(false);
-      }}
-    >
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
           <Button
@@ -162,140 +153,115 @@ export function NotificationBell({ circleId }: { circleId: string }) {
       >
         <div className="flex items-center justify-between gap-2 px-4 pt-3">
           <div className="flex min-w-0 items-center gap-2">
-            {settingsOpen ? (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Back to notifications"
-                onClick={() => setSettingsOpen(false)}
-              >
-                <ArrowLeft />
-              </Button>
-            ) : null}
-            <PopoverTitle>
-              {settingsOpen ? "Notification settings" : "Notifications"}
-            </PopoverTitle>
-            {!settingsOpen && unread > 0 ? (
+            <PopoverTitle>Notifications</PopoverTitle>
+            {unread > 0 ? (
               <Badge variant="secondary">{unread} unread</Badge>
             ) : null}
           </div>
-          {!settingsOpen ? (
+          <Link
+            href="/settings"
+            className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+            aria-label="Notification settings"
+            onClick={() => setOpen(false)}
+          >
+            <Settings2 />
+          </Link>
+        </div>
+        <div className="flex items-center justify-between gap-2 px-4">
+          <p className="text-xs text-muted-foreground">
+            {unread > 0
+              ? "Open an update to mark it read."
+              : "You’re all caught up."}
+          </p>
+          {unread > 0 ? (
             <Button
               variant="ghost"
-              size="icon-sm"
-              aria-label="Notification settings"
-              onClick={() => setSettingsOpen(true)}
+              size="sm"
+              disabled={markingAll}
+              onClick={() => markRead()}
             >
-              <Settings2 />
+              <CheckCheck data-icon="inline-start" />
+              Mark all read
             </Button>
           ) : null}
         </div>
-        {settingsOpen ? (
-          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pb-4">
-            <PushToggle inset={false} />
-            <Separator />
-            <NotificationPreferences />
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-2 px-4">
-              <p className="text-xs text-muted-foreground">
-                {unread > 0
-                  ? "Open an update to mark it read."
-                  : "You’re all caught up."}
-              </p>
-              {unread > 0 ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={markingAll}
-                  onClick={() => markRead()}
-                >
-                  <CheckCheck data-icon="inline-start" />
-                  Mark all read
-                </Button>
-              ) : null}
-            </div>
-            <PushToggle />
-            <Separator />
-            <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-2 pb-2">
-              {inbox.length === 0 ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <Bell />
-                    </EmptyMedia>
-                    <EmptyTitle>No notifications yet</EmptyTitle>
-                    <EmptyDescription>
-                      Replies, proof photos, verdicts, bucket list votes, and
-                      streak reminders will appear here.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : (
-                <ul className="flex flex-col gap-1">
-                  {inbox.map((item) => {
-                    const Icon = activityIcon(item.kind);
-                    return (
-                      <li key={item.id}>
-                        <Link
-                          prefetch={true}
-                          href={safeAppPath(
-                            item.data?.url,
-                            squadHref(circleId, item.entityId),
-                          )}
-                          onClick={() => {
-                            if (!item.readAt) void markRead(item.id);
-                            setOpen(false);
-                          }}
+        <Separator />
+        <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-2 pb-2">
+          {inbox.length === 0 ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Bell />
+                </EmptyMedia>
+                <EmptyTitle>No notifications yet</EmptyTitle>
+                <EmptyDescription>
+                  Replies, proof photos, verdicts, bucket list votes, and streak
+                  reminders will appear here.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {inbox.map((item) => {
+                const Icon = activityIcon(item.kind);
+                return (
+                  <li key={item.id}>
+                    <Link
+                      prefetch={true}
+                      href={safeAppPath(
+                        item.data?.url,
+                        squadHref(circleId, item.entityId),
+                      )}
+                      onClick={() => {
+                        if (!item.readAt) void markRead(item.id);
+                        setOpen(false);
+                      }}
+                      className={cn(
+                        "flex min-w-0 items-start gap-3 rounded-lg p-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring",
+                        !item.readAt && "bg-primary/5",
+                      )}
+                    >
+                      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span
                           className={cn(
-                            "flex min-w-0 items-start gap-3 rounded-lg p-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring",
-                            !item.readAt && "bg-primary/5",
+                            "line-clamp-2 text-sm leading-snug wrap-anywhere",
+                            !item.readAt && "font-semibold",
                           )}
                         >
-                          <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                          <span className="flex min-w-0 flex-1 flex-col gap-1">
-                            <span
-                              className={cn(
-                                "line-clamp-2 text-sm leading-snug wrap-anywhere",
-                                !item.readAt && "font-semibold",
-                              )}
-                            >
-                              {item.title}
-                            </span>
-                            {item.body ? (
-                              <span className="line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
-                                {item.body}
-                              </span>
-                            ) : null}
-                            <time
-                              dateTime={item.createdAt}
-                              className="text-xs text-muted-foreground"
-                            >
-                              {formatReplyTime(item.createdAt)}
-                            </time>
+                          {item.title}
+                        </span>
+                        {item.body ? (
+                          <span className="line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
+                            {item.body}
                           </span>
-                          {!item.readAt ? (
-                            <span
-                              className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary"
-                              role="img"
-                              aria-label="Unread"
-                            />
-                          ) : null}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              {error ? (
-                <p role="alert" className="px-2 text-xs text-destructive">
-                  {error}
-                </p>
-              ) : null}
-            </div>
-          </>
-        )}
+                        ) : null}
+                        <time
+                          dateTime={item.createdAt}
+                          className="text-xs text-muted-foreground"
+                        >
+                          {formatReplyTime(item.createdAt)}
+                        </time>
+                      </span>
+                      {!item.readAt ? (
+                        <span
+                          className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary"
+                          role="img"
+                          aria-label="Unread"
+                        />
+                      ) : null}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {error ? (
+            <p role="alert" className="px-2 text-xs text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </div>
       </PopoverContent>
     </Popover>
   );
