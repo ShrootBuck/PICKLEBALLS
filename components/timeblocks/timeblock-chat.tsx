@@ -57,6 +57,7 @@ import {
 import type { TimeblockDraftRow } from "@/lib/timeblock-draft";
 import { reportFingerprint } from "@/lib/timeblock-editor";
 import type { TimeblockRoutine } from "@/lib/timeblock-routine";
+import { useDeploymentBlocker } from "@/lib/use-deployment-blocker";
 import { cn } from "@/lib/utils";
 import { watchRealtime } from "@/lib/watch-realtime";
 
@@ -246,6 +247,9 @@ function Conversation({
   });
   const streaming = status === "submitted" || status === "streaming";
   const busy = streaming || remoteRunning || syncing;
+  useDeploymentBlocker(
+    busy || files.some((file) => file.state === "uploading"),
+  );
 
   const refresh = useCallback(
     async (retry = false) => {

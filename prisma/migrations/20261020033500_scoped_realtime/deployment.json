@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Refresh events keep their existing type and add optional resource hints; older clients ignore those hints. No existing columns or data change."
+}

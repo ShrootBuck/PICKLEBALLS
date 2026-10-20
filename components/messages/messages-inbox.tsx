@@ -23,6 +23,7 @@ import {
   formatConversationTime,
   formatMessageTimestamp,
 } from "@/lib/message-time";
+import { affects } from "@/lib/realtime-resources";
 import { appTimeZone } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { watchRealtime } from "@/lib/watch-realtime";
@@ -94,7 +95,8 @@ export function MessagesInbox({
     }
     const live = watchRealtime(
       refresh,
-      (event) => event.type === "messages" || event.type === "refresh",
+      (event) =>
+        event.type === "messages" || affects(event, "profile", "circles"),
       [messagesChangedEvent],
     );
     return () => {

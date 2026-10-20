@@ -13,6 +13,7 @@ import { useSocial } from "@/components/social/social-provider";
 import { toast } from "@/components/ui/toast";
 import { appFetch, refreshEvent } from "@/lib/app-refresh";
 import { LiveRefresh } from "@/lib/live-refresh";
+import { affects } from "@/lib/realtime-resources";
 import type { SocialTask } from "@/lib/social-types";
 import { watchRealtime } from "@/lib/watch-realtime";
 import {
@@ -32,15 +33,9 @@ type StopwatchContext = {
 };
 const Context = createContext<StopwatchContext | null>(null);
 
-export function StopwatchProvider({
-  initialActive,
-  children,
-}: {
-  initialActive: WorkSessionView | null;
-  children: ReactNode;
-}) {
+export function StopwatchProvider({ children }: { children: ReactNode }) {
   const { circleId, viewer } = useSocial();
-  const [active, setActive] = useState(initialActive);
+  const [active, setActive] = useState<WorkSessionView | null>(null);
   const [pending, setPending] = useState(false);
   const [revision, setRevision] = useState(0);
   const [clockOffset, setClockOffset] = useState(0);
@@ -84,7 +79,7 @@ export function StopwatchProvider({
     mounted.current = true;
     const watcher = watchRealtime(
       refresh,
-      (event) => event.type === "refresh",
+      (event) => affects(event, "work-sessions", "tasks", "circles"),
       [refreshEvent],
     );
     live.current = watcher;

@@ -19,6 +19,7 @@ import {
   supportFileBytes,
   supportFileCount,
 } from "@/lib/support-types";
+import { useDeploymentBlocker } from "@/lib/use-deployment-blocker";
 
 export function SupportAttachments({
   files,
@@ -34,6 +35,7 @@ export function SupportAttachments({
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
   const [uploading, setUploading] = useState(false);
+  useDeploymentBlocker(uploading);
   const [error, setError] = useState("");
   async function upload(selected: File[]) {
     if (selected.length + files.length > supportFileCount) {

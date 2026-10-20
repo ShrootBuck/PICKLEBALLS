@@ -39,6 +39,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { appFetch, refreshEvent } from "@/lib/app-refresh";
 import { memberHref, postHref } from "@/lib/navigation";
+import { affects } from "@/lib/realtime-resources";
 import { screenTimeWeekLabel } from "@/lib/screen-time";
 import type { InteractivePost } from "@/lib/social-types";
 import { watchRealtime } from "@/lib/watch-realtime";
@@ -309,7 +310,7 @@ function PostComments({
           }
         }
       },
-      (event) => event.type === "refresh",
+      (event) => affects(event, "comments", "circles"),
       [refreshEvent],
     );
     return () => {

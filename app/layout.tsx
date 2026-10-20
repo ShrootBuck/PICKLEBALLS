@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { parsePrimaryColor } from "@/lib/appearance";
 import { getPrisma } from "@/lib/prisma";
+import { releaseCommit } from "@/lib/release-id";
 import { getPageSession } from "@/lib/request";
 import "./globals.css";
 
@@ -127,6 +128,7 @@ export default async function RootLayout({
         <AppRefreshProvider
           userId={session?.user.id ?? null}
           version={crypto.randomUUID()}
+          release={releaseCommit}
         >
           <AppearanceProvider
             key={session?.user.id ?? "guest"}

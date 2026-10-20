@@ -154,12 +154,13 @@ stamp uses a separate read-only bind of the build context so Coolify's generated
 release configuration invalidates that cheap step even for docs-only commits,
 without invalidating the shared checks or copying generated config into images.
 
-At startup `deploy/migrate.mjs` holds a shared Postgres advisory lock while it
+At startup `deploy/migrate.mjs` holds an exclusive Postgres advisory lock while it
 checks the checksums of already-applied migrations and runs `prisma migrate deploy`.
 Missing or edited deployed SQL refuses startup. Web and worker may build and
 roll out independently; their migrations are serialized, not their entire
 releases. There is no guaranteed web-first order or atomic two-service switch.
-This follows the project's policy allowing brief incompatibility during rollout.
+They must remain compatible during the overlap; the compatibility gate below
+rejects an unsafe cleanup before applying SQL.
 If a migration or readiness check fails, inspect Coolify's deployment logs and
 ship a forward fix. Never automatically reverse a production schema migration.
 
@@ -173,7 +174,8 @@ changes. All three are managed in Coolify.
 
 Web deployments overlap old and new containers. Each new web container applies
 its release's Prisma migrations, publishes its immutable build assets, starts
-Next.js, and passes `/api/health` (including a database query) before Coolify
+Next.js, and passes `/api/health` (including generated queries for tasks, users,
+messages, timers, uploads, notifications and planning) before Coolify
 stops the old container. Failed health checks keep the previous release serving.
 No host port mappings or fixed container names are configured for web.
 Next.js receives SIGTERM and has up to 300 seconds to finish active requests.
@@ -381,12 +383,76 @@ in Coolify. The static service does not need a rebuild for ordinary app changes:
 the new web container publishes its assets to their shared directory automatically.
 
 This checks sampled HTTP availability and asset continuity, not every user action.
-Next.js may reload an old tab when it detects version skew; unsent form/chat text
-may be lost. The web's 300-second shutdown allowance covers the AI's 285-second
+An old tab checks `/api/release` before automatic route refreshes and receives
+the server release on WebSocket connection. A newer release pauses automatic
+route refreshes until the page can upgrade safely. API-backed messages, badges,
+comments and stopwatch continue syncing through compatible APIs. An idle page
+reloads after ten seconds without interaction, preserving scroll position.
+Unsaved form fields, open dialogs, active writes, uploads and planning runs block
+that automatic reload. Existing persisted chat and planning drafts survive it.
+Normal navigation may still trigger Next's version-skew reload; a before-unload
+guard protects in-memory edits. Browser crashes, abrupt device shutdown and
+storage denial cannot be made lossless by this guard. The web's 300-second
+shutdown allowance covers the AI's 285-second
 run limit, but crashes and network failures can still interrupt streams. The
 single worker pauses during replacement and retries unfinished durable jobs.
-Migrations may break the old release during the overlap; brief errors there are
-acceptable. Migrations must never lose data that is still wanted (see AGENTS.md).
+Migrations must preserve the running release and all data that is still wanted
+(see AGENTS.md).
+
+## Safe database evolution
+
+`deploy/compatibility.json` starts at generation 1. `deploy/run.mjs` holds a shared
+Postgres session advisory lock for the generation throughout the web/worker
+process lifetime, including shutdown. A lost lock connection stops that instance.
+The migration runner holds exclusive locks on retired generations before any
+cleanup. If either service still uses one, deployment fails while the old web
+continues serving. A database floor prevents a retired image from restarting.
+
+Every migration after `20261020013040_remove_goals` needs `deployment.json`:
+
+```json
+{"kind":"expand","reason":"Adds an optional column; old readers and writers still work."}
+```
+
+For an incompatible change, use two releases. First deploy code that tolerates
+the old and new shapes, preserve/backfill wanted data, and increment the generation.
+After both services are verified on that preparation release, ship the cleanup:
+
+```json
+{"kind":"contract","requiresGeneration":2,"reason":"Generation 2 no longer reads or writes the removed column."}
+```
+
+The generation must identify the already-live preparation code, not merely the
+new cleanup release. Update Prisma selections in the preparation release too;
+default queries select every generated scalar field. For a removed field/model,
+the preparation schema can retain it with `@ignore`/`@@ignore`, keeping the
+database column while removing generated client access. New migrations are checked
+in the build and at startup. Common destructive SQL mislabeled as expand is
+rejected. This scan is deliberately conservative, not a substitute for reviewing
+function bodies, constraints, data conversions and API compatibility. The floor
+never rolls backward, even after a failed cleanup; fix forward. On first adoption,
+verify both services have replaced the pre-gate images before any contract change.
+
+HTTP endpoints and event schemas need their own compatibility review: old tabs
+can outlive several rapid deployments. Keep old input/output shapes usable until
+those clients can upgrade safely. Retaining static assets alone does not do this.
+
+## Realtime ownership
+
+One browser connection carries typed invalidations. Database events identify the
+affected resources; missing hints remain a full catch-up for older releases.
+One route scheduler updates server-rendered data. The feed reuses its first page
+from that snapshot and fetches only already-loaded older pages. Notifications,
+stopwatch and chat each own their API data, so unrelated route refreshes cannot
+overwrite those snapshots. Focus, online, visibility and cross-tab recovery are
+coordinated centrally. Healthy connections do not poll; reconnecting connections
+retain the fifteen-second fallback and always fetch authoritative state on return.
+
+Run `bun run test:browser deployment` against a fixture started with
+`SOURCE_COMMIT=fixture-release-a bun run test:fixture`. This injects a release
+transition into the real browser transport, checks draft and write protection,
+safe reload and bounded recovery. It complements, rather than replaces, the
+real rolling-deployment HTTP/asset verifier and authenticated production checks.
 
 ## Migration verification
 

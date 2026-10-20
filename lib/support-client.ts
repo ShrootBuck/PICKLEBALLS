@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { appFetch } from "@/lib/app-refresh";
 import { supportChangedEvent } from "@/lib/support-types";
 import { watchRealtime } from "@/lib/watch-realtime";
 
@@ -7,7 +8,7 @@ export async function supportFetch<T>(
   url: string,
   init?: RequestInit,
 ): Promise<T> {
-  const response = await fetch(url, {
+  const response = await appFetch(url, {
     ...init,
     cache: "no-store",
     signal: init?.signal ?? AbortSignal.timeout(30_000),

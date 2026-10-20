@@ -1,13 +1,13 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { requestAppRefresh } from "@/lib/app-refresh";
 import {
   openRealtime,
   realtimeCatchUpEvent,
   subscribeRealtime,
 } from "@/lib/realtime-client";
 import type { RealtimeStatus as Status } from "@/lib/realtime-connection";
+import { installRealtimeRecovery } from "@/lib/realtime-recovery";
 
 const Context = createContext<Status>("connecting");
 export const useRealtimeStatus = () => useContext(Context);
@@ -20,6 +20,7 @@ export function RealtimeProvider({
   children: React.ReactNode;
 }) {
   const [status, setStatus] = useState<Status>("connecting");
+  useEffect(() => installRealtimeRecovery(userId), [userId]);
   useEffect(() => {
     if (!userId || (status !== "connecting" && status !== "reconnecting"))
       return;
@@ -45,7 +46,7 @@ export function RealtimeProvider({
       })
         .then(async (response) => {
           if (response.ok && !(await response.json()) && !disposed)
-            requestAppRefresh();
+            window.location.assign("/sign-in");
         })
         .catch(() => {});
     };
@@ -53,7 +54,8 @@ export function RealtimeProvider({
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     const connection = openRealtime(url.href, setStatus, verifySession);
     const unsubscribe = subscribeRealtime((event) => {
-      if (event.type === "signed-out") requestAppRefresh();
+      // Session revocation must not wait behind a pending deployment upgrade.
+      if (event.type === "signed-out") window.location.assign("/sign-in");
     });
     const connect = () =>
       connection.setActive(

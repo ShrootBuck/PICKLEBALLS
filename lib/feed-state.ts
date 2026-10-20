@@ -6,9 +6,11 @@ import { type FeedPage, postKey } from "@/lib/social-types";
 export async function refreshFeedPages(
   current: FeedPage,
   readPage: (cursor?: string) => Promise<FeedPage>,
+  initialPage?: FeedPage,
 ): Promise<FeedPage> {
   const oldest = current.items.at(-1);
-  const fresh = await readPage();
+  const first = initialPage ?? (await readPage());
+  const fresh = { ...first, items: [...first.items] };
   while (
     oldest &&
     fresh.nextCursor &&

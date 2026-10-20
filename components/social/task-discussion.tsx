@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { refreshEvent } from "@/lib/app-refresh";
+import { affects } from "@/lib/realtime-resources";
 import { watchRealtime } from "@/lib/watch-realtime";
 
 export function TaskDiscussion({
@@ -56,7 +57,7 @@ export function TaskDiscussion({
           }
         }
       },
-      (event) => event.type === "refresh",
+      (event) => affects(event, "comments", "circles"),
       [refreshEvent],
     );
     return () => {

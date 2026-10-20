@@ -15,7 +15,8 @@ export function proxy(request: NextRequest) {
   if (
     request.nextUrl.pathname === "/" ||
     request.nextUrl.pathname === "/help" ||
-    request.nextUrl.pathname === "/api/health"
+    request.nextUrl.pathname === "/api/health" ||
+    request.nextUrl.pathname === "/api/release"
   )
     return NextResponse.next();
   const hasSession = SESSION_COOKIES.some((name) => request.cookies.has(name));

@@ -1,5 +1,6 @@
 "use client";
 
+import { observeDeployment } from "@/lib/deployment-client";
 import type { DirectThread } from "@/lib/direct-message-types";
 import {
   RealtimeConnection,
@@ -42,8 +43,10 @@ export function openRealtime(
         if (frame.subscriptionId)
           watches.get(frame.subscriptionId)?.error(frame.error);
       } else if (frame.type !== "result") {
-        if (frame.type === "ready")
+        if (frame.type === "ready") {
+          observeDeployment(frame.release);
           for (const [id, watch] of watches) requestThread(id, watch);
+        }
         dispatchRealtime(frame);
       }
     },

@@ -1,14 +1,24 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 import { RealtimeProvider } from "@/components/layout/realtime-provider";
 import {
   activeMutations,
   refreshBusyEvent,
   refreshEvent,
+  routeSnapshotEvent,
 } from "@/lib/app-refresh";
+import {
+  checkDeployment,
+  deploymentChangedEvent,
+  deploymentPending,
+  initializeDeployment,
+  installDeploymentRecovery,
+} from "@/lib/deployment-client";
 import { realtimeCatchUpEvent, subscribeRealtime } from "@/lib/realtime-client";
+import { refreshesRoute } from "@/lib/realtime-resources";
+import type { RealtimeEvent } from "@/lib/realtime-types";
 import { RefreshScheduler } from "@/lib/refresh-scheduler";
 import { phoenixDateKey, phoenixDayDueAt } from "@/lib/time";
 
@@ -16,11 +26,18 @@ export function AppRefreshProvider({
   children,
   userId,
   version,
+  release,
 }: {
   children: React.ReactNode;
   userId: string | null;
   version: string;
+  release: string | null;
 }) {
+  const originalRelease = useRef(release);
+  useEffect(() => {
+    initializeDeployment(originalRelease.current);
+    return installDeploymentRecovery();
+  }, []);
   return (
     <RealtimeProvider userId={userId}>
       <RefreshDriver userId={userId} version={version} />
@@ -37,31 +54,59 @@ function RefreshDriver({
   version: string;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const currentPath = useRef(pathname);
   const [pending, startTransition] = useTransition();
   const scheduler = useRef<RefreshScheduler | null>(null);
   const currentVersion = useRef(version);
   const startedVersion = useRef(version);
-
   useEffect(() => {
+    currentPath.current = pathname;
+  }, [pathname]);
+  useEffect(() => {
+    const changed = currentVersion.current !== version;
     currentVersion.current = version;
-    if (!pending && scheduler.current?.running) {
+    if (!pending && scheduler.current?.running)
       scheduler.current.complete(version !== startedVersion.current);
-    }
+    if (changed) window.dispatchEvent(new Event(routeSnapshotEvent));
   }, [pending, version]);
 
   useEffect(() => {
+    let disposed = false;
     const queue = new RefreshScheduler(() => {
-      startedVersion.current = currentVersion.current;
-      startTransition(() => router.refresh());
+      // A socket can reconnect to a newer container. Never feed its RSC into
+      // the old page automatically; the deployment coordinator upgrades safely.
+      void checkDeployment()
+        .then((sameRelease) => {
+          if (disposed) return;
+          updateBlocked();
+          if (!sameRelease) {
+            queue.complete(true);
+            return;
+          }
+          if (
+            document.visibilityState === "hidden" ||
+            !navigator.onLine ||
+            activeMutations() > 0
+          ) {
+            queue.complete(false);
+            return;
+          }
+          startedVersion.current = currentVersion.current;
+          startTransition(() => router.refresh());
+        })
+        .catch(() => {
+          if (!disposed) queue.complete(false);
+        });
     });
     scheduler.current = queue;
-    const updateBlocked = () => {
+    const updateBlocked = () =>
       queue.setBlocked(
         document.visibilityState === "hidden" ||
           !navigator.onLine ||
-          activeMutations() > 0,
+          activeMutations() > 0 ||
+          deploymentPending(),
       );
-    };
     let dayTimer: ReturnType<typeof setTimeout>;
     const scheduleDayChange = () => {
       clearTimeout(dayTimer);
@@ -81,54 +126,36 @@ function RefreshDriver({
       queue.request();
       if (userId) scheduleDayChange();
     };
-    let channel: BroadcastChannel | undefined;
-    try {
-      channel = new BroadcastChannel("pb:data-changed:v1");
-      channel.onmessage = (event) => {
-        if (event.data?.type === "changed" && event.data.userId === userId) {
-          queue.request();
-        }
+    const changed = (event: Event) => {
+      const data = (event as CustomEvent<RealtimeEvent>).detail ?? {
+        type: "refresh",
       };
-    } catch {
-      // Cross-tab delivery is optional; local saved actions still sync.
-    }
-    const changed = () => {
-      queue.request();
-      try {
-        channel?.postMessage({ type: "changed", userId });
-      } catch {
-        // A closed or unavailable channel must never break a saved action.
-      }
+      if (refreshesRoute(currentPath.current, data)) queue.request();
     };
     const unsubscribe = subscribeRealtime((event) => {
-      if (event.type === "refresh" || event.type === "ready") queue.request();
+      if (refreshesRoute(currentPath.current, event)) queue.request();
     });
     updateBlocked();
     if (userId) scheduleDayChange();
     window.addEventListener(refreshEvent, changed);
     window.addEventListener(refreshBusyEvent, updateBlocked);
+    window.addEventListener(deploymentChangedEvent, updateBlocked);
     window.addEventListener(realtimeCatchUpEvent, catchUp);
-    window.addEventListener("focus", catchUp);
-    window.addEventListener("online", catchUp);
     window.addEventListener("offline", updateBlocked);
-    window.addEventListener("pageshow", catchUp);
-    document.addEventListener("visibilitychange", catchUp);
+    document.addEventListener("visibilitychange", updateBlocked);
     return () => {
+      disposed = true;
       clearTimeout(dayTimer);
       queue.dispose();
       unsubscribe();
-      channel?.close();
       window.removeEventListener(refreshEvent, changed);
       window.removeEventListener(refreshBusyEvent, updateBlocked);
+      window.removeEventListener(deploymentChangedEvent, updateBlocked);
       window.removeEventListener(realtimeCatchUpEvent, catchUp);
-      window.removeEventListener("focus", catchUp);
-      window.removeEventListener("online", catchUp);
       window.removeEventListener("offline", updateBlocked);
-      window.removeEventListener("pageshow", catchUp);
-      document.removeEventListener("visibilitychange", catchUp);
+      document.removeEventListener("visibilitychange", updateBlocked);
       scheduler.current = null;
     };
   }, [router, userId]);
-
   return null;
 }

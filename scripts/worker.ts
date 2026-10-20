@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { registerDeploymentVerification } from "@/lib/deployment-verification-worker";
 import { getPrisma } from "@/lib/prisma";
 import { createQueueClient, type JobName, type JobPayloads } from "@/lib/queue";
+import { checkReadiness } from "@/lib/readiness";
 import { releaseCommit } from "@/lib/release-id";
 import {
   handlers,
@@ -15,7 +16,7 @@ let ready = false;
 const health = createServer(async (_req, res) => {
   try {
     if (!ready) throw new Error("Not ready");
-    await getPrisma().$queryRaw`SELECT 1`;
+    await checkReadiness();
     res
       .writeHead(200, {
         "Content-Type": "application/json",

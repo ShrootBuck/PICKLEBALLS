@@ -79,6 +79,7 @@ import {
   type TimeblockRoutine,
 } from "@/lib/timeblock-routine";
 import { shiftDateKey } from "@/lib/timeblocks";
+import { useDeploymentBlocker } from "@/lib/use-deployment-blocker";
 
 export type TimeblockBuilderRow = TimeblockDraftRow;
 
@@ -252,6 +253,7 @@ export function TimeblockBuilder({
     "saved" | "saving" | "error"
   >("saved");
   const [routineDirty, setRoutineDirty] = useState(false);
+  useDeploymentBlocker(routineDirty || routineSaveStatus !== "saved");
   const routineDirtyRef = useRef(false);
   const onRoutineDirtyChange = useCallback((dirty: boolean) => {
     routineDirtyRef.current = dirty;

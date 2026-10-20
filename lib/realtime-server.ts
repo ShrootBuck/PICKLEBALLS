@@ -146,7 +146,7 @@ export class RealtimeHub {
       for (const listener of [...(this.listeners.get(userId) ?? [])])
         listener(
           envelope.event.type === "refresh"
-            ? { type: "refresh", circleId: envelope.id }
+            ? { ...envelope.event, circleId: envelope.id }
             : envelope.event,
         );
   }

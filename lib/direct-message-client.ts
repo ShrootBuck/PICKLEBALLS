@@ -11,6 +11,7 @@ import {
   subscribeRealtimeThread,
 } from "@/lib/realtime-client";
 import { RealtimeUnavailable } from "@/lib/realtime-connection";
+import { affects } from "@/lib/realtime-resources";
 import { watchRealtime } from "@/lib/watch-realtime";
 
 export const messagesChangedEvent = "pb:messages-changed";
@@ -140,7 +141,8 @@ export function useDirectUnread() {
     }
     const live = watchRealtime(
       refresh,
-      (event) => event.type === "messages" || event.type === "refresh",
+      (event) =>
+        event.type === "messages" || affects(event, "profile", "circles"),
       [messagesChangedEvent],
     );
     return () => {

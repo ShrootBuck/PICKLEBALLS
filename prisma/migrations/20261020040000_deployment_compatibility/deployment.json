@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds an internal compatibility floor. Existing releases do not use this table; all current application tables and data remain unchanged."
+}

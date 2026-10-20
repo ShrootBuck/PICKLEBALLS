@@ -14,7 +14,9 @@ import {
   type RealtimeFrame,
   realtimeCommandSchema,
 } from "@/lib/realtime-protocol";
+import { affects } from "@/lib/realtime-resources";
 import { getRealtimeHub } from "@/lib/realtime-server";
+import { releaseCommit } from "@/lib/release-id";
 import { hasSameOrigin } from "@/lib/request-origin";
 
 function requestHeaders(request: IncomingMessage) {
@@ -223,12 +225,14 @@ function connectClient(socket: WebSocket, session: AuthSession) {
         void checkSession();
         return;
       }
-      send(event);
+      send(
+        event.type === "ready" ? { ...event, release: releaseCommit } : event,
+      );
       if (event.type === "reconnect") socket.close(1012);
-      if (event.type === "messages" || event.type === "refresh") {
+      if (event.type === "messages" || affects(event, "profile", "circles")) {
         for (const watch of watches.values())
           if (
-            event.type === "refresh" ||
+            event.type !== "messages" ||
             !event.conversationId ||
             event.conversationId === watch.conversationId
           )
@@ -321,8 +325,16 @@ const globals = globalThis as typeof globalThis & {
   pickleBallsWebSocket?: ReturnType<typeof createRealtimeWebSocketServer>;
 };
 export function startRealtimeWebSocketServer() {
-  globals.pickleBallsWebSocket ??= createRealtimeWebSocketServer(
-    Number(process.env.PB_REALTIME_PORT || 3010),
-  );
+  if (!globals.pickleBallsWebSocket) {
+    globals.pickleBallsWebSocket = createRealtimeWebSocketServer(
+      Number(process.env.PB_REALTIME_PORT || 3010),
+    );
+    // Let Next drain ordinary requests. End upgraded sockets promptly so they
+    // reconnect and catch up on the new container instead of delaying shutdown.
+    for (const signal of ["SIGTERM", "SIGINT"] as const)
+      process.once(signal, () => {
+        void globals.pickleBallsWebSocket?.then((listener) => listener.close());
+      });
+  }
   return globals.pickleBallsWebSocket;
 }

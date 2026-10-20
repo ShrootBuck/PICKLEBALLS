@@ -30,7 +30,6 @@ import type {
   SocialTask,
 } from "@/lib/social-types";
 import { postKey } from "@/lib/social-types";
-import type { WorkSessionView } from "@/lib/work-session-policy";
 
 const SocialComposer = lazy(() =>
   import("@/components/social/social-composer").then((module) => ({
@@ -80,14 +79,12 @@ export function SocialProvider({
   circleId,
   day,
   tasks,
-  initialActiveWorkSession,
   children,
 }: {
   viewer: SocialAuthor;
   circleId: string;
   day: string;
   tasks: SocialTask[];
-  initialActiveWorkSession: WorkSessionView | null;
   children: ReactNode;
 }) {
   const [composer, setComposer] = useState<ComposerRequest | null>(null);
@@ -160,7 +157,7 @@ export function SocialProvider({
         },
       }}
     >
-      <StopwatchProvider initialActive={initialActiveWorkSession}>
+      <StopwatchProvider>
         <PendingMediaPosts key={circleId} circleId={circleId} />
         {children}
         {composer && (

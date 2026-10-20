@@ -25,6 +25,7 @@ import { Separator } from "@/components/ui/separator";
 import { toast } from "@/components/ui/toast";
 import { appFetch, refreshEvent } from "@/lib/app-refresh";
 import { safeAppPath, squadHref } from "@/lib/navigation";
+import { affects } from "@/lib/realtime-resources";
 import { formatReplyTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { watchRealtime } from "@/lib/watch-realtime";
@@ -41,31 +42,16 @@ export type InboxNotification = {
   actor: { name: string };
 };
 
-export function NotificationBell({
-  circleId,
-  initialInbox,
-  initialUnreadCount,
-}: {
-  circleId: string;
-  initialInbox: InboxNotification[];
-  initialUnreadCount: number;
-}) {
+export function NotificationBell({ circleId }: { circleId: string }) {
   const [open, setOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const pendingReads = useRef(new Set<string>());
   const [markingAll, setMarkingAll] = useState(false);
   const requestVersion = useRef(0);
-  const [inbox, setInbox] = useState(initialInbox);
-  const [unread, setUnread] = useState(initialUnreadCount);
+  const [inbox, setInbox] = useState<InboxNotification[]>([]);
+  const [unread, setUnread] = useState(0);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    setInbox(initialInbox);
-    setUnread(initialUnreadCount);
-    setError(null);
-    requestVersion.current += 1;
-  }, [initialInbox, initialUnreadCount]);
-  useEffect(() => {
-    if (!open) return;
     const controller = new AbortController();
     setError(null);
     const live = watchRealtime(
@@ -99,14 +85,14 @@ export function NotificationBell({
           }
         }
       },
-      (event) => event.type === "refresh",
+      (event) => affects(event, "notifications", "circles"),
       [refreshEvent],
     );
     return () => {
       controller.abort();
       live.dispose();
     };
-  }, [open]);
+  }, []);
 
   async function markRead(id?: string) {
     if (markingAll || (id && pendingReads.current.has(id))) return;

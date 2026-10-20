@@ -7,6 +7,12 @@ datasource db {
   provider = "postgresql"
 }
 
+// Internal floor for safe rolling releases. Not user data.
+model DeploymentCompatibility {
+  id                Int @id
+  minimumGeneration Int @default(1)
+}
+
 enum MembershipRole {
   OWNER
   MEMBER

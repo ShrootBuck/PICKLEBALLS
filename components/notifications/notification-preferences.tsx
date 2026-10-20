@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { appFetch, refreshEvent } from "@/lib/app-refresh";
 import type { NotificationPrefs } from "@/lib/notification-policy";
+import { affects } from "@/lib/realtime-resources";
 import { watchRealtime } from "@/lib/watch-realtime";
 
 const PREF_META = [
@@ -100,7 +101,7 @@ export function NotificationPreferences() {
           }
         }
       },
-      (event) => event.type === "refresh",
+      (event) => affects(event, "preferences"),
       [refreshEvent],
     );
     return () => {

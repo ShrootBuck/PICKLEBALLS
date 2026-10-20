@@ -58,10 +58,15 @@ Treat `lib/changelog.ts` as a curated list of product updates, not a development
   Include migration SQL with schema changes; never edit deployed migrations.
   Verify both services report the intended commit at `/api/health?release=1`.
   A local check or push alone does not establish deployment success.
-- Backward compatibility is not required. Rename, drop, or reshape schema in
-  the same release as the code that needs it, and delete unused columns,
-  tables, enum values, and compatibility shims instead of keeping them for
-  older releases. A brief error in the old release during a deploy is fine.
+- Deployments must preserve active sessions. Keep HTTP APIs, realtime events,
+  queued jobs and schema compatible across the rolling overlap and open browser
+  sessions. New migrations require a reviewed `deployment.json` declaration.
+  For a removal, rename or incompatible reshape, ship a preparation release
+  first and increment `deploy/compatibility.json` generation. Both web and
+  worker must run that generation before a separate contract migration can
+  require it. The runtime gate blocks cleanup while older processes exist.
+  Keep temporary compatibility code only for that transition, then remove it.
+  See `docs/self-hosting.md` for examples, browser recovery, and verification.
 - Never lose data that is still wanted. Before dropping or reshaping anything,
   move the data it holds (rename instead of drop and recreate, backfill, or
   convert into the new shape). Wrap destructive migrations in one

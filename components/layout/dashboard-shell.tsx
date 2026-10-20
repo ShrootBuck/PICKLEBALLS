@@ -22,7 +22,6 @@ import {
 import { isSuperAdmin } from "@/lib/super-admin";
 import { currentTaskFilter } from "@/lib/task-policy";
 import { phoenixDateKey } from "@/lib/time";
-import { getActiveWorkSession } from "@/lib/work-sessions";
 
 export async function DashboardShell({
   children,
@@ -58,29 +57,22 @@ export async function DashboardShell({
     );
   const { membership } = context;
   const day = phoenixDateKey();
-  const [
-    memberships,
-    tasks,
-    pendingVerdicts,
-    bucketVotes,
-    superAdmin,
-    activeWorkSession,
-  ] = await Promise.all([
-    listMyCircles(session.user.id),
-    getPrisma().commitment.findMany({
-      where: {
-        userId: session.user.id,
-        circleId: membership.circleId,
-        ...currentTaskFilter(),
-      },
-      orderBy: { createdAt: "asc" },
-      include: ownTaskInclude,
-    }),
-    countProofsAwaitingVerdict(membership.circleId, session.user.id),
-    countBucketVotesAwaiting(membership.circleId, session.user.id),
-    isSuperAdmin(session.user.id),
-    getActiveWorkSession(session.user.id),
-  ]);
+  const [memberships, tasks, pendingVerdicts, bucketVotes, superAdmin] =
+    await Promise.all([
+      listMyCircles(session.user.id),
+      getPrisma().commitment.findMany({
+        where: {
+          userId: session.user.id,
+          circleId: membership.circleId,
+          ...currentTaskFilter(),
+        },
+        orderBy: { createdAt: "asc" },
+        include: ownTaskInclude,
+      }),
+      countProofsAwaitingVerdict(membership.circleId, session.user.id),
+      countBucketVotesAwaiting(membership.circleId, session.user.id),
+      isSuperAdmin(session.user.id),
+    ]);
   const { id, name, image, initials } = membership.user;
   return (
     <MessageProvider key={id} userId={id}>
@@ -90,7 +82,6 @@ export async function DashboardShell({
         circleId={membership.circleId}
         day={day}
         tasks={tasks.map(toSocialTask)}
-        initialActiveWorkSession={activeWorkSession}
       >
         <AppShell
           circles={memberships.map(({ circle, role }) => ({

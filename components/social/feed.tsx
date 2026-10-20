@@ -14,10 +14,10 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
-import { refreshEvent } from "@/lib/app-refresh";
+import { routeSnapshotEvent } from "@/lib/app-refresh";
 import { reconcileFeed, refreshFeedPages } from "@/lib/feed-state";
+import { LiveRefresh } from "@/lib/live-refresh";
 import { type FeedPage, type FeedPost, postKey } from "@/lib/social-types";
-import { watchRealtime } from "@/lib/watch-realtime";
 
 export function Feed({
   initial,
@@ -51,18 +51,20 @@ export function Feed({
   const [error, setError] = useState<"older" | "sync" | null>(null);
   const controller = useRef<AbortController | null>(null);
   const requestEpoch = useRef(0);
-  const syncQueue = useRef<ReturnType<typeof watchRealtime> | null>(null);
+  const syncQueue = useRef<LiveRefresh | null>(null);
   const sync = useEffectEvent(async () => {
-    await load("sync");
+    // The route owns the first page. Only fetch beyond that server snapshot
+    // when the reader has loaded older posts, never refetch the same first page.
+    if (page.items.length > initial.items.length) await load("sync", initial);
   });
   useEffect(() => {
-    const queue = watchRealtime(
-      () => sync(),
-      (event) => event.type === "refresh",
-      [refreshEvent],
-    );
+    const queue = new LiveRefresh(() => sync());
+    window.addEventListener(routeSnapshotEvent, queue.request);
     syncQueue.current = queue;
-    return () => queue.dispose();
+    return () => {
+      window.removeEventListener(routeSnapshotEvent, queue.request);
+      queue.dispose();
+    };
   }, []);
   useEffect(() => {
     if (postRevision > 0) {
@@ -89,7 +91,7 @@ export function Feed({
     [],
   );
 
-  async function load(mode: "older" | "sync") {
+  async function load(mode: "older" | "sync", initialPage?: FeedPage) {
     if (inFlight.current) {
       if (mode === "sync") throw new Error("A feed read is already running.");
       return;
@@ -122,7 +124,7 @@ export function Feed({
       }
       const fresh =
         mode !== "older"
-          ? await refreshFeedPages(page, readPage)
+          ? await refreshFeedPages(page, readPage, initialPage)
           : await readPage(page.nextCursor ?? undefined);
       if (requestEpoch.current !== epoch) {
         if (mode === "sync")

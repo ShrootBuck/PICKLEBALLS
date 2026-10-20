@@ -1,69 +1,12 @@
-import {
-  type InboxNotification,
-  NotificationBell,
-} from "@/components/layout/notification-bell";
-import { inboxKinds, notificationInboxSince } from "@/lib/notification-policy";
-import { getPrisma } from "@/lib/prisma";
+import { NotificationBell } from "@/components/layout/notification-bell";
 
-export async function BellSlot({
+// One client reader owns inbox snapshots, including the closed bell's badge.
+export function BellSlot({
   circleId,
   userId,
 }: {
   circleId: string;
   userId: string;
 }) {
-  const prisma = getPrisma();
-  const recent = { gte: notificationInboxSince() };
-  const [inbox, unreadCount] = await Promise.all([
-    prisma.notification.findMany({
-      where: {
-        recipientId: userId,
-        circleId,
-        kind: { in: inboxKinds },
-        createdAt: recent,
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: {
-        id: true,
-        kind: true,
-        title: true,
-        body: true,
-        entityId: true,
-        data: true,
-        readAt: true,
-        createdAt: true,
-        actor: { select: { name: true } },
-      },
-    }),
-    prisma.notification.count({
-      where: {
-        recipientId: userId,
-        circleId,
-        readAt: null,
-        kind: { in: inboxKinds },
-        createdAt: recent,
-      },
-    }),
-  ]);
-  const inboxProps: InboxNotification[] = inbox.map((item) => ({
-    id: item.id,
-    kind: item.kind,
-    title: item.title,
-    body: item.body,
-    entityId: item.entityId,
-    data:
-      item.data && typeof item.data === "object"
-        ? (item.data as { url?: string })
-        : null,
-    readAt: item.readAt?.toISOString() ?? null,
-    createdAt: item.createdAt.toISOString(),
-    actor: { name: item.actor.name },
-  }));
-  return (
-    <NotificationBell
-      circleId={circleId}
-      initialInbox={inboxProps}
-      initialUnreadCount={unreadCount}
-    />
-  );
+  return <NotificationBell key={`${userId}:${circleId}`} circleId={circleId} />;
 }

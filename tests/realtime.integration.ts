@@ -141,7 +141,11 @@ test("only committed changes reach current circle members, including changes fro
   await until(() =>
     (events.get(a) ?? []).some((event) => event.type === "refresh"),
   );
-  expect(events.get(b)).toContainEqual({ type: "refresh", circleId: circle });
+  expect(events.get(b)).toContainEqual({
+    type: "refresh",
+    circleId: circle,
+    resources: ["circles"],
+  });
   expect(events.get(outsider)).toEqual([]);
 });
 
@@ -170,7 +174,10 @@ test("private streaks and processing updates stay owner-scoped", async () => {
   await until(() =>
     (events.get(a) ?? []).some((event) => event.type === "media"),
   );
-  expect(events.get(a)).toContainEqual({ type: "refresh" });
+  expect(events.get(a)).toContainEqual({
+    type: "refresh",
+    resources: ["streaks", "feed"],
+  });
   expect(events.get(b)).toEqual([]);
   expect(events.get(outsider)).toEqual([]);
 });
