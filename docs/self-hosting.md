@@ -454,6 +454,15 @@ transition into the real browser transport, checks draft and write protection,
 safe reload and bounded recovery. It complements, rather than replaces, the
 real rolling-deployment HTTP/asset verifier and authenticated production checks.
 
+For the authenticated check, leave a signed-in tab open across two actual
+releases. Once the first release contains the upgrade coordinator, open an editor
+without submitting anything and deploy the second release. The editor must stay
+open with its input intact. Close it and wait for an idle upgrade. Confirm the
+static script URLs carry the new `dpl` commit and the hidden
+`[data-realtime-connection]` marker returns to `live`. That marker is set only
+after the authenticated WebSocket receives its ready frame. Keep this production
+check read-only; use disposable fixtures for messages, uploads and timer writes.
+
 ## Migration verification
 
 - All 28 source public tables matched destination row counts and ordered row

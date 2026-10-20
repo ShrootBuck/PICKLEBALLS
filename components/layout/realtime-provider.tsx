@@ -80,7 +80,12 @@ export function RealtimeProvider({
       window.removeEventListener("pagehide", pagehide);
     };
   }, [userId]);
-  return <Context value={status}>{children}</Context>;
+  return (
+    <Context value={status}>
+      <span hidden data-realtime-connection={status} />
+      {children}
+    </Context>
+  );
 }
 
 export function RealtimeStatus() {
