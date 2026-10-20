@@ -111,6 +111,20 @@ try {
     path: `/private/tmp/pb-deployment-draft${process.argv.includes("--webkit") ? "-webkit" : ""}.png`,
   });
 
+  // Closing an unfinished composer keeps an in-memory draft. It must still
+  // block a deployment upgrade even though its input is no longer mounted.
+  await composer.getByRole("button", { name: "Close", exact: true }).click();
+  await composer.waitFor({ state: "hidden" });
+  await page.waitForTimeout(13_000);
+  assert.equal(documents, before, "A release must preserve closed drafts");
+  await page.getByRole("button", { name: "Add task", exact: true }).click();
+  assert.equal(
+    await composer
+      .getByLabel("What will you do?", { exact: true })
+      .inputValue(),
+    title,
+  );
+
   // Hold the actual POST in flight past the idle upgrade threshold. No write is
   // retried blindly, and no draft is dismissed before the response is received.
   let send: (() => void) | undefined;
@@ -155,7 +169,7 @@ try {
     path: `/private/tmp/pb-deployment-recovered${process.argv.includes("--webkit") ? "-webkit" : ""}.png`,
   });
   console.log(
-    "Scoped notification read, draft protection, in-flight save, one safe upgrade, saved task recovery, and reload-loop limit passed.",
+    "Scoped notification read, open and closed draft protection, in-flight save, one safe upgrade, saved task recovery, and reload-loop limit passed.",
   );
 } finally {
   await db.end();

@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { Client } from "pg";
+import { GET as health } from "@/app/api/health/route";
 import { getPrisma } from "@/lib/prisma";
 import { checkReadiness } from "@/lib/readiness";
 import { enterGeneration, prepareContract } from "../deploy/compatibility.mjs";
@@ -104,3 +106,62 @@ test("the production process wrapper keeps its lease while its child drains", as
     await db.end();
   }
 }, 10000);
+
+test("web shutdown withdraws proxy readiness while requests and the lease remain available", async () => {
+  const db = new Client({ connectionString: url });
+  await db.connect();
+  const previous = process.env.PB_DRAIN_FILE;
+  const child = Bun.spawn(
+    [
+      "node",
+      "deploy/run.mjs",
+      "--web",
+      "--input-type=module",
+      "-e",
+      `
+    process.once('SIGTERM', () => process.exit(0));
+    setInterval(() => {}, 1000);
+    console.log(process.env.PB_DRAIN_FILE);
+  `,
+    ],
+    {
+      env: { ...process.env, PB_SELF_HOSTED: "true" },
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
+  try {
+    const reader = child.stdout.getReader();
+    const chunk = await reader.read();
+    const path = new TextDecoder().decode(chunk.value).trim();
+    reader.releaseLock();
+    expect(path).toContain("pickleballs-draining-");
+    process.env.PB_DRAIN_FILE = path;
+    expect(
+      (await health(new Request("http://localhost/api/health?ready=1"))).status,
+    ).toBe(200);
+    const started = Date.now();
+    child.kill("SIGTERM");
+    for (let attempt = 0; attempt < 100 && !existsSync(path); attempt++)
+      await Bun.sleep(10);
+    expect(existsSync(path)).toBe(true);
+    expect(child.exitCode).toBeNull();
+    expect(
+      (await health(new Request("http://localhost/api/health?ready=1"))).status,
+    ).toBe(503);
+    // Public availability checks remain healthy while proxy readiness is down.
+    expect(
+      (await health(new Request("http://localhost/api/health"))).status,
+    ).toBe(200);
+    await expect(prepareContract(db, 2)).rejects.toThrow("still running");
+    expect(await child.exited).toBe(0);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(9_000);
+    expect(existsSync(path)).toBe(false);
+  } finally {
+    child.kill();
+    if (previous === undefined) delete process.env.PB_DRAIN_FILE;
+    else process.env.PB_DRAIN_FILE = previous;
+    await db.end();
+    await getPrisma().$disconnect();
+  }
+}, 20000);

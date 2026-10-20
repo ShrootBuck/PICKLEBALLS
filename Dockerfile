@@ -47,6 +47,22 @@ RUN NODE_OPTIONS=--max-old-space-size-percentage=100 DATABASE_URL=postgresql://b
 FROM dependencies AS web
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
+# A separate named service lets the first rollout coexist with Coolify's older
+# generated service without conflicting load-balancer definitions. Future web
+# containers share these labels and are removed from routing before shutdown.
+LABEL traefik.http.services.pickleballs-web.loadbalancer.server.port="3000" \
+      traefik.http.services.pickleballs-web.loadbalancer.healthcheck.path="/api/health?ready=1" \
+      traefik.http.services.pickleballs-web.loadbalancer.healthcheck.interval="3s" \
+      traefik.http.services.pickleballs-web.loadbalancer.healthcheck.timeout="2s" \
+      traefik.http.routers.pickleballs-web.entrypoints="http" \
+      traefik.http.routers.pickleballs-web.rule="Host(`pickle-balls.com`) && !PathPrefix(`/_next/static`)" \
+      traefik.http.routers.pickleballs-web.priority="100" \
+      traefik.http.routers.pickleballs-web.middlewares="gzip@docker" \
+      traefik.http.routers.pickleballs-web.service="pickleballs-web" \
+      traefik.http.routers.pickleballs-web-realtime.entrypoints="http" \
+      traefik.http.routers.pickleballs-web-realtime.rule="Host(`pickle-balls.com`) && Path(`/api/realtime`)" \
+      traefik.http.routers.pickleballs-web-realtime.priority="250" \
+      traefik.http.routers.pickleballs-web-realtime.service="pickleballs-web"
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.release-commit ./
 COPY --from=build --chown=node:node /app/.next/static ./release-static

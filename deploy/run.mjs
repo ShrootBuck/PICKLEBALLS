@@ -1,9 +1,18 @@
 import { spawn } from "node:child_process";
+import { rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import pg from "pg";
 import { compatibility, enterGeneration } from "./compatibility.mjs";
 
 // This parent owns the database compatibility lease for its child's entire
-// lifetime. Node/Next retains its normal request draining and signal handlers.
+// lifetime. Withdraw a web instance from proxy routing before asking Next to
+// drain its requests; otherwise the proxy can route new work to a closed port.
+const web = process.argv[2] === "--web";
+const drainFile = web
+  ? join(tmpdir(), `pickleballs-draining-${process.pid}`)
+  : undefined;
+let shutdown;
 const db = new pg.Client({
   connectionString: process.env.DIRECT_DATABASE_URL,
   application_name: "pickleballs-deployment-lease",
@@ -26,9 +35,21 @@ try {
   const { generation } = await compatibility();
   await enterGeneration(db, generation);
   if (lost) throw new Error("Database compatibility connection lost.");
-  child = spawn(process.execPath, process.argv.slice(2), { stdio: "inherit" });
+  if (drainFile) rmSync(drainFile, { force: true });
+  child = spawn(process.execPath, process.argv.slice(web ? 3 : 2), {
+    stdio: "inherit",
+    env: { ...process.env, ...(drainFile ? { PB_DRAIN_FILE: drainFile } : {}) },
+  });
   for (const signal of ["SIGTERM", "SIGINT"])
-    process.on(signal, () => child.kill(signal));
+    process.on(signal, () => {
+      if (shutdown) return;
+      if (drainFile) {
+        writeFileSync(drainFile, "draining\n");
+        // Traefik probes every three seconds. Keep serving during its discovery
+        // and health-check window, then let Next finish existing requests.
+        shutdown = setTimeout(() => child.kill(signal), 10_000);
+      } else child.kill(signal);
+    });
   process.exitCode = await new Promise((resolve, reject) => {
     child.once("error", reject);
     child.once("exit", (code, signal) =>
@@ -36,5 +57,7 @@ try {
     );
   });
 } finally {
+  clearTimeout(shutdown);
+  if (drainFile) rmSync(drainFile, { force: true });
   await db.end();
 }

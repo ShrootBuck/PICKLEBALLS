@@ -1,4 +1,9 @@
+import { existsSync } from "node:fs";
 import { getPrisma } from "@/lib/prisma";
+
+export function isDraining() {
+  return !!process.env.PB_DRAIN_FILE && existsSync(process.env.PB_DRAIN_FILE);
+}
 
 // Exercise the application's generated column selections, even on an empty
 // database. SELECT 1 can succeed while every real page fails on a removed field.

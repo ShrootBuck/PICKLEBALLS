@@ -253,6 +253,21 @@ local development. Never run `migrate dev` or `db push` against production.
 
 ## Verify a rolling deployment
 
+The web image defines the `pickleballs-web` Traefik service, with an active
+readiness probe at `/api/health?ready=1` every three seconds. Its routers take
+precedence over Coolify's generated web route; static assets retain their
+separate service. The dedicated WebSocket router uses this same health-checked
+service without response compression. The older `pickleballs-realtime.yml`
+router remains a fallback for pre-adoption images.
+
+On SIGTERM, the web wrapper marks its private drain file, keeps serving for ten
+seconds while Traefik stops selecting it, then forwards SIGTERM to Next. Existing
+requests can finish within Coolify's 300-second stop grace period, and WebSockets
+close promptly so clients reconnect. `/api/health` remains a public availability
+check; only the `ready=1` probe returns 503 during the withdrawal period.
+The compatibility lease remains held until the child actually exits. Avoid
+shortening the stop grace period below the drain delay plus the AI run limit.
+
 ### Build TV
 
 The TV button in the app header opens a read-only spectator panel for signed-in
@@ -382,6 +397,13 @@ Also verify both web and worker report the intended commit and healthy status
 in Coolify. The static service does not need a rebuild for ordinary app changes:
 the new web container publishes its assets to their shared directory automatically.
 
+If Coolify reports a failed deployment, check its build log and
+`/api/health?release=1` before restarting anything. A failed build does not replace
+the running web container. Web and worker deploy independently, so one can have
+advanced while the other remains on the previous commit. Fix the failing check
+and push again, then confirm both services converge on the intended release.
+Do not bypass validation or restart a healthy container to clear a failed badge.
+
 This checks sampled HTTP availability and asset continuity, not every user action.
 An old tab checks `/api/release` before automatic route refreshes and receives
 the server release on WebSocket connection. A newer release pauses automatic
@@ -389,7 +411,9 @@ route refreshes until the page can upgrade safely. API-backed messages, badges,
 comments and stopwatch continue syncing through compatible APIs. An idle page
 reloads after ten seconds without interaction, preserving scroll position.
 Unsaved form fields, open dialogs, active writes, uploads and planning runs block
-that automatic reload. Existing persisted chat and planning drafts survive it.
+that automatic reload. Closing a task/proof editor retains its in-memory draft
+and continues blocking the upgrade until it is saved or cleared. Existing
+persisted chat and planning drafts survive it.
 Normal navigation may still trigger Next's version-skew reload; a before-unload
 guard protects in-memory edits. Browser crashes, abrupt device shutdown and
 storage denial cannot be made lossless by this guard. The web's 300-second
@@ -457,7 +481,8 @@ real rolling-deployment HTTP/asset verifier and authenticated production checks.
 For the authenticated check, leave a signed-in tab open across two actual
 releases. Once the first release contains the upgrade coordinator, open an editor
 without submitting anything and deploy the second release. The editor must stay
-open with its input intact. Close it and wait for an idle upgrade. Confirm the
+open with its input intact. Clear the test input, close it and wait for an idle
+upgrade. Confirm the
 static script URLs carry the new `dpl` commit and the hidden
 `[data-realtime-connection]` marker returns to `live`. That marker is set only
 after the authenticated WebSocket receives its ready frame. Keep this production

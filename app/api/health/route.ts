@@ -1,10 +1,15 @@
-import { checkReadiness } from "@/lib/readiness";
+import { checkReadiness, isDraining } from "@/lib/readiness";
 import { releaseCommit } from "@/lib/release-id";
 import { workerRelease } from "@/lib/release-status";
 
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
+    if (new URL(request.url).searchParams.get("ready") === "1" && isDraining())
+      return Response.json(
+        { status: "draining" },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
     await checkReadiness();
     return Response.json(
       {

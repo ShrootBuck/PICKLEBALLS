@@ -30,6 +30,7 @@ import type {
   SocialTask,
 } from "@/lib/social-types";
 import { postKey } from "@/lib/social-types";
+import { useDeploymentBlocker } from "@/lib/use-deployment-blocker";
 
 const SocialComposer = lazy(() =>
   import("@/components/social/social-composer").then((module) => ({
@@ -91,6 +92,9 @@ export function SocialProvider({
   const [composerDay, setComposerDay] = useState(day);
   const [postRevision, setPostRevision] = useState(0);
   const drafts = useRef(new Map<string, ComposerDraft>());
+  const unsavedDrafts = useRef(new Set<string>());
+  const [hasUnsavedDrafts, setHasUnsavedDrafts] = useState(false);
+  useDeploymentBlocker(hasUnsavedDrafts);
   // Midnight updates the dashboard without remounting an unfinished form.
   const draftKey = `${composerDay}:${composer?.mode}:${composer?.task?.id ?? "new"}`;
   const feeds = useRef(
@@ -168,8 +172,21 @@ export function SocialProvider({
               draftKey={draftKey}
               request={composer}
               draft={drafts.current.get(draftKey)}
-              onSaveDraft={(draft) => drafts.current.set(draftKey, draft)}
-              onDiscardDraft={() => drafts.current.delete(draftKey)}
+              onSaveDraft={(draft) => {
+                drafts.current.set(draftKey, draft);
+                const unsaved =
+                  composer.mode === "task"
+                    ? draft.title !== (composer.task?.title ?? "")
+                    : !!(draft.files.length || draft.note || draft.editTimes);
+                if (unsaved) unsavedDrafts.current.add(draftKey);
+                else unsavedDrafts.current.delete(draftKey);
+                setHasUnsavedDrafts(unsavedDrafts.current.size > 0);
+              }}
+              onDiscardDraft={() => {
+                drafts.current.delete(draftKey);
+                unsavedDrafts.current.delete(draftKey);
+                setHasUnsavedDrafts(unsavedDrafts.current.size > 0);
+              }}
               onRequestChange={setComposer}
               tasks={tasks}
               circleId={circleId}
