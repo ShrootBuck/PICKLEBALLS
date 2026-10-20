@@ -127,6 +127,10 @@ export class RealtimeHub {
   }
 
   private async deliver(envelope: RealtimeEnvelope) {
+    if (envelope.scope === "global") {
+      this.broadcast(envelope.event);
+      return;
+    }
     if (envelope.scope === "user") {
       for (const listener of [...(this.listeners.get(envelope.id) ?? [])])
         listener(envelope.event);

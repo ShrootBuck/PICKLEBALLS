@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds an independent Banner table and a public banner invalidation trigger. Existing data, APIs, jobs and realtime events remain compatible. Older web processes ignore the new global invalidation; new clients load schedules on connection and derive visibility from saved times."
+}

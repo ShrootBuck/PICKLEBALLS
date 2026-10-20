@@ -11,3 +11,19 @@ test("container health checks pass the login gate without exposing other APIs", 
     ).toBe(401);
   }
 });
+
+test("public banners pass the login gate while banner management stays protected", () => {
+  expect(
+    proxy(new NextRequest("https://pickle-balls.com/api/banners")).headers.get(
+      "x-middleware-next",
+    ),
+  ).toBe("1");
+  for (const path of [
+    "/api/banners/private",
+    "/api/superadmin/banners",
+    "/api/superadmin/banners/example",
+  ])
+    expect(
+      proxy(new NextRequest(`https://pickle-balls.com${path}`)).status,
+    ).toBe(401);
+});

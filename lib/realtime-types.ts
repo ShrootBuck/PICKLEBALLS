@@ -12,6 +12,7 @@ export const realtimeEventSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("messages"), conversationId: id.optional() }),
   z.object({ type: z.literal("support"), threadId: id.optional() }),
+  z.object({ type: z.literal("banners") }),
   z.object({
     type: z.literal("typing"),
     conversationId: id,
@@ -32,11 +33,19 @@ export const realtimeEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("signed-out") }),
 ]);
 export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;
-export const realtimeEnvelopeSchema = z.object({
-  scope: z.enum(["user", "circle"]),
-  id,
-  event: realtimeEventSchema,
-});
+export const realtimeEnvelopeSchema = z.union([
+  z.object({
+    scope: z.enum(["user", "circle"]),
+    id,
+    event: realtimeEventSchema,
+  }),
+  // Only this public invalidation can be broadcast across all users.
+  z.object({
+    scope: z.literal("global"),
+    id: z.literal("banners"),
+    event: z.object({ type: z.literal("banners") }),
+  }),
+]);
 export type RealtimeEnvelope = z.infer<typeof realtimeEnvelopeSchema>;
 export const realtimeChannel = "pickleballs_realtime";
 export const typingLifetimeMs = 6000;

@@ -1,0 +1,226 @@
+import { afterAll, beforeAll, expect, mock, test } from "bun:test";
+import { randomUUID } from "node:crypto";
+import { Client } from "pg";
+
+if (
+  process.env.PB_TEST_DATABASE !== "disposable-docker" ||
+  new URL(process.env.DATABASE_URL || "http://invalid").hostname !== "127.0.0.1"
+)
+  throw new Error("Run bun run test:integration against disposable Postgres.");
+mock.module("server-only", () => ({}));
+mock.module("@/lib/auth", () => ({
+  auth: {
+    api: {
+      getSession: async ({ headers }: { headers: Headers }) => {
+        const id = headers.get("x-test-user");
+        return id ? { user: { id } } : null;
+      },
+    },
+  },
+}));
+const { getPrisma } = await import("@/lib/prisma");
+const { adminBannerRoute, bannerSnapshot } = await import("@/lib/banners");
+const { getRealtimeHub } = await import("@/lib/realtime-server");
+const { phoenixLocalDateTimeValue } = await import("@/lib/time");
+const db = getPrisma();
+const admin = `banner-admin-${randomUUID()}`;
+const user = `banner-user-${randomUUID()}`;
+const origin = "http://localhost:3317";
+const draft = () => ({
+  message: "An arbitrary announcement",
+  color: "#3344ff",
+  dismissible: true,
+  startsAt: phoenixLocalDateTimeValue(new Date(Date.now() - 60_000)),
+  endsAt: phoenixLocalDateTimeValue(new Date(Date.now() + 3600_000)),
+});
+function request(
+  method: string,
+  data?: unknown,
+  actor: string | null = admin,
+  source = origin,
+) {
+  return new Request(`${origin}/api/superadmin/banners`, {
+    method,
+    headers: { origin: source, ...(actor ? { "x-test-user": actor } : {}) },
+    ...(data ? { body: JSON.stringify(data) } : {}),
+  });
+}
+beforeAll(async () => {
+  await db.user.createMany({
+    data: [
+      {
+        id: admin,
+        name: "Admin",
+        email: `${admin}@example.invalid`,
+        discordId: "1104218586039455774",
+      },
+      { id: user, name: "User", email: `${user}@example.invalid` },
+    ],
+  });
+});
+afterAll(async () => {
+  await db.banner.deleteMany();
+  await db.user.deleteMany({ where: { id: { in: [admin, user] } } });
+  await getRealtimeHub().close();
+  await db.$disconnect();
+});
+
+test("only the super admin can manage banners; mutations require the same origin", async () => {
+  expect((await adminBannerRoute(request("GET", undefined, null))).status).toBe(
+    401,
+  );
+  expect((await adminBannerRoute(request("GET", undefined, user))).status).toBe(
+    404,
+  );
+  for (const method of ["POST", "PATCH", "DELETE"]) {
+    expect(
+      (
+        await adminBannerRoute(
+          request(method, draft(), user),
+          method === "POST" ? undefined : Promise.resolve({ id: "missing" }),
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await adminBannerRoute(
+          request(method, draft(), admin, "https://other.example"),
+          method === "POST" ? undefined : Promise.resolve({ id: "missing" }),
+        )
+      ).status,
+    ).toBe(403);
+  }
+  expect(await db.banner.count()).toBe(0);
+});
+
+test("create, edit, and delete preserve exact Phoenix windows and public fields", async () => {
+  const input = draft();
+  const created = await adminBannerRoute(request("POST", input));
+  expect(created.status).toBe(201);
+  expect(created.headers.get("cache-control")).toBe("no-store");
+  const first = (await created.json()).banners[0];
+  expect(first.dismissible).toBe(true);
+  expect(phoenixLocalDateTimeValue(new Date(first.startsAt))).toBe(
+    input.startsAt,
+  );
+  const updated = await adminBannerRoute(
+    request("PATCH", { ...input, message: "Updated text", dismissible: false }),
+    Promise.resolve({ id: first.id }),
+  );
+  expect(updated.status).toBe(200);
+  const second = (await updated.json()).banners[0];
+  expect(second.message).toBe("Updated text");
+  expect(second.dismissible).toBe(false);
+  expect(second.updatedAt).not.toBe(first.updatedAt);
+  const publiclyVisible = await bannerSnapshot();
+  expect(publiclyVisible.banners[0]).toEqual(second);
+  expect(Object.keys(second).sort()).toEqual(
+    [
+      "id",
+      "message",
+      "color",
+      "dismissible",
+      "startsAt",
+      "endsAt",
+      "updatedAt",
+    ].sort(),
+  );
+  expect(
+    (
+      await adminBannerRoute(
+        request("DELETE"),
+        Promise.resolve({ id: first.id }),
+      )
+    ).status,
+  ).toBe(200);
+  expect((await bannerSnapshot()).banners).toHaveLength(0);
+  expect(
+    (
+      await adminBannerRoute(
+        request("PATCH", input),
+        Promise.resolve({ id: first.id }),
+      )
+    ).status,
+  ).toBe(404);
+});
+
+test("public snapshots retain every overlapping and upcoming banner but exclude ended ones", async () => {
+  const now = Date.now();
+  for (const [id, start, end] of [
+    ["ended", -2000, -1000],
+    ["active-a", -1000, 1000],
+    ["active-b", -500, 1500],
+    ["future", 2000, 3000],
+  ] as const) {
+    await db.banner.create({
+      data: {
+        id,
+        message: id,
+        color: "#000000",
+        startsAt: new Date(now + start),
+        endsAt: new Date(now + end),
+      },
+    });
+  }
+  expect((await bannerSnapshot()).banners.map((banner) => banner.id)).toEqual([
+    "active-a",
+    "active-b",
+    "future",
+  ]);
+  expect((await bannerSnapshot(true)).banners).toHaveLength(4);
+  await db.banner.deleteMany();
+});
+
+test("invalid windows and unsafe colors cannot be saved", async () => {
+  const input = draft();
+  for (const patch of [
+    { endsAt: input.startsAt },
+    { startsAt: "nope" },
+    { color: "red;background:url(example)" },
+    { dismissible: "true" },
+    { message: " " },
+    { startsAt: "2020-01-01T20:00", endsAt: "2020-01-01T21:00" },
+  ])
+    expect(
+      (await adminBannerRoute(request("POST", { ...input, ...patch }))).status,
+    ).toBe(400);
+  expect(await db.banner.count()).toBe(0);
+});
+
+test("committed banner changes reach all connected users and rollbacks stay silent", async () => {
+  const events = [[], []] as Array<Array<{ type: string }>>;
+  const hub = getRealtimeHub();
+  const subscriptions = [admin, user].map((id, i) =>
+    hub.subscribe(id, (event) => events[i].push(event)),
+  );
+  const writer = new Client({ connectionString: process.env.DATABASE_URL });
+  const until = async (condition: () => boolean) => {
+    for (let i = 0; !condition() && i < 100; i++) await Bun.sleep(20);
+    expect(condition()).toBe(true);
+  };
+  try {
+    await writer.connect();
+    await until(() =>
+      events.every((list) => list.some((event) => event.type === "ready")),
+    );
+    await adminBannerRoute(request("POST", draft()));
+    await until(() =>
+      events.every((list) => list.some((event) => event.type === "banners")),
+    );
+    for (const list of events) list.length = 0;
+    await writer.query("BEGIN");
+    await writer.query('UPDATE "Banner" SET message = $1', ["Rolled back"]);
+    await writer.query("ROLLBACK");
+    await Bun.sleep(150);
+    expect(
+      events.flat().filter((event) => event.type === "banners"),
+    ).toHaveLength(0);
+    await db.banner.deleteMany();
+    await until(() =>
+      events.every((list) => list.some((event) => event.type === "banners")),
+    );
+  } finally {
+    for (const unsubscribe of subscriptions) unsubscribe();
+    await writer.end();
+  }
+});

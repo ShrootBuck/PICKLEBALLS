@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { AppRefreshProvider } from "@/components/layout/app-refresh-provider";
+import { GlobalBanners } from "@/components/layout/global-banners";
 import { VisualViewportSync } from "@/components/layout/visual-viewport";
 import { RegisterSw } from "@/components/pwa/register-sw";
 import { AppearanceProvider } from "@/components/settings/appearance-provider";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { parsePrimaryColor } from "@/lib/appearance";
+import { bannerSnapshot } from "@/lib/banners";
 import { getPrisma } from "@/lib/prisma";
 import { releaseCommit } from "@/lib/release-id";
 import { getPageSession } from "@/lib/request";
@@ -112,6 +114,7 @@ export default async function RootLayout({
       })
     : null;
   const primaryColor = parsePrimaryColor(user?.primaryColor);
+  const banners = await bannerSnapshot();
   return (
     <html
       lang="en"
@@ -138,9 +141,18 @@ export default async function RootLayout({
               <Toaster>
                 <div
                   data-slot="app-frame"
-                  className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto"
+                  className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                 >
-                  {children}
+                  <GlobalBanners
+                    initial={banners}
+                    signedIn={Boolean(session)}
+                  />
+                  <div
+                    data-slot="page-frame"
+                    className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto"
+                  >
+                    {children}
+                  </div>
                 </div>
               </Toaster>
             </TooltipProvider>

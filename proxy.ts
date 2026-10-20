@@ -16,6 +16,7 @@ export function proxy(request: NextRequest) {
     request.nextUrl.pathname === "/" ||
     request.nextUrl.pathname === "/help" ||
     request.nextUrl.pathname === "/api/health" ||
+    request.nextUrl.pathname === "/api/banners" ||
     request.nextUrl.pathname === "/api/release"
   )
     return NextResponse.next();

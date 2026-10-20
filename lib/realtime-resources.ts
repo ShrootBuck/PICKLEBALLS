@@ -61,6 +61,7 @@ export function refreshesRoute(pathname: string, event: RealtimeEvent) {
 
 export function mutationResources(url: string): RealtimeResource[] | undefined {
   const path = url.split("?")[0];
+  if (path.startsWith("/api/superadmin/banners")) return [];
   if (path.startsWith("/api/notifications/preferences")) return ["preferences"];
   if (path.startsWith("/api/notifications")) return ["notifications"];
   if (path.startsWith("/api/work-sessions")) return ["work-sessions"];
