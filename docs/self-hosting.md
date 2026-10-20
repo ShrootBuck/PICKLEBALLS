@@ -488,6 +488,12 @@ static script URLs carry the new `dpl` commit and the hidden
 after the authenticated WebSocket receives its ready frame. Keep this production
 check read-only; use disposable fixtures for messages, uploads and timer writes.
 
+When changing shutdown behavior, the first deployment only installs the new
+handler: the retiring process still runs the old code. Validate a subsequent
+compatible deployment before claiming that the new drain path passed. Keep the
+public verifier running through that entire handoff and its observation period,
+then confirm both release stamps and the signed-in WebSocket connection.
+
 ## Migration verification
 
 - All 28 source public tables matched destination row counts and ordered row
