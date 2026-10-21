@@ -11,6 +11,12 @@ import {
   directReactionSchema,
 } from "@/lib/direct-message-types";
 import { DomainError } from "@/lib/errors";
+import {
+  type MessagePollInput,
+  pollMessageBody,
+  pollMessageSchema,
+  pollVoteSchema,
+} from "@/lib/message-poll-types";
 import { dispatchMessagePushes } from "@/lib/message-push-dispatch";
 import { getPrisma } from "@/lib/prisma";
 import { serializable } from "@/lib/transaction";
@@ -32,6 +38,24 @@ const messageSelect = {
   mediaIds: true,
   createdAt: true,
   deletedAt: true,
+  poll: {
+    select: {
+      question: true,
+      multiple: true,
+      closedAt: true,
+      options: {
+        orderBy: { position: "asc" },
+        select: {
+          id: true,
+          label: true,
+          votes: {
+            select: { user: { select: personSelect } },
+            orderBy: { userId: "asc" },
+          },
+        },
+      },
+    },
+  },
   reactions: {
     select: { userId: true, emoji: true, user: { select: personSelect } },
     orderBy: { userId: "asc" },
@@ -52,6 +76,19 @@ type MessageRow = Prisma.DirectMessageGetPayload<{
 }>;
 const toMessage = (row: MessageRow): DirectMessageItem => ({
   ...row,
+  poll:
+    row.poll && !row.deletedAt
+      ? {
+          question: row.poll.question,
+          multiple: row.poll.multiple,
+          closedAt: row.poll.closedAt?.toISOString() ?? null,
+          options: row.poll.options.map(({ id, label, votes }) => ({
+            id,
+            label,
+            voters: votes.map(({ user }) => user),
+          })),
+        }
+      : null,
   createdAt: row.createdAt.toISOString(),
   deletedAt: row.deletedAt?.toISOString() ?? null,
   replyTo: row.replyTo && {
@@ -302,9 +339,43 @@ export async function sendDirectMessage(
     throw new DomainError(
       "Write up to 4,000 characters or attach up to six photos or videos.",
     );
-  const { body, clientId, mediaIds, replyToId } = parsed.data;
+  return saveDirectMessage(userId, id, parsed.data);
+}
+
+export async function sendPollMessage(
+  userId: string,
+  id: string,
+  input: unknown,
+) {
+  const parsed = pollMessageSchema.safeParse(input);
+  if (!parsed.success)
+    throw new DomainError(
+      "Enter a question up to 280 characters and 2 to 10 different options up to 100 characters each.",
+    );
+  return saveDirectMessage(userId, id, {
+    clientId: parsed.data.clientId,
+    body: pollMessageBody(parsed.data.poll),
+    mediaIds: [],
+    poll: parsed.data.poll,
+  });
+}
+
+async function saveDirectMessage(
+  userId: string,
+  id: string,
+  input: {
+    body: string;
+    clientId: string;
+    mediaIds: string[];
+    replyToId?: string | null;
+    poll?: MessagePollInput;
+  },
+) {
+  const { body, clientId, mediaIds, replyToId, poll } = input;
   const message = await serializable(async (tx) => {
     const conversation = await requireDirectConversation(tx, id, userId);
+    if (poll && !conversation.circleId)
+      throw new DomainError("Polls are only available in circle chats.");
     const existing = await tx.directMessage.findUnique({
       where: {
         conversationId_senderId_clientId: {
@@ -369,6 +440,22 @@ export async function sendDirectMessage(
         replyToId: replyToId ?? null,
         sequence: next.sequence,
         revision: next.revision,
+        ...(poll
+          ? {
+              poll: {
+                create: {
+                  question: poll.question,
+                  multiple: poll.multiple,
+                  options: {
+                    create: poll.options.map((label, position) => ({
+                      label,
+                      position,
+                    })),
+                  },
+                },
+              },
+            }
+          : {}),
       },
       select: messageSelect,
     });
@@ -485,6 +572,7 @@ export async function deleteDirectMessage(
         directConversationId: id,
       });
       await tx.directReaction.deleteMany({ where: { messageId } });
+      await tx.messagePoll.deleteMany({ where: { messageId } });
       const next = await tx.directConversation.update({
         where: { id },
         data: { revision: { increment: 1 } },
@@ -507,4 +595,87 @@ export async function deleteDirectMessage(
       }),
     );
   });
+}
+
+async function changePoll(
+  userId: string,
+  id: string,
+  messageId: string,
+  optionIds: string[] | null,
+) {
+  return serializable(async (tx) => {
+    const conversation = await requireDirectConversation(tx, id, userId);
+    if (!conversation.circleId) throw new DomainError("Poll not found.", 404);
+    const message = await tx.directMessage.findFirst({
+      where: {
+        id: messageId,
+        conversationId: id,
+        deletedAt: null,
+        poll: { isNot: null },
+      },
+      select: messageSelect,
+    });
+    if (!message?.poll) throw new DomainError("Poll not found.", 404);
+    const poll = message.poll;
+    if (optionIds === null) {
+      if (message.senderId !== userId)
+        throw new DomainError("Only the creator can close this poll.", 403);
+      if (poll.closedAt) return toMessage(message);
+      await tx.messagePoll.update({
+        where: { messageId },
+        data: { closedAt: new Date() },
+      });
+    } else {
+      if (poll.closedAt) throw new DomainError("This poll is closed.", 409);
+      if (
+        (!poll.multiple && optionIds.length > 1) ||
+        optionIds.some(
+          (optionId) => !poll.options.some((option) => option.id === optionId),
+        )
+      )
+        throw new DomainError("Choose valid options for this poll.");
+      const current = poll.options
+        .filter((option) => option.votes.some(({ user }) => user.id === userId))
+        .map((option) => option.id);
+      if (
+        current.length === optionIds.length &&
+        current.every((optionId) => optionIds.includes(optionId))
+      )
+        return toMessage(message);
+      await tx.messagePollVote.deleteMany({
+        where: { userId, option: { pollId: messageId } },
+      });
+      await tx.messagePollVote.createMany({
+        data: optionIds.map((optionId) => ({ optionId, userId })),
+      });
+    }
+    // The existing message revision trigger delivers votes and closing to open chats.
+    const next = await tx.directConversation.update({
+      where: { id },
+      data: { revision: { increment: 1 } },
+    });
+    return toMessage(
+      await tx.directMessage.update({
+        where: { id: messageId },
+        data: { revision: next.revision },
+        select: messageSelect,
+      }),
+    );
+  });
+}
+
+export async function voteOnPoll(
+  userId: string,
+  id: string,
+  messageId: string,
+  input: unknown,
+) {
+  const parsed = pollVoteSchema.safeParse(input);
+  if (!parsed.success)
+    throw new DomainError("Choose valid options for this poll.");
+  return changePoll(userId, id, messageId, parsed.data.optionIds);
+}
+
+export async function closePoll(userId: string, id: string, messageId: string) {
+  return changePoll(userId, id, messageId, null);
 }

@@ -305,11 +305,21 @@ export async function deleteOwnAccount(
       const groupMessages = await tx.directMessage.findMany({
         where: {
           conversation: { circleId: { not: null } },
-          OR: [{ senderId: userId }, { reactions: { some: { userId } } }],
+          OR: [
+            { senderId: userId },
+            { reactions: { some: { userId } } },
+            { poll: { options: { some: { votes: { some: { userId } } } } } },
+          ],
         },
         select: { id: true, conversationId: true, senderId: true },
       });
       for (const message of groupMessages) {
+        if (message.senderId === userId)
+          await tx.messagePoll.deleteMany({ where: { messageId: message.id } });
+        else
+          await tx.messagePollVote.deleteMany({
+            where: { userId, option: { pollId: message.id } },
+          });
         const conversation = await tx.directConversation.update({
           where: { id: message.conversationId },
           data: { revision: { increment: 1 } },

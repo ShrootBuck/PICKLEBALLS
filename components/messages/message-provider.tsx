@@ -14,6 +14,7 @@ import type { DirectMessageItem } from "@/lib/direct-message-types";
 import { mediaIdsSchema } from "@/lib/media-policy";
 import { uploadMedia } from "@/lib/media-upload";
 import { MessageOutbox, type MessageSnapshot } from "@/lib/message-outbox";
+import { messagePollSchema } from "@/lib/message-poll-types";
 
 const Context = createContext<MessageOutbox | null>(null);
 const savedSchema = z.object({
@@ -27,6 +28,7 @@ const savedSchema = z.object({
   outbox: z.array(
     z.object({
       clientId: z.string().uuid(),
+      poll: messagePollSchema.optional(),
       conversationId: z.string(),
       body: z.string().max(4000),
       createdAt: z.string(),
@@ -74,6 +76,7 @@ export function MessageProvider({
                   createdAt,
                   mediaIds,
                   replyToId,
+                  poll,
                 }) => ({
                   clientId,
                   conversationId,
@@ -81,6 +84,7 @@ export function MessageProvider({
                   createdAt,
                   mediaIds,
                   replyToId,
+                  poll,
                 }),
               ),
           }),
@@ -150,13 +154,14 @@ export function MessageProvider({
           }
           signal.throwIfAborted();
           const result = await messageRequest<{ message: DirectMessageItem }>(
-            `/api/messages/${item.conversationId}`,
+            `/api/messages/${item.conversationId}${item.poll ? "/polls" : ""}`,
             "POST",
             {
               clientId: item.clientId,
               body: item.body,
               mediaIds,
               replyToId: item.replyToId ?? null,
+              poll: item.poll,
             },
             signal,
           );

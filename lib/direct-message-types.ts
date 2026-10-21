@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { mediaIdsSchema } from "@/lib/media-policy";
+import type { MessagePoll } from "@/lib/message-poll-types";
 import { calendarDay } from "@/lib/message-time";
 
 export const directEmojis = ["❤️", "😂", "🔥", "👍", "😮", "😢"] as const;
@@ -25,6 +26,8 @@ export type DirectPerson = {
   initials: string;
 };
 export type DirectMessageItem = {
+  // Optional during rolling deployments, when an older server omits polls.
+  poll?: MessagePoll | null;
   id: string;
   clientId: string;
   senderId: string | null;

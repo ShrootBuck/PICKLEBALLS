@@ -4368,6 +4368,57 @@ section:first-child > .mood-group-label {
   font-size: 40px;
   line-height: 1.15;
 }
+.dm-bubble[data-poll][data-slot="bubble"] {
+  width: 360px;
+  max-width: min(90%, 420px);
+}
+.dm-bubble[data-poll] [data-slot="bubble-content"] {
+  width: 100%;
+  padding: 16px;
+}
+.dm-bubble-row:has(> [data-poll]) {
+  flex-wrap: wrap;
+}
+.dm-poll {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  color: var(--foreground);
+}
+.dm-poll-caption,
+.dm-poll-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.dm-poll-caption svg {
+  width: 15px;
+  height: 15px;
+}
+.dm-poll-question {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.dm-poll-hint {
+  margin-top: -8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.dm-poll-count {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.dm-poll-footer {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
 .dm-bubble[data-deleted] [data-slot="bubble-content"] {
   border-color: var(--border);
   background: transparent;
@@ -4437,6 +4488,15 @@ section:first-child > .mood-group-label {
   white-space: nowrap;
 }
 @media (hover: none) {
+  /* Poll controls consume touch gestures, so expose their message menu. */
+  .dm-message:has(.dm-bubble[data-poll]) .dm-actions {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    opacity: 1;
+  }
   /* Touch uses press and hold. Keep the button for screen readers. */
   .dm-actions:not(:focus-within) {
     position: absolute;

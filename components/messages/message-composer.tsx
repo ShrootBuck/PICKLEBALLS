@@ -2,6 +2,7 @@
 
 import { ArrowUp, Film, ImageIcon, ImagePlus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { CreatePoll } from "@/components/messages/create-poll";
 import { useMessages } from "@/components/messages/message-provider";
 import { useObjectUrls } from "@/components/messages/use-object-urls";
 import { useTypingSender } from "@/components/messages/use-typing";
@@ -181,6 +182,7 @@ export function MessageComposer({
             </AttachmentGroup>
           )}
           <div className="dm-compose-row">
+            {group && <CreatePoll conversationId={id} onSend={onSend} />}
             <Button
               type="button"
               variant="ghost"

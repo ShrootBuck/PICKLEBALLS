@@ -181,6 +181,7 @@ model User {
   directMessagesReceived DirectMessage[] @relation("DirectRecipient")
   messagePushDeliveries MessagePushDelivery[]
   directReactions DirectReaction[]
+  pollVotes MessagePollVote[]
   supportThreads SupportThread[]
   supportMessages SupportMessage[]
   supportAttachments SupportAttachment[]
@@ -912,6 +913,7 @@ model DirectMessage {
   sender User? @relation("DirectSender", fields: [senderId], references: [id], onDelete: SetNull)
   recipient User? @relation("DirectRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
   reactions DirectReaction[]
+  poll MessagePoll?
   pushDeliveries MessagePushDelivery[]
   @@unique([conversationId, sequence])
   @@unique([conversationId, senderId, clientId])
@@ -944,6 +946,34 @@ model DirectReaction {
   message DirectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([messageId, userId])
+  @@index([userId])
+}
+
+model MessagePoll {
+  messageId String @id
+  question String @db.VarChar(280)
+  multiple Boolean @default(false)
+  closedAt DateTime?
+  message DirectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  options MessagePollOption[]
+}
+
+model MessagePollOption {
+  id String @id @default(cuid())
+  pollId String
+  position Int
+  label String @db.VarChar(100)
+  poll MessagePoll @relation(fields: [pollId], references: [messageId], onDelete: Cascade)
+  votes MessagePollVote[]
+  @@unique([pollId, position])
+}
+
+model MessagePollVote {
+  optionId String
+  userId String
+  option MessagePollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([optionId, userId])
   @@index([userId])
 }
 

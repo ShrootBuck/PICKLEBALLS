@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792549379174,
+    title: "Polls in circle chats",
+    description:
+      "Ask your circle a question with up to 10 options, allow one or multiple answers, and see live results and who voted. Change or remove your vote while the poll is open. The creator can close it when the group has decided.",
+  },
+  {
     timestamp: 1792537565187,
     title: "Add tasks in a batch",
     description:

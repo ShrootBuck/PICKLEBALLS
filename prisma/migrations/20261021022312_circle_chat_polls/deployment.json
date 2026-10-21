@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds poll, option, and vote tables without changing existing message columns. Poll messages retain a text fallback for older tabs and notification workers. Separate creation and mutation endpoints reject safely on older servers; message revisions and existing realtime events carry updates. Existing sends, reactions, read receipts, and queued jobs keep their current shapes."
+}

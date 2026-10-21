@@ -1,7 +1,12 @@
 import type { DirectMessageItem } from "@/lib/direct-message-types";
+import {
+  type MessagePollInput,
+  pollMessageBody,
+} from "@/lib/message-poll-types";
 
 export type MessageDraft = { body: string; files: File[]; replyToId?: string };
 export type OutgoingMessage = MessageDraft & {
+  poll?: MessagePollInput;
   clientId: string;
   conversationId: string;
   createdAt: string;
@@ -101,6 +106,28 @@ export class MessageOutbox {
     this.snapshot = {
       ...this.snapshot,
       drafts,
+      outbox: [...this.snapshot.outbox, item],
+    };
+    this.emit();
+    void this.flush(id);
+    return item.clientId;
+  }
+  enqueuePoll(id: string, poll: MessagePollInput) {
+    if (!this.snapshot.ready) return;
+    const item: OutgoingMessage = {
+      body: pollMessageBody(poll),
+      files: [],
+      poll,
+      clientId: crypto.randomUUID(),
+      conversationId: id,
+      createdAt: new Date().toISOString(),
+      state: "queued",
+      status: "Queued",
+      percent: null,
+    };
+    // Creating a poll must not consume the user's separate message draft.
+    this.snapshot = {
+      ...this.snapshot,
       outbox: [...this.snapshot.outbox, item],
     };
     this.emit();

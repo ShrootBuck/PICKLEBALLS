@@ -3,6 +3,7 @@
 import { Reply, SmilePlus } from "lucide-react";
 import { useRef, useState } from "react";
 import { MediaGallery } from "@/components/media/media-gallery";
+import { MessagePoll } from "@/components/messages/message-poll";
 import { MessageSenderAvatar } from "@/components/messages/message-sender-avatar";
 import { DeleteAction } from "@/components/settings/delete-action";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -205,19 +206,39 @@ export function DirectMessage({
         <div className="dm-bubble-row">
           <Bubble
             ref={bubble}
-            variant={deleted ? "outline" : mine ? "default" : "secondary"}
+            variant={
+              deleted || message.poll
+                ? "outline"
+                : mine
+                  ? "default"
+                  : "secondary"
+            }
             align={align}
             className="dm-bubble"
             data-emoji={emoji || undefined}
             data-deleted={deleted || undefined}
-            {...(deleted ? {} : press)}
+            data-poll={Boolean(message.poll) || undefined}
+            {...(deleted || message.poll ? {} : press)}
           >
+            {!deleted && message.poll && (
+              <BubbleContent className="dm-part">
+                <MessagePoll
+                  poll={message.poll}
+                  messageId={message.id}
+                  conversationId={conversationId}
+                  viewerId={viewerId}
+                  mine={mine}
+                  onUpdate={onUpdate}
+                  refresh={refresh}
+                />
+              </BubbleContent>
+            )}
             {!deleted && message.mediaIds.length > 0 && (
               <div className="dm-part dm-media">
                 <MediaGallery ids={message.mediaIds} compact />
               </div>
             )}
-            {(message.body || deleted) && (
+            {((message.body && !message.poll) || deleted) && (
               <BubbleContent className="dm-part">
                 <p className="dm-text">
                   {deleted ? "Message deleted" : message.body}
