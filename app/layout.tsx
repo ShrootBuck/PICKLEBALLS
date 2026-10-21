@@ -86,15 +86,32 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Pickle Balls",
+    siteName: "Pickle Balls",
+    locale: "en_US",
     description:
       "Productivity for student groups. Plan tasks, build habits, and stay connected in a private circle of classmates and friends.",
     type: "website",
+    images: [
+      {
+        url: "/social/pickle-balls-pink-v1.png",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "Pickle Balls. Make progress. Together. Productivity for student groups, with two pink balls on a blush background.",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "Pickle Balls",
     description:
       "Productivity for student groups. Plan tasks, build habits, and stay connected in a private circle of classmates and friends.",
+    images: [
+      {
+        url: "/social/pickle-balls-pink-v1.png",
+        alt: "Pickle Balls. Make progress. Together. Productivity for student groups, with two pink balls on a blush background.",
+      },
+    ],
   },
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_APP_URL ?? "https://pickle-balls.com",
