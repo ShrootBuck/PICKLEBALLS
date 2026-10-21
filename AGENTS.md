@@ -23,6 +23,8 @@ Treat `lib/changelog.ts` as a curated list of product updates, not a development
 
 # Dev vs prod databases
 
+- Coolify dashboard: https://coolify.zaydkrunz.com
+- Production app: https://pickle-balls.com
 - Local dev uses the isolated `pickleballs` instance on database port 51218
   with shadow port 51219. Start it with `bun run db:dev`.
 - `.env` must ALWAYS point at local. Production credentials live in Coolify;

@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, Users } from "lucide-react";
+import { Check, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -36,15 +36,9 @@ export function AuthScreen({ children }: { children: ReactNode }) {
             ))}
           </div>
         </div>
-        <Link
-          href="https://github.com/ShrootBuck/PICKLEBALLS"
-          target="_blank"
-          rel="noreferrer"
-          className="hidden w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground lg:flex"
-        >
-          Built for student groups. Open source.
-          <ArrowUpRight className="size-3" />
-        </Link>
+        <p className="hidden text-xs text-muted-foreground lg:block">
+          Built for student groups.
+        </p>
       </section>
       <section className="auth-form">
         <div className="flex w-full max-w-sm flex-col gap-5">{children}</div>
