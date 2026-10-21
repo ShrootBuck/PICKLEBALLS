@@ -66,10 +66,16 @@ try {
     "/goals/removed",
     "/api/goals",
     "/api/goals/removed",
+    "/api/build-tv",
+    "/api/server-monitor",
   ]) {
     const response = await context.request.get(`${origin}${path}`);
     assert.equal(response.status(), 404, `${path} should be removed`);
   }
+  assert.equal(
+    await page.getByRole("button", { name: "Open app tools" }).count(),
+    0,
+  );
   const destinations = [
     "/feed",
     "/squad",
@@ -245,6 +251,8 @@ try {
   await ready();
   await page.getByRole("button", { name: "Browse all pages" }).click();
   const allPages = page.getByRole("navigation", { name: "All pages" });
+  assert.equal(await page.locator(".app-menu-tools").count(), 0);
+  await page.screenshot({ path: `${output}/320-navigation-final.png` });
   await allPages.getByRole("link", { name: "Settings", exact: true }).click();
   await page.waitForURL(`${origin}/settings`);
   await page.locator(".app-navigation-sheet").waitFor({ state: "hidden" });

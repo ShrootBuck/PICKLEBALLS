@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792555723147,
+    title: "Build TV and Server Monitor are gone",
+    description:
+      "The deployment viewer and server graphs have been removed, along with the Tools menu.",
+  },
+  {
     timestamp: 1792553624136,
     title: "Invite your whole group with one link",
     description:
@@ -42,18 +48,6 @@ export const changelogEntries: ChangelogEntry[] = [
     title: "A direct line to the team",
     description:
       "Report a problem, share feedback, or ask for help from anywhere in the app. Keep the conversation going with private replies and screenshots, get notified when the team responds, and reopen a conversation whenever you need to.",
-  },
-  {
-    timestamp: 1792129242527,
-    title: "Watch the server work",
-    description:
-      "Open Server Monitor beside Build TV for live CPU, memory, disk, and network graphs, plus per-core activity, temperature, and uptime.",
-  },
-  {
-    timestamp: 1792116860317,
-    title: "Build TV",
-    description:
-      "Open the TV in the app header to watch Pickle Balls updates make their way through the build queue. See what's building, what's waiting, and how the latest website and worker deployments went.",
   },
   {
     timestamp: 1792115675491,
