@@ -1,18 +1,27 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteMemberButton } from "@/components/admin/delete-member-button";
 import { EditMemberNameButton } from "@/components/admin/edit-member-name-button";
+import { GroupInvitePanel } from "@/components/admin/group-invite-panel";
 import { InvitePanel } from "@/components/admin/invite-panel";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { groupInviteView } from "@/lib/group-invites";
 import { getPrisma } from "@/lib/prisma";
 import { requirePageMembership } from "@/lib/request";
 import { formatMemberJoined } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Owner tools" };
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ welcome?: string }>;
+}) {
   const { membership } = await requirePageMembership();
   if (membership.role !== "OWNER") notFound();
   const members = await getPrisma().membership.findMany({
@@ -20,10 +29,62 @@ export default async function AdminPage() {
     orderBy: { createdAt: "asc" },
     include: { user: { select: { name: true } } },
   });
+  const welcome = (await searchParams).welcome === "1";
+  const links = await getPrisma().circleInviteLink.findMany({
+    where: {
+      circleId: membership.circleId,
+      revokedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  const headerStore = await headers();
+  const origin =
+    process.env.NEXT_PUBLIC_APP_URL ??
+    `http://${headerStore.get("host") ?? "localhost:3000"}`;
+  const inviteLinks = await Promise.all(
+    links.map((link) => groupInviteView(link, origin)),
+  );
   return (
     <>
-      <PageHeader title="Owner tools" />
-      <InvitePanel />
+      <PageHeader
+        title={welcome ? `${membership.circle.name} is ready` : "Owner tools"}
+      />
+      {welcome ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">
+            Next, share a link with your friends. Then add your first task or
+            say hello in the circle chat.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              render={<Link href="/" />}
+              nativeButton={false}
+              variant="outline"
+            >
+              Go to my circle
+            </Button>
+            <Button
+              render={<Link href="/messages" />}
+              nativeButton={false}
+              variant="ghost"
+            >
+              Open circle chat
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      <GroupInvitePanel
+        key={membership.circleId}
+        circleId={membership.circleId}
+        initial={inviteLinks}
+      />
+      <details className="min-w-0">
+        <summary className="cursor-pointer py-3 text-sm font-medium">
+          Invite just one person instead
+        </summary>
+        <InvitePanel />
+      </details>
       <Card>
         <CardHeader>
           <CardTitle>

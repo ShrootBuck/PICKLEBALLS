@@ -245,10 +245,10 @@ try {
     .getByRole("button", { name: "Circle menu: After school", exact: true })
     .waitFor();
   await page
-    .getByRole("button", { name: "Create invite", exact: true })
+    .getByRole("button", { name: "Create group link", exact: true })
     .waitFor();
 
-  // Creation stays on the manager with the new circle selected, ready to invite.
+  // Creation opens the sharing step with the new circle active.
   await openManager(page);
   await page.getByRole("button", { name: "New circle", exact: true }).click();
   const create = page.getByRole("dialog", { name: "Create a circle" });
@@ -263,8 +263,10 @@ try {
     .getByRole("button", { name: "Create circle", exact: true })
     .click();
   createdId = (await (await saved).json()).id;
-  await page.getByRole("heading", { name, exact: true }).waitFor();
-  assert.equal(new URL(page.url()).pathname, "/circles");
+  await page
+    .getByRole("heading", { name: `${name} is ready`, exact: true })
+    .waitFor();
+  assert.equal(new URL(page.url()).pathname, "/admin");
   assert.equal(
     await page
       .getByRole("list", { name: "Circle members" })
@@ -272,6 +274,7 @@ try {
       .count(),
     1,
   );
+  await openManager(page);
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page
     .getByRole("dialog", { name: "Account settings", exact: true })

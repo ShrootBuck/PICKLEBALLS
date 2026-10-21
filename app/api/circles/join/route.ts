@@ -3,6 +3,7 @@ import { z } from "zod";
 import { jsonError, readJson } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { ACTIVE_CIRCLE_COOKIE } from "@/lib/circles";
+import { groupInvitePrefix, joinGroupInvite } from "@/lib/group-invites";
 import { hashInviteToken, redeemReservedInvite } from "@/lib/invites";
 import { getPrisma } from "@/lib/prisma";
 import { limitAction } from "@/lib/rate-limit";
@@ -27,6 +28,10 @@ export async function POST(request: Request) {
   try {
     const userId = session.user.id;
     await limitAction(userId, "join", 10, 60_000);
+    if (parsed.data.token.startsWith(groupInvitePrefix)) {
+      const result = await joinGroupInvite(parsed.data.token, userId);
+      return joined(result.circleId, result.alreadyMember);
+    }
     const now = new Date();
     const prisma = getPrisma();
     // Looked up regardless of state, so a retry after a successful join

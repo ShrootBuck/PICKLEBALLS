@@ -1,6 +1,13 @@
 import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
+import {
+  findGroupClaim,
+  groupClaimPrefix,
+  groupInvitePrefix,
+  joinGroupInvite,
+  reserveGroupInvite,
+} from "@/lib/group-invites";
 import { getInitials as initialsFor } from "@/lib/names";
 import { getPrisma } from "@/lib/prisma";
 
@@ -16,6 +23,8 @@ export function hashInviteToken(token: string) {
 }
 
 export async function reserveInvite(token: string, now = new Date()) {
+  if (token.startsWith(groupInvitePrefix))
+    return reserveGroupInvite(token, now);
   if (token.length < 32 || token.length > 200) return null;
   const prisma = getPrisma();
   const invite = await prisma.invite.findFirst({
@@ -53,6 +62,8 @@ export async function findReservedInvite(
   claimNonce: string,
   now = new Date(),
 ) {
+  if (inviteId.startsWith(groupClaimPrefix))
+    return findGroupClaim(inviteId, claimNonce, now);
   return getPrisma().invite.findFirst({
     where: {
       id: inviteId,
@@ -72,6 +83,12 @@ export async function redeemReservedInvite(
   userId: string,
   now = new Date(),
 ) {
+  if (inviteId.startsWith(groupClaimPrefix)) {
+    if (!(await findGroupClaim(inviteId, claimNonce, now)))
+      throw new Error("Invite is no longer available.");
+    await joinGroupInvite(claimNonce, userId, now);
+    return;
+  }
   const prisma = getPrisma();
   return prisma.$transaction(async (transaction) => {
     const invite = await transaction.invite.findFirst({

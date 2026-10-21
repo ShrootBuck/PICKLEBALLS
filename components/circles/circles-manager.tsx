@@ -87,6 +87,7 @@ export function CirclesManager({
     setCurrent(circle.id);
     setSelectedId(circle.id);
     setError(null);
+    router.push("/admin?welcome=1");
   }
   function renamed(circle: SavedCircle) {
     setCircles((items) =>

@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792553624136,
+    title: "Invite your whole group with one link",
+    description:
+      "Circle owners can share a reusable invite in their group chat, choose when it expires, copy it again, and revoke it anytime. Friends can join together with Discord.",
+  },
+  {
     timestamp: 1792552206963,
     title: "Timeblock and timers are gone",
     description:

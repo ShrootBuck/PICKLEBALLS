@@ -1,5 +1,6 @@
 import { CheckCheck, Mountain, Smartphone } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LandingPage } from "@/components/landing/landing-page";
 import { MoodLauncher } from "@/components/mood/mood-launcher";
 import { StreakToday } from "@/components/streaks/streak-today";
@@ -9,6 +10,8 @@ import {
 } from "@/components/today/attention-list";
 import { TodaySummary } from "@/components/today/today-summary";
 import { TodayTasks } from "@/components/today/today-tasks";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { countBucketVotesAwaiting } from "@/lib/bucket-list-data";
 import { getPrisma } from "@/lib/prisma";
 import { getPageSession, requirePageMembership } from "@/lib/request";
@@ -42,7 +45,7 @@ function greeting(now: Date) {
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ focus?: string }>;
+  searchParams: Promise<{ focus?: string; joined?: string }>;
 }) {
   const session = await getPageSession();
   if (!session) return <LandingPage />;
@@ -77,7 +80,7 @@ export default async function TodayPage({
       select: { id: true },
     }),
   ]);
-  const { focus } = await searchParams;
+  const { focus, joined } = await searchParams;
   const attention: AttentionItem[] = [];
   if (verdicts > 0)
     attention.push({
@@ -106,6 +109,33 @@ export default async function TodayPage({
 
   return (
     <>
+      {joined === "1" ? (
+        <Alert>
+          <AlertTitle>You're in {membership.circle.name}!</AlertTitle>
+          <AlertDescription className="flex flex-col gap-3">
+            <p>
+              Add your first task below, or say hello in the circle chat.
+              Explore tasks, habits, and shared progress at your own pace.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                render={<Link href="/messages" />}
+                nativeButton={false}
+                variant="outline"
+              >
+                Say hello
+              </Button>
+              <Button
+                render={<Link href="/" replace />}
+                nativeButton={false}
+                variant="ghost"
+              >
+                Got it
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <TodaySummary
         greeting={greeting(new Date())}
         date={formatDayLong(day).replace(/, \d{4}$/, "")}

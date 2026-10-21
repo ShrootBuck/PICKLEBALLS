@@ -152,7 +152,11 @@ export const auth = betterAuth({
           data: { claimNonce: null, claimExpiresAt: null },
         });
       } else {
-        await redeemReservedInvite(claim.inviteId, claim.claimNonce, userId);
+        try {
+          await redeemReservedInvite(claim.inviteId, claim.claimNonce, userId);
+        } catch {
+          throw ctx.redirect("/circles?invite=expired");
+        }
       }
       ctx.setCookie(ACTIVE_CIRCLE_COOKIE, invite.circleId, {
         path: "/",

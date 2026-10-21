@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds a separate reusable invite link table. Legacy Invite rows and one-time claim semantics are unchanged, so older web processes cannot accidentally consume reusable links. New group tokens and endpoints fail closed on an older web process during overlap; retry after rollout. Memberships, sessions, realtime payloads, and queued jobs retain their existing shapes. Encrypted shareable tokens use the existing auth secret; expired or revoked links never authorize new memberships."
+}

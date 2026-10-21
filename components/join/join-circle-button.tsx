@@ -7,7 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { appFetch } from "@/lib/app-refresh";
 
-export function JoinCircleButton({ token }: { token: string }) {
+export function JoinCircleButton({
+  token,
+  alreadyMember = false,
+}: {
+  token: string;
+  alreadyMember?: boolean;
+}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +39,7 @@ export function JoinCircleButton({ token }: { token: string }) {
               setError(body.error ?? "Could not join that circle.");
               setPending(false);
             } else {
-              router.push("/");
+              router.replace(alreadyMember ? "/" : "/?joined=1");
             }
           } catch {
             setError("Could not reach the server. Check your wifi.");
@@ -42,7 +48,11 @@ export function JoinCircleButton({ token }: { token: string }) {
         }}
       >
         {pending ? <Spinner data-icon="inline-start" /> : null}
-        {pending ? "Joining…" : "Join this circle"}
+        {pending
+          ? "Opening circle…"
+          : alreadyMember
+            ? "Open this circle"
+            : "Join this circle"}
       </Button>
       {error ? (
         <Alert variant="destructive">

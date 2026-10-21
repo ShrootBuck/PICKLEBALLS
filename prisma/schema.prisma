@@ -262,6 +262,7 @@ model Circle {
   checkIns      CheckIn[]
   checkInUpdates CheckInUpdate[]
   activities    ActivityEvent[]
+  inviteLinks   CircleInviteLink[]
   invites       Invite[]
   aiRuns        AIRun[]
   socialReplies SocialReply[]
@@ -289,6 +290,22 @@ model Membership {
   @@id([userId, circleId])
   @@index([userId])
   @@index([circleId])
+}
+
+// Separate from personal invites so older rolling-deploy processes cannot
+// consume a reusable link as a one-time invite.
+model CircleInviteLink {
+  id             String   @id @default(cuid())
+  tokenHash      String   @unique
+  encryptedToken String
+  circleId       String
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  createdAt      DateTime @default(now())
+  joinCount      Int      @default(0)
+  circle         Circle   @relation(fields: [circleId], references: [id], onDelete: Cascade)
+
+  @@index([circleId, createdAt])
 }
 
 model Invite {

@@ -75,10 +75,10 @@ export default async function CirclesPage({
       </header>
       {params.invite === "expired" ? (
         <Alert variant="destructive" className="circles-invite-alert">
-          <AlertTitle>Your invite expired during sign-in</AlertTitle>
+          <AlertTitle>We couldn't finish joining your circle</AlertTitle>
           <AlertDescription>
-            You are signed in. Ask your friend for a fresh invite link to join
-            their circle.
+            You are signed in. Reopen your invite link to try again. If it has
+            expired or been revoked, ask the owner for a new link.
           </AlertDescription>
         </Alert>
       ) : null}

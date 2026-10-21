@@ -22,8 +22,10 @@ export function DiscordButton({ inviteToken }: { inviteToken?: string }) {
           try {
             const result = await authClient.signIn.social({
               provider: "discord",
-              callbackURL: "/",
-              errorCallbackURL: "/sign-in?error=oauth",
+              callbackURL: inviteToken ? "/?joined=1" : "/",
+              errorCallbackURL: inviteToken
+                ? `/join/${encodeURIComponent(inviteToken)}?error=oauth`
+                : "/sign-in?error=oauth",
               requestSignUp: true,
               ...(inviteToken ? { additionalData: { inviteToken } } : {}),
             });
