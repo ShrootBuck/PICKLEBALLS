@@ -9,7 +9,6 @@ import {
 import { touchReplies } from "@/lib/direct-messages";
 import { DomainError } from "@/lib/errors";
 import { serializable } from "@/lib/transaction";
-import { closeWorkSessions } from "@/lib/work-sessions";
 
 export async function deletionMembership(
   tx: Prisma.TransactionClient,
@@ -124,7 +123,6 @@ export async function deleteContent(
           where: { id },
           data: { status: "CANCELLED" },
         });
-        await closeWorkSessions(tx, { commitmentId: id });
       } else if (kind === "check-in") {
         const update = await tx.checkInUpdate.findFirst({ where: own });
         if (!update) throw new DomainError("Check-in not found.", 404);
@@ -206,7 +204,6 @@ export async function changeCircleLifecycle(
         await tx.membership.delete({
           where: { userId_circleId: { userId, circleId } },
         });
-        await closeWorkSessions(tx, { userId, circleId });
         await tx.notification.deleteMany({
           where: { recipientId: userId, circleId },
         });
@@ -343,16 +340,6 @@ export async function deleteOwnAccount(
           await touchReplies(tx, message.conversationId, message.id);
       }
       await tx.pendingProof.deleteMany({ where: { ownerId: userId } });
-      const files = await tx.timeblockChatAttachment.findMany({
-        where: { chat: { userId } },
-      });
-      for (const file of files) await queueObjectDeletion(tx, file.objectKey);
-      const chat = await tx.timeblockChat.findUnique({
-        where: { userId },
-        select: { id: true },
-      });
-      if (chat)
-        await queueObjectDeletion(tx, `timeblock-chat/${chat.id}/`, true);
       await tx.invite.updateMany({
         where: { usedById: userId },
         data: { label: null },

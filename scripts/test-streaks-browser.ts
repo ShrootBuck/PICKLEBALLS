@@ -1,8 +1,7 @@
 // Run against bun run test:fixture. All writes use disposable accounts.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { phoenixDateKey } from "@/lib/time";
-import { shiftDateKey } from "@/lib/timeblocks";
+import { phoenixDateKey, shiftDateKey } from "@/lib/time";
 import { launchFixtureBrowser } from "./browser-fixture";
 
 const browser = await launchFixtureBrowser();

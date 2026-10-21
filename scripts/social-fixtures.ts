@@ -2,8 +2,12 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { getPrisma } from "@/lib/prisma";
 import { latestScreenTimeWeek } from "@/lib/screen-time";
-import { phoenixDateKey, phoenixDayDueAt, requireDateKey } from "@/lib/time";
-import { shiftDateKey } from "@/lib/timeblocks";
+import {
+  phoenixDateKey,
+  phoenixDayDueAt,
+  requireDateKey,
+  shiftDateKey,
+} from "@/lib/time";
 
 if (
   process.env.PB_TEST_DATABASE !== "disposable-docker" ||
@@ -98,8 +102,6 @@ for (const [index, owner, title, status] of [
       circleId: "demo-circle",
       commitmentId: task.id,
       isLate: false,
-      startedAt: ago(45 + index * 20),
-      completedAt: ago(15 + index * 20),
       submittedAt: ago(10 + index * 20),
       ownerNote:
         index === 0

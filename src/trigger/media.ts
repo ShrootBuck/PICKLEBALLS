@@ -76,8 +76,6 @@ export const publishMediaProof = schemaTask({
       pending.circleId,
       pending.mediaIds,
       pending.note,
-      pending.startedAt,
-      pending.completedAt,
       pending.createdAt,
       pending.id,
     );

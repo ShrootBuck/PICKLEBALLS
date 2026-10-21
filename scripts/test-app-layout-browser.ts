@@ -78,7 +78,6 @@ try {
     "/screen-time",
     "/history",
     "/streaks",
-    "/timeblock",
     "/settings",
     "/admin",
     "/changelog",
@@ -191,7 +190,6 @@ try {
       "/squad",
       "/squad?view=members",
       "/profile",
-      "/timeblock",
       "/streaks",
       "/bucket-list",
       "/screen-time",
@@ -210,7 +208,6 @@ try {
           "/squad?view=members",
           "/bucket-list",
           "/settings",
-          "/timeblock",
           "/screen-time",
         ].includes(path)
       )

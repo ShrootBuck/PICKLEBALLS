@@ -8,17 +8,12 @@ import { AccountSettings } from "@/components/settings/account-settings";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getPrisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/request";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const { session } = await requireSession();
-  const chat = await getPrisma().timeblockChat.findUnique({
-    where: { userId: session.user.id },
-    select: { id: true },
-  });
   return (
     <>
       <PageHeader title="Settings" />
@@ -67,7 +62,7 @@ export default async function SettingsPage() {
             aria-label="Account and circles"
             className="settings-section"
           >
-            <AccountSettings userId={session.user.id} chatId={chat?.id} />
+            <AccountSettings userId={session.user.id} />
           </section>
           <div className="flex max-w-2xl">
             <Link

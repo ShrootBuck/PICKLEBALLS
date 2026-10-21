@@ -10,7 +10,7 @@ Run `bun run dev:trigger` alongside `bun run dev`. The development API key belon
 - `notification`: delivers push notifications for existing inbox rows. Proof, review, and reply mutations create deduplicated inbox rows in their database transaction. Only after commit do they enqueue push jobs. Push delivery retries failures and removes stale subscriptions; delivery is at least once, with the same notification tag on retries.
 - `reconcile-missed-tasks`: hourly on the hour, processing each circle in batches of 25. Tasks that are not verified 24 hours after creation become missed, including tasks with pending reviews or media still processing. Already verified tasks stay verified. The API and UI enforce the deadline immediately; persisted status and activity events catch up on the hourly run. Failures retry the run, and completed updates are skipped.
 
-Schedules are production-only. The timeblock editor continues to stream and save its interactive AI conversation inside Next.js. Proof-photo AI descriptions and screen-time reminder notifications have been removed. The in-app screen-time banner remains.
+Schedules are production-only. Proof-photo AI descriptions and screen-time reminder notifications have been removed. The in-app screen-time banner remains.
 
 ## Video uploads and processing
 

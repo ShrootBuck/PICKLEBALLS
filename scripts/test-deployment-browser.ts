@@ -60,7 +60,7 @@ try {
   assert.ok(socket);
 
   // A notification event should read the bell, without rereading the route,
-  // first feed page, stopwatch or message inbox.
+  // first feed page or message inbox.
   const reads: string[] = [];
   const track = (request: import("playwright").Request) => {
     if (request.method() === "GET")
@@ -84,9 +84,7 @@ try {
   page.off("request", track);
   assert.equal(
     reads.some(
-      (path) =>
-        path.includes("_rsc=") ||
-        /^\/api\/(feed|messages|work-sessions)/.test(path),
+      (path) => path.includes("_rsc=") || /^\/api\/(feed|messages)/.test(path),
     ),
     false,
     reads.join("\n"),

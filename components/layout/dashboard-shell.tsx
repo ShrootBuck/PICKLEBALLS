@@ -16,7 +16,7 @@ import {
 } from "@/lib/request";
 import {
   countProofsAwaitingVerdict,
-  ownTaskInclude,
+  socialTaskInclude,
   toSocialTask,
 } from "@/lib/social-data";
 import { isSuperAdmin } from "@/lib/super-admin";
@@ -67,7 +67,7 @@ export async function DashboardShell({
           ...currentTaskFilter(),
         },
         orderBy: { createdAt: "asc" },
-        include: ownTaskInclude,
+        include: socialTaskInclude,
       }),
       countProofsAwaitingVerdict(membership.circleId, session.user.id),
       countBucketVotesAwaiting(membership.circleId, session.user.id),

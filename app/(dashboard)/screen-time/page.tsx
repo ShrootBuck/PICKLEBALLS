@@ -32,8 +32,7 @@ import {
   rankScreenTime,
   screenTimeWeekLabel,
 } from "@/lib/screen-time";
-import { requireDateKey } from "@/lib/time";
-import { shiftDateKey } from "@/lib/timeblocks";
+import { requireDateKey, shiftDateKey } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Screen Time" };
 

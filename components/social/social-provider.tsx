@@ -22,7 +22,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { StopwatchProvider } from "@/components/work-sessions/stopwatch-provider";
 import type {
   FeedPage,
   FeedPost,
@@ -161,41 +160,39 @@ export function SocialProvider({
         },
       }}
     >
-      <StopwatchProvider>
-        <PendingMediaPosts key={circleId} circleId={circleId} />
-        {children}
-        {composer && (
-          <Suspense
-            fallback={<OverlayLoading onClose={() => setComposer(null)} />}
-          >
-            <SocialComposer
-              draftKey={draftKey}
-              request={composer}
-              draft={drafts.current.get(draftKey)}
-              onSaveDraft={(draft) => {
-                drafts.current.set(draftKey, draft);
-                const unsaved =
-                  composer.mode === "task"
-                    ? draft.title !== (composer.task?.title ?? "")
-                    : !!(draft.files.length || draft.note || draft.editTimes);
-                if (unsaved) unsavedDrafts.current.add(draftKey);
-                else unsavedDrafts.current.delete(draftKey);
-                setHasUnsavedDrafts(unsavedDrafts.current.size > 0);
-              }}
-              onDiscardDraft={() => {
-                drafts.current.delete(draftKey);
-                unsavedDrafts.current.delete(draftKey);
-                setHasUnsavedDrafts(unsavedDrafts.current.size > 0);
-              }}
-              onRequestChange={setComposer}
-              tasks={tasks}
-              circleId={circleId}
-              day={day}
-              onClose={() => setComposer(null)}
-            />
-          </Suspense>
-        )}
-      </StopwatchProvider>
+      <PendingMediaPosts key={circleId} circleId={circleId} />
+      {children}
+      {composer && (
+        <Suspense
+          fallback={<OverlayLoading onClose={() => setComposer(null)} />}
+        >
+          <SocialComposer
+            draftKey={draftKey}
+            request={composer}
+            draft={drafts.current.get(draftKey)}
+            onSaveDraft={(draft) => {
+              drafts.current.set(draftKey, draft);
+              const unsaved =
+                composer.mode === "task"
+                  ? draft.title !== (composer.task?.title ?? "")
+                  : !!(draft.files.length || draft.note);
+              if (unsaved) unsavedDrafts.current.add(draftKey);
+              else unsavedDrafts.current.delete(draftKey);
+              setHasUnsavedDrafts(unsavedDrafts.current.size > 0);
+            }}
+            onDiscardDraft={() => {
+              drafts.current.delete(draftKey);
+              unsavedDrafts.current.delete(draftKey);
+              setHasUnsavedDrafts(unsavedDrafts.current.size > 0);
+            }}
+            onRequestChange={setComposer}
+            tasks={tasks}
+            circleId={circleId}
+            day={day}
+            onClose={() => setComposer(null)}
+          />
+        </Suspense>
+      )}
     </Context>
   );
 }

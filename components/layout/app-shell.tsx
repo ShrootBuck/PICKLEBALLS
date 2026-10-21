@@ -26,7 +26,6 @@ import { TodayPanel } from "@/components/layout/today-panel";
 import { useSocial } from "@/components/social/social-provider";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { StopwatchBar } from "@/components/work-sessions/stopwatch-bar";
 import {
   activeNavItem,
   navItems,
@@ -251,7 +250,6 @@ export function AppShell({
           </div>
         </header>
         <RealtimeNotice />
-        <StopwatchBar />
         <SectionTabs
           items={items.filter((item) => item.section === section)}
           active={active}

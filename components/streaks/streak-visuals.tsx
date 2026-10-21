@@ -5,8 +5,7 @@ import {
   type StreakTier,
   streakTier,
 } from "@/lib/streak-policy";
-import { formatDayShort } from "@/lib/time";
-import { shiftDateKey } from "@/lib/timeblocks";
+import { formatDayShort, shiftDateKey } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const outerFlame =

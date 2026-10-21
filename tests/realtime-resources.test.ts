@@ -20,7 +20,7 @@ test("notification/preferences changes leave the feed and open chat alone", () =
 
 test("catch-up and previous release events still refresh all readers", () => {
   expect(affects({ type: "refresh" }, "notifications")).toBe(true);
-  expect(refreshesRoute("/timeblock", { type: "refresh" })).toBe(true);
+  expect(refreshesRoute("/streaks", { type: "refresh" })).toBe(true);
   expect(refreshesRoute("/", { type: "ready" })).toBe(true);
   const future = realtimeEventSchema.parse({
     type: "refresh",
@@ -31,14 +31,4 @@ test("catch-up and previous release events still refresh all readers", () => {
     type: "ready",
     release: "new",
   });
-});
-
-test("work-session events refresh the schedule but not a messages route", () => {
-  const event = realtimeEventSchema.parse({
-    type: "refresh",
-    resources: ["work-sessions"],
-  });
-  expect(refreshesRoute("/timeblock", event)).toBe(true);
-  expect(refreshesRoute("/messages", event)).toBe(false);
-  expect(affects(event, "work-sessions")).toBe(true);
 });

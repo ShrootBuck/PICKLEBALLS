@@ -6,7 +6,6 @@ import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 import { readBoundedBody } from "@/lib/request-body";
 import { submitProof } from "@/lib/tasks";
-import { parsePhoenixLocalDateTime } from "@/lib/time";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -70,23 +69,6 @@ export async function POST(
       String((isJson ? input.note : form.get("note")) ?? "")
         .slice(0, 5000)
         .trim() || null;
-    const startedAt = parsePhoenixLocalDateTime(
-      String((isJson ? input.startedAt : form.get("startedAt")) ?? "").slice(
-        0,
-        40,
-      ),
-    );
-    const completedAt = parsePhoenixLocalDateTime(
-      String(
-        (isJson ? input.completedAt : form.get("completedAt")) ?? "",
-      ).slice(0, 40),
-    );
-    if (!startedAt || !completedAt) {
-      return NextResponse.json(
-        { error: "Add a valid start and finish time." },
-        { status: 400 },
-      );
-    }
     if (Array.isArray(file) && file.some((id) => String(id).startsWith("v_"))) {
       const pending = await queueProof(
         id,
@@ -94,8 +76,6 @@ export async function POST(
         auth.membership.circleId,
         file as string[],
         note,
-        startedAt,
-        completedAt,
       );
       try {
         await startPendingProof(pending.id);
@@ -115,8 +95,6 @@ export async function POST(
       auth.membership.circleId,
       file as File | string[],
       note,
-      startedAt,
-      completedAt,
     );
 
     return NextResponse.json({ proof }, { status: 201 });

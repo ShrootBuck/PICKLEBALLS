@@ -1,9 +1,6 @@
 "use client";
 
-import { ArrowUpRight, CalendarRange } from "lucide-react";
-import Link from "next/link";
 import { useSocial } from "@/components/social/social-provider";
-import { buttonVariants } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { isCurrentDayTask } from "@/lib/task-policy";
 
@@ -33,14 +30,6 @@ export function TodaySummary({
             {greeting}, {firstName}
           </h1>
         </div>
-        <Link
-          href="/timeblock"
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          <CalendarRange data-icon="inline-start" />
-          Weekly timeblock
-          <ArrowUpRight data-icon="inline-end" />
-        </Link>
       </div>
       <section aria-label="Today at a glance" className="today-stats">
         <div>

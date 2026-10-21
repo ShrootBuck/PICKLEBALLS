@@ -39,10 +39,6 @@ export default async function CirclesPage({
       },
     },
   });
-  const chat = await prisma.timeblockChat.findUnique({
-    where: { userId: session.user.id },
-    select: { id: true },
-  });
   const activeId = parseActiveCircleId(headerStore.get("cookie"));
   const activeIsMember = memberships.some((m) => m.circleId === activeId);
   const params = await searchParams;
@@ -74,7 +70,7 @@ export default async function CirclesPage({
               Back to app
             </Button>
           )}
-          <CirclesAccount userId={session.user.id} chatId={chat?.id} />
+          <CirclesAccount userId={session.user.id} />
         </div>
       </header>
       {params.invite === "expired" ? (

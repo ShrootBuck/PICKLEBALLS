@@ -35,7 +35,6 @@ const { latestScreenTimeWeek } = await import("@/lib/screen-time");
 const { requireDateKey } = await import("@/lib/time");
 const prisma = getPrisma();
 const now = new Date("2026-09-08T20:00:00Z");
-const start = new Date("2026-09-08T19:00:00Z");
 setSystemTime(now);
 const ids = {
   circle: "test-circle",
@@ -78,8 +77,6 @@ async function proof() {
     ids.circle,
     [await media()],
     null,
-    start,
-    now,
     now,
   );
 }
@@ -148,8 +145,6 @@ test("pagination visits every record exactly once across equal timestamps and ki
         ownerId: ids.owner,
         circleId: circle.id,
         commitmentId: commitment.id,
-        startedAt: start,
-        completedAt: now,
         submittedAt: now,
         isLate: false,
       },
@@ -561,8 +556,6 @@ test("challenge, deliberate replacement restrictions, and old URLs preserve proo
       ids.circle,
       [await media()],
       "",
-      start,
-      now,
       now,
     ),
   ).rejects.toThrow("already has proof");
@@ -579,8 +572,6 @@ test("challenge, deliberate replacement restrictions, and old URLs preserve proo
     ids.circle,
     [await media()],
     "Added the missing page",
-    start,
-    now,
     new Date(now.getTime() + 1),
   );
   const page = await getFeedPage({ viewerId: ids.peer, circleId: ids.circle });
@@ -613,8 +604,6 @@ test("solo circles verify immediately; deadlines close first submissions but all
     ids.solo,
     [await media(ids.owner, ids.solo)],
     "",
-    start,
-    now,
     now,
   );
   expect(posted.reviewStatus).toBe("APPROVED");
@@ -624,16 +613,7 @@ test("solo circles verify immediately; deadlines close first submissions but all
     new Date("2026-09-07T20:00:00Z"),
   );
   await expect(
-    submitProof(
-      previous.id,
-      ids.owner,
-      ids.circle,
-      [await media()],
-      "",
-      start,
-      now,
-      now,
-    ),
+    submitProof(previous.id, ids.owner, ids.circle, [await media()], "", now),
   ).rejects.toThrow("window is closed");
   const challenged = await proof();
   await reviewProof(
@@ -650,8 +630,6 @@ test("solo circles verify immediately; deadlines close first submissions but all
       ids.circle,
       [await media()],
       "",
-      start,
-      now,
       new Date("2026-09-09T20:00:00Z"),
     ),
   ).resolves.toMatchObject({ isLate: false, reviewStatus: "PENDING" });
@@ -667,8 +645,6 @@ test("unready or wrong-circle media rolls back proof creation and preserves retr
       ids.circle,
       [attachment],
       "Keep this caption",
-      start,
-      now,
       now,
     ),
   ).rejects.toThrow("Attachments are unavailable");
@@ -685,8 +661,6 @@ test("unready or wrong-circle media rolls back proof creation and preserves retr
     ids.circle,
     [attachment],
     "Keep this caption",
-    start,
-    now,
     now,
   );
   expect(posted.ownerNote).toBe("Keep this caption");
@@ -823,8 +797,6 @@ test("pending video proof stays private, reserves attachments, and publishes exa
     ids.circle,
     [video],
     "Big video",
-    start,
-    now,
     now,
   );
   expect(
@@ -835,8 +807,6 @@ test("pending video proof stays private, reserves attachments, and publishes exa
         ids.circle,
         [video],
         "Big video",
-        start,
-        now,
         now,
       )
     ).id,
@@ -845,16 +815,7 @@ test("pending video proof stays private, reserves attachments, and publishes exa
     await prisma.taskProof.count({ where: { commitmentId: commitment.id } }),
   ).toBe(0);
   await expect(
-    submitProof(
-      commitment.id,
-      ids.owner,
-      ids.circle,
-      [video],
-      null,
-      start,
-      now,
-      now,
-    ),
+    submitProof(commitment.id, ids.owner, ids.circle, [video], null, now),
   ).rejects.toThrow("processing");
   await expect(
     submitProof(
@@ -863,8 +824,6 @@ test("pending video proof stays private, reserves attachments, and publishes exa
       ids.circle,
       [video],
       null,
-      start,
-      now,
       now,
       queued.id,
     ),
@@ -879,8 +838,6 @@ test("pending video proof stays private, reserves attachments, and publishes exa
     ids.circle,
     [video],
     queued.note,
-    start,
-    now,
     queued.createdAt,
     queued.id,
   );
@@ -890,8 +847,6 @@ test("pending video proof stays private, reserves attachments, and publishes exa
     ids.circle,
     [video],
     queued.note,
-    start,
-    now,
     queued.createdAt,
     queued.id,
   );
@@ -915,16 +870,7 @@ test("pending proof rejects foreign media and late submissions atomically", asyn
   const commitment = await task();
   const foreign = await media(ids.outsider, ids.other);
   await expect(
-    queueProof(
-      commitment.id,
-      ids.owner,
-      ids.circle,
-      [foreign],
-      null,
-      start,
-      now,
-      now,
-    ),
+    queueProof(commitment.id, ids.owner, ids.circle, [foreign], null, now),
   ).rejects.toThrow("Attachments");
   expect(
     await prisma.pendingProof.count({ where: { commitmentId: commitment.id } }),
@@ -937,8 +883,6 @@ test("pending proof rejects foreign media and late submissions atomically", asyn
       ids.circle,
       [own],
       null,
-      start,
-      now,
       new Date("2026-09-09T20:00:00Z"),
     ),
   ).rejects.toThrow("closed");
@@ -967,8 +911,6 @@ test("a queued submission cannot publish after its owner leaves the circle", asy
     ids.circle,
     [attachment],
     null,
-    start,
-    now,
     now,
   );
   await prisma.membership.delete({
@@ -981,8 +923,6 @@ test("a queued submission cannot publish after its owner leaves the circle", asy
       ids.circle,
       [attachment],
       null,
-      start,
-      now,
       now,
       pending.id,
     ),
@@ -1086,8 +1026,6 @@ test("half the circle must approve; partial approvals stay queued and concurrent
     circleId,
     [await media(ids.owner, circleId)],
     null,
-    start,
-    now,
     now,
   );
   const verdict = {
@@ -1194,8 +1132,6 @@ test("removing a member does not lower the threshold or verify pending proof", a
     circleId,
     [await media(ids.owner, circleId)],
     null,
-    start,
-    now,
     now,
   );
   await reviewProof(
@@ -1240,8 +1176,6 @@ test("pending queue pagination is newest first and cannot reuse timeline cursors
       commitmentId: commitment.id,
       isLate: false,
       submittedAt: new Date(now.getTime() + i * 1000),
-      startedAt: start,
-      completedAt: now,
     })),
   });
   expect(
@@ -1418,8 +1352,6 @@ test("inactive challenges leave current tasks after seven days, retaining histor
     ids.circle,
     [await media()],
     null,
-    new Date(created.getTime() - 60000),
-    created,
     created,
   );
   const visible = async (at = now) =>
@@ -1488,8 +1420,6 @@ test("inactive challenges leave current tasks after seven days, retaining histor
     ids.circle,
     [await media()],
     null,
-    new Date(created.getTime() - 60000),
-    created,
     now,
   );
   expect(replacement.reviewStatus).toBe("PENDING");
@@ -1537,8 +1467,6 @@ test("overnight tasks remain visible and accept queued proof after midnight", as
     ids.circle,
     [await media()],
     null,
-    new Date(morning.getTime() - 60000),
-    morning,
     morning,
   );
   const posted = await submitProof(
@@ -1547,8 +1475,6 @@ test("overnight tasks remain visible and accept queued proof after midnight", as
     ids.circle,
     queued.mediaIds,
     null,
-    queued.startedAt,
-    queued.completedAt,
     queued.createdAt,
     queued.id,
   );
@@ -1586,8 +1512,6 @@ test("hourly reconciliation misses only tasks without an accepted submission", a
     circle.id,
     [await media(ids.owner, circle.id)],
     null,
-    createdAt,
-    postedAt,
     postedAt,
   );
   const verified = await task(ids.owner, circle.id, createdAt);
@@ -1597,8 +1521,6 @@ test("hourly reconciliation misses only tasks without an accepted submission", a
     circle.id,
     [await media(ids.owner, circle.id)],
     null,
-    createdAt,
-    postedAt,
     postedAt,
   );
   await reviewProof(
@@ -1616,8 +1538,6 @@ test("hourly reconciliation misses only tasks without an accepted submission", a
     circle.id,
     [attachment],
     null,
-    createdAt,
-    postedAt,
     postedAt,
   );
   const fresh = await task(
@@ -1671,8 +1591,6 @@ test("hourly reconciliation misses only tasks without an accepted submission", a
     circle.id,
     queued.mediaIds,
     null,
-    queued.startedAt,
-    queued.completedAt,
     queued.createdAt,
     queued.id,
   );
@@ -1703,8 +1621,6 @@ test("hourly reconciliation misses only tasks without an accepted submission", a
       circle.id,
       [await media(ids.owner, circle.id)],
       null,
-      createdAt,
-      now,
       now,
     ),
   ).rejects.toThrow("submission window");
@@ -1829,8 +1745,6 @@ test("tasks freeze half-circle approvals and preserve departed reviewers' approv
     circleId,
     [await media(users[0], circleId)],
     null,
-    start,
-    now,
     now,
   );
   await reviewProof(
@@ -1908,8 +1822,6 @@ test("a late challenge reopens an on-time task and permits replacement proof", a
     ids.circle,
     [await media()],
     null,
-    start,
-    now,
     later,
   );
   const replacement = await submitProof(
@@ -1918,8 +1830,6 @@ test("a late challenge reopens an on-time task and permits replacement proof", a
     ids.circle,
     queued.mediaIds,
     null,
-    start,
-    now,
     later,
     queued.id,
   );

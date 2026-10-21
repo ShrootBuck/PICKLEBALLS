@@ -12,13 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-export function CirclesAccount({
-  userId,
-  chatId,
-}: {
-  userId: string;
-  chatId?: string;
-}) {
+export function CirclesAccount({ userId }: { userId: string }) {
   return (
     <Dialog>
       <DialogTrigger render={<Button variant="ghost" />}>
@@ -31,11 +25,7 @@ export function CirclesAccount({
             Manage your sign-in and account.
           </DialogDescription>
         </DialogHeader>
-        <AccountSettings
-          userId={userId}
-          chatId={chatId}
-          showCirclesLink={false}
-        />
+        <AccountSettings userId={userId} showCirclesLink={false} />
       </DialogContent>
     </Dialog>
   );

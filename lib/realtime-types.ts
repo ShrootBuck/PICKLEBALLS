@@ -22,7 +22,6 @@ export const realtimeEventSchema = z.discriminatedUnion("type", [
     expiresAt: z.number().finite(),
   }),
   z.object({ type: z.literal("media") }),
-  z.object({ type: z.literal("timeblock-chat") }),
   z.object({ type: z.literal("session") }),
   z.object({
     type: z.literal("ready"),

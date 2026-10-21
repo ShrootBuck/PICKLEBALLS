@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  CalendarRange,
   CheckCheck,
   ChevronDown,
   ChevronsUpDown,
@@ -69,7 +68,6 @@ import { cn } from "@/lib/utils";
 
 export const navIcons: Record<NavItemId, LucideIcon> = {
   today: SunMedium,
-  timeblock: CalendarRange,
   streaks: Flame,
   feed: Newspaper,
   messages: MessageCircle,
@@ -101,8 +99,7 @@ type NavigationProps = {
 };
 
 const groups: { label: string; sections: NavSectionId[] }[] = [
-  { label: "Your day", sections: ["today"] },
-  { label: "Your circle", sections: ["feed", "squad"] },
+  { label: "", sections: ["today", "feed", "squad"] },
 ];
 
 function countLabel(item: NavItem, count: number) {
@@ -190,7 +187,7 @@ function NavigationGroups({
       : []),
   ].map(({ label, sections }) => (
     <div className="app-nav-group" key={label}>
-      <p className="app-nav-heading">{label}</p>
+      {label && <p className="app-nav-heading">{label}</p>}
       <div className="app-nav-items">
         {items
           .filter((item) => sections.includes(item.section))
@@ -394,7 +391,7 @@ export function MobileMenu(props: NavigationProps) {
         <SheetHeader>
           <SheetTitle>Explore Pickle Balls</SheetTitle>
           <SheetDescription>
-            Your day, your circle, and your account.
+            All your pages and account settings.
           </SheetDescription>
         </SheetHeader>
         <nav aria-label="All pages" className="app-menu-nav">

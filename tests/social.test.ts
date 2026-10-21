@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { PDFDocument } from "pdf-lib";
 import {
   compareFeedPosts,
   encodeFeedCursor,
@@ -9,8 +8,6 @@ import { reconcileFeed, refreshFeedPages } from "@/lib/feed-state";
 import { latestScreenTimeWeek, rankScreenTime } from "@/lib/screen-time";
 import type { FeedPost } from "@/lib/social-types";
 import { formatReplyTime, phoenixDateKey, phoenixDayDueAt } from "@/lib/time";
-import { createTimeblockPdf } from "@/lib/timeblock-pdf";
-import { timeblockWeek } from "@/lib/timeblocks";
 
 const author = { id: "member", name: "Member", image: null, initials: "M" };
 function post(id: string, minute = 0): FeedPost {
@@ -116,7 +113,6 @@ test("Phoenix midnight and reporting weeks stay distinct", () => {
   expect(latestScreenTimeWeek(new Date("2026-09-07T07:00:00Z"))).toBe(
     "2026-08-30",
   );
-  expect(timeblockWeek("2026-09-14").startKey).toBe("2026-09-07");
 });
 test("hydrated timestamps use consistent Phoenix dates and separators", () => {
   expect(formatReplyTime("2026-10-13T06:59:00Z")).toBe("Oct 12, 11:59 PM");
@@ -135,21 +131,4 @@ test("screen-time ties and missing submissions retain honest ranks", () => {
     topApps: [],
   }));
   expect(rankScreenTime(rows).map((r) => r.rank)).toEqual([1, 1, 3, null]);
-});
-test("manual timeblock entries produce a readable two-page PDF", async () => {
-  const bytes = await createTimeblockPdf({
-    studentName: "Test Member",
-    dueMonday: "2026-09-14",
-    tasks: [
-      {
-        id: "manual",
-        title: "Manual study session",
-        startedAt: new Date("2026-09-08T20:00:00Z"),
-        completedAt: new Date("2026-09-08T21:00:00Z"),
-      },
-    ],
-  });
-  const document = await PDFDocument.load(bytes);
-  expect(document.getPageCount()).toBe(2);
-  expect(bytes.length).toBeGreaterThan(1000);
 });

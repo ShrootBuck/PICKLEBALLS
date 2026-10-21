@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { mediaIdsSchema } from "@/lib/media-policy";
 import { isPushEndpoint } from "@/lib/push-endpoint";
-import { MAX_TIMEBLOCKS } from "@/lib/timeblock-draft";
-import { timeblockRoutineSchema } from "@/lib/timeblock-routine";
 
 export const commitmentInputSchema = z.object({
   title: z.string().trim().min(1).max(100),
@@ -74,25 +72,6 @@ export const notificationPreferencesSchema = z.object({
 export const proofReviewSchema = z.object({
   decision: z.enum(["APPROVED", "CHALLENGED"]),
   note: z.string().trim().min(1).max(500),
-});
-
-const localDateTimeSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/);
-
-export const timeblockPdfSchema = z.object({
-  routine: timeblockRoutineSchema,
-  dueMonday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  tasks: z
-    .array(
-      z.object({
-        id: z.string().trim().min(1).max(100),
-        title: z.string().trim().min(1).max(160),
-        startedAt: localDateTimeSchema,
-        completedAt: localDateTimeSchema,
-      }),
-    )
-    .max(MAX_TIMEBLOCKS),
 });
 
 export const bucketPlanSchema = z.object({

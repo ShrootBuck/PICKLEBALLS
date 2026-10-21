@@ -60,7 +60,7 @@ test("realtime history preserves loaded pages and leaves no hidden gap after a l
 test("diagnostics only keep approved fields and remove URL secrets", () => {
   expect(
     supportContextSchema.parse({
-      page: "/timeblock?invite=secret#private",
+      page: "/streaks?invite=secret#private",
       browser: "Safari",
       screen: "1440 x 900",
       pixelRatio: 2,
@@ -72,7 +72,7 @@ test("diagnostics only keep approved fields and remove URL secrets", () => {
       messages: ["private"],
     }),
   ).toEqual({
-    page: "/timeblock",
+    page: "/streaks",
     browser: "Safari",
     screen: "1440 x 900",
     pixelRatio: 2,

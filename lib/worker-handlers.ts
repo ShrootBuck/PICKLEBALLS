@@ -107,8 +107,6 @@ export const handlers = {
           pending.circleId,
           pending.mediaIds,
           pending.note,
-          pending.startedAt,
-          pending.completedAt,
           pending.createdAt,
           pending.id,
         );

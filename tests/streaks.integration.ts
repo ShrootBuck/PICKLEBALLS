@@ -26,7 +26,7 @@ const { getFeedPage } = await import("@/lib/social-data");
 const { setPostLike } = await import("@/lib/post-likes");
 const { createSocialReply } = await import("@/lib/social-replies");
 const { phoenixWallToDate } = await import("@/lib/time");
-const { shiftDateKey } = await import("@/lib/timeblocks");
+const { shiftDateKey } = await import("@/lib/time");
 
 const prisma = getPrisma();
 const circleId = "streak-circle";

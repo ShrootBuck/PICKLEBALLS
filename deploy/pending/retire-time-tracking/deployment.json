@@ -1,0 +1,5 @@
+{
+  "kind": "contract",
+  "requiresGeneration": 2,
+  "reason": "Run only after generation 2 is live on both web and worker and any legacy Trigger.dev proof workers have been updated or drained. Deletes only retired scheduling data and queues its private attachment cleanup. Retains tasks, proofs, reviews, submission timestamps and unrelated data."
+}

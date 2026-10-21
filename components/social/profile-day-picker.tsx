@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { parseDateKey } from "@/lib/time";
-import { shiftDateKey } from "@/lib/timeblocks";
+import { parseDateKey, shiftDateKey } from "@/lib/time";
 
 export function ProfileDayPicker({
   base,

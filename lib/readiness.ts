@@ -13,10 +13,8 @@ export async function checkReadiness() {
   await db.$transaction([
     db.user.findFirst({ where: missing }),
     db.commitment.findFirst({ where: missing }),
-    db.workSession.findFirst({ where: missing }),
     db.directMessage.findFirst({ where: missing }),
     db.mediaUpload.findFirst({ where: missing }),
     db.notification.findFirst({ where: missing }),
-    db.timeblockChat.findFirst({ where: missing }),
   ]);
 }

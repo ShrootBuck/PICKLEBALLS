@@ -2,7 +2,6 @@ export type NavSectionId = "today" | "feed" | "squad" | "you";
 
 export type NavItemId =
   | "today"
-  | "timeblock"
   | "streaks"
   | "feed"
   | "messages"
@@ -40,7 +39,6 @@ export const navSections: {
 
 export const navItems: NavItem[] = [
   { id: "today", label: "Today", href: "/", section: "today" },
-  { id: "timeblock", label: "Timeblock", href: "/timeblock", section: "today" },
   { id: "streaks", label: "Streaks", href: "/streaks", section: "today" },
   { id: "feed", label: "Feed", href: "/feed", section: "feed" },
   {
@@ -113,7 +111,6 @@ export function activeNavItem(
   search: URLSearchParams,
 ): NavItemId | null {
   if (pathname === "/") return "today";
-  if (under(pathname, "/timeblock")) return "timeblock";
   if (under(pathname, "/streaks")) return "streaks";
   if (under(pathname, "/messages")) return "messages";
   if (under(pathname, "/feed") || under(pathname, "/posts")) return "feed";
@@ -158,7 +155,6 @@ export function visibleNavItems(access: {
 // readable column and get the Today panel beside them on large screens.
 const widePages = new Set<NavItemId>([
   "today",
-  "timeblock",
   "messages",
   "streaks",
   "members",

@@ -215,3 +215,9 @@ const memberJoinedFormatter = new Intl.DateTimeFormat("en-US", {
 export function formatMemberJoined(date: Date | string) {
   return memberJoinedFormatter.format(new Date(date));
 }
+
+export function shiftDateKey(dayKey: string, days: number) {
+  const date = requireDateKey(dayKey);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}

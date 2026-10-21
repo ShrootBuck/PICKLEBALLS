@@ -33,7 +33,6 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { TaskStopwatch } from "@/components/work-sessions/task-stopwatch";
 import { postHref } from "@/lib/navigation";
 import type { SocialTask } from "@/lib/social-types";
 import { canSubmitProof } from "@/lib/task-policy";
@@ -210,11 +209,7 @@ export function TaskList({
                 )}
             </div>
             <div className="task-actions">
-              {mine && (
-                <div className="mr-auto">
-                  <TaskStopwatch task={task} historical={historical} />
-                </div>
-              )}
+              {mine && <div className="mr-auto"></div>}
               {task.proof && (
                 <Button
                   nativeButton={false}

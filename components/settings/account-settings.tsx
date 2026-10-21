@@ -16,11 +16,9 @@ import { authClient } from "@/lib/auth-client";
 
 export function AccountSettings({
   userId,
-  chatId,
   showCirclesLink = true,
 }: {
   userId: string;
-  chatId?: string;
   showCirclesLink?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
@@ -80,18 +78,14 @@ export function AccountSettings({
             triggerClassName="ml-auto"
             label="Delete account"
             title="Permanently delete your account?"
-            description="This removes your profile, sign-ins, personal posts, streaks, Screen Time, and private chat. Your uploaded files are queued for permanent removal. Shared plans and review decisions on other people's proof remain attributed to Deleted member, with your review text removed. This cannot be undone."
+            description="This removes your profile, sign-ins, personal posts, streaks, Screen Time, and messages. Your uploaded files are queued for permanent removal. Shared plans and review decisions on other people's proof remain attributed to Deleted member, with your review text removed. This cannot be undone."
             endpoint="/api/account"
             confirmationText="DELETE"
             redirectTo="/sign-in"
             onDeleted={() => {
               try {
                 for (const key of Object.keys(localStorage)) {
-                  if (
-                    key.startsWith(`pb-timeblock:${userId}:`) ||
-                    key.startsWith(`screen-time-read:${userId}:`) ||
-                    (chatId && key.startsWith(`pb-chat:${chatId}:`))
-                  )
+                  if (key.startsWith(`screen-time-read:${userId}:`))
                     localStorage.removeItem(key);
                 }
               } catch {

@@ -16,7 +16,7 @@ Production moved to the Ubuntu laptop on September 26, 2026. Coolify project
 
 Every signed-in, visible browser tab opens one authenticated WebSocket at
 `/api/realtime`. Chat, typing, read receipts, unread badges, shared pages,
-notifications, media processing, and saved Timeblock chat updates share that
+notifications and media processing share that
 connection. Typing and read acknowledgements travel back over the same socket.
 Open conversations subscribe to server-pushed message deltas, including
 reactions, deletions, and receipts, without an HTTP read for each change.
@@ -408,17 +408,15 @@ This checks sampled HTTP availability and asset continuity, not every user actio
 An old tab checks `/api/release` before automatic route refreshes and receives
 the server release on WebSocket connection. A newer release pauses automatic
 route refreshes until the page can upgrade safely. API-backed messages, badges,
-comments and stopwatch continue syncing through compatible APIs. An idle page
+comments continue syncing through compatible APIs. An idle page
 reloads after ten seconds without interaction, preserving scroll position.
-Unsaved form fields, open dialogs, active writes, uploads and planning runs block
+Unsaved form fields, open dialogs, active writes, uploads block
 that automatic reload. Closing a task/proof editor retains its in-memory draft
 and continues blocking the upgrade until it is saved or cleared. Existing
-persisted chat and planning drafts survive it.
+persisted chat drafts survive it.
 Normal navigation may still trigger Next's version-skew reload; a before-unload
 guard protects in-memory edits. Browser crashes, abrupt device shutdown and
-storage denial cannot be made lossless by this guard. The web's 300-second
-shutdown allowance covers the AI's 285-second
-run limit, but crashes and network failures can still interrupt streams. The
+storage denial cannot be made lossless by this guard. The web allows 300 seconds for requests to drain during shutdown. The
 single worker pauses during replacement and retries unfinished durable jobs.
 Migrations must preserve the running release and all data that is still wanted
 (see AGENTS.md).
@@ -467,7 +465,7 @@ One browser connection carries typed invalidations. Database events identify the
 affected resources; missing hints remain a full catch-up for older releases.
 One route scheduler updates server-rendered data. The feed reuses its first page
 from that snapshot and fetches only already-loaded older pages. Notifications,
-stopwatch and chat each own their API data, so unrelated route refreshes cannot
+chat owns their API data, so unrelated route refreshes cannot
 overwrite those snapshots. Focus, online, visibility and cross-tab recovery are
 coordinated centrally. Healthy connections do not poll; reconnecting connections
 retain the fifteen-second fallback and always fetch authoritative state on return.

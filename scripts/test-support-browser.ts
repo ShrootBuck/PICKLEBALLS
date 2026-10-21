@@ -119,7 +119,7 @@ try {
   await admin.goto(`${origin}/superadmin/feedback`);
   await admin.getByRole("heading", { name: "Feedback inbox" }).waitFor();
   await user.goto(
-    `${origin}/help?new=1&category=BUG&from=%2Ftimeblock%3Finvite%3Dsecret`,
+    `${origin}/help?new=1&category=BUG&from=%2Fstreaks%3Finvite%3Dsecret`,
   );
   await user.getByLabel("Subject", { exact: true }).fill(subject);
   // Old drafts that opted out must still attach diagnostics after upgrading.
@@ -187,7 +187,7 @@ try {
   const userState = await (
     await userContext.request.get(`${origin}/api/support/${threadId}`)
   ).json();
-  assert.equal(userState.context.page, "/timeblock");
+  assert.equal(userState.context.page, "/streaks");
   assert.equal(userState.context.viewport, "1200 x 850");
   assert.equal(userState.context.timeZone, "America/Phoenix");
   assert.equal(userState.context.language, "en-US");

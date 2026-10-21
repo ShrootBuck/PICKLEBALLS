@@ -104,8 +104,6 @@ async function proof(userId: string, circleId: string, commitmentId: string) {
       ownerId: userId,
       circleId,
       commitmentId,
-      startedAt: new Date(),
-      completedAt: new Date(),
       isLate: false,
       mediaIds: [upload.id],
     },
@@ -151,8 +149,6 @@ test("cancellation keeps a visible record, stops pending publication, and cannot
       circleId: f.circleId,
       commitmentId: t.id,
       mediaIds: [file.id],
-      startedAt: new Date(),
-      completedAt: new Date(),
     },
   });
   await expect(
@@ -173,7 +169,7 @@ test("cancellation keeps a visible record, stops pending publication, and cannot
     }),
   ).rejects.toThrow();
   await expect(
-    submitProof(t.id, f.member, f.circleId, [], "", new Date(), new Date()),
+    submitProof(t.id, f.member, f.circleId, [], ""),
   ).rejects.toThrow();
   for (const status of ["VERIFIED", "MISSED"] as const) {
     const finished = await task(f.member, f.circleId, status);
@@ -477,18 +473,6 @@ test("account deletion preserves shared plans, other people's approvals and repl
       circleId: f.circleId,
       commitmentId: mine.id,
       mediaIds: [ownFile.id],
-      startedAt: new Date(),
-      completedAt: new Date(),
-    },
-  });
-  const chat = await db.timeblockChat.create({ data: { userId: f.member } });
-  const attachment = await db.timeblockChatAttachment.create({
-    data: {
-      chatId: chat.id,
-      objectKey: `chat/${chat.id}/private`,
-      filename: "private.txt",
-      mediaType: "text/plain",
-      sizeBytes: 1,
     },
   });
   await deleteOwnAccount(f.member, f.sessionId, "DELETE");
@@ -496,16 +480,6 @@ test("account deletion preserves shared plans, other people's approvals and repl
   expect(await db.session.count({ where: { userId: f.member } })).toBe(0);
   expect(await db.pendingProof.count({ where: { ownerId: f.member } })).toBe(0);
   expect(await db.mediaUpload.count({ where: { ownerId: f.member } })).toBe(0);
-  expect(
-    await db.objectDeletion.findUnique({
-      where: { key: attachment.objectKey },
-    }),
-  ).not.toBeNull();
-  expect(
-    await db.objectDeletion.findUnique({
-      where: { key: `timeblock-chat/${chat.id}/` },
-    }),
-  ).not.toBeNull();
   expect(
     (await db.bucketItem.findUniqueOrThrow({ where: { id: item.id } }))
       .proposerId,
@@ -580,8 +554,6 @@ test("proof removal cancels an in-flight replacement and does not unlock title e
       circleId: f.circleId,
       commitmentId: t.id,
       mediaIds: [pendingMedia.id],
-      startedAt: new Date(),
-      completedAt: new Date(),
     },
   });
   await deleteContent("proof", posted.id, f.member, f.circleId);

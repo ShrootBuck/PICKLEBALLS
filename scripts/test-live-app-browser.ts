@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
-import { parseTimeblockRoutine } from "@/lib/timeblock-routine";
 import { fixtureEnvironment, launchFixtureBrowser } from "./browser-fixture";
 
 const origin = "http://localhost:3317";
@@ -15,7 +14,6 @@ const proofId = `live-proof-${suffix}`;
 const title = `Live proof ${suffix}`;
 const errors: string[] = [];
 let liveTaskId: string | undefined;
-let savedRoutine: unknown;
 try {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 960 },
@@ -54,8 +52,8 @@ try {
     [taskId, title],
   );
   await db.query(
-    `INSERT INTO "TaskProof" (id,"commitmentId","ownerId","circleId","startedAt","completedAt","isLate")
-     VALUES ($1,$2,'demo-eddie','demo-circle',now()-interval '20 minutes',now()-interval '1 minute',false)`,
+    `INSERT INTO "TaskProof" (id,"commitmentId","ownerId","circleId","isLate")
+     VALUES ($1,$2,'demo-eddie','demo-circle',false)`,
     [proofId, taskId],
   );
   const post = review.getByRole("article").filter({ hasText: title });
@@ -195,75 +193,11 @@ try {
   );
   await degraded.close();
 
-  await page.waitForLoadState("networkidle");
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Timeblock", exact: true })
-    .click();
-  await page.locator("#timeblock-routine").waitFor();
-  await page.waitForLoadState("networkidle");
-  savedRoutine = (
-    await db.query(
-      'SELECT "timeblockRoutine" FROM "User" WHERE id=\'demo-you\'',
-    )
-  ).rows[0].timeblockRoutine;
-  const routine = parseTimeblockRoutine(savedRoutine);
-  const className = `Live class ${suffix}`;
-  const remoteRoutine = {
-    ...routine,
-    schedule: null,
-    classes: { ...routine.classes, "1": className },
-  };
-  await db.query(
-    'UPDATE "User" SET "timeblockRoutine"=$1 WHERE id=\'demo-you\'',
-    [JSON.stringify(remoteRoutine)],
-  );
-  await page.waitForFunction(
-    (expected) =>
-      document.querySelector<HTMLInputElement>("#period-1")?.value === expected,
-    className,
-    { timeout: 10_000 },
-  );
-  await page
-    .locator("#timeblock-routine")
-    .getByRole("button", { name: /Set up routine|Edit routine/ })
-    .click();
-  await page
-    .getByLabel("Period 1", { exact: true })
-    .fill("Keep my unsaved routine");
-  const updated = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === "/timeblock" &&
-      response.request().headers().rsc === "1",
-  );
-  await db.query(
-    'UPDATE "User" SET "timeblockRoutine"=$1 WHERE id=\'demo-you\'',
-    [
-      JSON.stringify({
-        ...remoteRoutine,
-        classes: { ...remoteRoutine.classes, "1": "Changed elsewhere" },
-      }),
-    ],
-  );
-  await updated;
-  await page.waitForLoadState("networkidle");
-  assert.equal(
-    await page.getByLabel("Period 1", { exact: true }).inputValue(),
-    "Keep my unsaved routine",
-  );
-  console.log(
-    "Timeblock: saved routine changes arrive from another device while unsaved edits stay intact.",
-  );
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
   await db.query('DELETE FROM "Commitment" WHERE id=$1', [taskId]);
   if (liveTaskId)
     await db.query('DELETE FROM "Commitment" WHERE id=$1', [liveTaskId]);
-  if (savedRoutine !== undefined)
-    await db.query(
-      'UPDATE "User" SET "timeblockRoutine"=$1 WHERE id=\'demo-you\'',
-      [savedRoutine === null ? null : JSON.stringify(savedRoutine)],
-    );
   await db.end();
 }

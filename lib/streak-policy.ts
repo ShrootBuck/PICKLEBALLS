@@ -1,7 +1,11 @@
 import { z } from "zod";
 import type { SocialAuthor } from "@/lib/social-types";
-import { parseDateKey, phoenixDateKey, phoenixWallToDate } from "@/lib/time";
-import { shiftDateKey } from "@/lib/timeblocks";
+import {
+  parseDateKey,
+  phoenixDateKey,
+  phoenixWallToDate,
+  shiftDateKey,
+} from "@/lib/time";
 
 export type StreakKind = "QUIT" | "BUILD";
 export type StreakVisibility = "CIRCLE" | "PRIVATE";

@@ -26,7 +26,6 @@ import {
 } from "@/lib/task-policy";
 import { phoenixDateKey, requireDateKey } from "@/lib/time";
 import { serializable } from "@/lib/transaction";
-import { resolveWorkSessionTimes } from "@/lib/work-sessions";
 
 export { DomainError };
 
@@ -190,41 +189,12 @@ export async function updateCommitment(
   });
 }
 
-export function validateProofTimes(
-  ownerNote: string | null,
-  startedAt: Date,
-  completedAt: Date,
-  now: Date,
-  tracked = false,
-) {
-  if (ownerNote && ownerNote.length > 500)
-    throw new DomainError("Keep the proof note under 500 characters.");
-  if (
-    Number.isNaN(startedAt.getTime()) ||
-    Number.isNaN(completedAt.getTime()) ||
-    startedAt >= completedAt
-  ) {
-    throw new DomainError("The finish time must be after the start time.");
-  }
-  if (completedAt.getTime() > now.getTime() + 5 * 60 * 1000) {
-    throw new DomainError("The finish time cannot be in the future.");
-  }
-  if (
-    !tracked &&
-    completedAt.getTime() - startedAt.getTime() > 24 * 60 * 60 * 1000
-  ) {
-    throw new DomainError("Keep one task block under 24 hours.");
-  }
-}
-
 export async function submitProof(
   taskId: string,
   userId: string,
   circleId: string,
   file: File | string[],
   ownerNote: string | null,
-  startedAt: Date,
-  completedAt: Date,
   now = new Date(),
   pendingProofId?: string,
 ) {
@@ -289,15 +259,8 @@ export async function submitProof(
       },
     });
     if (!task) throw new DomainError("Task not found.", 404);
-    const timing = await resolveWorkSessionTimes(transaction, taskId, {
-      startedAt,
-      completedAt,
-    });
-    // Queued uploads retain the times captured at submission, even if a
-    // session is corrected while its video is processing.
-    const proofStart = pendingProofId ? startedAt : timing.startedAt;
-    const proofEnd = pendingProofId ? completedAt : timing.completedAt;
-    validateProofTimes(ownerNote, proofStart, proofEnd, now, timing.tracked);
+    if (ownerNote && ownerNote.length > 500)
+      throw new DomainError("Keep the proof note under 500 characters.");
     if (!canSubmitProof(task, now)) {
       throw new DomainError(
         "The submission window is closed. Missed tasks cannot receive new or replacement proof.",
@@ -319,8 +282,6 @@ export async function submitProof(
         circleId,
         ownerNote: ownerNote || null,
         submittedAt: pendingProofId ? new Date() : now,
-        startedAt: proofStart,
-        completedAt: proofEnd,
         isLate: !task.proofSubmittedAt && isLateProof(task.dueAt, now),
         mediaIds,
         ...(image && objectKey

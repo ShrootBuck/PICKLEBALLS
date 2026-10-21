@@ -29,7 +29,6 @@ import {
 } from "@/lib/screen-time";
 import {
   getFeedPage,
-  ownTaskInclude,
   socialTaskInclude,
   toSocialTask,
 } from "@/lib/social-data";
@@ -41,8 +40,8 @@ import {
   phoenixDateKey,
   phoenixWallToDate,
   requireDateKey,
+  shiftDateKey,
 } from "@/lib/time";
-import { shiftDateKey } from "@/lib/timeblocks";
 
 export type ProfileParams = {
   tab?: string;
@@ -116,7 +115,7 @@ export async function MemberProfile({
               : { day: requireDateKey(day) }),
           },
           orderBy: { createdAt: "asc" },
-          include: mine ? ownTaskInclude : socialTaskInclude,
+          include: socialTaskInclude,
         })
       : [],
     getPrisma().commitment.findMany({

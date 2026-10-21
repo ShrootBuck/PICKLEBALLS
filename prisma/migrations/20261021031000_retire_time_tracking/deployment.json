@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Generation 2 removes time tracking and omits its tables and fields from Prisma access. Defaults on retired proof timing columns keep older workers compatible with newly queued uploads during overlap. Proof, task and submission records remain intact."
+}

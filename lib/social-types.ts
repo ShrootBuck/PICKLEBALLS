@@ -1,5 +1,3 @@
-import type { WorkSessionView } from "@/lib/work-session-policy";
-
 export type SocialAuthor = {
   id: string;
   name: string;
@@ -94,7 +92,6 @@ export type SocialTask = {
   proofSubmittedAt?: string | null;
   status: TaskStatus;
   proof: { id: string; reviewStatus: ProofStatus } | null;
-  workSessions?: WorkSessionView[];
 };
 
 export type SocialMember = SocialAuthor & {

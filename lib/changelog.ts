@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792552206963,
+    title: "Timeblock and timers are gone",
+    description:
+      "Timeblock, weekly PDFs, and task timers have been removed. Post proof with an attachment and optional caption, without entering work times.",
+  },
+  {
     timestamp: 1792549379174,
     title: "Polls in circle chats",
     description:
@@ -91,12 +97,7 @@ export const changelogEntries: ChangelogEntry[] = [
     description:
       "Keep a streak on weekdays or choose the days that count. Take a break for a day, the rest of the week, a week, or until you resume. Off days preserve your streak without adding to its count, and timed breaks end automatically.",
   },
-  {
-    timestamp: 1791672244167,
-    title: "Track your work as you do it",
-    description:
-      "Start a stopwatch on a task, stop for a break, and resume when you return. Each session goes straight into Timeblock, and proof uses your recorded times. Your stopwatch stays available across the app and after reopening it. Correct a session if you forgot to stop.",
-  },
+
   {
     timestamp: 1791519176343,
     title: "Find the words for your check-in",
@@ -187,18 +188,7 @@ export const changelogEntries: ChangelogEntry[] = [
     description:
       "Proof now needs approvals from half your circle, rounded down: 4 or 5 members need 2 approvals, and 6 or 7 need 3. You still cannot approve your own proof.",
   },
-  {
-    timestamp: 1790041565502,
-    title: "One-sheet weekly timeblocks",
-    description:
-      "Print a chronological task list on the portrait front and your full Monday-to-Sunday calendar on the landscape back. Reports stay at two pages, with half-hour rows across the whole day. Category grouping has been removed.",
-  },
-  {
-    timestamp: 1790040113695,
-    title: "A saved conversation for your week",
-    description:
-      "Timeblock AI keeps your conversation when you refresh or come back later. Attach schedules, screenshots, PDFs, audio, video, or text files, then work through changes together. Start fresh with New chat whenever you want.",
-  },
+
   {
     timestamp: 1790031876245,
     title: "Like a comment",
@@ -223,12 +213,7 @@ export const changelogEntries: ChangelogEntry[] = [
     description:
       "Verdict comments and replies now appear together in the post’s discussion, with approval or challenge labels for context. Approve with or without a comment. Challenges still need a reason.",
   },
-  {
-    timestamp: 1789447548778,
-    title: "Replan your whole week in chat",
-    description:
-      "Ask the timeblock editor to rebuild your week, change school and meal times, or create custom recurring routines. Undo any draft edit.",
-  },
+
   {
     timestamp: 1789441367956,
     title: "Everyone signs off",
@@ -241,18 +226,7 @@ export const changelogEntries: ChangelogEntry[] = [
     description:
       "Stories are gone. Posts stay in one timeline, newest first, with older posts loading as you scroll. Share how you feel, choose words that fit your mood, and add an optional journal entry for your circle.",
   },
-  {
-    timestamp: 1789410277604,
-    title: "School and sleep in your timeblock",
-    description:
-      "Save your class names and daily sleep times once. Every weekly report includes the school periods, fourth-period lunch, and sleep automatically. Ask the AI editor to update your routine or organize your work, then print a schedule with full task titles.",
-  },
-  {
-    timestamp: 1789404337595,
-    title: "Shape your timeblock with AI",
-    description:
-      "Build your weekly report in an interactive calendar. Ask the AI editor to add work or revise blocks, edit any block yourself, and undo or redo changes before exporting your PDF. Your draft saves on this device, and original proof stays untouched.",
-  },
+
   {
     timestamp: 1789319994801,
     title: "Screen time posts automatically",
@@ -299,7 +273,7 @@ export const changelogEntries: ChangelogEntry[] = [
     timestamp: 1788821388711,
     title: "Edit member names",
     description:
-      "Owners can edit anyone’s name, including their own, in Owner tools. Use a full name to have it appear across the app and on future timeblock PDF exports.",
+      "Owners can edit anyone’s name, including their own, in Owner tools. Use a full name to have it appear across the app.",
   },
   {
     timestamp: 1788820239820,
@@ -373,18 +347,7 @@ export const changelogEntries: ChangelogEntry[] = [
     description:
       "Once you submit proof, the task wording is locked so everyone reviews the same promise you made.",
   },
-  {
-    timestamp: 1788583391044,
-    title: "A timeblock editor for phones",
-    description:
-      "Edit your weekly report with task cards on your phone. Drafts save on this device, and report edits leave your original tasks and proof alone.",
-  },
-  {
-    timestamp: 1788540444539,
-    title: "Weekly timeblock PDFs",
-    description:
-      "Proof uploads now record start and finish times, then automatically build a two-page weekly report with a numbered task list and a Monday-through-Sunday schedule for duplex printing.",
-  },
+
   {
     timestamp: 1788495235598,
     title: "Multiple circles are here",

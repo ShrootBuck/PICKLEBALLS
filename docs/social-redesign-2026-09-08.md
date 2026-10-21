@@ -2,7 +2,7 @@
 
 Implemented the private social feed, progress bubbles, post likes, individual
 check-in discussions, member profiles, posting and review overlays, and the
-shared mobile and desktop shell. Screen time, timeblocks, history, settings,
+shared mobile and desktop shell. Screen time, history, settings,
 sign-in, invitations, and circle management use the same dark visual system.
 
 ## Automated checks
@@ -36,8 +36,7 @@ AI or push delivery is enabled.
 - Loaded feed pages survive opening and returning from a post. The measured
   scroll position was 6593 before navigation and 6593 after returning.
 - Circle and account switches replace personal and circle state. Older screen-
-  time weeks remain available. A manual timeblock entry survives reload and
-  exports in the two-page PDF.
+  time weeks remain available.
 - Full evidence fits without cropping. Closing the viewer restores focus to
   its trigger. Mobile, tablet, and desktop layouts have no horizontal overflow.
 

@@ -4,11 +4,9 @@ export const realtimeResources = [
   "tasks",
   "feed",
   "comments",
-  "work-sessions",
   "notifications",
   "preferences",
   "profile",
-  "timeblock",
   "streaks",
   "screen-time",
   "circles",
@@ -37,8 +35,6 @@ export function refreshesRoute(pathname: string, event: RealtimeEvent) {
   // These also supply shared navigation/task controls in DashboardShell.
   if (affects(event, "tasks", "circles", "profile", "bucket-list")) return true;
   if (pathname.startsWith("/superadmin")) return true;
-  if (pathname === "/timeblock")
-    return affects(event, "timeblock", "work-sessions");
   if (pathname.startsWith("/streaks")) return affects(event, "streaks");
   if (pathname === "/screen-time") return affects(event, "screen-time");
   if (
@@ -54,7 +50,6 @@ export function refreshesRoute(pathname: string, event: RealtimeEvent) {
       "activity",
       "streaks",
       "screen-time",
-      "work-sessions",
     );
   return false;
 }
@@ -64,12 +59,10 @@ export function mutationResources(url: string): RealtimeResource[] | undefined {
   if (path.startsWith("/api/superadmin/banners")) return [];
   if (path.startsWith("/api/notifications/preferences")) return ["preferences"];
   if (path.startsWith("/api/notifications")) return ["notifications"];
-  if (path.startsWith("/api/work-sessions")) return ["work-sessions"];
   if (path.startsWith("/api/commitments") || path.startsWith("/api/proofs"))
     return ["tasks", "feed"];
   if (path.startsWith("/api/replies")) return ["comments", "feed"];
   if (path.startsWith("/api/likes")) return ["feed"];
-  if (path.startsWith("/api/timeblocks")) return ["timeblock"];
   if (path.startsWith("/api/streaks")) return ["streaks", "feed"];
   if (path.startsWith("/api/screen-time")) return ["screen-time", "feed"];
   if (path.startsWith("/api/bucket-list")) return ["bucket-list"];

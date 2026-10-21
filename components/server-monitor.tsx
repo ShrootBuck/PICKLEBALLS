@@ -4,8 +4,6 @@ import {
   Activity,
   ArrowDown,
   ArrowUp,
-  Battery,
-  BatteryCharging,
   Cpu,
   HardDrive,
   MemoryStick,
@@ -553,11 +551,47 @@ export function ServerMonitor() {
                   role="img"
                   aria-label={`Server battery: ${snapshot.sample.battery.percent.toFixed(0)}%${snapshot.sample.battery.charging ? ", charging" : ""}`}
                 >
-                  {snapshot.sample.battery.charging ? (
-                    <BatteryCharging aria-hidden="true" />
-                  ) : (
-                    <Battery aria-hidden="true" />
-                  )}
+                  <svg
+                    className="monitor-battery"
+                    viewBox="0 0 28 16"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <rect
+                      x="1"
+                      y="1"
+                      width="22"
+                      height="14"
+                      rx="3"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    />
+                    <rect
+                      x="25"
+                      y="5"
+                      width="3"
+                      height="6"
+                      rx="1"
+                      fill="currentColor"
+                    />
+                    <rect
+                      x="4"
+                      y="4"
+                      width={(16 * snapshot.sample.battery.percent) / 100}
+                      height="8"
+                      rx="1"
+                      fill="currentColor"
+                    />
+                    {snapshot.sample.battery.charging && (
+                      <path
+                        d="m13 3-5 6h4l-1 4 5-6h-4z"
+                        fill="var(--foreground)"
+                        stroke="var(--background)"
+                        strokeWidth="1.5"
+                        strokeLinejoin="round"
+                      />
+                    )}
+                  </svg>
                   {snapshot.sample.battery.percent.toFixed(0)}%
                 </span>
               )}

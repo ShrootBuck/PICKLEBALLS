@@ -5,8 +5,8 @@ import {
   parseDateKey,
   phoenixDateKey,
   requireDateKey,
+  shiftDateKey,
 } from "@/lib/time";
-import { shiftDateKey } from "@/lib/timeblocks";
 
 export function latestScreenTimeWeek(now = new Date()) {
   const today = phoenixDateKey(now);

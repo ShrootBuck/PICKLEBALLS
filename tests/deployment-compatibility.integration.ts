@@ -4,6 +4,7 @@ import { Client } from "pg";
 import { GET as health } from "@/app/api/health/route";
 import { getPrisma } from "@/lib/prisma";
 import { checkReadiness } from "@/lib/readiness";
+import { generation } from "../deploy/compatibility.json";
 import { enterGeneration, prepareContract } from "../deploy/compatibility.mjs";
 
 const url = process.env.DIRECT_DATABASE_URL;
@@ -95,9 +96,11 @@ test("the production process wrapper keeps its lease while its child drains", as
     expect(new TextDecoder().decode(chunk.value)).toContain("ready");
     reader.releaseLock();
     child.kill("SIGTERM");
-    await expect(prepareContract(db, 2)).rejects.toThrow("still running");
+    await expect(prepareContract(db, generation + 1)).rejects.toThrow(
+      "still running",
+    );
     expect(await child.exited).toBe(0);
-    await prepareContract(db, 2);
+    await prepareContract(db, generation + 1);
   } finally {
     child.kill();
     await db.query(
@@ -153,7 +156,9 @@ test("web shutdown withdraws proxy readiness while requests and the lease remain
     expect(
       (await health(new Request("http://localhost/api/health"))).status,
     ).toBe(200);
-    await expect(prepareContract(db, 2)).rejects.toThrow("still running");
+    await expect(prepareContract(db, generation + 1)).rejects.toThrow(
+      "still running",
+    );
     expect(await child.exited).toBe(0);
     expect(Date.now() - started).toBeGreaterThanOrEqual(9_000);
     expect(existsSync(path)).toBe(false);

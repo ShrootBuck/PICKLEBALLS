@@ -18,8 +18,7 @@ import {
   breakResumeDay,
   type StreakView,
 } from "@/lib/streak-policy";
-import { formatDayShort } from "@/lib/time";
-import { shiftDateKey } from "@/lib/timeblocks";
+import { formatDayShort, shiftDateKey } from "@/lib/time";
 
 const choices: { length: BreakLength; label: string }[] = [
   { length: "today", label: "One day" },

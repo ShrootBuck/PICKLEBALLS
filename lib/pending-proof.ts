@@ -3,9 +3,7 @@ import { DomainError } from "@/lib/errors";
 import { mediaIdsSchema } from "@/lib/media-policy";
 import { getPrisma } from "@/lib/prisma";
 import { canSubmitProof } from "@/lib/task-policy";
-import { validateProofTimes } from "@/lib/tasks";
 import { serializable } from "@/lib/transaction";
-import { resolveWorkSessionTimes } from "@/lib/work-sessions";
 
 export async function queueProof(
   taskId: string,
@@ -13,8 +11,6 @@ export async function queueProof(
   circleId: string,
   mediaIds: string[],
   note: string | null,
-  startedAt: Date,
-  completedAt: Date,
   now = new Date(),
 ) {
   if (!mediaIds.length || !mediaIdsSchema.safeParse(mediaIds).success)
@@ -34,17 +30,8 @@ export async function queueProof(
       include: { proofs: { where: { replacedById: null }, take: 1 } },
     });
     if (!task) throw new DomainError("Task not found.", 404);
-    const timing = await resolveWorkSessionTimes(tx, taskId, {
-      startedAt,
-      completedAt,
-    });
-    validateProofTimes(
-      note,
-      timing.startedAt,
-      timing.completedAt,
-      now,
-      timing.tracked,
-    );
+    if (note && note.length > 500)
+      throw new DomainError("Keep the proof note under 500 characters.");
     if (!canSubmitProof(task, now))
       throw new DomainError(
         "The submission window is closed. Missed tasks cannot receive new or replacement proof.",
@@ -62,8 +49,6 @@ export async function queueProof(
         commitmentId: taskId,
         mediaIds,
         note,
-        startedAt: timing.startedAt,
-        completedAt: timing.completedAt,
         createdAt: now,
       },
     });

@@ -141,8 +141,8 @@ model User {
   image           String?
   initials        String   @default("PB")
   primaryColor    String   @default("neutral")
-  timeblockRoutine Json?
-  timeblockChat TimeblockChat?
+  timeblockRoutine Json? @ignore
+  timeblockChat TimeblockChat? @ignore
   discordId       String?  @unique
   discordUsername String?
   createdAt       DateTime @default(now())
@@ -150,7 +150,7 @@ model User {
 
   memberships         Membership[]
   commitments         Commitment[]
-  workSessions        WorkSession[]
+  workSessions        WorkSession[] @ignore
   proofs              TaskProof[]
   proofReviews        TaskProofReview[]
   checkIns            CheckIn[]
@@ -256,7 +256,7 @@ model Circle {
 
   memberships   Membership[]
   commitments   Commitment[]
-  workSessions  WorkSession[]
+  workSessions  WorkSession[] @ignore
   proofs        TaskProof[]
   proofReviews  TaskProofReview[]
   checkIns      CheckIn[]
@@ -331,7 +331,7 @@ model Commitment {
   user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   circle    Circle               @relation(fields: [circleId], references: [id], onDelete: Cascade)
   proofs    TaskProof[]
-  workSessions WorkSession[]
+  workSessions WorkSession[] @ignore
   replies   SocialReply[]
 
   @@index([circleId, day])
@@ -339,8 +339,7 @@ model Commitment {
   @@index([dueAt, status])
 }
 
-// One interval of actual work. A nullable unique slot enforces one running
-// stopwatch per account, including starts from different devices or circles.
+// Retired storage, ignored by generation 2. Remove with the staged contract.
 model WorkSession {
   id            String   @id
   userId        String
@@ -357,6 +356,7 @@ model WorkSession {
 
   @@index([userId, circleId, startedAt])
   @@index([commitmentId, startedAt])
+  @@ignore
 }
 
 // Self-reported personal streaks. Day status is derived from entries, so a
@@ -481,8 +481,8 @@ model TaskProof {
   circleId         String
   ownerNote        String?          @db.VarChar(500)
   submittedAt        DateTime           @default(now())
-  startedAt          DateTime
-  completedAt        DateTime
+  startedAt          DateTime @default(dbgenerated("(CURRENT_TIMESTAMP - '00:00:00.001'::interval)")) @ignore
+  completedAt        DateTime @default(now()) @ignore
   isLate             Boolean
   reviewStatus       ProofReviewStatus  @default(PENDING)
   replacedById       String?            @unique
@@ -985,8 +985,8 @@ model PendingProof {
   commitmentId String
   mediaIds String[]
   note String?
-  startedAt DateTime
-  completedAt DateTime
+  startedAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP - '00:00:00.001'::interval)")) @ignore
+  completedAt DateTime @default(now()) @ignore
   createdAt DateTime @default(now())
   proofId String? @unique
   error String?
@@ -1034,7 +1034,7 @@ model ScreenTimeSubmission {
   @@index([circleId, weekStart])
 }
 
-// One private conversation per user, replaced only by New chat.
+// Retired storage, ignored by generation 2. Remove with the staged contract.
 model TimeblockChat {
   id String @id @default(cuid())
   userId String @unique
@@ -1046,6 +1046,7 @@ model TimeblockChat {
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   attachments TimeblockChatAttachment[]
+  @@ignore
 }
 
 model TimeblockChatAttachment {
@@ -1059,6 +1060,7 @@ model TimeblockChatAttachment {
   createdAt DateTime @default(now())
   chat TimeblockChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
   @@index([chatId])
+  @@ignore
 }
 
 // Every current member must vote yes before an idea joins the list, and again

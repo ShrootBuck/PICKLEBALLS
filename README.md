@@ -1,14 +1,13 @@
 # Pickle Balls
 
 Pickle Balls is a productivity app for student groups. Private, invite-only
-circles bring daily tasks, habit streaks, timeblocks,
+circles bring daily tasks, habit streaks,
 and group chat into one place. Classmates and friends can share progress,
 compare weekly screen time, and organize plans on a shared bucket list.
 
 Task proof and peer review help members keep each other accountable. Half the
 circle, rounded down, must approve proof to verify a task, and one challenge
-reopens it. Tasks use Phoenix-day deadlines, and timeblocks can be exported as
-weekly PDFs.
+reopens it. Proof is due within 24 hours of creating a task.
 
 ## Stack
 
@@ -128,7 +127,7 @@ placeholder email because the auth user table requires a unique email.
 ## AI behavior
 
 The app uses AI SDK 7 `generateText` with a bounded `Output.object` schema for
-weekly screen-time extraction in a Trigger.dev task. Proof-photo descriptions have been removed. The interactive timeblock editor runs in Next.js.
+weekly screen-time extraction in a Trigger.dev task. Proof-photo descriptions have been removed.
 
 Every request uses `meta/muse-spark-1.3-contributor`, disables fallbacks, requires supported parameters, times out after 60 seconds, and retries
 once. AI never resolves proof. A friend does. Metadata-only run logs are stored;
@@ -196,7 +195,7 @@ For browser work, use two terminals:
 ```bash
 bun run test:fixture                  # migrate, seed and serve, without rerunning tests
 bun run test:browser                  # default: app-layout
-bun run test:browser work-sessions    # select one workflow
+bun run test:browser app-layout    # select one workflow
 bun run test:browser --help           # list workflows; --webkit selects Safari's engine
 ```
 

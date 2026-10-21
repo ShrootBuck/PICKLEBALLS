@@ -15,7 +15,6 @@ const active = (path: string) => {
 describe("app navigation", () => {
   test("maps every destination and detail page to one item", () => {
     expect(active("/")).toBe("today");
-    expect(active("/timeblock?due=2026-10-12")).toBe("timeblock");
     expect(active("/streaks/abc?circle=c")).toBe("streaks");
     expect(active("/feed")).toBe("feed");
     expect(active("/messages?chat=abc")).toBe("messages");
@@ -36,7 +35,6 @@ describe("app navigation", () => {
   });
 
   test("groups items into the four tab bar sections", () => {
-    expect(navSectionOf("timeblock")).toBe("today");
     expect(navSectionOf("feed")).toBe("feed");
     expect(navSectionOf("messages")).toBe("feed");
     expect(navSectionOf("bucket-list")).toBe("squad");
@@ -58,7 +56,6 @@ describe("app navigation", () => {
     expect(pageLayout("feed")).toBe("panel");
     expect(pageLayout("profile")).toBe("panel");
     expect(pageLayout("today")).toBe("wide");
-    expect(pageLayout("timeblock")).toBe("wide");
     expect(pageLayout("messages")).toBe("wide");
     expect(pageLayout("settings")).toBe("wide");
     expect(pageLayout("members")).toBe("wide");

@@ -25,7 +25,7 @@ export function AuthScreen({ children }: { children: ReactNode }) {
           </p>
           <div className="hidden flex-col gap-4 pt-5 lg:flex">
             {[
-              "Keep tasks and timeblocks in one place.",
+              "Keep tasks and proof in one place.",
               "Track habits and weekly screen time.",
               "Chat, share progress, and make plans together.",
             ].map((text) => (
