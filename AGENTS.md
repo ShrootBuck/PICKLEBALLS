@@ -74,6 +74,8 @@ Treat `lib/changelog.ts` as a curated list of product updates, not a development
   change to one table delete unrelated rows. Only discard data for features
   that were deliberately removed.
 
+Whenever making UI changes, once you're done, show me a render that I can just, like, click and I can see a PNG or something of mobile and desktop views of the relevant affected UI.
+
 <!-- TRIGGER.DEV SKILLS START -->
 ## Trigger.dev agent skills
 

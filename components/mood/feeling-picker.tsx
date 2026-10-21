@@ -1,19 +1,37 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useState } from "react";
-import { FieldLegend, FieldSet } from "@/components/ui/field";
+import { useId, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Toggle } from "@/components/ui/toggle";
 import {
   expandFeeling,
   type FeelingExpansions,
+  searchFeelings,
   visibleFeelings,
 } from "@/lib/feelings";
 
-export type FeelingPickerState = { expansions: FeelingExpansions };
+export type FeelingPickerState = {
+  expansions: FeelingExpansions;
+  query: string;
+};
 
 export function newFeelingPickerState(): FeelingPickerState {
-  return { expansions: {} };
+  return { expansions: {}, query: "" };
 }
 
 export function FeelingPicker({
@@ -30,7 +48,15 @@ export function FeelingPicker({
   onStateChange: (state: FeelingPickerState) => void;
 }) {
   const [announcement, setAnnouncement] = useState("");
-  const visible = visibleFeelings(base, chosen, state.expansions);
+  const searchId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const searching = Boolean(state.query.trim());
+  const visible = searching
+    ? searchFeelings(state.query).map(({ word }) => ({
+        word,
+        suggested: false,
+      }))
+    : visibleFeelings(base, chosen, state.expansions);
 
   function toggle(word: string) {
     if (!chosen.includes(word)) {
@@ -39,7 +65,7 @@ export function FeelingPicker({
         onStateChange({ ...state, expansions });
         const added = expansions[word] ?? [];
         setAnnouncement(
-          added.length
+          added.length && !searching
             ? `${word} selected. Related words added after it: ${added.join(", ")}.`
             : `${word} selected.`,
         );
@@ -51,6 +77,54 @@ export function FeelingPicker({
   return (
     <FieldSet>
       <FieldLegend className="sr-only">Feelings</FieldLegend>
+      <Field>
+        <FieldLabel htmlFor={searchId} className="sr-only">
+          Search feelings
+        </FieldLabel>
+        <div className="flex items-center gap-2">
+          <Input
+            ref={inputRef}
+            id={searchId}
+            type="search"
+            placeholder="Search all feelings"
+            value={state.query}
+            onChange={(event) =>
+              onStateChange({ ...state, query: event.target.value })
+            }
+            aria-describedby={`${searchId}-description`}
+            autoComplete="off"
+          />
+          {state.query && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onStateChange({ ...state, query: "" });
+                inputRef.current?.focus();
+              }}
+            >
+              Clear search
+            </Button>
+          )}
+        </div>
+        <FieldDescription id={`${searchId}-description`}>
+          Search across all feelings, no matter where you set the slider.
+        </FieldDescription>
+      </Field>
+      {searching && (
+        <output className="sr-only">{visible.length} matching feelings.</output>
+      )}
+      {searching && visible.length === 0 && (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>No matching feelings</EmptyTitle>
+            <EmptyDescription>
+              Try another word or clear your search to return to suggestions.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
       <div className="mood-chips">
         {visible.map(({ word, suggested }) => (
           <Toggle

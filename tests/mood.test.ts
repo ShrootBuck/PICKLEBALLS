@@ -5,6 +5,7 @@ import {
   expandFeeling,
   feelingPageSize,
   revealedPerWord,
+  searchFeelings,
   visibleFeelings,
 } from "@/lib/feelings";
 import {
@@ -133,6 +134,33 @@ test("the bank starts with a small, diverse set of familiar words", () => {
     ).toBeGreaterThanOrEqual(6);
     expect(new Set(all.map((item) => item.word)).size).toBe(feelings.length);
   }
+});
+
+test("search reaches every feeling regardless of the starter suggestions", () => {
+  for (const feeling of feelings) {
+    expect(searchFeelings(`  ${feeling.word.toUpperCase()}  `)[0]).toEqual(
+      feeling,
+    );
+  }
+  const unpleasant = browseFeelings(-100).slice(0, feelingPageSize);
+  expect(unpleasant.some(({ word }) => word === "Happy")).toBe(false);
+  expect(searchFeelings("happ").some(({ word }) => word === "Happy")).toBe(
+    true,
+  );
+  expect(searchFeelings("zzzzzz")).toEqual([]);
+  expect(searchFeelings("   ")).toEqual([]);
+});
+
+test("search selections stay visible when returning to suggestions", () => {
+  const base = browseFeelings(-100)
+    .slice(0, feelingPageSize)
+    .map(({ word }) => word);
+  const expansions = expandFeeling("Happy", base, [], {});
+  const visible = visibleFeelings(base, ["Happy"], expansions).map(
+    ({ word }) => word,
+  );
+  expect(visible.slice(0, base.length)).toEqual(base);
+  expect(visible).toContain("Happy");
 });
 
 test("every word can save", () => {

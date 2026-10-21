@@ -19,6 +19,21 @@ export const feelingByWord = new Map(feelings.map((item) => [item.word, item]));
 const starters = new Set<string>(starterWords);
 export const feelingPageSize = 16;
 
+/** Search the full vocabulary, independent of the check-in's valence. */
+export function searchFeelings(query: string): Feeling[] {
+  const term = query.trim().toLowerCase();
+  if (!term) return [];
+  const rank = (word: string) =>
+    word === term ? 0 : word.startsWith(term) ? 1 : 2;
+  return feelings
+    .filter(({ word }) => word.toLowerCase().includes(term))
+    .sort(
+      (a, b) =>
+        rank(a.word.toLowerCase()) - rank(b.word.toLowerCase()) ||
+        a.word.localeCompare(b.word),
+    );
+}
+
 function byCloseness(valence: number) {
   return (a: Feeling, b: Feeling) =>
     Math.abs(a.valence - valence) - Math.abs(b.valence - valence) ||
