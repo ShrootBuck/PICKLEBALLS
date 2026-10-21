@@ -18,7 +18,7 @@ if (
 mock.module("server-only", () => ({}));
 const { getPrisma } = await import("@/lib/prisma");
 const { getFeedPage } = await import("@/lib/social-data");
-const { setPostLike } = await import("@/lib/post-likes");
+const { getPostLikes, setPostLike } = await import("@/lib/post-likes");
 const { createSocialReply } = await import("@/lib/social-replies");
 const {
   createCommitment,
@@ -284,6 +284,64 @@ test("likes are idempotent, unique per target, isolated, and do not notify", asy
   ).rejects.toThrow();
 });
 
+test("liked-by lists are private, paginated, and survive a removed cursor like", async () => {
+  const posted = await proof();
+  const input = { targetType: "PROOF" as const, targetId: posted.id };
+  expect(await getPostLikes(ids.owner, ids.circle, input)).toEqual({
+    people: [],
+    nextCursor: null,
+  });
+  const people = Array.from({ length: 52 }, (_, i) => ({
+    id: `like-person-${i.toString().padStart(2, "0")}`,
+    email: `like-person-${i}@example.invalid`,
+    name: `Person ${i}`,
+    initials: "P",
+  }));
+  await prisma.user.createMany({ data: people });
+  await prisma.membership.createMany({
+    data: people.map(({ id }) => ({ userId: id, circleId: ids.circle })),
+  });
+  await prisma.postLike.createMany({
+    data: people.map(({ id }) => ({
+      id: `like-${id}`,
+      userId: id,
+      circleId: ids.circle,
+      proofId: posted.id,
+    })),
+  });
+  const first = await getPostLikes(ids.owner, ids.circle, input);
+  expect(first.people).toHaveLength(50);
+  expect(first.people[0]).toEqual({
+    id: people[0].id,
+    name: "Person 0",
+    initials: "P",
+    image: null,
+  });
+  expect(first.nextCursor).not.toBeNull();
+  if (!first.nextCursor) throw new Error("Expected another page");
+  await prisma.postLike.delete({ where: { id: first.nextCursor } });
+  const second = await getPostLikes(ids.owner, ids.circle, {
+    ...input,
+    after: first.nextCursor,
+  });
+  expect(second.people.map((person) => person.id)).toEqual(
+    people.slice(50).map((person) => person.id),
+  );
+  expect(second.nextCursor).toBeNull();
+  await expect(getPostLikes(ids.outsider, ids.circle, input)).rejects.toThrow(
+    "Member not found",
+  );
+  await expect(getPostLikes(ids.outsider, ids.other, input)).rejects.toThrow(
+    "Post not found",
+  );
+  await expect(
+    getPostLikes(ids.owner, ids.circle, { ...input, targetId: "missing" }),
+  ).rejects.toThrow("Post not found");
+  await prisma.user.deleteMany({
+    where: { id: { in: people.map((person) => person.id) } },
+  });
+});
+
 test("comment and verdict likes persist, isolate circles, and cascade on deletion", async () => {
   const { getProofDiscussion } = await import("@/lib/proof-discussion");
   const posted = await proof();
@@ -321,6 +379,17 @@ test("comment and verdict likes persist, isolate circles, and cascade on deletio
       "Member not found",
     );
     await expect(setPostLike(ids.outsider, ids.other, input)).rejects.toThrow(
+      "Post not found",
+    );
+    expect(
+      (await getPostLikes(ids.owner, ids.circle, input)).people
+        .map((person) => person.id)
+        .sort(),
+    ).toEqual([ids.owner, ids.peer].sort());
+    await expect(getPostLikes(ids.outsider, ids.circle, input)).rejects.toThrow(
+      "Member not found",
+    );
+    await expect(getPostLikes(ids.outsider, ids.other, input)).rejects.toThrow(
       "Post not found",
     );
     await setPostLike(ids.owner, ids.circle, { ...input, liked: false });

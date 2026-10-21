@@ -18,6 +18,7 @@ import {
   UploadStatus,
   useUploadStatus,
 } from "@/components/media/upload-status";
+import { LikedBy } from "@/components/social/liked-by";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -328,23 +329,30 @@ function ReplyItem({
         )}
         {reply.mediaIds?.length ? <MediaGallery ids={reply.mediaIds} /> : null}
         {!editing && (
-          <Button
-            type="button"
-            variant={liked ? "secondary" : "ghost"}
-            size="sm"
-            className="mt-1"
-            aria-label={`${liked ? "Unlike" : "Like"} comment by ${reply.author.name}`}
-            aria-pressed={liked}
-            disabled={likePending}
-            onClick={toggleLike}
-          >
-            <Heart
-              data-icon="inline-start"
-              fill={liked ? "currentColor" : "none"}
+          <div className="mt-1 flex items-center gap-1">
+            <Button
+              type="button"
+              variant={liked ? "secondary" : "ghost"}
+              size="sm"
+              aria-label={`${liked ? "Unlike" : "Like"} comment by ${reply.author.name}`}
+              aria-pressed={liked}
+              disabled={likePending}
+              onClick={toggleLike}
+            >
+              <Heart
+                data-icon="inline-start"
+                fill={liked ? "currentColor" : "none"}
+              />
+              {liked ? "Liked" : "Like"}
+            </Button>
+            <LikedBy
+              targetType={reply.verdict ? "REVIEW" : "REPLY"}
+              targetId={reply.id}
+              count={likeCount}
+              label={`${reply.author.name}'s ${reply.verdict ? "review" : "comment"}`}
+              disabled={likePending}
             />
-            {liked ? "Liked" : "Like"}
-            {likeCount > 0 && <span className="tabular-nums">{likeCount}</span>}
-          </Button>
+          </div>
         )}
         {error && !editing ? (
           <p className="mt-1 text-xs text-destructive">{error}</p>

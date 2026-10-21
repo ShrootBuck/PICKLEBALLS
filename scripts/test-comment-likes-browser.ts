@@ -23,7 +23,10 @@ try {
         ?.getAttribute("disabled") === null,
   );
   assert.match(
-    await page.getByRole("button", { name: /Unlike comment by/ }).innerText(),
+    await page
+      .getByRole("button", { name: /See who liked .*comment/ })
+      .first()
+      .innerText(),
     /1/,
   );
   await page.reload();

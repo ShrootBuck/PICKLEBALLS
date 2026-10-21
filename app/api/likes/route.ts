@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { jsonError, readJson } from "@/lib/api";
-import { postLikeSchema, setPostLike } from "@/lib/post-likes";
+import {
+  getPostLikes,
+  postLikeSchema,
+  postLikesQuerySchema,
+  setPostLike,
+} from "@/lib/post-likes";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 
@@ -21,6 +26,32 @@ export async function PUT(request: Request) {
         auth.membership.circleId,
         parsed.data,
       ),
+    );
+  } catch (error) {
+    return jsonError(error);
+  }
+}
+
+export async function GET(request: Request) {
+  const auth = await getRequestMembership(request.headers);
+  if (!auth)
+    return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  try {
+    const parsed = postLikesQuerySchema.safeParse(
+      Object.fromEntries(new URL(request.url).searchParams),
+    );
+    if (!parsed.success)
+      return NextResponse.json(
+        { error: "Invalid like target." },
+        { status: 400 },
+      );
+    return NextResponse.json(
+      await getPostLikes(
+        auth.session.user.id,
+        auth.membership.circleId,
+        parsed.data,
+      ),
+      { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
     return jsonError(error);

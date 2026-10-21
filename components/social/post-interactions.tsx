@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { DeleteAction } from "@/components/settings/delete-action";
+import { LikedBy } from "@/components/social/liked-by";
 import { PostBody } from "@/components/social/post-body";
 import { useSocial } from "@/components/social/social-provider";
 import {
@@ -240,8 +241,16 @@ export function PostInteractions({
           fill={like.likedByMe ? "currentColor" : "none"}
           onAnimationEnd={() => setPopped(false)}
         />
-        <span className="tabular-nums">{like.likeCount || "Like"}</span>
+        {like.likeCount === 0 && "Like"}
       </Button>
+      <LikedBy
+        key={`likes:${post.kind}:${post.id}`}
+        targetType={likeTarget(post)}
+        targetId={post.id}
+        count={like.likeCount}
+        label="this post"
+        disabled={busy}
+      />
       <PostComments
         key={`${post.kind}:${post.id}`}
         post={post}
