@@ -121,9 +121,18 @@ Push to GitHub `main` to deploy directly through Coolify. No GitHub Actions,
 release branches, API token, or manual migration command is required.
 
 Both Docker targets depend on one shared validation stage: generated Next types,
-typechecking, isolated unit tests, historical migration tests, FFmpeg tests, and populated migration/integration tests
-against disposable Postgres 18.6. The migration suite checks SQL/schema agreement.
-Lint runs locally (`bun run lint`), outside deployment.
+typechecking, isolated unit tests, and `bun run test:integration --deploy` against
+disposable Postgres 18.6. The database gate migrates populated legacy data, checks
+SQL/schema agreement, then runs three integration files covering migration locking
+and history integrity, readiness and rolling compatibility, and the pending schema
+cleanup. These checks protect the release without replaying every feature test.
+
+Full feature integration, historical migration and FFmpeg encoding suites run
+locally when their behavior changes. Destructive schema changes still require
+relevant populated-data preservation and rollback tests before pushing. Browser
+checks are targeted to the affected UI. Lint also runs locally (`bun run lint`).
+The validation image no longer installs FFmpeg; the worker still includes it for
+production media processing.
 
 The first build runs validation; the second reuses its successful result.
 Shared RUN steps declare the same optional SHA secret mount, preventing Coolify

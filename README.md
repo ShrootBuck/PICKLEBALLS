@@ -180,15 +180,25 @@ module mocks cannot leak between suites. Tests are grouped by runtime needs:
 | Command | Coverage | Requirements |
 | --- | --- | --- |
 | `bun run test` | Fast logic, validation, route contracts, mocked AI | Bun |
+| `bun run test:integration --deploy` | Populated migrations, SQL/schema agreement, migration locking, readiness, rolling compatibility and pending cleanup | Docker |
 | `bun run test:integration` | Real database workflows, private chat uploads, populated migrations and SQL/schema agreement | Docker, FFmpeg |
 | `bun run test:migrations` | Historical data-conversion regressions (`*.migration.ts`) | Bun, embedded PGlite |
 | `bun run test:media` | Real video encoding, rotation, frame preservation, seeking, posters and cancellation (`*.media.ts`) | FFmpeg and ffprobe |
 
-The shared deployment validation stage runs all four plus schema validation and
-typechecking. Browser checks are explicit. Integration files (`*.integration.ts`)
-are discovered automatically and run sequentially against one disposable database.
-AI responses and object storage stay local. Use `bun run test:integration --media-only`
-for only the media database workflow.
+Routine deployments run schema validation, typechecking, the fast unit suite and
+`test:integration --deploy`. The deployment gate runs three integration files,
+without installing FFmpeg or replaying all feature, historical migration and video
+tests on the production host. Both Docker targets reuse the same successful gate.
+
+Run the broader suites locally when their behavior changes: integration for
+database workflows, historical migration tests for data conversions, video tests
+for encoding, and the relevant browser workflow for UI changes. Changes that drop
+or reshape data still require populated-data preservation and rollback checks.
+There is no requirement to run every suite for routine copy or UI edits.
+
+The full integration command discovers all `*.integration.ts` files and runs them
+sequentially against one disposable database. AI responses and object storage stay
+local. Use `bun run test:integration --media-only` for only the media database workflow.
 
 For browser work, use two terminals:
 

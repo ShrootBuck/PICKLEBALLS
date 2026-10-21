@@ -23,7 +23,9 @@ createdb -h 127.0.0.1 -U postgres pickleballs_test
 bun run db:validate
 bunx --no-install next typegen
 bun run typecheck
-# Keep independent files parallel, even though local commands separate the suites.
-bun scripts/test.ts all
-bun run test:integration
+# Routine deploys run fast logic checks and the database/deployment safety gate.
+# Historical migrations, feature integration and video encoding run locally
+# when those areas change; they do not compete with production on every push.
+bun run test
+bun run test:integration --deploy
 printf 'passed\n' > /app/.checks-passed

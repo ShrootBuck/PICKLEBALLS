@@ -38,14 +38,18 @@ Treat `lib/changelog.ts` as a curated list of product updates, not a development
   for deployment and rollback.
 - Pushes to `main` deploy directly through Coolify. Both Docker targets share one
   cached validation stage: typechecking, isolated unit tests, populated Postgres
-  migration/integration tests, and schema/SQL agreement. Only web compiles Next;
+  migrations, schema/SQL agreement, and three deployment safety integration files
+  (`bun run test:integration --deploy`). Only web compiles Next;
   it skips Next's second typecheck after the shared stage passes. Worker packages
   the checked source without compiling web. Lint runs locally with `bun run lint`.
   Use `bun run test` so module mocks stay isolated between test files.
-  This is the fast suite. Use `bun run test:integration` for disposable Postgres,
+  This is the fast suite. Run broader tests locally when the changed behavior
+  warrants them: `bun run test:integration` for database workflows,
   `bun run test:migrations` for historical data conversions, and `bun run test:media`
-  for FFmpeg checks. Deployment runs all four. `bun run test:fixture` starts only
-  the browser fixture; `bun run test:browser [suite]` runs a selected browser check.
+  for encoding changes. These expensive suites do not run on routine deployments.
+  Schema changes still require relevant populated-data preservation/rollback tests.
+  `bun run test:fixture` starts only the browser fixture; use a relevant
+  `bun run test:browser [suite]` for UI changes, not every browser suite by default.
 - Keep shared Docker stages independent of per-app Coolify settings. Explicit
   optional SOURCE_COMMIT mounts suppress Coolify's per-app secret injection;
   shared commands do not consume that value. Exclude generated docker-compose

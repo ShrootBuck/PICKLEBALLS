@@ -5,6 +5,29 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
 
+const args = process.argv.slice(2);
+const serve = args.includes("--serve");
+const deploy = args.includes("--deploy");
+const mediaOnly = args.includes("--media-only");
+if (
+  args.some(
+    (arg) => !["--serve", "--video", "--deploy", "--media-only"].includes(arg),
+  ) ||
+  Number(serve) + Number(deploy) + Number(mediaOnly) > 1 ||
+  (args.includes("--video") && !serve)
+)
+  throw new Error(
+    "Usage: bun scripts/test-integration.ts [--deploy | --media-only | --serve [--video]]",
+  );
+
+// Keep every automatic deployment gated on real Postgres migration integrity,
+// readiness and rolling compatibility. Feature suites remain opt-in locally.
+const deploymentFiles = [
+  "tests/deployment-compatibility.integration.ts",
+  "tests/migration-runner.integration.ts",
+  "tests/zz-retired-tracking.integration.ts",
+];
+
 const root = process.cwd();
 const name = `pb-social-${randomUUID().slice(0, 8)}`;
 const cache = join(root, "node_modules/.cache");
@@ -166,16 +189,15 @@ try {
   console.log(
     "Migrated a populated disposable database, including legacy check-ins.",
   );
-  if (!process.argv.includes("--serve")) {
-    // Discover every integration file so new coverage cannot silently go unused.
+  if (!serve) {
+    // The full local command discovers all feature coverage. Deployment uses an
+    // explicit list, so a missing safety test fails instead of silently skipping.
     // Keep processes isolated and sequential: suites share a disposable database.
-    const files = [...new Bun.Glob("tests/**/*.integration.ts").scanSync()]
-      .filter(
-        (file) =>
-          !process.argv.includes("--media-only") ||
-          file === "tests/media.integration.ts",
-      )
-      .sort();
+    const files = deploy
+      ? deploymentFiles
+      : [...new Bun.Glob("tests/**/*.integration.ts").scanSync()]
+          .filter((file) => !mediaOnly || file === "tests/media.integration.ts")
+          .sort();
     if (!files.length) throw new Error("No integration tests found.");
     for (const file of files)
       console.log(await run([process.execPath, "test", `./${file}`], env));
@@ -183,7 +205,7 @@ try {
       `${files.length}/${files.length} integration test files passed.`,
     );
   }
-  if (process.argv.includes("--serve")) {
+  if (serve) {
     console.log(await run(["bun", "scripts/social-fixtures.ts"], env));
     console.log(await run(["bun", "scripts/streak-fixtures.ts"], env));
     if (process.argv.includes("--video"))

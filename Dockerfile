@@ -18,7 +18,7 @@ COPY --exclude=docker-compose.yaml --exclude=docker-compose.yml --chown=node:nod
 # Disposable Postgres exists only in this build stage, never in runtime images.
 FROM postgres:18.6-bookworm AS checks
 WORKDIR /app
-RUN --mount=type=secret,id=SOURCE_COMMIT apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates openssl && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=secret,id=SOURCE_COMMIT apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl && rm -rf /var/lib/apt/lists/*
 COPY --from=dependencies /usr/local/bin/node /usr/local/bin/node
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=source /app ./
