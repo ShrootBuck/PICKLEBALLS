@@ -22,6 +22,7 @@
   --accent: #2a2a2e;
   --accent-foreground: #f4f4f5;
   --success: #6ed6a0;
+  --presence-idle: #f2c55c;
   --success-foreground: #10251a;
   --destructive: #f08080;
   --destructive-foreground: #301719;
@@ -5432,4 +5433,29 @@ section:first-child > .mood-group-label {
   .support-page:has(.support-workspace[data-panel="true"]) > .support-heading {
     display: none;
   }
+}
+
+/* Automatic presence: filled online dot, idle crescent, hollow offline ring. */
+.presence-dot[data-slot="avatar-badge"] {
+  width: 28%;
+  height: 28%;
+  min-width: 0.625rem;
+  min-height: 0.625rem;
+  background: var(--success);
+  pointer-events: auto;
+}
+.presence-dot[data-presence="idle"] {
+  background: var(--presence-idle);
+  mask-image: radial-gradient(circle at 25% 25%, transparent 35%, black 40%);
+}
+.presence-dot[data-presence="offline"] {
+  background: var(--background);
+  border: 2px solid var(--muted-foreground);
+}
+.presence-dot[data-large] {
+  width: 22%;
+  height: 22%;
+  right: 2%;
+  bottom: 2%;
+  box-shadow: 0 0 0 4px var(--background);
 }

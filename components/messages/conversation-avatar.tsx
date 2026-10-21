@@ -1,4 +1,5 @@
 import { Users } from "lucide-react";
+import { UserPresence } from "@/components/social/user-presence";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { ConversationDetails } from "@/lib/direct-message-types";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ export function ConversationAvatar({
         alt=""
       />
       <AvatarFallback>{chat.person.initials}</AvatarFallback>
+      <UserPresence userId={chat.person.id} />
     </Avatar>
   );
 }

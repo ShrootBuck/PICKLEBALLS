@@ -1,16 +1,26 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { installPresenceActivity } from "@/lib/presence-activity";
 import {
   openRealtime,
   realtimeCatchUpEvent,
+  sendRealtime,
   subscribeRealtime,
 } from "@/lib/realtime-client";
 import type { RealtimeStatus as Status } from "@/lib/realtime-connection";
+import type { PresenceSnapshot } from "@/lib/realtime-presence";
 import { installRealtimeRecovery } from "@/lib/realtime-recovery";
 
 const Context = createContext<Status>("connecting");
 export const useRealtimeStatus = () => useContext(Context);
+const PresenceContext = createContext<PresenceSnapshot | null>(null);
+export function useUserPresence(userId: string | undefined) {
+  const snapshot = useContext(PresenceContext);
+  if (!snapshot || !userId) return "unknown";
+  if (snapshot.onlineUserIds.includes(userId)) return "online";
+  return snapshot.idleUserIds.includes(userId) ? "idle" : "offline";
+}
 
 export function RealtimeProvider({
   userId,
@@ -20,6 +30,10 @@ export function RealtimeProvider({
   children: React.ReactNode;
 }) {
   const [status, setStatus] = useState<Status>("connecting");
+  const [presence, setPresence] = useState<{
+    viewerId: string;
+    snapshot: PresenceSnapshot;
+  } | null>(null);
   useEffect(() => installRealtimeRecovery(userId), [userId]);
   useEffect(() => {
     if (!userId || (status !== "connecting" && status !== "reconnecting"))
@@ -52,16 +66,30 @@ export function RealtimeProvider({
     };
     const url = new URL("/api/realtime", window.location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    const connection = openRealtime(url.href, setStatus, verifySession);
+    const activity = installPresenceActivity((status) =>
+      sendRealtime({ type: "presence", status }),
+    );
+    const connection = openRealtime(
+      url.href,
+      (status) => {
+        setStatus(status);
+        if (status !== "live") {
+          activity.ready(false);
+          setPresence(null);
+        }
+      },
+      verifySession,
+    );
     const unsubscribe = subscribeRealtime((event) => {
+      if (event.type === "ready") activity.ready(event.presence === true);
+      if (event.type === "presence")
+        setPresence({ viewerId: userId, snapshot: event });
       // Session revocation must not wait behind a pending deployment upgrade.
       if (event.type === "signed-out") window.location.assign("/sign-in");
     });
-    const connect = () =>
-      connection.setActive(
-        document.visibilityState !== "hidden",
-        navigator.onLine,
-      );
+    // A background app is idle, not offline. Keep its socket until pagehide,
+    // sign-out or network loss; the server expires suspended/dead connections.
+    const connect = () => connection.setActive(true, navigator.onLine);
     const pagehide = () => connection.setActive(false, navigator.onLine);
     connect();
     document.addEventListener("visibilitychange", connect);
@@ -72,6 +100,7 @@ export function RealtimeProvider({
     return () => {
       disposed = true;
       connection.dispose();
+      activity.dispose();
       unsubscribe();
       document.removeEventListener("visibilitychange", connect);
       window.removeEventListener("online", connect);
@@ -82,8 +111,16 @@ export function RealtimeProvider({
   }, [userId]);
   return (
     <Context value={status}>
-      <span hidden data-realtime-connection={status} />
-      {children}
+      <PresenceContext
+        value={
+          status === "live" && presence?.viewerId === userId
+            ? presence.snapshot
+            : null
+        }
+      >
+        <span hidden data-realtime-connection={status} />
+        {children}
+      </PresenceContext>
     </Context>
   );
 }

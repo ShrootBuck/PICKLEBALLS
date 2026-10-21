@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792565224979,
+    title: "See who's online",
+    description:
+      "Status dots in chats, profiles, your people list, and the feed show who's online, idle, or offline. Status updates automatically as people use the app, so you can see who's around before starting a conversation.",
+  },
+  {
     timestamp: 1792555723147,
     title: "Build TV and Server Monitor are gone",
     description:

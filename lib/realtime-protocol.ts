@@ -9,6 +9,7 @@ export const typingInputSchema = z.object({
   clientId: z.string().uuid(),
 });
 export const realtimeCommandSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("presence"), status: z.enum(["online", "idle"]) }),
   typingInputSchema.extend({ type: z.literal("typing"), conversationId: id }),
   z.object({
     type: z.literal("watch-thread"),

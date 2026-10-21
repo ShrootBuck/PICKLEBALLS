@@ -1,8 +1,17 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { DomainError } from "@/lib/errors";
+import { LiveRefresh } from "@/lib/live-refresh";
 import { getPrisma } from "@/lib/prisma";
+import {
+  presenceChannel,
+  presenceHeartbeatMs,
+  presenceMessageSchema,
+  RealtimePresence,
+} from "@/lib/realtime-presence";
+import { affects } from "@/lib/realtime-resources";
 import {
   type RealtimeEnvelope,
   type RealtimeEvent,
@@ -22,6 +31,76 @@ export class RealtimeHub {
   private pending = new Map<string, RealtimeEnvelope>();
   private flushTimer: ReturnType<typeof setTimeout> | undefined;
   private heartbeat: ReturnType<typeof setInterval> | undefined;
+  private queryQueue: Promise<unknown> = Promise.resolve();
+  private presenceSweep: ReturnType<typeof setInterval> | undefined;
+  private presence = new RealtimePresence(
+    randomUUID(),
+    (message) => {
+      const client = this.client;
+      if (!client || !this.ready) return;
+      void this.query(client, "SELECT pg_notify($1, $2)", [
+        presenceChannel,
+        JSON.stringify(message),
+      ]).catch(() => {
+        // Also detected by the DB heartbeat; do not leave stale green dots.
+        if (this.client === client) this.broadcast({ type: "reconnect" });
+      });
+    },
+    () => this.refreshPresence(),
+  );
+
+  private presenceRevision = 0;
+  private presenceQueue = new LiveRefresh(
+    async () => {
+      const revision = this.presenceRevision;
+      // Presence follows the same audience as the circle directory and existing DMs.
+      await Promise.all(
+        [...this.listeners.keys()].map(async (viewerId) => {
+          const [members, conversations] = await Promise.all([
+            getPrisma().membership.findMany({
+              where: {
+                circle: { memberships: { some: { userId: viewerId } } },
+              },
+              select: { userId: true },
+            }),
+            getPrisma().directConversation.findMany({
+              where: { OR: [{ userAId: viewerId }, { userBId: viewerId }] },
+              select: { userAId: true, userBId: true },
+            }),
+          ]);
+          if (!this.ready || revision !== this.presenceRevision) return;
+          const allowed = new Set([
+            viewerId,
+            ...members.map((member) => member.userId),
+          ]);
+          for (const chat of conversations) {
+            if (chat.userAId) allowed.add(chat.userAId);
+            if (chat.userBId) allowed.add(chat.userBId);
+          }
+          const snapshot = this.presence.snapshot();
+          const event: RealtimeEvent = {
+            type: "presence",
+            onlineUserIds: snapshot.onlineUserIds.filter((id) =>
+              allowed.has(id),
+            ),
+            idleUserIds: snapshot.idleUserIds.filter((id) => allowed.has(id)),
+          };
+          for (const listener of [...(this.listeners.get(viewerId) ?? [])])
+            listener(event);
+        }),
+      );
+    },
+    () => this.ready && this.listeners.size > 0,
+  );
+
+  private refreshPresence() {
+    this.presenceRevision++;
+    this.presenceQueue.request();
+  }
+
+  trackPresence(userId: string) {
+    return this.presence.join(userId);
+  }
 
   subscribe(userId: string, listener: Listener) {
     const listeners = this.listeners.get(userId) ?? new Set<Listener>();
@@ -32,12 +111,24 @@ export class RealtimeHub {
       );
     listeners.add(listener);
     this.listeners.set(userId, listeners);
-    if (this.ready) listener({ type: "ready" });
-    else void this.connect();
+    if (this.ready) {
+      listener({ type: "ready" });
+      this.refreshPresence();
+    } else void this.connect();
     return () => {
       listeners.delete(listener);
       if (!listeners.size) this.listeners.delete(userId);
     };
+  }
+
+  // pg clients execute one query at a time. Serialize lease notifications with
+  // the listener heartbeat, preserving rapid online/idle/leave ordering too.
+  private query(client: Client, sql: string, values?: string[]) {
+    const result = this.queryQueue.then(() => {
+      if (this.client === client) return client.query(sql, values);
+    });
+    this.queryQueue = result.catch(() => {});
+    return result;
   }
 
   private async connect() {
@@ -59,6 +150,7 @@ export class RealtimeHub {
       this.connecting = null;
       clearTimeout(this.flushTimer);
       clearInterval(this.heartbeat);
+      clearInterval(this.presenceSweep);
       this.flushTimer = undefined;
       this.pending.clear();
       // Reopening the socket rechecks auth and refreshes snapshots. NOTIFY
@@ -69,8 +161,16 @@ export class RealtimeHub {
     client.on("error", disconnected);
     client.on("end", disconnected);
     client.on("notification", ({ channel, payload }) => {
-      if (channel !== realtimeChannel || !payload) return;
+      if (!payload) return;
       try {
+        if (channel === presenceChannel) {
+          const parsed = presenceMessageSchema.safeParse(JSON.parse(payload));
+          // Local changes are already applied before publishing.
+          if (parsed.success && parsed.data.instance !== this.presence.instance)
+            this.presence.receive(parsed.data);
+          return;
+        }
+        if (channel !== realtimeChannel) return;
         const parsed = realtimeEnvelopeSchema.safeParse(JSON.parse(payload));
         if (!parsed.success) return;
         const envelope = parsed.data;
@@ -101,14 +201,19 @@ export class RealtimeHub {
     this.connecting = (async () => {
       try {
         await client.connect();
-        await client.query(`LISTEN ${realtimeChannel}`);
+        await this.query(client, `LISTEN ${realtimeChannel}`);
+        await this.query(client, `LISTEN ${presenceChannel}`);
         if (this.client !== client) return;
         this.ready = true;
         // Browser heartbeats alone cannot detect a half-open DB socket.
         this.heartbeat = setInterval(() => {
-          void client.query("SELECT 1").catch(disconnected);
-        }, 20_000);
+          void this.query(client, "SELECT 1").catch(disconnected);
+          this.presence.heartbeat();
+        }, presenceHeartbeatMs);
+        this.presenceSweep = setInterval(() => this.presence.sweep(), 1000);
         this.broadcast({ type: "ready" });
+        this.presence.sync();
+        this.refreshPresence();
       } catch {
         console.warn(
           "Realtime database listener disconnected; clients will reconnect.",
@@ -127,6 +232,11 @@ export class RealtimeHub {
   }
 
   private async deliver(envelope: RealtimeEnvelope) {
+    if (
+      affects(envelope.event, "circles", "profile") ||
+      envelope.event.type === "messages"
+    )
+      this.refreshPresence();
     if (envelope.scope === "global") {
       this.broadcast(envelope.event);
       return;
@@ -156,12 +266,14 @@ export class RealtimeHub {
   }
 
   async close() {
+    this.presenceQueue.dispose();
     const client = this.client;
     this.client = null;
     this.ready = false;
     this.connecting = null;
     clearTimeout(this.flushTimer);
     clearInterval(this.heartbeat);
+    clearInterval(this.presenceSweep);
     this.flushTimer = undefined;
     this.pending.clear();
     this.broadcast({ type: "reconnect" });

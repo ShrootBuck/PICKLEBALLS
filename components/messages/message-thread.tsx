@@ -16,6 +16,7 @@ import { MessageComposer } from "@/components/messages/message-composer";
 import { useMessages } from "@/components/messages/message-provider";
 import { PendingMessage } from "@/components/messages/pending-message";
 import { usePeerTyping } from "@/components/messages/use-typing";
+import { UserPresenceLabel } from "@/components/social/user-presence";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   MessageScroller,
@@ -413,13 +414,17 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
                 data-typing={typing || undefined}
                 aria-live="polite"
               >
-                {typing
-                  ? thread.kind === "group"
-                    ? "Someone is typing…"
-                    : `${thread.person.name.split(" ")[0]} is typing…`
-                  : thread.kind === "group"
-                    ? "Group chat"
-                    : ""}
+                {typing ? (
+                  thread.kind === "group" ? (
+                    "Someone is typing…"
+                  ) : (
+                    `${thread.person.name.split(" ")[0]} is typing…`
+                  )
+                ) : thread.kind === "group" ? (
+                  "Group chat"
+                ) : (
+                  <UserPresenceLabel userId={thread.person.id} />
+                )}
               </output>
             </div>
           </div>

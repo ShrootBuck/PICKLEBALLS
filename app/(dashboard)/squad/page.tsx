@@ -6,6 +6,7 @@ import { CircleDestination } from "@/components/circles/circle-destination";
 import { PageHeader } from "@/components/layout/page-header";
 import { MoodBadge } from "@/components/mood/mood-display";
 import { Feed } from "@/components/social/feed";
+import { UserPresence } from "@/components/social/user-presence";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -115,6 +116,7 @@ export default async function SquadPage({
                     alt=""
                   />
                   <AvatarFallback>{member.initials}</AvatarFallback>
+                  <UserPresence userId={member.id} />
                 </Avatar>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">

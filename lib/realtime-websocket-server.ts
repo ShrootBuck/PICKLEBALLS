@@ -36,6 +36,7 @@ function connectClient(socket: WebSocket, session: AuthSession) {
     { conversationId: string; queue: LiveRefresh }
   >();
   let unsubscribe: (() => void) | undefined;
+  let presence: ReturnType<typeof hub.trackPresence> | undefined;
   let alive = true;
   let lastPong = Date.now();
   let lastAuthCheck = 0;
@@ -110,6 +111,9 @@ function connectClient(socket: WebSocket, session: AuthSession) {
   const handle = async (command: RealtimeCommand) => {
     if (!(await checkSession())) return;
     switch (command.type) {
+      case "presence":
+        presence?.setStatus(command.status);
+        break;
       case "typing":
         await publishTyping(session.user.id, command.conversationId, command);
         break;
@@ -182,6 +186,7 @@ function connectClient(socket: WebSocket, session: AuthSession) {
   socket.on("close", () => {
     alive = false;
     unsubscribe?.();
+    presence?.leave();
     clearInterval(heartbeat);
     for (const id of watches.keys()) unwatch(id);
   });
@@ -226,7 +231,9 @@ function connectClient(socket: WebSocket, session: AuthSession) {
         return;
       }
       send(
-        event.type === "ready" ? { ...event, release: releaseCommit } : event,
+        event.type === "ready"
+          ? { ...event, release: releaseCommit, presence: true }
+          : event,
       );
       if (event.type === "reconnect") socket.close(1012);
       if (event.type === "messages" || affects(event, "profile", "circles")) {
@@ -239,6 +246,7 @@ function connectClient(socket: WebSocket, session: AuthSession) {
             watch.queue.request();
       }
     });
+    presence = hub.trackPresence(session.user.id);
     void checkSession();
   } catch {
     socket.close(1013);

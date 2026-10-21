@@ -14,6 +14,11 @@ export const realtimeEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("support"), threadId: id.optional() }),
   z.object({ type: z.literal("banners") }),
   z.object({
+    type: z.literal("presence"),
+    onlineUserIds: z.array(id),
+    idleUserIds: z.array(id),
+  }),
+  z.object({
     type: z.literal("typing"),
     conversationId: id,
     userId: id,
@@ -26,6 +31,7 @@ export const realtimeEventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("ready"),
     release: z.string().nullable().optional(),
+    presence: z.boolean().optional(),
   }),
   z.object({ type: z.literal("ping") }),
   z.object({ type: z.literal("reconnect") }),

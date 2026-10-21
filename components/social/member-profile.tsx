@@ -16,6 +16,10 @@ import { CurrentTaskList } from "@/components/social/current-task-list";
 import { Feed } from "@/components/social/feed";
 import { ProfileDayPicker } from "@/components/social/profile-day-picker";
 import { AddTaskButton, TaskList } from "@/components/social/task-list";
+import {
+  UserPresence,
+  UserPresenceLabel,
+} from "@/components/social/user-presence";
 import { StreakCard } from "@/components/streaks/streak-card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
@@ -169,9 +173,13 @@ export async function MemberProfile({
             alt=""
           />
           <AvatarFallback>{subject.user.initials}</AvatarFallback>
+          <UserPresence userId={subject.user.id} large />
         </Avatar>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h1 className="page-title">{subject.user.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            <UserPresenceLabel userId={subject.user.id} />
+          </p>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
             <span>{membership.circle.name}</span>
             <span aria-hidden="true">·</span>

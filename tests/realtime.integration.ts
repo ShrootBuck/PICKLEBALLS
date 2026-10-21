@@ -104,7 +104,12 @@ beforeAll(async () => {
   for (const user of [a, b, outsider]) {
     const list: RealtimeEvent[] = [];
     events.set(user, list);
-    unsubscribers.push(hub.subscribe(user, (event) => list.push(event)));
+    unsubscribers.push(
+      hub.subscribe(user, (event) => {
+        // Presence has its own audience/lifecycle coverage in presence.integration.ts.
+        if (event.type !== "presence") list.push(event);
+      }),
+    );
   }
   await until(() =>
     [...events.values()].every((list) =>
