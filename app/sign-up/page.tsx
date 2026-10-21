@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { DiscordButton } from "@/components/auth/discord-button";
 import { auth } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Start your circle" };
 
 export default async function SignUpPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -12,14 +15,20 @@ export default async function SignUpPage() {
     <AuthScreen>
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="text-xl font-semibold">Start your circle.</h2>
+          <p className="landing-eyebrow mb-2">LET'S GET YOU IN</p>
+          <h2 className="text-3xl font-semibold tracking-tight">
+            Start your circle.
+          </h2>
           <p className="text-sm text-muted-foreground">
-            Sign in with Discord, then create a private group for your
-            classmates or friends. Already have an invite? Open that link to
-            join their circle.
+            A space for your plans and your people. Continue with Discord, then
+            create your first circle.
           </p>
         </div>
         <DiscordButton />
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Free to use. Your Discord name and photo become your profile. Have an
+          invite? Open your friend's link to join their circle directly.
+        </p>
         <p className="text-center text-sm text-muted-foreground">
           Already in a circle?{" "}
           <Link

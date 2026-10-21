@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -5,6 +6,8 @@ import { AuthScreen } from "@/components/auth/auth-screen";
 import { DiscordButton } from "@/components/auth/discord-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { auth } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Sign in" };
 
 export default async function SignInPage({
   searchParams,
@@ -18,10 +21,13 @@ export default async function SignInPage({
     <AuthScreen>
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="text-xl font-semibold">Sign in to Pickle Balls</h2>
+          <p className="landing-eyebrow mb-2">BACK TO YOUR PEOPLE</p>
+          <h2 className="text-3xl font-semibold tracking-tight">
+            Welcome back.
+          </h2>
           <p className="text-sm text-muted-foreground">
-            New here? Just continue; you can start your own circle after.
-            Joining a friend? Open their invite link instead.
+            Continue with Discord to pick up where you left off. New here? This
+            creates your account, too.
           </p>
         </div>
         {query.invite === "required" && (

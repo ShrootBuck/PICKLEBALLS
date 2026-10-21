@@ -85,7 +85,7 @@ export const metadata: Metadata = {
     shortcut: "/icon",
   },
   openGraph: {
-    title: "Pickle Balls",
+    title: "Pickle Balls · Make progress. Together.",
     siteName: "Pickle Balls",
     locale: "en_US",
     description:
@@ -103,7 +103,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Pickle Balls",
+    title: "Pickle Balls · Make progress. Together.",
     description:
       "Productivity for student groups. Plan tasks, build habits, and stay connected in a private circle of classmates and friends.",
     images: [

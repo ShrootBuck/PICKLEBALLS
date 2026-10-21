@@ -1,47 +1,57 @@
-import { Check, Users } from "lucide-react";
+import { ArrowLeft, Check, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
 
 export function AuthScreen({ children }: { children: ReactNode }) {
   return (
-    <main className="auth-layout">
+    <main className="public-brand auth-layout">
       <section className="auth-intro">
         <Link href="/" className="social-wordmark w-fit">
-          <span className="brand-symbol">p.</span> Pickle Balls
+          <span className="brand-symbol" aria-hidden="true">
+            p.
+          </span>{" "}
+          Pickle Balls
         </Link>
-        <div className="flex max-w-lg flex-col gap-5">
-          <Badge variant="outline" className="w-fit">
-            <Users /> Productivity for student groups
-          </Badge>
-          <h1 className="text-4xl font-semibold leading-[1.06] tracking-[-0.05em] text-balance sm:text-6xl">
-            Plan your day.
-            <br />
-            Make progress together.
-          </h1>
-          <p className="max-w-sm text-base leading-relaxed text-muted-foreground">
-            Organize your tasks, build habits, and share your progress alongside
-            classmates and friends.
+        <div className="auth-intro-copy">
+          <p className="landing-eyebrow">
+            YOUR TASKS. YOUR HABITS. YOUR PEOPLE.
           </p>
-          <div className="hidden flex-col gap-4 pt-5 lg:flex">
+          <h1>
+            Make progress.
+            <br />
+            <span>Together.</span>
+          </h1>
+          <p>
+            A place for your plans and the people who help you follow through.
+          </p>
+          <div className="hidden flex-col gap-4 pt-8 lg:flex">
             {[
-              "Keep tasks and proof in one place.",
-              "Track habits and weekly screen time.",
-              "Chat, share progress, and make plans together.",
+              "Make a plan for today.",
+              "Build habits, one day at a time.",
+              "Share the progress and the good stuff.",
             ].map((text) => (
               <p key={text} className="flex items-center gap-3 text-sm">
-                <Check className="size-4 text-primary" />
+                <Check className="size-4 text-primary" aria-hidden="true" />
                 {text}
               </p>
             ))}
           </div>
         </div>
-        <p className="hidden text-xs text-muted-foreground lg:block">
-          Built for student groups.
+        <p className="hidden items-center gap-2 text-xs text-muted-foreground lg:flex">
+          <LockKeyhole className="size-3" aria-hidden="true" /> Your circle is
+          invite-only.
         </p>
       </section>
-      <section className="auth-form">
-        <div className="flex w-full max-w-sm flex-col gap-5">{children}</div>
+      <section className="auth-form" aria-label="Continue to Pickle Balls">
+        <div className="auth-form-panel">
+          {children}
+          <div className="auth-form-footer">
+            <Link href="/" className="flex items-center gap-1.5">
+              <ArrowLeft className="size-3" aria-hidden="true" /> Back to home
+            </Link>
+            <Link href="/help">Help & feedback</Link>
+          </div>
+        </div>
       </section>
     </main>
   );

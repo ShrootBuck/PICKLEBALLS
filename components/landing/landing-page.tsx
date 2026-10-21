@@ -1,148 +1,473 @@
 import {
+  ArrowDown,
   ArrowRight,
-  BadgeCheck,
-  Camera,
-  Heart,
+  Check,
+  CheckCheck,
+  Flame,
+  ListTodo,
+  LockKeyhole,
   MessageCircle,
+  Mountain,
+  Plus,
+  Timer,
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-export function LandingPage() {
+const features = [
+  {
+    icon: ListTodo,
+    title: "A plan for today.",
+    description:
+      "Get your tasks out of your head. Set deadlines, start a focus timer, and see where your time went.",
+    detail: "Daily tasks · Focus timers · Work history",
+  },
+  {
+    icon: Flame,
+    title: "Habits that add up.",
+    description:
+      "Keep a streak going and check in on your week. Compare screen time with your circle when you need a little perspective.",
+    detail: "Streaks · Check-ins · Weekly screen time",
+  },
+  {
+    icon: Users,
+    title: "Your people, in on it.",
+    description:
+      "Share progress, cheer on a friend, and keep the conversation going. Turn your shared bucket list into actual plans.",
+    detail: "Circle feed · Group chat · Bucket list",
+  },
+];
+const questions = [
+  [
+    "Wait, is this a pickleball app?",
+    "Only if playing pickleball is on your to-do list. Pickle Balls is a productivity app for student groups: tasks, habits, and time with your friends.",
+  ],
+  [
+    "Is it free?",
+    "Yes. Creating an account, starting a circle, and joining your friends are free.",
+  ],
+  [
+    "What do I need to get started?",
+    "A Discord account. Sign in with Discord, create a circle, and send your friends an invite. If someone already invited you, open their link to join their circle directly.",
+  ],
+  [
+    "Who can join my circle?",
+    "People with an invite. Circles aren't a public feed. Share your invitation with the classmates and friends you want in your group.",
+  ],
+  [
+    "Can I use it on my phone?",
+    "Yes. Pickle Balls works in your phone's browser and on desktop. You can also add it to your home screen for quick access.",
+  ],
+];
+
+function StartLink() {
   return (
-    <main className="mx-auto flex min-h-full max-w-6xl flex-col gap-12 px-5 py-6 sm:px-10 sm:py-8">
-      <header className="flex items-center justify-between gap-4">
-        <Link href="/" className="social-wordmark">
-          <span className="brand-symbol">p.</span> Pickle Balls
-        </Link>
-        <Button
-          variant="ghost"
-          nativeButton={false}
-          render={<Link href="/sign-in" />}
-        >
-          Sign in
-          <ArrowRight />
-        </Button>
-      </header>
-      <section className="grid items-center gap-14 py-4 sm:py-12 lg:grid-cols-2 lg:gap-20">
-        <div className="flex flex-col items-start gap-6">
-          <Badge variant="outline">
-            <Users /> Productivity for student groups
-          </Badge>
-          <h1 className="text-5xl font-semibold leading-[1.04] tracking-[-0.055em] text-balance sm:text-7xl">
-            Plan your day.
-            <br />
-            Make progress together.
-          </h1>
-          <p className="max-w-md text-lg leading-relaxed text-muted-foreground">
-            Tasks, habits, and group chat in one place. Organize your schoolwork
-            and everyday plans with a private circle of friends.
-          </p>
-          <Button
-            size="lg"
-            nativeButton={false}
-            render={<Link href="/sign-up" />}
-          >
-            Get started
-            <ArrowRight />
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            Start a circle or join your friends with an invite.
-          </p>
+    <Button
+      size="lg"
+      nativeButton={false}
+      role="link"
+      render={<Link href="/sign-up" />}
+    >
+      Start your circle
+      <ArrowRight data-icon="inline-end" />
+    </Button>
+  );
+}
+
+function DayPreview() {
+  return (
+    <figure className="landing-preview">
+      <figcaption className="landing-preview-caption">
+        <span>A LITTLE LOOK INSIDE</span>
+        <span>Example day</span>
+      </figcaption>
+      <div className="landing-app-preview">
+        <div className="landing-preview-topbar">
+          <span className="flex items-center gap-2 font-semibold">
+            <span className="brand-symbol" aria-hidden="true">
+              p.
+            </span>
+            The after-school crew
+          </span>
+          <LockKeyhole
+            className="size-4 text-muted-foreground"
+            aria-label="Private circle"
+          />
         </div>
-        <section
-          className="landing-feed"
-          aria-label="An example of a private circle feed"
-        >
-          <div className="flex items-center gap-2 border-b pb-5 text-sm font-semibold">
-            <Users className="size-4 text-primary" /> The after-school crew{" "}
-            <Badge variant="secondary" className="ml-auto">
-              Private
-            </Badge>
-          </div>
-          <div className="flex gap-5 py-5">
-            {[
-              ["YO", "You", "2 tasks today"],
-              ["ED", "Eddie", "3 verified"],
-              ["SA", "Sam", "7-day streak"],
-            ].map(([initials, name, progress]) => (
-              <div key={name} className="flex flex-col items-center gap-1.5">
-                <Avatar className="size-12 ring-2 ring-primary/60 ring-offset-4 ring-offset-background">
-                  <AvatarFallback>{initials}</AvatarFallback>
-                </Avatar>
-                <span className="mt-1 text-xs">{name}</span>
-                <span className="text-[10px] text-muted-foreground">
-                  {progress}
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className="flex items-center gap-3 border-t py-4">
-            <Avatar>
-              <AvatarFallback>ED</AvatarFallback>
-            </Avatar>
-            <div className="flex flex-1 flex-col">
-              <strong className="text-sm">Eddie</strong>
-              <span className="text-xs text-muted-foreground">
-                Finished the problem set · 12m
-              </span>
+        <div className="landing-preview-body">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="landing-eyebrow">YOUR DAY, AT A GLANCE</p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight">
+                Good afternoon.
+              </h2>
             </div>
-            <Badge variant="success">
-              <BadgeCheck />
-              Verified
-            </Badge>
-          </div>
-          <div className="landing-receipt">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Camera className="size-4" /> TASK PROGRESS
-            </div>
-            <p className="mt-5 text-2xl font-medium tracking-tight">
-              Physics problem set
+            <span className="landing-preview-date">
+              TUE
               <br />
-              12 questions finished.
-            </p>
-            <div className="mt-6 flex flex-col gap-3" aria-hidden="true">
-              <div className="h-px w-full bg-border" />
-              <div className="h-px w-4/5 bg-border" />
-              <div className="h-px w-3/5 bg-border" />
-            </div>
-          </div>
-          <div className="flex items-center gap-3 py-4 text-sm">
-            <Heart className="size-5 text-primary" />3
-            <MessageCircle className="ml-2 size-5" />2
-            <span className="ml-auto text-xs text-muted-foreground">
-              Nice. Same time tomorrow?
+              <strong>20</strong>
             </span>
           </div>
+          <div className="landing-focus">
+            <div className="flex items-center gap-2 text-xs font-medium">
+              <Timer className="size-4" aria-hidden="true" /> FOCUS TIME
+              <span className="ml-auto flex items-center gap-1.5">
+                <span className="landing-status-dot" /> In progress
+              </span>
+            </div>
+            <div className="mt-5 flex items-end justify-between gap-3">
+              <div>
+                <p className="text-sm">Physics problem set</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  One thing at a time.
+                </p>
+              </div>
+              <span className="landing-timer">24:08</span>
+            </div>
+          </div>
+          <div className="mt-6 flex items-center justify-between text-sm">
+            <span className="font-semibold">Today's tasks</span>
+            <span className="text-xs text-muted-foreground">1 of 3 done</span>
+          </div>
+          <ul className="landing-tasks">
+            <li>
+              <span className="landing-task-check">
+                <Check className="size-3" />
+              </span>
+              <span className="text-muted-foreground line-through">
+                Read chapter 6
+              </span>
+              <span className="ml-auto text-xs text-muted-foreground">
+                Done
+              </span>
+            </li>
+            <li>
+              <span className="landing-task-check landing-task-active">
+                <span />
+              </span>
+              <span>Physics problem set</span>
+              <Timer className="ml-auto size-4 text-primary" />
+            </li>
+            <li>
+              <span className="landing-task-check landing-task-empty" />
+              <span>Practice guitar</span>
+              <span className="ml-auto text-xs text-muted-foreground">
+                20 min
+              </span>
+            </li>
+          </ul>
+          <div className="landing-preview-streak">
+            <Flame className="size-5 text-primary" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-medium">
+                A little reading, every day.
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">7-day streak</p>
+            </div>
+            <div
+              className="ml-auto flex gap-1"
+              role="img"
+              aria-label="Seven days completed"
+            >
+              {[0, 1, 2, 3, 4, 5, 6].map((day) => (
+                <span key={day} className="landing-streak-day" />
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="landing-preview-footer">
+          <Users className="size-4" aria-hidden="true" />
+          <span>Your day. A little better with friends.</span>
+        </div>
+      </div>
+      <div className="landing-friend-note">
+        <span className="landing-friend-initial" aria-hidden="true">
+          S
+        </span>
+        <div>
+          <p className="text-sm">
+            <strong>Sam</strong> finished a task
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">Chemistry notes</p>
+        </div>
+        <CheckCheck
+          className="ml-auto size-5 text-primary"
+          aria-hidden="true"
+        />
+      </div>
+    </figure>
+  );
+}
+
+export function LandingPage() {
+  return (
+    <div className="public-brand landing-page">
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
+      <header className="landing-header landing-container">
+        <Link
+          href="/"
+          className="social-wordmark"
+          aria-label="Pickle Balls home"
+        >
+          <span className="brand-symbol" aria-hidden="true">
+            p.
+          </span>{" "}
+          Pickle Balls
+        </Link>
+        <nav className="landing-nav" aria-label="Main navigation">
+          <a href="#how-it-works" className="landing-nav-section">
+            How it works
+          </a>
+          <a href="#questions" className="landing-nav-section">
+            Questions
+          </a>
+          <Button
+            variant="ghost"
+            nativeButton={false}
+            role="link"
+            render={<Link href="/sign-in" />}
+          >
+            Sign in
+            <ArrowRight data-icon="inline-end" />
+          </Button>
+        </nav>
+      </header>
+      <main id="main">
+        <section
+          className="landing-hero landing-container"
+          aria-labelledby="landing-title"
+        >
+          <div className="landing-hero-copy">
+            <p className="landing-eyebrow flex items-center gap-2">
+              <span className="landing-status-dot" /> PRODUCTIVITY FOR STUDENT
+              GROUPS
+            </p>
+            <h1 id="landing-title">
+              Make
+              <br />
+              progress.
+              <br />
+              <span>Together.</span>
+            </h1>
+            <p className="landing-hero-description">
+              Your tasks. Your habits. Your people.
+            </p>
+            <p className="landing-hero-explanation">
+              Plan your day and follow through with a private circle of friends.
+              Then make time for the good stuff.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <StartLink />
+              <Button
+                variant="ghost"
+                size="lg"
+                nativeButton={false}
+                role="link"
+                render={<Link href="#how-it-works" />}
+              >
+                Take a look
+                <ArrowDown data-icon="inline-end" />
+              </Button>
+            </div>
+            <p className="mt-4 text-xs text-muted-foreground">
+              Free to use. Sign in with Discord.
+            </p>
+          </div>
+          <DayPreview />
         </section>
-      </section>
-      <ol className="grid gap-8 border-t py-8 sm:grid-cols-3">
-        {[
-          ["01", "Plan your work.", "Set daily tasks and track your time."],
-          [
-            "02",
-            "Build better habits.",
-            "Track streaks and compare weekly screen time with your circle.",
-          ],
-          [
-            "03",
-            "Stay connected.",
-            "Chat, share progress, and make plans beyond school.",
-          ],
-        ].map(([n, title, body]) => (
-          <li key={n}>
-            <span className="text-xs text-primary">{n}</span>
-            <h2 className="mt-3 text-base font-semibold">{title}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{body}</p>
-          </li>
-        ))}
-      </ol>
-      <footer className="pb-5 text-xs text-muted-foreground">
-        Invite-only circles for classmates and friends.
+        <section
+          id="how-it-works"
+          className="landing-features landing-container"
+          aria-labelledby="features-title"
+        >
+          <div className="landing-section-heading">
+            <div>
+              <p className="landing-eyebrow">A PLACE TO GET GOING</p>
+              <h2 id="features-title">
+                Less "I'll do it later."
+                <br />
+                More done.
+              </h2>
+            </div>
+            <p>
+              Schoolwork, side projects, everyday life.
+              <br />
+              Keep it moving in one place.
+            </p>
+          </div>
+          <div className="landing-feature-grid">
+            {features.map(
+              ({ icon: Icon, title, description, detail }, index) => (
+                <article key={title} className="landing-feature">
+                  <div className="flex items-center justify-between">
+                    <Icon className="size-6 text-primary" aria-hidden="true" />
+                    <span className="landing-eyebrow">0{index + 1}</span>
+                  </div>
+                  <h3>{title}</h3>
+                  <p>{description}</p>
+                  <span className="landing-feature-detail">{detail}</span>
+                </article>
+              ),
+            )}
+          </div>
+        </section>
+        <section
+          className="landing-circle-section landing-container"
+          aria-labelledby="circle-title"
+        >
+          <div className="landing-circle-art" aria-hidden="true">
+            <div className="landing-orbit landing-orbit-outer" />
+            <div className="landing-orbit landing-orbit-inner" />
+            <span className="landing-orbit-person landing-person-one">You</span>
+            <span className="landing-orbit-person landing-person-two">S</span>
+            <span className="landing-orbit-person landing-person-three">J</span>
+            <span className="landing-orbit-person landing-person-four">E</span>
+            <span className="landing-circle-center">p.</span>
+            <span className="landing-orbit-label">
+              <Mountain className="size-4" /> Weekend hike?
+            </span>
+            <span className="landing-orbit-label landing-orbit-label-bottom">
+              <MessageCircle className="size-4" /> See you after class.
+            </span>
+          </div>
+          <div className="landing-circle-copy">
+            <Badge variant="outline">
+              <LockKeyhole data-icon="inline-start" /> Invite-only circles
+            </Badge>
+            <h2 id="circle-title">
+              Your circle.
+              <br />
+              Your kind of company.
+            </h2>
+            <p>
+              A study group, your closest friends, the people building something
+              with you. Bring them into a space for shared progress and
+              everything after.
+            </p>
+            <ul className="mt-6 flex flex-col gap-4 text-sm">
+              <li className="flex items-center gap-3">
+                <CheckCheck
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />{" "}
+                Share the work you actually finished.
+              </li>
+              <li className="flex items-center gap-3">
+                <MessageCircle
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />{" "}
+                Catch up in your feed and group chat.
+              </li>
+              <li className="flex items-center gap-3">
+                <Mountain
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />{" "}
+                Make plans worth closing your laptop for.
+              </li>
+            </ul>
+          </div>
+        </section>
+        <section
+          className="landing-start landing-container"
+          aria-labelledby="start-title"
+        >
+          <div className="landing-section-heading">
+            <div>
+              <p className="landing-eyebrow">BRING YOUR FRIENDS</p>
+              <h2 id="start-title">Start small. Start together.</h2>
+            </div>
+            <StartLink />
+          </div>
+          <ol className="landing-steps">
+            {[
+              [
+                "01",
+                "Make it yours.",
+                "Continue with Discord and create your circle.",
+              ],
+              [
+                "02",
+                "Send the invite.",
+                "Share your circle's link with your friends.",
+              ],
+              [
+                "03",
+                "Pick one thing.",
+                "Add a task, start a habit, or make a plan together.",
+              ],
+            ].map(([number, title, body]) => (
+              <li key={number}>
+                <span>{number}</span>
+                <div>
+                  <h3>{title}</h3>
+                  <p>{body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <section
+          id="questions"
+          className="landing-faq landing-container"
+          aria-labelledby="faq-title"
+        >
+          <div>
+            <p className="landing-eyebrow">BEFORE YOU JUMP IN</p>
+            <h2 id="faq-title">
+              A few good
+              <br />
+              questions.
+            </h2>
+          </div>
+          <div>
+            {questions.map(([question, answer]) => (
+              <details key={question} className="landing-question">
+                <summary>
+                  {question}
+                  <Plus className="size-4 shrink-0" aria-hidden="true" />
+                </summary>
+                <p>{answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+        <section
+          className="landing-final landing-container"
+          aria-labelledby="final-title"
+        >
+          <div className="landing-final-inner">
+            <p className="landing-eyebrow">YOUR NEXT GOOD DAY STARTS HERE</p>
+            <h2 id="final-title">
+              Got things to do?
+              <br />
+              <span>Bring your people.</span>
+            </h2>
+            <StartLink />
+            <p className="mt-4 text-xs text-muted-foreground">
+              Already invited? Open your friend's link to join.
+            </p>
+          </div>
+        </section>
+      </main>
+      <footer className="landing-footer landing-container">
+        <Link href="/" className="social-wordmark">
+          <span className="brand-symbol" aria-hidden="true">
+            p.
+          </span>{" "}
+          Pickle Balls
+        </Link>
+        <p>Made for the things you want to do.</p>
+        <nav aria-label="Footer navigation">
+          <Link href="/help">Help & feedback</Link>
+          <Link href="/sign-in">Sign in</Link>
+        </nav>
       </footer>
-    </main>
+    </div>
   );
 }

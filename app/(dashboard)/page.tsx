@@ -26,7 +26,15 @@ import {
   requireDateKey,
 } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Today" };
+export async function generateMetadata(): Promise<Metadata> {
+  const session = await getPageSession();
+  return session
+    ? { title: "Today" }
+    : {
+        title: { absolute: "Pickle Balls · Make progress. Together." },
+        alternates: { canonical: "/" },
+      };
+}
 
 function greeting(now: Date) {
   const hour = Number(
