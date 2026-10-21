@@ -12,16 +12,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Never use em dashes in copy. Use commas, colons, parentheses, or separate sentences instead.
 
-# Changelog — noteworthy features only
+# Changelog: noteworthy features only
 
 Treat `lib/changelog.ts` as a curated list of product updates, not a development log. Add an entry only for a substantial new capability, removal, or workflow/rule change that ordinary users would care about. Being user-visible is not enough. Ask: would someone want to learn about this because it changes what they can do or how they use the app? If the benefit is just that the app looks nicer, runs more smoothly, or works as expected, skip it. When in doubt, leave it out.
 
-- Include updates like weekly screen-time leaderboards, a substantially simpler screen-time submission workflow, owner member-management tools, saved AI reads in proof history, user-selectable theme colors, or requiring a comment to approve proof.
-- Exclude bug fixes, reliability/performance improvements, refresh or caching behavior, cosmetic changes (fonts, colors, borders, spacing), copy or AI tone changes, validation details, refactors, dependency updates, and internal tooling or instructions. Examples to skip: “Fresh data without the reload,” “Browser refresh only,” crash fixes, and palette changes. Adding a color preference users can choose is a feature; changing the palette yourself is cosmetic.
 - Write a short title and plain-language description focused on the capability and why it matters. Strip incidental polish, bug fixes, and implementation details even when they shipped alongside a noteworthy feature. Do not dress up maintenance as a feature.
-- Keep entries newest first, preserve original timestamps when editing history, and combine related changes into one entry. Do not add an entry for editing the changelog itself.
+- Keep entries newest first, preserve original timestamps when editing history, and combine related changes into one entry. Do not add an entry for editing the changelog itself obviously.
 
-`timestamp` is milliseconds since the Unix epoch, run `bun -e "console.log(Date.now())"` for "now".
+`timestamp` is milliseconds since the Unix epoch, run `bun -e "console.log(Date.now())"` to get it.
 
 # Dev vs prod databases
 
@@ -75,9 +73,3 @@ Treat `lib/changelog.ts` as a curated list of product updates, not a development
   that were deliberately removed.
 
 Whenever making UI changes, once you're done, show me a render that I can just, like, click and I can see a PNG or something of mobile and desktop views of the relevant affected UI.
-
-<!-- TRIGGER.DEV SKILLS START -->
-## Trigger.dev agent skills
-
-This project has Trigger.dev agent skills installed in `.agents/skills/`. Before writing or changing Trigger.dev code (background tasks, scheduled tasks, realtime, or chat.agent AI agents), load the most relevant skill: `trigger-authoring-chat-agent`, `trigger-authoring-tasks`, `trigger-chat-agent-advanced`, `trigger-cost-savings`, `trigger-getting-started`, `trigger-realtime-and-frontend`.
-<!-- TRIGGER.DEV SKILLS END -->
