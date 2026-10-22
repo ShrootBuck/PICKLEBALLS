@@ -1,20 +1,11 @@
 "use client";
 
-import {
-  Building2,
-  Inbox,
-  LayoutDashboard,
-  Megaphone,
-  Users,
-} from "lucide-react";
+import { Inbox, Megaphone } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const sections = [
-  { href: "/superadmin", label: "Overview", icon: LayoutDashboard },
-  { href: "/superadmin/users", label: "Users", icon: Users },
-  { href: "/superadmin/circles", label: "Circles", icon: Building2 },
   { href: "/superadmin/feedback", label: "Feedback", icon: Inbox },
   { href: "/superadmin/banners", label: "Banners", icon: Megaphone },
 ];
@@ -27,10 +18,7 @@ export function AdminNav() {
       className="inline-flex max-w-full w-fit items-center gap-1 overflow-x-auto rounded-xl border border-border bg-background p-[3px]"
     >
       {sections.map(({ href, label, icon: Icon }) => {
-        const active =
-          href === "/superadmin"
-            ? pathname === href
-            : pathname.startsWith(href);
+        const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link
             key={href}

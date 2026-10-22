@@ -5248,12 +5248,13 @@ section:first-child > .mood-group-label {
 }
 
 /* Support shares the app frame, with a private inbox and a focused conversation. */
-.app-shell:has(.support-page) .app-scroll {
+.app-shell:has(.support-page, [data-slot="admin-console"]) .app-scroll {
   display: flex;
   overflow: hidden;
   scrollbar-gutter: auto;
 }
-.app-shell:has(.support-page) :is(.app-columns, .app-content) {
+.app-shell:has(.support-page, [data-slot="admin-console"])
+  :is(.app-columns, .app-content) {
   flex: 1;
   min-height: 0;
   height: 100%;
@@ -5261,18 +5262,62 @@ section:first-child > .mood-group-label {
   padding: 0;
   gap: 0;
 }
-.app-shell:has(.support-page) .section-tabs {
+.app-shell:has(.support-page, [data-slot="admin-console"]) .section-tabs {
   display: none;
 }
-[data-slot="admin-console"]:has(.support-page) {
+/* Both admin tabs keep the same frame, including while a page is loading. */
+.admin-console {
+  display: flex;
+  flex-direction: column;
   flex: 1;
+  min-width: 0;
   min-height: 0;
-  gap: 0;
+  height: 100%;
 }
-[data-slot="admin-console"]:has(.support-page) > nav {
+.admin-console > nav {
   flex-shrink: 0;
-  margin: 16px 20px 0;
-  max-width: calc(100% - 40px);
+  margin: 20px 24px 0;
+  max-width: calc(100% - 48px);
+}
+.admin-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  gap: 24px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 24px;
+}
+.admin-content > * {
+  flex-shrink: 0;
+}
+.admin-content:has(.support-page) {
+  overflow: hidden;
+}
+.admin-content .support-page {
+  gap: 24px;
+  height: auto;
+  flex-shrink: 1;
+}
+.admin-content .support-page > .page-header {
+  flex-shrink: 0;
+}
+.admin-content .support-workspace {
+  grid-template-columns: minmax(17rem, 21rem) minmax(0, 1fr);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.admin-content .support-detail {
+  padding: 0;
+}
+.admin-content .support-list-row:last-child {
+  border-bottom: 0;
+}
+.admin-content
+  .support-list-row:has([data-slot="checkbox"][aria-checked="true"]) {
+  background: var(--accent);
 }
 .support-standalone {
   display: flex;
@@ -5394,6 +5439,27 @@ section:first-child > .mood-group-label {
   display: none;
 }
 @media (width < 48rem) {
+  .admin-console > nav {
+    margin: 16px 16px 0;
+    max-width: calc(100% - 32px);
+  }
+  .admin-content {
+    padding: 20px 16px 16px;
+    gap: 20px;
+  }
+  .admin-content .support-page {
+    gap: 20px;
+  }
+  .admin-content .support-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-content:has(.support-workspace[data-panel="true"]) {
+    padding: 0;
+  }
+  .admin-content .support-workspace[data-panel="true"] {
+    border: 0;
+    border-radius: 0;
+  }
   .support-heading {
     padding: 16px;
   }
@@ -5430,7 +5496,8 @@ section:first-child > .mood-group-label {
   .app-shell:has(.support-workspace[data-panel="true"])
     :is(.app-header, .app-tabbar),
   [data-slot="admin-console"]:has(.support-workspace[data-panel="true"]) > nav,
-  .support-page:has(.support-workspace[data-panel="true"]) > .support-heading {
+  .support-page:has(.support-workspace[data-panel="true"])
+    > :is(.support-heading, .page-header) {
     display: none;
   }
 }

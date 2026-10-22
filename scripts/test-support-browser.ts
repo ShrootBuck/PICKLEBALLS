@@ -118,6 +118,61 @@ try {
   });
   await admin.goto(`${origin}/superadmin/feedback`);
   await admin.getByRole("heading", { name: "Feedback inbox" }).waitFor();
+  // Admin tabs share one frame, even across a cold navigation or a scrolled form.
+  const adminNav = admin.getByRole("navigation", {
+    name: "Admin console sections",
+  });
+  for (const width of [1440, 768, 390, 320]) {
+    await admin.setViewportSize({ width, height: 1000 });
+    await settle(admin);
+    const before = await adminNav.boundingBox();
+    assert(before);
+    const headingBefore = await admin
+      .getByRole("heading", { name: "Feedback inbox" })
+      .boundingBox();
+    assert(headingBefore);
+    for (const tab of ["Banners", "Feedback"]) {
+      await adminNav.getByRole("link", { name: tab, exact: true }).click();
+      await admin
+        .getByRole("heading", {
+          name: tab === "Feedback" ? "Feedback inbox" : "Banners",
+          exact: true,
+        })
+        .waitFor();
+      await settle(admin);
+      const after = await adminNav.boundingBox();
+      assert(after);
+      for (const dimension of ["x", "y", "width", "height"] as const)
+        assert(
+          Math.abs(before[dimension] - after[dimension]) < 1,
+          `Admin navigation shifted at ${width}px: ${dimension}`,
+        );
+      const headingAfter = await admin
+        .locator(".admin-content h1")
+        .boundingBox();
+      assert(headingAfter);
+      assert(
+        Math.abs(headingBefore.x - headingAfter.x) < 1,
+        `Admin title shifted horizontally at ${width}px`,
+      );
+      assert(
+        Math.abs(headingBefore.y - headingAfter.y) < 1,
+        `Admin title shifted vertically at ${width}px`,
+      );
+      await fit(admin);
+      await capture(admin, `admin-${tab.toLowerCase()}-${width}`);
+      if (tab === "Banners") {
+        await admin.locator(".admin-content").evaluate((element) => {
+          element.scrollTop = element.scrollHeight;
+        });
+        assert(
+          await adminNav.isVisible(),
+          "Tabs must remain reachable while scrolling banners",
+        );
+      }
+    }
+  }
+  await admin.setViewportSize({ width: 1440, height: 1000 });
   await user.goto(
     `${origin}/help?new=1&category=BUG&from=%2Fstreaks%3Finvite%3Dsecret`,
   );

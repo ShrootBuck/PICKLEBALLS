@@ -278,17 +278,29 @@ export function SupportWorkspace({
       ];
   return (
     <div className="support-page">
-      <header className="support-heading">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">
+      <header className={admin ? "page-header" : "support-heading"}>
+        <div className={admin ? "page-heading" : "flex min-w-0 flex-col gap-1"}>
+          <h1
+            className={
+              admin ? "page-title" : "text-2xl font-semibold tracking-tight"
+            }
+          >
             {admin ? "Feedback inbox" : "Help & feedback"}
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="max-w-xl text-sm leading-relaxed text-pretty text-muted-foreground">
             {admin
-              ? `${list.counts.needsReply} need a reply · ${list.counts.open} open`
+              ? "Read feedback, help users, and follow up in one place."
               : "A direct line to the people building Pickle Balls."}
           </p>
         </div>
+        {admin && (
+          <div className="page-actions">
+            <Badge variant={list.counts.needsReply ? "default" : "secondary"}>
+              {list.counts.needsReply} need a reply
+            </Badge>
+            <Badge variant="outline">{list.counts.open} open</Badge>
+          </div>
+        )}
         {!admin && (
           <Link href="/help?new=1" className={buttonVariants({ size: "sm" })}>
             <Plus data-icon="inline-start" />
@@ -460,14 +472,18 @@ export function SupportWorkspace({
                   <EmptyTitle>
                     {query || category !== "all"
                       ? "No matching conversations"
-                      : admin
+                      : admin && filter === "needs-reply"
                         ? "You're caught up"
                         : "No conversations here yet"}
                   </EmptyTitle>
                   <EmptyDescription>
-                    {admin
-                      ? "New messages will appear here automatically."
-                      : "Send a message whenever you need a hand or have an idea."}
+                    {query || category !== "all"
+                      ? "Try another search or conversation type."
+                      : admin
+                        ? filter === "needs-reply"
+                          ? "No replies waiting. New messages appear here automatically."
+                          : "Conversations with this status will appear here."
+                        : "Send a message whenever you need a hand or have an idea."}
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -518,15 +534,15 @@ export function SupportWorkspace({
               admin={admin}
             />
           ) : admin ? (
-            <Empty className="m-6 w-auto">
+            <Empty className="m-auto w-full max-w-md flex-none border-0">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <Inbox />
                 </EmptyMedia>
-                <EmptyTitle>Every conversation, one place</EmptyTitle>
+                <EmptyTitle>Select a conversation</EmptyTitle>
                 <EmptyDescription>
-                  Choose a message to reply, add a private note, or resolve it.
-                  Select related reports to send one update to each person.
+                  Read the details, send a reply, or leave a private note.
+                  Select multiple conversations to reply to them together.
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>

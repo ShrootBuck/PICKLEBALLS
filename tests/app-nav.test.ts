@@ -30,7 +30,7 @@ describe("app navigation", () => {
     expect(active("/settings")).toBe("settings");
     expect(active("/admin")).toBe("owner");
     expect(active("/changelog")).toBe("changelog");
-    expect(active("/superadmin/users/abc")).toBe("superadmin");
+    expect(active("/superadmin/feedback?thread=abc")).toBe("superadmin");
     expect(active("/streaksx")).toBeNull();
   });
 
