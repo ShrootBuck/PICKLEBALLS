@@ -2,6 +2,7 @@ import { z } from "zod";
 import { mediaIdsSchema } from "@/lib/media-policy";
 import type { MessagePoll } from "@/lib/message-poll-types";
 import { calendarDay } from "@/lib/message-time";
+import { isReactionEmoji } from "@/lib/reaction-emoji";
 
 export const directEmojis = ["❤️", "😂", "🔥", "👍", "😮", "😢"] as const;
 export const directMessageSchema = z
@@ -16,7 +17,7 @@ export const directMessageSchema = z
     "Write a message or attach a photo or video.",
   );
 export const directReactionSchema = z.object({
-  emoji: z.enum(directEmojis).nullable(),
+  emoji: z.string().refine(isReactionEmoji, "Choose one emoji.").nullable(),
 });
 
 export type DirectPerson = {

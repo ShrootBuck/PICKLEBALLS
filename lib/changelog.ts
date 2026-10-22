@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792710790768,
+    title: "React with any emoji",
+    description:
+      "Choose any emoji for a message reaction. Use the quick reactions or open the full picker to search, browse, and choose a skin tone.",
+  },
+  {
     timestamp: 1792710084896,
     title: "Photos and videos in proof reviews",
     description:

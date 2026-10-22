@@ -237,6 +237,10 @@ test("reactions can be changed and removed, and deletion propagates while queuin
   expect(changed.reactions).toEqual([
     { userId: b, emoji: "❤️", user: person(b) },
   ]);
+  for (const emoji of ["🦦", "🇺🇸", "🧑🏽‍🚀", "👩🏽‍❤️‍💋‍👨🏻"]) {
+    changed = await reactToDirectMessage(b, id, message.id, { emoji });
+    expect(changed.reactions).toEqual([{ userId: b, emoji, user: person(b) }]);
+  }
   changed = await reactToDirectMessage(b, id, message.id, { emoji: null });
   expect(changed.reactions).toEqual([]);
   await expect(

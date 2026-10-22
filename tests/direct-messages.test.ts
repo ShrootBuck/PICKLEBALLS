@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
   type DirectMessageItem,
   directMessageSchema,
+  directReactionSchema,
   groupMessageReceipts,
   isEmojiOnly,
   mergeDirectMessages,
@@ -10,6 +11,48 @@ import {
   messageReceipts,
   threadPlacements,
 } from "@/lib/direct-message-types";
+import { reactionEmojiData } from "@/lib/reaction-emoji-data";
+
+test("reactions accept one complete emoji, including flags, tones, and joined sequences", () => {
+  for (const emoji of [
+    "🦦",
+    "❤",
+    "❤️",
+    "👍🏿",
+    "🇺🇸",
+    "1️⃣",
+    "🧑🏽‍🚀",
+    "👩🏽‍❤️‍💋‍👨🏻",
+    "🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}",
+    null,
+  ]) {
+    expect(directReactionSchema.safeParse({ emoji }).success).toBe(true);
+  }
+  for (const emoji of [
+    "",
+    "hello",
+    "1",
+    "🇺",
+    "🔥🔥",
+    "🔥\n",
+    " 🔥",
+    "🔥 hi",
+    "🧑‍",
+    "🔥".repeat(1000),
+  ]) {
+    expect(directReactionSchema.safeParse({ emoji }).success).toBe(false);
+  }
+});
+
+test("every picker emoji and skin variant fits the reaction API and database", () => {
+  expect(reactionEmojiData.emojis.length).toBeGreaterThan(1800);
+  for (const item of reactionEmojiData.emojis) {
+    for (const emoji of [item.emoji, ...Object.values(item.skins ?? {})]) {
+      expect(directReactionSchema.safeParse({ emoji }).success).toBe(true);
+      expect([...emoji].length).toBeLessThanOrEqual(16);
+    }
+  }
+});
 
 test("group read markers appear once at the exact loaded boundary, excluding the viewer", () => {
   const reader = (id: string, readThrough: number) => ({

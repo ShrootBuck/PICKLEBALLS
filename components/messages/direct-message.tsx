@@ -1,6 +1,7 @@
 "use client";
 
-import { MoreHorizontal, Reply, SmilePlus, Trash2 } from "lucide-react";
+import { MoreHorizontal, Plus, Reply, SmilePlus, Trash2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { MediaGallery } from "@/components/media/media-gallery";
 import { MessagePoll } from "@/components/messages/message-poll";
@@ -41,6 +42,12 @@ import {
 import { formatMessageClock, formatMessageTimestamp } from "@/lib/message-time";
 
 const nameList = new Intl.ListFormat("en", { type: "conjunction" });
+const ReactionPicker = dynamic(() => import("./reaction-picker"), {
+  ssr: false,
+  loading: () => (
+    <output className="dm-emoji-loading">Loading emojis...</output>
+  ),
+});
 
 // Touch screens have no hover, so a press and hold opens the message menu.
 function useLongPress(open: () => void) {
@@ -126,7 +133,9 @@ export function DirectMessage({
   const align = mine ? "end" : "start";
   const deleted = Boolean(message.deletedAt);
   const bubble = useRef<HTMLDivElement>(null);
+  const moreEmojisButton = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [allEmojis, setAllEmojis] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -161,6 +170,7 @@ export function DirectMessage({
       );
       onUpdate(result.message);
       setOpen(false);
+      setAllEmojis(false);
     } catch (cause) {
       toast.add({
         title:
@@ -257,7 +267,13 @@ export function DirectMessage({
           </Bubble>
           <div className="dm-actions">
             {!deleted && (
-              <Popover open={open} onOpenChange={setOpen}>
+              <Popover
+                open={open}
+                onOpenChange={(nextOpen) => {
+                  setOpen(nextOpen);
+                  if (!nextOpen) setAllEmojis(false);
+                }}
+              >
                 <PopoverTrigger
                   render={
                     <Button
@@ -280,23 +296,47 @@ export function DirectMessage({
                   <PopoverTitle className="sr-only">
                     React to message
                   </PopoverTitle>
-                  <div className="dm-menu-emoji">
-                    {directEmojis.map((emoji) => (
+                  {open && allEmojis ? (
+                    <ReactionPicker
+                      onSelect={(emoji) => void react(emoji)}
+                      onBack={() => {
+                        setAllEmojis(false);
+                        requestAnimationFrame(() =>
+                          moreEmojisButton.current?.focus(),
+                        );
+                      }}
+                      selected={myReaction}
+                      disabled={busy}
+                    />
+                  ) : (
+                    <div className="dm-menu-emoji">
+                      {directEmojis.map((emoji) => (
+                        <Button
+                          key={emoji}
+                          variant="ghost"
+                          size="icon"
+                          className="dm-menu-emoji-button"
+                          aria-label={`React ${emoji}`}
+                          aria-pressed={myReaction === emoji}
+                          disabled={busy}
+                          onClick={() => void react(emoji)}
+                        >
+                          {emoji}
+                        </Button>
+                      ))}
                       <Button
-                        key={emoji}
                         variant="ghost"
                         size="icon"
                         className="dm-menu-emoji-button"
-                        aria-label={`React ${emoji}`}
-                        aria-pressed={myReaction === emoji}
-                        disabled={busy}
-                        onClick={() => void react(emoji)}
+                        aria-label="More emojis"
+                        ref={moreEmojisButton}
+                        onClick={() => setAllEmojis(true)}
                       >
-                        {emoji}
+                        <Plus />
                       </Button>
-                    ))}
-                  </div>
-                  {reactors.length > 0 && (
+                    </div>
+                  )}
+                  {!allEmojis && reactors.length > 0 && (
                     <ul className="dm-menu-reactors" aria-label="Reactions">
                       {reactors.map((reaction) => (
                         <li key={reaction.userId} className="dm-menu-reactor">
