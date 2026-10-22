@@ -598,6 +598,7 @@ test("challenge, deliberate replacement restrictions, and old URLs preserve proo
 
 test("solo circles verify immediately; deadlines close first submissions but allow challenged replacements", async () => {
   const solo = await task(ids.owner, ids.solo);
+  expect(solo.requiredApprovals).toBe(0);
   const posted = await submitProof(
     solo.id,
     ids.owner,
@@ -607,6 +608,21 @@ test("solo circles verify immediately; deadlines close first submissions but all
     now,
   );
   expect(posted.reviewStatus).toBe("APPROVED");
+  expect(
+    await prisma.commitment.findUniqueOrThrow({ where: { id: solo.id } }),
+  ).toMatchObject({ status: "VERIFIED", proofSubmittedAt: now });
+  const feed = await getFeedPage({ circleId: ids.solo, viewerId: ids.owner });
+  expect(feed.items.find((item) => item.id === posted.id)).toMatchObject({
+    reviewStatus: "APPROVED",
+    requiredApprovals: 0,
+    canReview: false,
+  });
+  expect(
+    await prisma.taskProofReview.count({ where: { proofId: posted.id } }),
+  ).toBe(0);
+  expect(
+    await prisma.notification.count({ where: { circleId: ids.solo } }),
+  ).toBe(0);
   const previous = await task(
     ids.owner,
     ids.circle,
@@ -633,6 +649,158 @@ test("solo circles verify immediately; deadlines close first submissions but all
       new Date("2026-09-09T20:00:00Z"),
     ),
   ).resolves.toMatchObject({ isLate: false, reviewStatus: "PENDING" });
+});
+
+test("solo queued proof verifies after processing past the deadline and retries only once", async () => {
+  const { queueProof } = await import("@/lib/pending-proof");
+  const commitment = await task(ids.owner, ids.solo);
+  const attachment = await media(ids.owner, ids.solo, false);
+  await prisma.mediaUpload.update({
+    where: { id: attachment },
+    data: { uploadedAt: now },
+  });
+  const queued = await queueProof(
+    commitment.id,
+    ids.owner,
+    ids.solo,
+    [attachment],
+    "Solo proof",
+    now,
+  );
+  const later = new Date(now.getTime() + 2 * 86_400_000);
+  await reconcileMissedTasks(ids.solo, later);
+  await prisma.mediaUpload.update({
+    where: { id: attachment },
+    data: { ready: true },
+  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const published = await submitProof(
+      commitment.id,
+      ids.owner,
+      ids.solo,
+      [attachment],
+      queued.note,
+      later,
+      queued.id,
+    );
+    expect(published).toMatchObject({
+      reviewStatus: "APPROVED",
+      isLate: false,
+    });
+  }
+  expect(
+    await prisma.commitment.findUniqueOrThrow({ where: { id: commitment.id } }),
+  ).toMatchObject({ status: "VERIFIED", proofSubmittedAt: now });
+  expect(
+    await prisma.taskProof.count({ where: { commitmentId: commitment.id } }),
+  ).toBe(1);
+  const savedProof = await prisma.taskProof.findFirstOrThrow({
+    where: { commitmentId: commitment.id },
+  });
+  expect(
+    await prisma.activityEvent.count({
+      where: {
+        circleId: ids.solo,
+        kind: "PROOF_APPROVED",
+        entityId: savedProof.id,
+      },
+    }),
+  ).toBe(1);
+});
+
+test("solo tasks retain zero approvals after a peer joins; new tasks need review", async () => {
+  const { createCircle } = await import("@/lib/circles");
+  const { circle } = await createCircle(ids.owner, "Solo becoming a group");
+  const original = await task(ids.owner, circle.id);
+  await prisma.membership.create({
+    data: { userId: ids.peer, circleId: circle.id },
+  });
+  const joined = await task(ids.owner, circle.id);
+  expect(original.requiredApprovals).toBe(0);
+  expect(joined.requiredApprovals).toBe(1);
+  for (const [commitment, status] of [
+    [original, "APPROVED"],
+    [joined, "PENDING"],
+  ] as const) {
+    const posted = await submitProof(
+      commitment.id,
+      ids.owner,
+      circle.id,
+      [await media(ids.owner, circle.id)],
+      null,
+      now,
+    );
+    expect(posted.reviewStatus).toBe(status);
+  }
+});
+
+test("one-person plans can RSVP and complete without waiting for another member", async () => {
+  const { createCircle } = await import("@/lib/circles");
+  const {
+    proposeBucketItem,
+    planBucketItem,
+    voteOnBucketItem,
+    requestBucketItemCompletion,
+  } = await import("@/lib/bucket-list");
+  const { getBucketItem, countBucketVotesAwaiting } = await import(
+    "@/lib/bucket-list-data"
+  );
+  const { circle } = await createCircle(ids.owner, "Solo plans");
+  const scheduledFor = new Date(now.getTime() + 86_400_000);
+  for (const everyoneRequired of [false, true]) {
+    const idea = await proposeBucketItem(
+      ids.owner,
+      circle.id,
+      { circleId: circle.id, title: "Watch a film" },
+      now,
+    );
+    const plan = await planBucketItem(
+      idea.id,
+      ids.owner,
+      circle.id,
+      {
+        scheduledFor: scheduledFor.toISOString(),
+        minimumParticipants: 1,
+        everyoneRequired,
+        planVersion: 0,
+      },
+      now,
+    );
+    expect(
+      await voteOnBucketItem(
+        idea.id,
+        ids.owner,
+        circle.id,
+        {
+          stage: "RSVP",
+          inFavor: true,
+          planVersion: plan.planVersion,
+        },
+        now,
+      ),
+    ).toEqual({ status: "ACTIVE" });
+    expect(
+      await requestBucketItemCompletion(
+        idea.id,
+        ids.owner,
+        circle.id,
+        {
+          participantIds: [ids.owner],
+          planVersion: plan.planVersion,
+        },
+        scheduledFor,
+      ),
+    ).toEqual({ status: "COMPLETED" });
+    expect(
+      (await getBucketItem(circle.id, idea.id, ids.owner))?.item,
+    ).toMatchObject({
+      status: "COMPLETED",
+      stage: null,
+      needsMyVote: false,
+      completionParticipantIds: [ids.owner],
+    });
+    expect(await countBucketVotesAwaiting(circle.id, ids.owner)).toBe(0);
+  }
 });
 
 test("unready or wrong-circle media rolls back proof creation and preserves retry", async () => {
