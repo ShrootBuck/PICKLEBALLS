@@ -4873,6 +4873,10 @@ section:first-child > .mood-group-label {
   padding: 3px 4px 0;
   font-size: 11px;
 }
+.dm-group-receipts[data-slot="message-footer"] {
+  justify-content: flex-end;
+  padding: 0;
+}
 
 /* Sending and failed messages */
 .dm-message:is([data-send-state="queued"], [data-send-state="sending"])

@@ -12,6 +12,7 @@ import {
 import { RealtimeStatus } from "@/components/layout/realtime-provider";
 import { ConversationAvatar } from "@/components/messages/conversation-avatar";
 import { DirectMessage } from "@/components/messages/direct-message";
+import { GroupReadReceipts } from "@/components/messages/group-read-receipts";
 import { MessageComposer } from "@/components/messages/message-composer";
 import { useMessages } from "@/components/messages/message-provider";
 import { PendingMessage } from "@/components/messages/pending-message";
@@ -40,7 +41,9 @@ import {
   type DirectMessageItem,
   type DirectReplyPreview,
   type DirectThread,
+  groupMessageReceipts,
   mergeDirectMessages,
+  mergeGroupReaders,
   messagePreview,
   messageReceipts,
   threadPlacements,
@@ -165,6 +168,11 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
     thread?.readThrough ?? 0,
     thread?.kind === "direct",
   );
+  const groupReceipts = groupMessageReceipts(
+    messages,
+    thread?.kind === "group" ? (thread.groupReaders ?? []) : [],
+    viewerId,
+  );
   useEffect(() => {
     if (thread) store.acknowledge(id, thread.messages, viewerId);
   }, [thread, store, viewerId, id]);
@@ -216,6 +224,10 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
                 : { kind: result.kind, person: result.person, group: null }),
               revision: result.revision,
               readThrough: Math.max(current.readThrough, result.readThrough),
+              groupReaders: mergeGroupReaders(
+                current.groupReaders,
+                result.groupReaders,
+              ),
               messages: mergeDirectMessages(
                 current.messages,
                 result.messages,
@@ -537,7 +549,11 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
                             group={group}
                             placement={placement}
                             timeZone={timeZone}
-                            receipt={receipts.get(row.message.id)}
+                            receipt={
+                              groupReceipts.has(row.message.id)
+                                ? undefined
+                                : receipts.get(row.message.id)
+                            }
                             onUpdate={update}
                             refresh={() => void refresh()}
                             replyTo={replyTarget(row.message)}
@@ -551,6 +567,11 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
                               placement={placement}
                             />
                           )
+                        )}
+                        {row.message && groupReceipts.has(row.message.id) && (
+                          <GroupReadReceipts
+                            people={groupReceipts.get(row.message.id) ?? []}
+                          />
                         )}
                       </MessageScrollerItem>
                     );

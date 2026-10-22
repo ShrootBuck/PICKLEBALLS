@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792707992351,
+    title: "See who's caught up in group chat",
+    description:
+      "Avatars below messages show how far each person has read in your circle's chat. Tap them to see names, and watch them move as people catch up.",
+  },
+  {
     timestamp: 1792565224979,
     title: "See who's online",
     description:

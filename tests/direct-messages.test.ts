@@ -3,11 +3,52 @@ import { randomUUID } from "node:crypto";
 import {
   type DirectMessageItem,
   directMessageSchema,
+  groupMessageReceipts,
   isEmojiOnly,
   mergeDirectMessages,
+  mergeGroupReaders,
   messageReceipts,
   threadPlacements,
 } from "@/lib/direct-message-types";
+
+test("group read markers appear once at the exact loaded boundary, excluding the viewer", () => {
+  const reader = (id: string, readThrough: number) => ({
+    person: { id, name: id, image: null, initials: id },
+    readThrough,
+  });
+  const readers = [
+    reader("me", 3),
+    reader("a", 1),
+    reader("b", 3),
+    reader("c", 3),
+    reader("unread", 0),
+    reader("unloaded", 2),
+    reader("ahead", 5),
+  ];
+  // A deleted message remains a tombstone and retains its exact read boundary.
+  const messages = [
+    { id: "first", sequence: 1 },
+    { id: "deleted", sequence: 3 },
+  ];
+  const receipts = groupMessageReceipts(messages, readers, "me");
+  expect(
+    [...receipts].map(([id, people]) => [
+      id,
+      people.map((person) => person.id),
+    ]),
+  ).toEqual([
+    ["first", ["a"]],
+    ["deleted", ["b", "c"]],
+  ]);
+  expect(groupMessageReceipts([], readers, "me").size).toBe(0);
+  const advanced = mergeGroupReaders(readers, [reader("a", 3), reader("b", 1)]);
+  expect(advanced?.map((person) => person.readThrough)).toEqual([3, 3]);
+  expect([
+    ...groupMessageReceipts(messages, advanced ?? [], "me").keys(),
+  ]).toEqual(["deleted"]);
+  expect(mergeGroupReaders(readers, undefined)).toEqual(readers);
+  expect(mergeGroupReaders(readers, [])).toEqual([]);
+});
 
 test("blank messages, excessive text, duplicate files, and invalid attachment ids are rejected", () => {
   const base = { clientId: randomUUID(), body: "hello", mediaIds: [] };

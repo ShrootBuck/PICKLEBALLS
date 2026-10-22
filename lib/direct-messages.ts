@@ -307,15 +307,34 @@ export async function directThread(
       });
       const page = rows.slice(0, changes ? 100 : 50);
       const moreChanges = changes && rows.length > 100;
-      const lastRead = await tx.directMessage.findFirst({
-        where: { conversationId: id, senderId: userId, readAt: { not: null } },
-        orderBy: { sequence: "desc" },
-        select: { sequence: true },
-      });
+      const groupReaders = conversation.circleId
+        ? await tx.membership.findMany({
+            where: { circleId: conversation.circleId, userId: { not: userId } },
+            select: { groupReadThrough: true, user: { select: personSelect } },
+            orderBy: [{ user: { name: "asc" } }, { userId: "asc" }],
+          })
+        : undefined;
+      const lastRead = conversation.circleId
+        ? null
+        : await tx.directMessage.findFirst({
+            where: {
+              conversationId: id,
+              senderId: userId,
+              readAt: { not: null },
+            },
+            orderBy: { sequence: "desc" },
+            select: { sequence: true },
+          });
       return {
         ...conversationDetails(conversation, userId),
         id,
         readThrough: lastRead?.sequence ?? 0,
+        ...(groupReaders && {
+          groupReaders: groupReaders.map((member) => ({
+            person: member.user,
+            readThrough: member.groupReadThrough,
+          })),
+        }),
         // One message changes per revision, so a bounded changes page cannot skip rows.
         revision: moreChanges
           ? page[page.length - 1].revision
@@ -496,7 +515,7 @@ export async function readDirectMessages(
     const conversation = await requireDirectConversation(tx, id, userId);
     if (conversation.circleId) {
       const position = Math.min(through, conversation.sequence);
-      await tx.membership.updateMany({
+      const updated = await tx.membership.updateMany({
         where: {
           userId,
           circleId: conversation.circleId,
@@ -504,6 +523,11 @@ export async function readDirectMessages(
         },
         data: { groupReadThrough: position },
       });
+      if (updated.count) {
+        // Membership's existing trigger updates the reader's unread count.
+        // Also wake this chat's other subscribers, atomically with the read.
+        await tx.$executeRaw`SELECT pb_realtime_emit('circle', ${conversation.circleId}, 'messages', ${id})`;
+      }
       return { read: true };
     }
     // Only acknowledge messages the client has fetched, never a concurrent arrival.

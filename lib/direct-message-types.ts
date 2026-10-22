@@ -56,10 +56,52 @@ export type DirectThread = ConversationDetails & {
   id: string;
   revision: number;
   readThrough: number;
+  // Optional while an older server is still serving a rolling deployment.
+  groupReaders?: GroupReader[];
   messages: DirectMessageItem[];
   hasMore: boolean;
   moreChanges: boolean;
 };
+export type GroupReader = { person: DirectPerson; readThrough: number };
+
+export function mergeGroupReaders(
+  current: GroupReader[] | undefined,
+  incoming: GroupReader[] | undefined,
+) {
+  if (!incoming) return current;
+  const positions = new Map(
+    current?.map((reader) => [reader.person.id, reader.readThrough]),
+  );
+  // The snapshot supplies current membership; only positions are monotonic.
+  return incoming.map((reader) => ({
+    ...reader,
+    readThrough: Math.max(
+      reader.readThrough,
+      positions.get(reader.person.id) ?? 0,
+    ),
+  }));
+}
+
+export function groupMessageReceipts(
+  messages: Pick<DirectMessageItem, "id" | "sequence">[],
+  readers: GroupReader[],
+  viewerId: string,
+) {
+  const receipts = new Map<string, DirectPerson[]>();
+  const ids = new Map(
+    messages.map((message) => [message.sequence, message.id]),
+  );
+  for (const reader of readers) {
+    if (reader.person.id === viewerId) continue;
+    // Never pin an unloaded boundary to a different, visible message.
+    const id = ids.get(reader.readThrough);
+    if (!id) continue;
+    const people = receipts.get(id) ?? [];
+    people.push(reader.person);
+    receipts.set(id, people);
+  }
+  return receipts;
+}
 export type DirectInboxItem = ConversationDetails & {
   id: string;
   lastMessage: DirectMessageItem | null;

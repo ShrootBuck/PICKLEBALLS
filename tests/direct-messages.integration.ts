@@ -420,10 +420,31 @@ test("circle chat supports shared media and reactions with independent, monotoni
   expect((await directInbox(c, circle))[0].unread).toBe(3);
   await readDirectMessages(b, id, first.sequence);
   expect((await directInbox(b, circle))[0].unread).toBe(1);
+  const initialReads = await directThread(a, id);
+  expect(initialReads.groupReaders).toContainEqual({
+    person: person(b),
+    readThrough: first.sequence,
+  });
+  expect(
+    initialReads.groupReaders?.some(
+      (reader) => reader.person.id === a || reader.person.id === stranger,
+    ),
+  ).toBe(false);
   expect((await directInbox(c, circle))[0].unread).toBe(3);
   await readDirectMessages(b, id, second.sequence);
   await readDirectMessages(b, id, first.sequence);
   expect((await directInbox(b, circle))[0].unread).toBe(0);
+  const receiptOnly = await directThread(a, id, {
+    sinceRevision: initialReads.revision,
+  });
+  expect(receiptOnly.messages).toEqual([]);
+  expect(receiptOnly.groupReaders).toContainEqual({
+    person: person(b),
+    readThrough: second.sequence,
+  });
+  expect(
+    (await directThread(a, (await directPair(a, b)).id)).groupReaders,
+  ).toBeUndefined();
   await readDirectMessages(b, id, 999999);
   await sendDirectMessage(a, id, input("Unseen arrival"));
   expect((await directInbox(b, circle))[0].unread).toBe(1);
@@ -446,6 +467,11 @@ test("circle chat supports shared media and reactions with independent, monotoni
     where: { userId_circleId: { userId: c, circleId: circle } },
   });
   await expect(directThread(c, id)).rejects.toThrow("not found");
+  expect(
+    (await directThread(a, id)).groupReaders?.some(
+      (reader) => reader.person.id === c,
+    ),
+  ).toBe(false);
   expect(await authorizedMedia(headers(c), photo.id)).toBeNull();
   await prisma.membership.create({ data: { userId: c, circleId: circle } });
   await deleteDirectMessage(a, id, first.id);
