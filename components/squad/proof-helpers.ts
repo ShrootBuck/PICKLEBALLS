@@ -47,6 +47,7 @@ export type ProofRow = {
   };
   replies: ReplyRow[];
   reviews: Array<{
+    mediaIds?: string[];
     id: string;
     decision: "APPROVED" | "CHALLENGED";
     note: string | null;
@@ -66,6 +67,7 @@ export function toProofCard(
     id: review.id,
     decision: review.decision,
     note: review.note,
+    mediaIds: review.mediaIds,
     createdAt: review.createdAt.toISOString(),
     reviewerName: review.reviewer?.name ?? "Deleted member",
     reviewerId: review.reviewerId ?? "deleted",

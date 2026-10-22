@@ -28,12 +28,22 @@ async function proofFiles(
 ) {
   const proofs = await tx.taskProof.findMany({
     where,
-    include: { image: { select: { objectKey: true } } },
+    include: {
+      image: { select: { objectKey: true } },
+      reviews: { select: { mediaIds: true } },
+    },
   });
   const ids = proofs.map((p) => p.id);
   await tx.activityEvent.deleteMany({ where: { entityId: { in: ids } } });
   await tx.notification.deleteMany({ where: { entityId: { in: ids } } });
-  await deleteMediaRows(tx, { id: { in: proofs.flatMap((p) => p.mediaIds) } });
+  await deleteMediaRows(tx, {
+    id: {
+      in: proofs.flatMap((p) => [
+        ...p.mediaIds,
+        ...p.reviews.flatMap((r) => r.mediaIds),
+      ]),
+    },
+  });
   await queueReplyMedia(tx, {
     OR: [{ proofId: { in: ids } }, { review: { proofId: { in: ids } } }],
   });
@@ -272,7 +282,7 @@ export async function deleteOwnAccount(
       // Decisions stay counted, but personal review text is erased.
       await tx.taskProofReview.updateMany({
         where: { reviewerId: userId },
-        data: { note: null },
+        data: { note: null, mediaIds: [] },
       });
       await proofFiles(tx, { ownerId: userId });
       // Include other people's attachments on posts that cascade with this account.

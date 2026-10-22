@@ -412,6 +412,7 @@ export async function reviewProof(
         });
       const isChallenge = parsed.data.decision === "CHALLENGED";
 
+      await claimMedia(transaction, parsed.data.mediaIds, reviewerId, circleId);
       const review = await transaction.taskProofReview.create({
         data: {
           proofId,
@@ -419,6 +420,7 @@ export async function reviewProof(
           circleId,
           decision: parsed.data.decision,
           note: parsed.data.note || null,
+          mediaIds: parsed.data.mediaIds,
           createdAt: now,
         },
       });

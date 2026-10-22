@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792710084896,
+    title: "Photos and videos in proof reviews",
+    description:
+      "Attach photos and videos when approving or challenging proof, just like a reply. Your attachments appear alongside your verdict in the discussion.",
+  },
+  {
     timestamp: 1792709536640,
     title: "Notes to self",
     description:

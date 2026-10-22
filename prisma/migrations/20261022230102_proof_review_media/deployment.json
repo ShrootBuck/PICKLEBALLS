@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds optional media IDs to proof reviews with an empty-array default for existing rows and older writers. Review decisions, notification payloads and realtime scopes are unchanged. Media reviews use a new /review/media endpoint so older servers return 404 instead of accepting a verdict while discarding its attachments; the client retains files for retry. Older clients show the review text until refreshed. Application rollback keeps the new column and uploaded media; roll forward to restore attachment display and cleanup."
+}

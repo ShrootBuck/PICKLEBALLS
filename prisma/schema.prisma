@@ -534,6 +534,7 @@ model TaskProofImage {
 }
 
 model TaskProofReview {
+  mediaIds   String[]            @default([])
   id         String              @id @default(cuid())
   proofId    String
   reviewerId String?

@@ -69,6 +69,7 @@ export async function getProofDiscussion(
       ...likeSummary(review),
       id: review.id,
       body: review.note ?? "",
+      mediaIds: review.mediaIds,
       createdAt: review.createdAt.toISOString(),
       author: review.reviewer ?? {
         id: "deleted",

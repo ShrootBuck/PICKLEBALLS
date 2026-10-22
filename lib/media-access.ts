@@ -26,7 +26,7 @@ export async function authorizedMedia(headers: Headers, id: string) {
   const auth = await getRequestMembership(headers);
   if (!auth || auth.membership.circleId !== media.circleId) return null;
   const circleId = auth.membership.circleId;
-  const [proof, reply, screenTime, checkIn] = await Promise.all([
+  const [proof, reply, screenTime, checkIn, review] = await Promise.all([
     prisma.taskProof.findFirst({
       where: { circleId, mediaIds: { has: id } },
       select: { id: true },
@@ -47,8 +47,12 @@ export async function authorizedMedia(headers: Headers, id: string) {
       where: { circleId, mediaIds: { has: id } },
       select: { id: true },
     }),
+    prisma.taskProofReview.findFirst({
+      where: { circleId, mediaIds: { has: id } },
+      select: { id: true },
+    }),
   ]);
-  return proof || reply || screenTime || checkIn ? media : null;
+  return proof || reply || screenTime || checkIn || review ? media : null;
 }
 
 // A DM upload stays attached to its conversation when the active circle changes.

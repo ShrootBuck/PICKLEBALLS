@@ -19,6 +19,7 @@ import { formatProofTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 export type ProofReview = {
+  mediaIds?: string[];
   id: string;
   decision: "APPROVED" | "CHALLENGED";
   note: string | null;
@@ -168,6 +169,7 @@ export function ProofCard({
               initialVerdicts={proof.reviews.map((review) => ({
                 id: review.id,
                 body: review.note ?? "",
+                mediaIds: review.mediaIds,
                 createdAt: review.createdAt,
                 verdict: review.decision,
                 author: {

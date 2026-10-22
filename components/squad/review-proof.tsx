@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Gavel, MessageSquareWarning } from "lucide-react";
+import { Check, Gavel, MessageSquareWarning, Paperclip } from "lucide-react";
 import {
   type FormEvent,
   type ReactNode,
@@ -9,6 +9,11 @@ import {
   useRef,
   useState,
 } from "react";
+import { MediaPicker } from "@/components/media/media-picker";
+import {
+  UploadStatus,
+  useUploadStatus,
+} from "@/components/media/upload-status";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { appFetch } from "@/lib/app-refresh";
+import { uploadMedia } from "@/lib/media-upload";
 
 export function ReviewProof({
   proofId,
@@ -58,6 +64,10 @@ export function ReviewProof({
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const [showAttachments, setShowAttachments] = useState(false);
+  const [uploadStatus, setUploadStatus, uploadPercent] = useUploadStatus();
+  const uploadedIds = useRef<string[] | null>(null);
   const [note, setNote] = useState("");
   const [noteInvalid, setNoteInvalid] = useState(false);
   const [decision, setDecision] = useState<"APPROVED" | "CHALLENGED">(
@@ -91,12 +101,20 @@ export function ReviewProof({
     }
     setPending(true);
     setError(null);
+    setUploadStatus("");
     try {
-      const response = await appFetch(`/api/proofs/${proofId}/review`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ decision, note: note.trim() }),
-      });
+      const mediaIds =
+        uploadedIds.current ??
+        (files.length ? await uploadMedia(files, setUploadStatus) : []);
+      uploadedIds.current = mediaIds;
+      const response = await appFetch(
+        `/api/proofs/${proofId}/review${mediaIds.length ? "/media" : ""}`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ decision, note: note.trim(), mediaIds }),
+        },
+      );
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as {
           error?: string;
@@ -117,14 +135,21 @@ export function ReviewProof({
       });
       setOpen(false);
       setNote("");
+      setFiles([]);
+      setShowAttachments(false);
+      uploadedIds.current = null;
       setDecision("APPROVED");
       setPending(false);
       setConfirmChallenge(false);
       // Remove the reviewed card immediately, then reconcile the board,
       // history, and counts with the committed server state.
       onReviewed?.(proofId, decision, review);
-    } catch {
-      setError("Could not reach the server. Check your wifi and try again.");
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not save your review. Try again.",
+      );
       setPending(false);
     }
   }
@@ -243,6 +268,32 @@ export function ReviewProof({
                     : "Say why it counts. Your comment appears in the post’s discussion."}
                 </FieldDescription>
               </Field>
+              {showAttachments ? (
+                <MediaPicker
+                  files={files}
+                  onChange={(next) => {
+                    setFiles(next);
+                    uploadedIds.current = null;
+                    setConfirmChallenge(false);
+                  }}
+                  disabled={pending}
+                />
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-fit"
+                disabled={pending}
+                onClick={() => setShowAttachments((value) => !value)}
+                aria-expanded={showAttachments}
+              >
+                <Paperclip data-icon="inline-start" />
+                {files.length ? `${files.length} attached` : "Attach"}
+              </Button>
+              {pending && uploadStatus ? (
+                <UploadStatus status={uploadStatus} percent={uploadPercent} />
+              ) : null}
             </FieldGroup>
             {confirmChallenge && decision === "CHALLENGED" ? (
               <Alert ref={feedbackRef}>

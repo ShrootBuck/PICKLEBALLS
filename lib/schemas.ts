@@ -70,6 +70,7 @@ export const notificationPreferencesSchema = z.object({
   streakEveningHour: reminderHour,
 });
 export const proofReviewSchema = z.object({
+  mediaIds: mediaIdsSchema.default([]),
   decision: z.enum(["APPROVED", "CHALLENGED"]),
   note: z.string().trim().min(1).max(500),
 });
