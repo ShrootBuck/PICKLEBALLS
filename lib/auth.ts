@@ -194,8 +194,12 @@ export const auth = betterAuth({
     },
   },
   session: {
-    expiresIn: 60 * 60 * 24 * 7,
+    // Rolling lifetime: continued browser use can stay signed in indefinitely.
+    expiresIn: 60 * 60 * 24 * 365,
     updateAge: 60 * 60 * 24,
+    // Only the browser's POST refresh may extend the session. Server component,
+    // API and WebSocket reads cannot reliably deliver the matching Set-Cookie.
+    deferSessionRefresh: true,
     // Deletion and session revocation must take effect immediately on every device.
     cookieCache: { enabled: false },
   },

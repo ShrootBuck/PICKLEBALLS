@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { SessionRenewal } from "@/components/auth/session-renewal";
 import { AppRefreshProvider } from "@/components/layout/app-refresh-provider";
 import { GlobalBanners } from "@/components/layout/global-banners";
 import { VisualViewportSync } from "@/components/layout/visual-viewport";
@@ -145,6 +146,7 @@ export default async function RootLayout({
       <body className="flex h-dvh min-h-0 flex-col overflow-hidden touch-manipulation antialiased">
         <VisualViewportSync />
         <RegisterSw />
+        <SessionRenewal />
         <AppRefreshProvider
           userId={session?.user.id ?? null}
           version={crypto.randomUUID()}
