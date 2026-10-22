@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792709536640,
+    title: "Notes to self",
+    description:
+      "Save notes, links, photos, and videos in your own private conversation in Messages. The same notes are available across your circles, without unread badges or notifications from yourself.",
+  },
+  {
     timestamp: 1792707992351,
     title: "See who's caught up in group chat",
     description:

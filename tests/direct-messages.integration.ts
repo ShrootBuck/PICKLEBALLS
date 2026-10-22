@@ -116,9 +116,7 @@ test("only current-circle contacts appear, with one conversation per pair under 
     c,
   ]);
   expect(
-    (await directInbox(b, circle)).some(
-      (chat) => chat.person?.id === b || chat.person?.id === stranger,
-    ),
+    (await directInbox(b, circle)).some((chat) => chat.person?.id === stranger),
   ).toBe(false);
   const conversations = await Promise.all(
     Array.from({ length: 6 }, (_, i) =>
@@ -173,7 +171,7 @@ test("concurrent sends are ordered, retries are idempotent, and reading cannot a
     (await directInbox(b, circle)).find((chat) => chat.id === id)?.unread,
   ).toBe(1);
   expect((await directInbox(c, circle)).map((chat) => chat.unread)).toEqual([
-    0, 0, 0,
+    0, 0, 0, 0,
   ]);
 });
 
@@ -360,7 +358,7 @@ test("the directory includes empty DMs and one shared chat per current circle", 
   });
   expect(
     lists[0]
-      .filter((chat) => chat.kind === "direct")
+      .filter((chat) => chat.kind === "direct" && !chat.isSelf)
       .map((chat) => chat.person?.id)
       .sort(),
   ).toEqual([b, c]);
@@ -370,7 +368,7 @@ test("the directory includes empty DMs and one shared chat per current circle", 
   );
   expect(
     elsewhere
-      .filter((chat) => chat.kind === "direct")
+      .filter((chat) => chat.kind === "direct" && !chat.isSelf)
       .map((chat) => chat.person?.id),
   ).toEqual([stranger]);
   expect(
@@ -482,8 +480,78 @@ test("circle chat supports shared media and reactions with independent, monotoni
   ).not.toBeNull();
 });
 
+test("notes belong to one account across circles, stay silent, and preserve private media and retries", async () => {
+  const lists = await Promise.all([
+    directInbox(a, circle),
+    directInbox(a, otherCircle),
+    directInbox(a, circle),
+  ]);
+  const notes = lists.map((list) =>
+    list.find((chat) => chat.kind === "direct" && chat.isSelf),
+  );
+  expect(new Set(notes.map((chat) => chat?.id)).size).toBe(1);
+  const id = notes[0]?.id;
+  if (!id) throw new Error("Missing self conversation");
+  expect(notes[0]).toMatchObject({
+    kind: "direct",
+    person: person(a),
+    unread: 0,
+  });
+  const before = await directUnreadCount(a, circle);
+  const photo = await upload(a, id);
+  const request = input("Private idea", [photo.id]);
+  const sent = await sendDirectMessage(a, id, request);
+  expect((await sendDirectMessage(a, id, request)).id).toBe(sent.id);
+  expect((await directThread(a, id)).messages).toEqual([sent]);
+  expect(
+    await prisma.messagePushDelivery.count({ where: { messageId: sent.id } }),
+  ).toBe(0);
+  expect(await directUnreadCount(a, circle)).toBe(before);
+  expect(
+    (await directInbox(a, otherCircle)).find((chat) => chat.id === id)?.unread,
+  ).toBe(0);
+  expect((await authorizedMedia(headers(a, otherCircle), photo.id))?.id).toBe(
+    photo.id,
+  );
+  for (const outsider of [b, stranger]) {
+    expect(
+      (
+        await directInbox(outsider, outsider === b ? circle : otherCircle, id)
+      ).some((chat) => chat.id === id),
+    ).toBe(false);
+    for (const action of [
+      () => directThread(outsider, id),
+      () => sendDirectMessage(outsider, id, input()),
+      () => readDirectMessages(outsider, id, 99),
+      () => reactToDirectMessage(outsider, id, sent.id, { emoji: "🔥" }),
+      () => deleteDirectMessage(outsider, id, sent.id),
+    ])
+      await expect(action()).rejects.toThrow("not found");
+    expect(await authorizedMedia(headers(outsider), photo.id)).toBeNull();
+  }
+  const reply = await sendDirectMessage(a, id, {
+    ...input("Follow up"),
+    replyToId: sent.id,
+  });
+  expect(reply.replyTo?.id).toBe(sent.id);
+  await deleteDirectMessage(a, id, sent.id);
+  expect(await authorizedMedia(headers(a), photo.id)).toBeNull();
+  expect(
+    (
+      await directThread(a, id, { sinceRevision: reply.revision })
+    ).messages.find((m) => m.id === reply.id)?.replyTo?.deletedAt,
+  ).not.toBeNull();
+});
+
 test("circle and account deletion clean up group files without deleting unrelated conversations", async () => {
   const { id } = await directPair(a, b);
+  const self = await directPair(b, b);
+  const selfFile = await upload(b, self.id);
+  await sendDirectMessage(
+    b,
+    self.id,
+    input("Personal reference", [selfFile.id]),
+  );
   const fromA = await upload(a, id);
   const fromB = await upload(b, id);
   await sendDirectMessage(a, id, input("", [fromA.id]));
@@ -517,6 +585,7 @@ test("circle and account deletion clean up group files without deleting unrelate
     }),
   ).not.toBeNull();
   expect((await directThread(a, id)).messages.length).toBeGreaterThan(0);
+  expect((await directThread(b, self.id)).messages).toHaveLength(1);
   expect((await authorizedMedia(headers(b), fromA.id))?.id).toBe(fromA.id);
   const session = await prisma.session.create({
     data: {
@@ -550,7 +619,10 @@ test("circle and account deletion clean up group files without deleting unrelate
   expect(
     await prisma.directConversation.findUnique({ where: { id } }),
   ).toBeNull();
-  for (const file of [fromA, fromB]) {
+  expect(
+    await prisma.directConversation.findUnique({ where: { id: self.id } }),
+  ).toBeNull();
+  for (const file of [fromA, fromB, selfFile]) {
     expect(
       await prisma.mediaUpload.findUnique({ where: { id: file.id } }),
     ).toBeNull();

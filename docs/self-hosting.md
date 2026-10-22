@@ -343,6 +343,14 @@ Every migration after `20261020013040_remove_goals` needs `deployment.json`:
 {"kind":"expand","reason":"Adds an optional column; old readers and writers still work."}
 ```
 
+An expand migration that only relaxes a CHECK constraint can declare
+`relaxedChecks: [{ "table": "TableName", "constraint": "CheckName" }]`.
+Review that each named constraint really is a CHECK and the replacement accepts
+every previously valid row. Only the exact quoted `ALTER TABLE ... DROP CONSTRAINT ...;`
+statement is exempted from the conservative SQL scan, never CASCADE or other
+removals. Preserve the expanded constraints when rolling back application code;
+restoring stricter checks could reject data written by the new version.
+
 For an incompatible change, use two releases. First deploy code that tolerates
 the old and new shapes, preserve/backfill wanted data, and increment the generation.
 After both services are verified on that preparation release, ship the cleanup:

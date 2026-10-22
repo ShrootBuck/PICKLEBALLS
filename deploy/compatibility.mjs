@@ -17,10 +17,28 @@ export async function compatibility(root = process.cwd()) {
 
 // This deliberately errs on the side of requiring a preparation release.
 // The declaration is still a human-reviewed contract, not a SQL safety proof.
-export function needsPreparation(sql) {
-  const normalized = sql
+export function needsPreparation(sql, relaxedChecks = []) {
+  let normalized = sql
     .replace(/--[^\n]*/g, " ")
     .replace(/\/\*[\s\S]*?\*\//g, " ");
+  // Explicitly reviewed CHECK relaxations expand accepted data without retiring
+  // readers or deleting rows. Match the whole statement so the exception cannot
+  // hide another drop, CASCADE, or a different table's constraint.
+  for (const check of relaxedChecks) {
+    if (
+      !check ||
+      !/^[A-Za-z][A-Za-z0-9_]*$/.test(check.table) ||
+      !/^[A-Za-z][A-Za-z0-9_]*$/.test(check.constraint)
+    )
+      throw new Error("Invalid relaxedChecks declaration.");
+    const statement = new RegExp(
+      `(^|;)\\s*ALTER\\s+TABLE\\s+"${check.table}"\\s+DROP\\s+CONSTRAINT\\s+"${check.constraint}"\\s*;`,
+      "g",
+    );
+    if (!statement.test(normalized))
+      throw new Error("relaxedChecks must name an exact constraint drop.");
+    normalized = normalized.replace(statement, "$1");
+  }
   return /\b(?:DROP\s+(?:TABLE|COLUMN|TYPE|CONSTRAINT)|TRUNCATE|RENAME\s+(?:TO|COLUMN)|ALTER\s+(?:COLUMN\s+)?["\w]+\s+(?:TYPE|SET\s+(?:DATA\s+TYPE|NOT\s+NULL)))\b/i.test(
     normalized,
   );
@@ -53,7 +71,10 @@ export async function migrationPolicy(root, applied = new Set()) {
       );
     if (declaration.kind === "expand") {
       if (
-        needsPreparation(await readFile(join(folder, "migration.sql"), "utf8"))
+        needsPreparation(
+          await readFile(join(folder, "migration.sql"), "utf8"),
+          declaration.relaxedChecks,
+        )
       )
         throw new Error(
           `${name}: destructive SQL requires a preparation release and a contract migration.`,

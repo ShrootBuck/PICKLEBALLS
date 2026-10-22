@@ -107,7 +107,7 @@ export function MessagesInbox({
   const conversations = inbox.filter(
     (item) =>
       item.kind === "group" ||
-      item.person.name.toLowerCase().includes(query.trim().toLowerCase()),
+      conversationName(item).toLowerCase().includes(query.trim().toLowerCase()),
   );
 
   const groupChat = inbox.find((item) => item.kind === "group");
@@ -137,6 +137,8 @@ export function MessagesInbox({
         </>
       );
     const message = item.lastMessage;
+    if (!message && item.kind === "direct" && item.isSelf)
+      return "Save something for yourself";
     const author =
       message?.senderId === viewerId
         ? "You: "
@@ -209,7 +211,7 @@ export function MessagesInbox({
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search people"
+            placeholder="Search conversations"
             aria-label="Search conversations"
             autoComplete="off"
           />
@@ -224,11 +226,11 @@ export function MessagesInbox({
           {!conversations.some((item) => item.kind === "direct") && (
             <div className="dm-inbox-empty">
               <p className="font-medium text-foreground">
-                {query ? "No one by that name" : "No one else here yet"}
+                {query ? "No matching conversations" : "No one else here yet"}
               </p>
               <p>
                 {query
-                  ? "Try a different name."
+                  ? "Try a different search."
                   : "Members show up here when they join your circle."}
               </p>
             </div>
@@ -250,8 +252,8 @@ export function MessagesInbox({
           </div>
           <h2 className="dm-idle-title">Pick a conversation</h2>
           <p className="dm-idle-text">
-            Message someone one-on-one, or catch up with everyone in the group
-            chat.
+            Save a note to yourself, message someone one-on-one, or catch up in
+            the group chat.
           </p>
           {groupChat && (
             <Link

@@ -141,7 +141,7 @@ function conversationDetails(
   if (row.circle) return { kind: "group", person: null, group: row.circle };
   const person = row.userAId === userId ? row.userB : row.userA;
   if (!person) throw new DomainError("Conversation not found.", 404);
-  return { kind: "direct", person, group: null };
+  return { kind: "direct", person, group: null, isSelf: person.id === userId };
 }
 
 async function requireCircleMember(userId: string, circleId: string) {
@@ -189,6 +189,7 @@ export async function directUnreadCount(userId: string, circleId: string) {
       OR: [
         {
           recipientId: userId,
+          senderId: { not: userId },
           readAt: null,
           sender: { memberships: { some: { circleId } } },
         },
@@ -214,6 +215,7 @@ export async function directInbox(
   await getPrisma().directConversation.createMany({
     data: [
       { circleId },
+      { userAId: userId, userBId: userId },
       ...contacts.map(({ id }) => {
         const [userAId, userBId] = [userId, id].sort();
         return { userAId, userBId };
@@ -226,6 +228,7 @@ export async function directInbox(
     where: {
       OR: [
         { circleId },
+        { userAId: userId, userBId: userId },
         { userAId: userId, userBId: { in: contactIds } },
         { userBId: userId, userAId: { in: contactIds } },
         // A DM alert can arrive while a different circle's directory is open.
@@ -256,7 +259,11 @@ export async function directInbox(
             where: {
               deletedAt: null,
               OR: [
-                { recipientId: userId, readAt: null },
+                {
+                  recipientId: userId,
+                  senderId: { not: userId },
+                  readAt: null,
+                },
                 {
                   conversation: { circleId },
                   senderId: { not: userId },
@@ -453,6 +460,11 @@ async function saveDirectMessage(
           conversation.userAId === userId
             ? conversation.userBId
             : conversation.userAId,
+        // Self notes are already read, including for older servers/tabs.
+        readAt:
+          conversation.userAId === userId && conversation.userBId === userId
+            ? new Date()
+            : null,
         clientId,
         body,
         mediaIds,
@@ -493,7 +505,7 @@ async function saveDirectMessage(
         ];
     await tx.messagePushDelivery.createMany({
       data: recipients.flatMap((recipient) =>
-        recipient.userId
+        recipient.userId && recipient.userId !== userId
           ? [{ messageId: row.id, recipientId: recipient.userId }]
           : [],
       ),

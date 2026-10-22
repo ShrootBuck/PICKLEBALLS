@@ -215,13 +215,20 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
       if (revision.current !== null && result.revision < revision.current)
         return;
       revision.current = result.revision;
+      const details =
+        result.kind === "group"
+          ? { kind: result.kind, group: result.group, person: null }
+          : {
+              kind: result.kind,
+              person: result.person,
+              group: null,
+              isSelf: result.person.id === viewerId,
+            };
       setThread((current) =>
         current
           ? {
               ...current,
-              ...(result.kind === "group"
-                ? { kind: result.kind, group: result.group, person: null }
-                : { kind: result.kind, person: result.person, group: null }),
+              ...details,
               revision: result.revision,
               readThrough: Math.max(current.readThrough, result.readThrough),
               groupReaders: mergeGroupReaders(
@@ -234,11 +241,11 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
                 "updates",
               ),
             }
-          : result,
+          : { ...result, ...details },
       );
       setError("");
     },
-    [id],
+    [id, viewerId],
   );
   const readThread = useCallback(async () => {
     try {
@@ -336,6 +343,7 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
 
   const name = thread ? conversationName(thread) : "";
   const group = thread?.kind === "group";
+  const self = thread?.kind === "direct" && thread.isSelf === true;
   const byId = new Map(messages.map((message) => [message.id, message]));
   // A loaded original carries its latest edits and deletion; the embedded quote
   // is a fallback for originals on unloaded pages.
@@ -409,7 +417,7 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
             <ConversationAvatar chat={thread} className="dm-thread-avatar" />
             <div className="dm-thread-title">
               <h2 className="dm-thread-name">
-                {thread.kind === "direct" ? (
+                {thread.kind === "direct" && !self ? (
                   <Link
                     href={`/members/${encodeURIComponent(thread.person.id)}`}
                     className="dm-thread-profile"
@@ -426,7 +434,9 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
                 data-typing={typing || undefined}
                 aria-live="polite"
               >
-                {typing ? (
+                {self ? (
+                  "Just for you"
+                ) : typing ? (
                   thread.kind === "group" ? (
                     "Someone is typing…"
                   ) : (
@@ -508,9 +518,11 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
                         />
                         <p className="dm-intro-name">{name}</p>
                         <p className="dm-intro-text">
-                          {thread.kind === "group"
-                            ? "Everyone in your circle can read and reply here."
-                            : `This is the start of your conversation with ${thread.person.name.split(" ")[0]}. Only you two can see it.`}
+                          {self
+                            ? "Keep notes, links, photos, and videos here. Only you can see them."
+                            : thread.kind === "group"
+                              ? "Everyone in your circle can read and reply here."
+                              : `This is the start of your conversation with ${thread.person.name.split(" ")[0]}. Only you two can see it.`}
                         </p>
                       </div>
                     </MessageScrollerItem>
@@ -552,7 +564,9 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
                             receipt={
                               groupReceipts.has(row.message.id)
                                 ? undefined
-                                : receipts.get(row.message.id)
+                                : self && receipts.has(row.message.id)
+                                  ? "Saved"
+                                  : receipts.get(row.message.id)
                             }
                             onUpdate={update}
                             refresh={() => void refresh()}
@@ -593,7 +607,7 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
               <MessageScrollerButton aria-label="Jump to latest message" />
             </MessageScroller>
           </div>
-          <ReadMessages id={id} messages={messages} />
+          {!self && <ReadMessages id={id} messages={messages} />}
           <StickToLatest
             viewport={viewport}
             content={content}
@@ -603,6 +617,7 @@ function ThreadContents({ id, viewerId, now, timeZone }: ThreadProps) {
             id={id}
             name={name}
             group={group}
+            self={self}
             reply={
               draftTarget
                 ? {

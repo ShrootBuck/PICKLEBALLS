@@ -1,0 +1,8 @@
+{
+  "kind": "expand",
+  "relaxedChecks": [
+    { "table": "DirectConversation", "constraint": "DirectConversation_scope" },
+    { "table": "DirectMessage", "constraint": "DirectMessage_different_users" }
+  ],
+  "reason": "Relaxes pair and message constraints to permit an account in both participant slots. Existing rows, unique keys, foreign keys, API kinds, realtime scopes and queued job shapes are preserved. An optional isSelf flag lets new clients label self chats; older readers still see a direct conversation with their own profile and older writers can send. New sends mark notes read immediately and omit push deliveries; the existing worker also excludes the sender. Roll back application code without reverting these expanded constraints or deleting notes. Older inboxes may only show self chats through an explicit chat link until upgraded."
+}

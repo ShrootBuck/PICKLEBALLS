@@ -30,18 +30,20 @@ export function MessageComposer({
   id,
   name,
   group,
+  self = false,
   reply,
   onSend,
 }: {
   id: string;
   name: string;
   group: boolean;
+  self?: boolean;
   /** The message the draft replies to, when it is loaded in the thread. */
   reply: { name: string; preview: string } | null;
   onSend: () => void;
 }) {
   const fieldId = useId();
-  const typing = useTypingSender(id);
+  const typing = useTypingSender(id, !self);
   const { store, drafts, ready } = useMessages();
   const draft = drafts[id] ?? emptyDraft;
   const [error, setError] = useState("");
@@ -218,7 +220,11 @@ export function MessageComposer({
               value={draft.body}
               disabled={!ready}
               aria-invalid={Boolean(error)}
-              placeholder={`Message ${group ? name : name.split(" ")[0]}`}
+              placeholder={
+                self
+                  ? "Write a note"
+                  : `Message ${group ? name : name.split(" ")[0]}`
+              }
               onChange={(event) => {
                 change({ body: event.target.value });
                 typing.current.change(event.target.value);

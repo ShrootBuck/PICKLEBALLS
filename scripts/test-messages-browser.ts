@@ -44,7 +44,7 @@ try {
   });
   assert.deepEqual(
     (await directory.locator(".font-semibold").allTextContents()).sort(),
-    ["After school", "Eddie", "Jules", "Sam"],
+    ["After school", "Eddie", "Jules", "Notes to self", "Sam"],
   );
   await page
     .getByRole("textbox", { name: "Search conversations" })

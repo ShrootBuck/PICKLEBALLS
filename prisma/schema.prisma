@@ -890,7 +890,8 @@ model MediaUpload {
   @@index([directConversationId])
 }
 
-// Either one circle-wide chat, or two users stored in canonical order.
+// Either one circle-wide chat, or users stored in canonical order.
+// Equal participant IDs represent the account's private Notes to self chat.
 model DirectConversation {
   id String @id @default(cuid())
   userAId String?

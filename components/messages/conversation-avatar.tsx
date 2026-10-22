@@ -1,4 +1,4 @@
-import { Users } from "lucide-react";
+import { NotebookPen, Users } from "lucide-react";
 import { UserPresence } from "@/components/social/user-presence";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { ConversationDetails } from "@/lib/direct-message-types";
@@ -11,10 +11,10 @@ export function ConversationAvatar({
   chat: ConversationDetails;
   className?: string;
 }) {
-  if (chat.kind === "group")
+  if (chat.kind === "group" || chat.isSelf)
     return (
       <span className={cn("dm-group-avatar", className)} aria-hidden="true">
-        <Users />
+        {chat.kind === "direct" ? <NotebookPen /> : <Users />}
       </span>
     );
   return (

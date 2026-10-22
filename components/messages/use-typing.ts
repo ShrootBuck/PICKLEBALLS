@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { sendRealtime, subscribeRealtime } from "@/lib/realtime-client";
 import { typingLifetimeMs } from "@/lib/realtime-types";
 
-export function useTypingSender(conversationId: string) {
+export function useTypingSender(conversationId: string, enabled = true) {
   const actions = useRef({ change: (_text: string) => {}, stop: () => {} });
   useEffect(() => {
     const clientId = crypto.randomUUID();
@@ -12,6 +12,7 @@ export function useTypingSender(conversationId: string) {
     let lastSent = 0;
     let idle: ReturnType<typeof setTimeout> | undefined;
     const publish = (value: boolean) => {
+      if (!enabled) return;
       // WebSocket frames preserve start/stop ordering. Never queue stale typing
       // across a reconnect, and never send the private draft text.
       sendRealtime({ type: "typing", conversationId, active: value, clientId });
@@ -49,7 +50,7 @@ export function useTypingSender(conversationId: string) {
       window.removeEventListener("pagehide", stop);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [conversationId]);
+  }, [conversationId, enabled]);
   return actions;
 }
 

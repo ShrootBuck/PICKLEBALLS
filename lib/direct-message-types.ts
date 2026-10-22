@@ -47,10 +47,14 @@ export type DirectReplyPreview = Pick<
   "id" | "senderId" | "sender" | "body" | "mediaIds" | "deletedAt"
 >;
 export type ConversationDetails =
-  | { kind: "direct"; person: DirectPerson; group: null }
+  | { kind: "direct"; person: DirectPerson; group: null; isSelf?: boolean }
   | { kind: "group"; person: null; group: { id: string; name: string } };
 export const conversationName = (chat: ConversationDetails) =>
-  chat.kind === "group" ? chat.group.name : chat.person.name;
+  chat.kind === "group"
+    ? chat.group.name
+    : chat.isSelf
+      ? "Notes to self"
+      : chat.person.name;
 
 export type DirectThread = ConversationDetails & {
   id: string;

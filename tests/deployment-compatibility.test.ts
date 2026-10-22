@@ -63,3 +63,29 @@ test("missing or mislabeled declarations cannot bypass the runtime gate", async 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("reviewed CHECK relaxations cannot hide other destructive statements", () => {
+  const checks = [
+    { table: "DirectConversation", constraint: "DirectConversation_scope" },
+  ];
+  const drop =
+    'ALTER TABLE "DirectConversation" DROP CONSTRAINT "DirectConversation_scope";';
+  expect(needsPreparation(drop)).toBe(true);
+  expect(needsPreparation(`BEGIN; ${drop} COMMIT;`, checks)).toBe(false);
+  expect(needsPreparation(`${drop} DROP TABLE "User";`, checks)).toBe(true);
+  expect(
+    needsPreparation(
+      `${drop} ALTER TABLE "User" DROP CONSTRAINT "other";`,
+      checks,
+    ),
+  ).toBe(true);
+  expect(() =>
+    needsPreparation(drop.replace(";", " CASCADE;"), checks),
+  ).toThrow();
+  expect(() =>
+    needsPreparation(drop.replace('"DirectConversation"', '"User"'), checks),
+  ).toThrow();
+  expect(() =>
+    needsPreparation(drop, [{ table: ".*", constraint: ".*" }]),
+  ).toThrow();
+});

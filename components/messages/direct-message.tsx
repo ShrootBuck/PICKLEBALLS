@@ -116,7 +116,7 @@ export function DirectMessage({
   timeZone: string;
   onUpdate: (message: DirectMessageItem) => void;
   refresh: () => void;
-  receipt?: "Sent" | "Seen";
+  receipt?: "Sent" | "Seen" | "Saved";
   /** The quoted message, preferring the thread's freshest copy. */
   replyTo: DirectReplyPreview | null;
   onReply: () => void;
@@ -419,7 +419,13 @@ export function DirectMessage({
         {receipt && !deleted && (
           <MessageFooter
             className="dm-receipt"
-            title={receipt === "Seen" ? `Seen by ${peerName}` : "Message sent"}
+            title={
+              receipt === "Seen"
+                ? `Seen by ${peerName}`
+                : receipt === "Saved"
+                  ? "Note saved"
+                  : "Message sent"
+            }
           >
             {receipt}
           </MessageFooter>
