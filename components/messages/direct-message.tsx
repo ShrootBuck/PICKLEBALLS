@@ -1,6 +1,6 @@
 "use client";
 
-import { Reply, SmilePlus } from "lucide-react";
+import { MoreHorizontal, Reply, SmilePlus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { MediaGallery } from "@/components/media/media-gallery";
 import { MessagePoll } from "@/components/messages/message-poll";
@@ -9,6 +9,13 @@ import { DeleteAction } from "@/components/settings/delete-action";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Message,
   MessageContent,
@@ -120,6 +127,8 @@ export function DirectMessage({
   const deleted = Boolean(message.deletedAt);
   const bubble = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const press = useLongPress(() => setOpen(true));
   const myReaction = message.reactions.find(
@@ -173,7 +182,7 @@ export function DirectMessage({
       className="dm-message"
       data-first={placement.first}
       data-last={placement.last}
-      data-menu-open={open || undefined}
+      data-menu-open={open || optionsOpen || deleteOpen || undefined}
     >
       {showAvatar &&
         (placement.last ? (
@@ -311,21 +320,6 @@ export function DirectMessage({
                       ))}
                     </ul>
                   )}
-                  {mine && (
-                    <div className="dm-menu-actions">
-                      <DeleteAction
-                        label="Delete message"
-                        title="Delete this message?"
-                        description="This removes the message and its attachments for everyone in this conversation."
-                        endpoint={endpoint}
-                        onDeleted={() => {
-                          setOpen(false);
-                          refresh();
-                          messagesChanged();
-                        }}
-                      />
-                    </div>
-                  )}
                 </PopoverContent>
               </Popover>
             )}
@@ -340,6 +334,49 @@ export function DirectMessage({
               >
                 <Reply />
               </Button>
+            )}
+            {mine && !deleted && (
+              <>
+                <DropdownMenu open={optionsOpen} onOpenChange={setOptionsOpen}>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="dm-action dm-more"
+                        aria-label="Message options"
+                        title="Message options"
+                      />
+                    }
+                  >
+                    <MoreHorizontal />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="top" align="end" className="w-44">
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => setDeleteOpen(true)}
+                      >
+                        <Trash2 />
+                        Delete message
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <DeleteAction
+                  open={deleteOpen}
+                  onOpenChange={setDeleteOpen}
+                  hideTrigger
+                  label="Delete message"
+                  title="Delete this message?"
+                  description="This removes the message and its attachments for everyone in this conversation."
+                  endpoint={endpoint}
+                  onDeleted={() => {
+                    refresh();
+                    messagesChanged();
+                  }}
+                />
+              </>
             )}
             <time
               className="dm-time"

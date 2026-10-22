@@ -413,8 +413,14 @@ try {
   await page.setViewportSize({ width: 1440, height: 960 });
   const imageBubble = page.locator(`[data-message-id="${imageMessage.id}"]`);
   await imageBubble.getByRole("button", { name: "React to message" }).click();
+  assert.equal(
+    await page.getByText("Delete message", { exact: true }).count(),
+    0,
+  );
+  await page.keyboard.press("Escape");
+  await imageBubble.getByRole("button", { name: "Message options" }).click();
   await page
-    .getByRole("button", { name: "Delete message", exact: true })
+    .getByRole("menuitem", { name: "Delete message", exact: true })
     .click();
   await page
     .getByRole("dialog")

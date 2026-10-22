@@ -4783,13 +4783,25 @@ section:first-child > .mood-group-label {
 }
 @media (hover: none) {
   /* Poll controls consume touch gestures, so expose their message menu. */
-  .dm-message:has(.dm-bubble[data-poll]) .dm-actions {
+  .dm-message:has(.dm-bubble[data-poll]) .dm-actions,
+  .dm-message .dm-actions:has(.dm-more) {
     position: static;
     width: auto;
     height: auto;
     overflow: visible;
     clip-path: none;
     opacity: 1;
+  }
+  /* Keep own-message options reachable without mixing delete into reactions. */
+  .dm-message:not(:has(.dm-bubble[data-poll])) .dm-actions:has(.dm-more):not(
+      :focus-within
+    )
+    > :not(.dm-more) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   /* Touch uses press and hold. Keep the button for screen readers. */
   .dm-actions:not(:focus-within) {
@@ -4971,7 +4983,7 @@ section:first-child > .mood-group-label {
   }
 }
 
-/* Message menu: reactions, who reacted, reply, and delete. */
+/* Reaction picker and the people who reacted. */
 .dm-menu[data-slot="popover-content"] {
   width: auto;
   gap: 2px;
@@ -5020,20 +5032,6 @@ section:first-child > .mood-group-label {
 .dm-menu-reactor-emoji {
   font-size: 16px;
   line-height: 1;
-}
-.dm-menu-actions {
-  display: flex;
-  flex-direction: column;
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid var(--border);
-}
-.dm-menu-actions > button {
-  justify-content: flex-start;
-  width: 100%;
-}
-.dm-menu-actions > button:has(.lucide-trash-2) {
-  color: var(--destructive);
 }
 
 /* Composer */
