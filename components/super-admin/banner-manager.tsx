@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Megaphone } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BannerStrip } from "@/components/layout/global-banners";
 import { PageHeader } from "@/components/layout/page-header";
 import { BannerDateTimePicker } from "@/components/super-admin/banner-date-time-picker";
@@ -44,7 +44,7 @@ import {
   bannerMessageLimit,
   bannerStatus,
 } from "@/lib/banner-types";
-import { appTimeZone, phoenixLocalDateTimeValue } from "@/lib/time";
+import { browserTimeZone, localDateTimeValue, timeZoneLabel } from "@/lib/time";
 
 const bannerColors = [
   { label: "Amber", value: "#fbbf24" },
@@ -59,16 +59,16 @@ const bannerColors = [
   { label: "Slate", value: "#64748b" },
 ];
 
-const bannerTimeFormatter = new Intl.DateTimeFormat("en-US", {
-  timeZone: appTimeZone,
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  hourCycle: "h12",
-});
-function formatTime(value: string) {
+function formatTime(value: string, timeZone: string) {
+  const bannerTimeFormatter = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hourCycle: "h12",
+  });
   // Safari and Node choose different date/time separators. Keep SSR and
   // hydration identical, rather than letting a mismatch reset the editor.
   const parts = bannerTimeFormatter.formatToParts(new Date(value));
@@ -77,20 +77,26 @@ function formatTime(value: string) {
   return `${part("month")} ${part("day")}, ${part("year")} at ${part("hour")}:${part("minute")} ${part("dayPeriod")}`;
 }
 
-function emptyDraft(now: number) {
+function emptyDraft(now: number, timeZone: string) {
   return {
+    timeZone,
     message: "",
     color: "#fbbf24",
     dismissible: false,
-    startsAt: phoenixLocalDateTimeValue(new Date(now)),
-    endsAt: phoenixLocalDateTimeValue(new Date(now + 3_600_000)),
+    startsAt: localDateTimeValue(new Date(now), timeZone),
+    endsAt: localDateTimeValue(new Date(now + 3_600_000), timeZone),
   };
 }
 
 export function BannerManager({ initial }: { initial: BannerSnapshot }) {
   const snapshot = useBanners(initial, "/api/superadmin/banners");
   const now = useBannerClock(snapshot);
-  const [draft, setDraft] = useState(() => emptyDraft(initial.serverTime));
+  const [draft, setDraft] = useState(() =>
+    emptyDraft(initial.serverTime, "UTC"),
+  );
+  useEffect(() => {
+    setDraft(emptyDraft(Date.now(), browserTimeZone()));
+  }, []);
   const [editing, setEditing] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -103,7 +109,7 @@ export function BannerManager({ initial }: { initial: BannerSnapshot }) {
 
   function reset() {
     setEditing(null);
-    setDraft(emptyDraft(now));
+    setDraft(emptyDraft(now, draft.timeZone));
     setError("");
     setInvalid([]);
   }
@@ -111,8 +117,9 @@ export function BannerManager({ initial }: { initial: BannerSnapshot }) {
     setEditing(banner.id);
     setDraft({
       ...banner,
-      startsAt: phoenixLocalDateTimeValue(new Date(banner.startsAt)),
-      endsAt: phoenixLocalDateTimeValue(new Date(banner.endsAt)),
+      timeZone: draft.timeZone,
+      startsAt: localDateTimeValue(new Date(banner.startsAt), draft.timeZone),
+      endsAt: localDateTimeValue(new Date(banner.endsAt), draft.timeZone),
     });
     setError("");
     setInvalid([]);
@@ -175,7 +182,7 @@ export function BannerManager({ initial }: { initial: BannerSnapshot }) {
     <>
       <PageHeader
         title="Banners"
-        description="Show a message to everyone during a window you choose. All times are in Phoenix (MST)."
+        description={`Show a message to everyone during a window you choose. Times are in ${timeZoneLabel(draft.timeZone)}.`}
       />
       <Card>
         <CardHeader>
@@ -280,6 +287,7 @@ export function BannerManager({ initial }: { initial: BannerSnapshot }) {
                 >
                   <FieldLabel htmlFor="banner-start">Start banner</FieldLabel>
                   <BannerDateTimePicker
+                    timeZone={draft.timeZone}
                     id="banner-start"
                     label="Start banner"
                     value={draft.startsAt}
@@ -296,6 +304,7 @@ export function BannerManager({ initial }: { initial: BannerSnapshot }) {
                 >
                   <FieldLabel htmlFor="banner-end">End banner</FieldLabel>
                   <BannerDateTimePicker
+                    timeZone={draft.timeZone}
                     id="banner-end"
                     label="End banner"
                     value={draft.endsAt}
@@ -404,8 +413,9 @@ export function BannerManager({ initial }: { initial: BannerSnapshot }) {
                         {banner.dismissible ? "Dismissible" : "Cannot dismiss"}
                       </Badge>
                       <CardDescription>
-                        {formatTime(banner.startsAt)} to{" "}
-                        {formatTime(banner.endsAt)} MST
+                        {formatTime(banner.startsAt, draft.timeZone)} to{" "}
+                        {formatTime(banner.endsAt, draft.timeZone)}{" "}
+                        {timeZoneLabel(draft.timeZone)}
                       </CardDescription>
                     </div>
                   </CardHeader>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { Client } from "pg";
 import type { Request as BrowserRequest, Page } from "playwright";
-import { phoenixLocalDateTimeValue } from "../lib/time";
+import { localDateTimeValue } from "../lib/time";
 import { fixtureEnvironment, launchFixtureBrowser } from "./browser-fixture";
 
 const origin = "http://localhost:3317";
@@ -83,13 +83,25 @@ async function settle(page: Page) {
 }
 const prefix = `Banner ${engine} ${Date.now()}`;
 const ids = new Set<string>();
-const local = (time: number) => phoenixLocalDateTimeValue(new Date(time), true);
+const local = (time: number) =>
+  localDateTimeValue(new Date(time), "Europe/London", true);
 const strip = (page: Page, id: string) =>
   page.locator(`[data-banner-id="${id}"]`);
 async function mutate(method: string, body?: unknown, id?: string) {
   const response = await adminContext.request.fetch(
     `${origin}/api/superadmin/banners${id ? `/${id}` : ""}`,
-    { method, headers: { origin }, ...(body ? { data: body } : {}) },
+    {
+      method,
+      headers: { origin },
+      ...(body
+        ? {
+            data: {
+              ...(body as Record<string, unknown>),
+              timeZone: "Europe/London",
+            },
+          }
+        : {}),
+    },
   );
   assert(response.ok(), `${response.status()} ${await response.text()}`);
   const snapshot = await response.json();
@@ -147,8 +159,14 @@ try {
     .locator("[data-realtime-connection=live]")
     .waitFor({ state: "attached" });
   const firstMessage = `${prefix}: A custom message, with no automatic maintenance wording.`;
-  const start = phoenixLocalDateTimeValue(new Date(Date.now() - 300_000));
-  const end = phoenixLocalDateTimeValue(new Date(Date.now() + 3600_000));
+  const start = localDateTimeValue(
+    new Date(Date.now() - 300_000),
+    "Europe/London",
+  );
+  const end = localDateTimeValue(
+    new Date(Date.now() + 3600_000),
+    "Europe/London",
+  );
   await admin.getByLabel("Message", { exact: true }).fill(firstMessage);
   assert.equal(
     await admin
@@ -232,8 +250,8 @@ try {
       [first],
     )
   ).rows[0];
-  assert.equal(phoenixLocalDateTimeValue(saved.startsAt), start);
-  assert.equal(phoenixLocalDateTimeValue(saved.endsAt), end);
+  assert.equal(localDateTimeValue(saved.startsAt, "Europe/London"), start);
+  assert.equal(localDateTimeValue(saved.endsAt, "Europe/London"), end);
   assert.equal(saved.dismissible, true);
   assert.equal(saved.color, "#2e1065");
   // Exercise SSR with a saved schedule, including Safari's date formatting.
@@ -378,7 +396,7 @@ try {
   await strip(user, second).waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
   console.log(
-    `Banner ${engine} checks passed: Phoenix times, creation/edit/delete, stacking, color, exact windows, dismissals, live updates, drafts, guests, 320–1440px.`,
+    `Banner ${engine} checks passed: editor-local times, creation/edit/delete, stacking, color, exact windows, dismissals, live updates, drafts, guests, 320–1440px.`,
   );
 } catch (error) {
   console.error(

@@ -29,10 +29,10 @@ import { requirePageMembership } from "@/lib/request";
 import { toSocialTask } from "@/lib/social-data";
 import { requiredApprovalsForCircle } from "@/lib/task-policy";
 import {
+  dateKey,
   formatDayLong,
   formatHistoryTime,
   parseDateKey,
-  phoenixDateKey,
   requireDateKey,
 } from "@/lib/time";
 
@@ -44,7 +44,7 @@ export default async function HistoryPage({
   searchParams: Promise<{ day?: string }>;
 }) {
   const { session, membership } = await requirePageMembership();
-  const todayKey = phoenixDateKey();
+  const todayKey = dateKey(membership.circle.timeZone);
   const params = await searchParams;
   const rawDay = params.day ?? todayKey;
   // Clamp to real past days. Garbage or future input falls back to today.
@@ -297,6 +297,7 @@ export default async function HistoryPage({
                         >
                           <div className="w-full">
                             <ProofCard
+                              timeZone={membership.circle.timeZone}
                               proof={toProofCard(
                                 proof,
                                 session.user.id,
@@ -348,7 +349,10 @@ export default async function HistoryPage({
                                 <MoodBadge valence={valence} />
                               )}
                               <span className="ml-auto text-[11px] text-muted-foreground tabular-nums">
-                                {formatHistoryTime(item.createdAt)}
+                                {formatHistoryTime(
+                                  item.createdAt,
+                                  membership.circle.timeZone,
+                                )}
                               </span>
                             </div>
                             {!!item.feelings.length && (

@@ -1,6 +1,7 @@
 import { ArrowRight, Bell, Palette, ScrollText, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CircleSettings } from "@/components/circles/circle-settings";
 import { PageHeader } from "@/components/layout/page-header";
 import { NotificationPreferences } from "@/components/notifications/notification-preferences";
 import { PushToggle } from "@/components/notifications/push-toggle";
@@ -8,17 +9,21 @@ import { AccountSettings } from "@/components/settings/account-settings";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireSession } from "@/lib/request";
+import { requirePageMembership } from "@/lib/request";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const { session } = await requireSession();
+  const { session, membership } = await requirePageMembership();
   return (
     <>
       <PageHeader title="Settings" />
       <div className="settings-layout">
         <nav className="settings-nav" aria-label="Settings sections">
+          <a href="#circle">
+            <UserRound className="size-4" />
+            Circle settings
+          </a>
           <a href="#appearance">
             <Palette className="size-4" />
             Appearance
@@ -33,6 +38,16 @@ export default async function SettingsPage() {
           </a>
         </nav>
         <div className="settings-content">
+          <section
+            id="circle"
+            aria-label="Circle settings"
+            className="settings-section"
+          >
+            <CircleSettings
+              circle={membership.circle}
+              owner={membership.role === "OWNER"}
+            />
+          </section>
           <section
             id="appearance"
             aria-label="Appearance"

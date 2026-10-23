@@ -173,7 +173,12 @@ export default async function BucketItemPage({
   return (
     <>
       <BackButton />
-      <BucketItemCard item={item} viewerId={session.user.id} detail />
+      <BucketItemCard
+        timeZone={membership.circle.timeZone}
+        item={item}
+        viewerId={session.user.id}
+        detail
+      />
       {item.stage && (
         <VoteBreakdown
           item={item}

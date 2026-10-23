@@ -157,7 +157,7 @@ export default async function SquadPage({
                   <strong>{event.actor.name}</strong> {event.summary}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {formatReplyTime(event.createdAt)}
+                  {formatReplyTime(event.createdAt, membership.circle.timeZone)}
                 </p>
               </div>
             ))

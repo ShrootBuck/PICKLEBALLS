@@ -4,6 +4,7 @@ import { Check, Minus, Plus } from "lucide-react";
 import { type ComponentProps, useId, useRef, useState } from "react";
 import { celebrateStreak } from "@/components/streaks/streak-celebration";
 import { countLabel, totalsParts } from "@/components/streaks/streak-text";
+import { useTimeZone } from "@/components/time-zone-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,10 +35,7 @@ import {
   slipWindow,
   streakActions,
 } from "@/lib/streak-policy";
-import {
-  parsePhoenixLocalDateTime,
-  phoenixLocalDateTimeValue,
-} from "@/lib/time";
+import { localDateTimeValue, parseLocalDateTime } from "@/lib/time";
 
 function logButtonLabel(streak: StreakView) {
   if (streak.kind === "QUIT") return "Log a slip";
@@ -89,6 +87,8 @@ function StreakLogSheet({
   streak: StreakView;
   onClose: () => void;
 }) {
+  const circleTimeZone = useTimeZone();
+  const [timeZone] = useState(circleTimeZone);
   const id = useId();
   const { summary } = streak;
   const actions = streakActions(streak, summary);
@@ -101,10 +101,10 @@ function StreakLogSheet({
   const [day, setDay] = useState(actions.logDays[0] ?? summary.today);
   const [amount, setAmount] = useState(hundredthsToInput(streak.dailyUnits));
   const [bounds] = useState(() => {
-    const range = slipWindow(streak.startedAt);
+    const range = slipWindow(streak.startedAt, timeZone);
     return {
-      min: phoenixLocalDateTimeValue(range.min),
-      max: phoenixLocalDateTimeValue(range.max),
+      min: localDateTimeValue(range.min, timeZone),
+      max: localDateTimeValue(range.max, timeZone),
     };
   });
   const [when, setWhen] = useState(() =>
@@ -126,7 +126,7 @@ function StreakLogSheet({
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify({ ...body, timeZone }),
         },
       );
       const data: {
@@ -301,8 +301,8 @@ function StreakLogSheet({
                     disabled={pending}
                   />
                   <FieldDescription>
-                    Phoenix time. Yesterday or today. Your count and totals
-                    adjust to the day of the slip.
+                    {timeZone.replaceAll("_", " ")}. Yesterday or today. Your
+                    count and totals adjust to the day of the slip.
                   </FieldDescription>
                 </Field>
               )}
@@ -373,7 +373,7 @@ function StreakLogSheet({
                   size="lg"
                   className="flex-1"
                   data-initial-focus
-                  disabled={pending || !parsePhoenixLocalDateTime(when)}
+                  disabled={pending || !parseLocalDateTime(when, timeZone)}
                   onClick={() =>
                     void submit({ action: "slip", occurredAt: when, note })
                   }

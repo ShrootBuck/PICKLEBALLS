@@ -4,6 +4,7 @@ import { Bell, CheckCheck, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { activityIcon } from "@/components/layout/activity-icons";
+import { useTimeZone } from "@/components/time-zone-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -41,6 +42,7 @@ export type InboxNotification = {
 };
 
 export function NotificationBell({ circleId }: { circleId: string }) {
+  const timeZone = useTimeZone();
   const [open, setOpen] = useState(false);
   const pendingReads = useRef(new Set<string>());
   const [markingAll, setMarkingAll] = useState(false);
@@ -240,7 +242,7 @@ export function NotificationBell({ circleId }: { circleId: string }) {
                           dateTime={item.createdAt}
                           className="text-xs text-muted-foreground"
                         >
-                          {formatReplyTime(item.createdAt)}
+                          {formatReplyTime(item.createdAt, timeZone)}
                         </time>
                       </span>
                       {!item.readAt ? (

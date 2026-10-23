@@ -2,12 +2,7 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { getPrisma } from "@/lib/prisma";
 import { latestScreenTimeWeek } from "@/lib/screen-time";
-import {
-  phoenixDateKey,
-  phoenixDayDueAt,
-  requireDateKey,
-  shiftDateKey,
-} from "@/lib/time";
+import { dateKey, dayDueAt, requireDateKey, shiftDateKey } from "@/lib/time";
 
 if (
   process.env.PB_TEST_DATABASE !== "disposable-docker" ||
@@ -16,9 +11,9 @@ if (
   throw new Error("Fixtures require the disposable runner.");
 const prisma = getPrisma();
 const now = new Date();
-const dayKey = phoenixDateKey(now);
+const dayKey = dateKey("America/Phoenix", now);
 const day = requireDateKey(dayKey);
-const dueAt = phoenixDayDueAt(dayKey);
+const dueAt = dayDueAt(dayKey, "America/Phoenix");
 if (!dueAt) throw new Error("Invalid fixture day.");
 const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
 const proofImage = await sharp(
@@ -195,7 +190,7 @@ await prisma.postLike.createMany({
 for (const [i, userId] of ["demo-you", "demo-eddie", "demo-sam"].entries())
   for (const weeksAgo of [0, 1]) {
     const weekStart = requireDateKey(
-      shiftDateKey(latestScreenTimeWeek(), -weeksAgo * 7),
+      shiftDateKey(latestScreenTimeWeek("America/Phoenix"), -weeksAgo * 7),
     );
     const mediaId = `i_${randomUUID()}`;
     await prisma.mediaUpload.create({

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { SupportNew } from "@/components/support/support-new";
 import { SupportThreadView } from "@/components/support/support-thread";
+import { useViewerTimeZone } from "@/components/time-zone-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -199,6 +200,7 @@ export function SupportWorkspace({
   admin?: boolean;
   initialList: SupportList;
 }) {
+  const timeZone = useViewerTimeZone();
   const router = useRouter();
   const search = useSearchParams();
   const id = useId();
@@ -449,7 +451,7 @@ export function SupportWorkspace({
                         {
                           month: "short",
                           day: "numeric",
-                          timeZone: "America/Phoenix",
+                          timeZone,
                         },
                       )}
                     </time>

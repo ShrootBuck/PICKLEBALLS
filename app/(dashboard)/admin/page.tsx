@@ -6,6 +6,7 @@ import { DeleteMemberButton } from "@/components/admin/delete-member-button";
 import { EditMemberNameButton } from "@/components/admin/edit-member-name-button";
 import { GroupInvitePanel } from "@/components/admin/group-invite-panel";
 import { InvitePanel } from "@/components/admin/invite-panel";
+import { CircleSettings } from "@/components/circles/circle-settings";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,9 @@ export default async function AdminPage({
     process.env.NEXT_PUBLIC_APP_URL ??
     `http://${headerStore.get("host") ?? "localhost:3000"}`;
   const inviteLinks = await Promise.all(
-    links.map((link) => groupInviteView(link, origin)),
+    links.map((link) =>
+      groupInviteView(link, origin, membership.circle.timeZone),
+    ),
   );
   return (
     <>
@@ -74,6 +77,7 @@ export default async function AdminPage({
           </div>
         </div>
       ) : null}
+      <CircleSettings circle={membership.circle} owner />
       <GroupInvitePanel
         key={membership.circleId}
         circleId={membership.circleId}
@@ -115,7 +119,10 @@ export default async function AdminPage({
                   <p className="text-xs text-muted-foreground">
                     Joined{" "}
                     <time dateTime={member.createdAt.toISOString()}>
-                      {formatMemberJoined(member.createdAt)}
+                      {formatMemberJoined(
+                        member.createdAt,
+                        membership.circle.timeZone,
+                      )}
                     </time>
                   </p>
                 </div>

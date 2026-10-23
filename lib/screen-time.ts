@@ -1,15 +1,15 @@
 import { z } from "zod";
 import { DomainError } from "@/lib/errors";
 import {
+  dateKey,
   formatDayShort,
   parseDateKey,
-  phoenixDateKey,
   requireDateKey,
   shiftDateKey,
 } from "@/lib/time";
 
-export function latestScreenTimeWeek(now = new Date()) {
-  const today = phoenixDateKey(now);
+export function latestScreenTimeWeek(timeZone: string, now = new Date()) {
+  const today = dateKey(timeZone, now);
   return shiftDateKey(today, -requireDateKey(today).getUTCDay() - 7);
 }
 

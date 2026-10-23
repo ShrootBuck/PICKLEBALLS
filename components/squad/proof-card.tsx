@@ -58,12 +58,14 @@ function statusBadge(status: ProofCardData["reviewStatus"]) {
 export function ProofCard({
   proof,
   viewerId,
+  timeZone,
   mode,
   onReviewed,
   focusId,
 }: {
   proof: ProofCardData;
   viewerId: string;
+  timeZone: string;
   mode: "review" | "history";
   onReviewed?: (proofId: string) => void;
   focusId?: string;
@@ -124,7 +126,7 @@ export function ProofCard({
             ) : null}
             {compact ? (
               <p className="text-xs text-muted-foreground tabular-nums">
-                {formatProofTime(proof.submittedAt)}
+                {formatProofTime(proof.submittedAt, timeZone)}
               </p>
             ) : null}
             {!proof.expired && proof.reviewStatus === "PENDING" ? (

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { extractScreenTime } from "@/lib/ai";
+import { circleTimeZone } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
 import { claimMedia } from "@/lib/media";
 import { getPrisma } from "@/lib/prisma";
@@ -18,7 +19,7 @@ export async function readScreenTime(
   mediaId: string,
   requestedWeek: string,
 ) {
-  const expectedWeek = latestScreenTimeWeek();
+  const expectedWeek = latestScreenTimeWeek(await circleTimeZone(circleId));
   if (requestedWeek !== expectedWeek)
     throw new DomainError(
       "A new reporting week has opened. Reload and upload the dates shown.",
@@ -69,7 +70,9 @@ export async function readScreenTime(
     });
     if (existing) return existing;
     await claimMedia(tx, [mediaId], userId, circleId);
-    if (expectedWeek !== latestScreenTimeWeek())
+    if (
+      expectedWeek !== latestScreenTimeWeek(await circleTimeZone(circleId, tx))
+    )
       throw new DomainError(
         "A new reporting week has opened. Reload and upload last week’s screenshot.",
         409,
@@ -99,7 +102,9 @@ export async function confirmScreenTime(
   readingId: string,
 ) {
   return serializable(async (tx) => {
-    const weekStart = requireDateKey(latestScreenTimeWeek());
+    const weekStart = requireDateKey(
+      latestScreenTimeWeek(await circleTimeZone(circleId, tx)),
+    );
     const reading = await tx.screenTimeReading.findFirst({
       where: { id: readingId, userId, circleId, weekStart },
     });

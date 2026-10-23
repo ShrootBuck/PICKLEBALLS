@@ -18,44 +18,24 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { type ChangelogEntry, changelogEntries } from "@/lib/changelog";
+import { requirePageMembership } from "@/lib/request";
+import { dateKey, formatHistoryTime, shiftDateKey } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Changelog" };
 
-// The circle runs on Phoenix days, which never observe DST, so grouping by
-// America/Phoenix renders identically on server and client with no hydration
-// mismatch and no 24h-arithmetic edge cases.
-const TIME_ZONE = "America/Phoenix";
-
-const timeLabel = new Intl.DateTimeFormat("en-US", {
-  timeZone: TIME_ZONE,
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-});
-
-const dayParts = new Intl.DateTimeFormat("en-US", {
-  timeZone: TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-function dayKey(timestamp: number) {
-  const parts = Object.fromEntries(
-    dayParts.formatToParts(timestamp).map((part) => [part.type, part.value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day}`;
+function dayKey(timestamp: number, timeZone: string) {
+  return dateKey(timeZone, new Date(timestamp));
 }
 
-function dayLabel(firstTimestamp: number, now: number) {
-  const key = dayKey(firstTimestamp);
-  if (key === dayKey(now)) return "Today";
-  // Safe: Phoenix has no daylight saving, so minus 24h is always yesterday.
-  if (key === dayKey(now - 24 * 60 * 60 * 1000)) return "Yesterday";
+function dayLabel(firstTimestamp: number, now: number, timeZone: string) {
+  const key = dayKey(firstTimestamp, timeZone);
+  if (key === dayKey(now, timeZone)) return "Today";
+  if (key === shiftDateKey(dayKey(now, timeZone), -1)) return "Yesterday";
   const sameYear =
-    dayKey(firstTimestamp).slice(0, 4) === dayKey(now).slice(0, 4);
+    dayKey(firstTimestamp, timeZone).slice(0, 4) ===
+    dayKey(now, timeZone).slice(0, 4);
   return new Intl.DateTimeFormat("en-US", {
-    timeZone: TIME_ZONE,
+    timeZone,
     weekday: "long",
     month: "long",
     day: "numeric",
@@ -65,18 +45,22 @@ function dayLabel(firstTimestamp: number, now: number) {
 
 type DayGroup = { key: string; label: string; entries: ChangelogEntry[] };
 
-function groupByDay(entries: ChangelogEntry[], now: number): DayGroup[] {
+function groupByDay(
+  entries: ChangelogEntry[],
+  now: number,
+  timeZone: string,
+): DayGroup[] {
   const sorted = [...entries].sort((a, b) => b.timestamp - a.timestamp);
   const groups: DayGroup[] = [];
   for (const entry of sorted) {
-    const key = dayKey(entry.timestamp);
+    const key = dayKey(entry.timestamp, timeZone);
     const current = groups.at(-1);
     if (current && current.key === key) {
       current.entries.push(entry);
     } else {
       groups.push({
         key,
-        label: dayLabel(entry.timestamp, now),
+        label: dayLabel(entry.timestamp, now, timeZone),
         entries: [entry],
       });
     }
@@ -84,8 +68,10 @@ function groupByDay(entries: ChangelogEntry[], now: number): DayGroup[] {
   return groups;
 }
 
-export default function ChangelogPage() {
-  const groups = groupByDay(changelogEntries, Date.now());
+export default async function ChangelogPage() {
+  const { membership } = await requirePageMembership();
+  const timeZone = membership.circle.timeZone;
+  const groups = groupByDay(changelogEntries, Date.now(), timeZone);
 
   return (
     <>
@@ -118,7 +104,10 @@ export default function ChangelogPage() {
                         <time
                           dateTime={new Date(entry.timestamp).toISOString()}
                         >
-                          {timeLabel.format(entry.timestamp)}
+                          {formatHistoryTime(
+                            new Date(entry.timestamp),
+                            timeZone,
+                          )}
                         </time>
                       </CardDescription>
                       <CardTitle className="break-words">

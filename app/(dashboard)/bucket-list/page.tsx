@@ -51,7 +51,12 @@ export default async function BucketListPage({
   const { items, memberCount } = await getBucketList(circleId, session.user.id);
   const { voting, list, done } = groupBucketItems(items);
   const card = (item: BucketItemView) => (
-    <BucketItemCard key={item.id} item={item} viewerId={session.user.id} />
+    <BucketItemCard
+      timeZone={membership.circle.timeZone}
+      key={item.id}
+      item={item}
+      viewerId={session.user.id}
+    />
   );
   return (
     <>

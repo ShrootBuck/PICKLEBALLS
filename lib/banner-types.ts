@@ -1,24 +1,10 @@
 import { z } from "zod";
-import { parsePhoenixLocalDateTime } from "@/lib/time";
+import { parseLocalDateTime } from "@/lib/time";
+import { legacyTimeZone, timeZoneSchema } from "@/lib/time-zone-schema";
 
 export const bannerChangedEvent = "pb:banners-changed";
 export const bannerMessageLimit = 500;
 export const bannerColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
-const phoenixDateTime = z
-  .string()
-  .max(30)
-  .transform((value, context) => {
-    const date = parsePhoenixLocalDateTime(value);
-    if (!date) {
-      context.addIssue({
-        code: "custom",
-        message: "Enter a valid Phoenix date and time.",
-      });
-      return z.NEVER;
-    }
-    return date;
-  });
-
 export const bannerInputSchema = z
   .object({
     message: z
@@ -28,8 +14,29 @@ export const bannerInputSchema = z
       .max(bannerMessageLimit),
     color: bannerColorSchema,
     dismissible: z.boolean(),
-    startsAt: phoenixDateTime,
-    endsAt: phoenixDateTime,
+    timeZone: timeZoneSchema.default(legacyTimeZone),
+    startsAt: z.string().max(30),
+    endsAt: z.string().max(30),
+  })
+  .transform(({ timeZone, startsAt, endsAt, ...data }, context) => {
+    const start = parseLocalDateTime(startsAt, timeZone);
+    const end = parseLocalDateTime(endsAt, timeZone);
+    if (!start)
+      context.addIssue({
+        code: "custom",
+        path: ["startsAt"],
+        message:
+          "Choose a valid start time. This time may be skipped by a clock change.",
+      });
+    if (!end)
+      context.addIssue({
+        code: "custom",
+        path: ["endsAt"],
+        message:
+          "Choose a valid end time. This time may be skipped by a clock change.",
+      });
+    if (!start || !end) return z.NEVER;
+    return { ...data, startsAt: start, endsAt: end };
   })
   .refine((value) => value.endsAt > value.startsAt, {
     path: ["endsAt"],

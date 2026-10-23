@@ -13,6 +13,7 @@ import {
   SupportAttachments,
   SupportMessageAttachments,
 } from "@/components/support/support-attachments";
+import { useViewerTimeZone } from "@/components/time-zone-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
@@ -243,6 +244,7 @@ export function SupportThreadView({
   viewerId: string;
   admin: boolean;
 }) {
+  const timeZone = useViewerTimeZone();
   const endpoint = admin ? "/api/superadmin/support" : "/api/support";
   const base = admin ? "/superadmin/feedback" : "/help";
   const [thread, setThread] = useState<Thread | null>(null);
@@ -508,7 +510,7 @@ export function SupportThreadView({
                                   day: "numeric",
                                   hour: "numeric",
                                   minute: "2-digit",
-                                  timeZone: "America/Phoenix",
+                                  timeZone,
                                 },
                               )}
                             </time>

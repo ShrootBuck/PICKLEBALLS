@@ -6,6 +6,7 @@ import {
   UploadStatus,
   useUploadStatus,
 } from "@/components/media/upload-status";
+import { useTimeZone } from "@/components/time-zone-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +33,7 @@ import { holdAppRefresh, requestAppRefresh } from "@/lib/app-refresh";
 import { uploadMedia } from "@/lib/media-upload";
 import { formatScreenTime, screenTimeWeekLabel } from "@/lib/screen-time";
 import { waitForScreenTimeRead } from "@/lib/screen-time-read-client";
+import { timeZoneLabel } from "@/lib/time";
 
 export function ScreenTimeUpload({
   weekStart,
@@ -44,6 +46,7 @@ export function ScreenTimeUpload({
   circleId: string;
   submittedAverage: number | null;
 }) {
+  const timeZone = useTimeZone();
   const [file, setFile] = useState<File | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const uploadedId = useRef<string | null>(null);
@@ -272,9 +275,10 @@ export function ScreenTimeUpload({
                 </li>
               </ol>
               <p className="text-muted-foreground">
-                Use the same phone each week. Reminders arrive Sunday at 10 AM
-                Tucson time. You can submit during the following week. Your
-                accepted screenshot and numbers are visible to this circle.
+                Use the same phone each week. Reporting weeks follow{" "}
+                {timeZoneLabel(timeZone)}. You can submit during the following
+                week. Your accepted screenshot and numbers are visible to this
+                circle.
               </p>
             </div>
           </CollapsibleContent>

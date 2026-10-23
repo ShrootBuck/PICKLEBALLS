@@ -29,7 +29,7 @@ export type NotificationPrefs = {
   proofsSubmitted: boolean;
   streakReminders: boolean;
   streakWarnings: boolean;
-  // Phoenix hours, 0 to 23.
+  // Hours in each circle's time zone, 0 to 23.
   streakMorningHour: number;
   streakEveningHour: number;
 };

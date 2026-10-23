@@ -19,10 +19,9 @@ import { latestScreenTimeWeek, screenTimeWeekLabel } from "@/lib/screen-time";
 import { countProofsAwaitingVerdict } from "@/lib/social-data";
 import { getStreaksNeedingLog } from "@/lib/streaks";
 import {
-  appTimeZone,
+  dateKey,
   formatDayLong,
   formatHistoryTime,
-  phoenixDateKey,
   requireDateKey,
 } from "@/lib/time";
 
@@ -36,10 +35,10 @@ export async function generateMetadata(): Promise<Metadata> {
       };
 }
 
-function greeting(now: Date) {
+function greeting(now: Date, timeZone: string) {
   const hour = Number(
     new Intl.DateTimeFormat("en-US", {
-      timeZone: appTimeZone,
+      timeZone,
       hour: "numeric",
       hourCycle: "h23",
     }).format(now),
@@ -60,8 +59,8 @@ export default async function TodayPage({
   const { membership } = await requirePageMembership();
   const userId = session.user.id;
   const circleId = membership.circleId;
-  const day = phoenixDateKey();
-  const screenWeek = latestScreenTimeWeek();
+  const day = dateKey(membership.circle.timeZone);
+  const screenWeek = latestScreenTimeWeek(membership.circle.timeZone);
   const prisma = getPrisma();
   const [latest, streaks, verdicts, votes, screenTime] = await Promise.all([
     prisma.checkInUpdate.findFirst({
@@ -145,7 +144,7 @@ export default async function TodayPage({
         </Alert>
       ) : null}
       <TodaySummary
-        greeting={greeting(new Date())}
+        greeting={greeting(new Date(), membership.circle.timeZone)}
         date={formatDayLong(day).replace(/, \d{4}$/, "")}
       />
       <div className="today-grid">
@@ -173,7 +172,10 @@ export default async function TodayPage({
                 latest?.valence != null
                   ? {
                       valence: latest.valence,
-                      time: formatHistoryTime(latest.createdAt),
+                      time: formatHistoryTime(
+                        latest.createdAt,
+                        membership.circle.timeZone,
+                      ),
                     }
                   : null
               }

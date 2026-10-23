@@ -91,7 +91,7 @@ if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
     "0 * * * *",
     {},
     {
-      tz: "America/Phoenix",
+      tz: "UTC",
       singletonKey: "schedule",
       group: { id: "reconcile-missed-tasks" },
       missed: "once",
@@ -99,10 +99,10 @@ if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
   );
   await boss.schedule(
     "prune-expired-data",
-    "30 3 * * *",
+    "30 10 * * *",
     {},
     {
-      tz: "America/Phoenix",
+      tz: "UTC",
       singletonKey: "schedule",
       group: { id: "prune-expired-data" },
       missed: "once",
@@ -121,10 +121,10 @@ if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
   );
   await boss.schedule(
     "streak-reminders",
-    "2 * * * *",
+    "2,17,32,47 * * * *",
     {},
     {
-      tz: "America/Phoenix",
+      tz: "UTC",
       singletonKey: "schedule",
       group: { id: "streak-reminders" },
       missed: "once",

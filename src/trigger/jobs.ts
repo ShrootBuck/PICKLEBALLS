@@ -39,7 +39,7 @@ export const reconcileTasks = schedules.task({
   id: "reconcile-missed-tasks",
   cron: {
     pattern: "0 * * * *",
-    timezone: "America/Phoenix",
+    timezone: "UTC",
     environments: ["PRODUCTION"],
   },
   queue: { concurrencyLimit: 1 },
@@ -68,8 +68,8 @@ export const reconcileTasks = schedules.task({
 export const pruneData = schedules.task({
   id: "prune-expired-data",
   cron: {
-    pattern: "30 3 * * *",
-    timezone: "America/Phoenix",
+    pattern: "30 10 * * *",
+    timezone: "UTC",
     environments: ["PRODUCTION"],
   },
   queue: { concurrencyLimit: 1 },

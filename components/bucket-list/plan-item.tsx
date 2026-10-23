@@ -1,6 +1,7 @@
 "use client";
 import { CalendarDays } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
+import { useTimeZone } from "@/components/time-zone-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -24,17 +25,16 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { appFetch } from "@/lib/app-refresh";
 import type { BucketItemView } from "@/lib/bucket-list-policy";
-import {
-  parsePhoenixLocalDateTime,
-  phoenixLocalDateTimeValue,
-} from "@/lib/time";
+import { localDateTimeValue, parseLocalDateTime } from "@/lib/time";
 
 export function PlanItem({ item }: { item: BucketItemView }) {
+  const circleTimeZone = useTimeZone();
+  const [timeZone, setTimeZone] = useState(circleTimeZone);
   const id = useId();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(
     item.scheduledFor
-      ? phoenixLocalDateTimeValue(new Date(item.scheduledFor))
+      ? localDateTimeValue(new Date(item.scheduledFor), circleTimeZone)
       : "",
   );
   const [minimum, setMinimum] = useState(
@@ -46,7 +46,7 @@ export function PlanItem({ item }: { item: BucketItemView }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
-    const when = parsePhoenixLocalDateTime(date);
+    const when = parseLocalDateTime(date, timeZone);
     if (!when) {
       setError("Choose a valid date and time.");
       return;
@@ -58,6 +58,7 @@ export function PlanItem({ item }: { item: BucketItemView }) {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          timeZone,
           scheduledFor: when.toISOString(),
           minimumParticipants: Number(minimum),
           everyoneRequired: everyone,
@@ -88,9 +89,10 @@ export function PlanItem({ item }: { item: BucketItemView }) {
         setOpen(next);
         setError(null);
         if (next) {
+          setTimeZone(circleTimeZone);
           setDate(
             item.scheduledFor
-              ? phoenixLocalDateTimeValue(new Date(item.scheduledFor))
+              ? localDateTimeValue(new Date(item.scheduledFor), circleTimeZone)
               : "",
           );
           setMinimum(
@@ -118,7 +120,7 @@ export function PlanItem({ item }: { item: BucketItemView }) {
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor={`${id}-date`}>
-                Date and time (Phoenix)
+                Date and time ({timeZone.replaceAll("_", " ")})
               </FieldLabel>
               <Input
                 id={`${id}-date`}

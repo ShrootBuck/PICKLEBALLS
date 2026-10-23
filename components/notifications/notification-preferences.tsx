@@ -177,7 +177,7 @@ export function NotificationPreferences() {
                 <FieldLabel htmlFor={`${id}-${meta.key}`}>
                   {meta.label}
                 </FieldLabel>
-                <FieldDescription>Phoenix time</FieldDescription>
+                <FieldDescription>Each circle's time zone</FieldDescription>
               </FieldContent>
               <Select
                 items={hourItems}

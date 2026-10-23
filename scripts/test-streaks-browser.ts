@@ -1,7 +1,7 @@
 // Run against bun run test:fixture. All writes use disposable accounts.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { phoenixDateKey, shiftDateKey } from "@/lib/time";
+import { dateKey, shiftDateKey } from "@/lib/time";
 import { launchFixtureBrowser } from "./browser-fixture";
 
 const browser = await launchFixtureBrowser();
@@ -79,7 +79,7 @@ try {
     await sheet.waitFor();
     await sheet
       .getByLabel("When did it happen?")
-      .fill(`${shiftDateKey(phoenixDateKey(), -1)}T22:00`);
+      .fill(`${shiftDateKey(dateKey("America/Phoenix"), -1)}T22:00`);
     assert.equal(await sheet.getByText("Was yesterday clean?").count(), 0);
     assert(
       await page.evaluate(

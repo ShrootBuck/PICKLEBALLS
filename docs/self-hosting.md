@@ -424,7 +424,7 @@ then confirm both release stamps and the signed-in WebSocket connection.
   apex/www health returned 200, and the existing signed-in browser session and
   migrated video playback worked after DNS cutover.
 - All three Trigger cloud schedules are disabled. Local schedules are enabled:
-  reconcile hourly (Phoenix), prune daily at 03:30 (Phoenix), recover every five
+  reconcile hourly (UTC), prune daily at 10:30 UTC, recover every five
   minutes (UTC). The OpenRouter credential was validated; a fresh AI generation
   and delivery of a push notification were not part of the migration smoke test.
 
@@ -469,3 +469,32 @@ and weekly restore-test schedules, host scripts, Proton client, and credentials
 have been removed. Existing files in Proton Drive are retained but receive no
 new backups or updates. Application code does not include database records,
 uploaded media, or server configuration.
+
+
+## Circle time zones
+
+Circle calendars use stored IANA zones. Existing circles and old create requests
+retain America/Phoenix; new forms explicitly send the creator's selected zone.
+Changing a zone leaves date-only history, task deadlines (24 elapsed hours),
+plans, and other UTC instants intact. Streak start days and retirement zones are
+preserved. Active streaks, check-ins, report weeks, and future reminders use the
+new calendar. A large zone change can change which day is currently open.
+
+Generation 3 understands these calendars. Creating a non-legacy circle or
+changing a circle's zone takes exclusive transaction locks for generations 1
+and 2. While either old service is running, the request returns a retryable 409.
+After both drain, the same transaction raises the database runtime floor to 3,
+preventing an old worker from restarting against new calendars. This is an
+additive migration; roll back by leaving the added columns in place. After any
+new zone is enabled, fixes must use generation 3 or later, not an old image.
+Existing sessions and old request shapes remain supported. Stale streak forms
+are rejected when their displayed zone no longer matches the circle.
+
+The worker checks streak reminders at minutes 2, 17, 32, and 47 UTC, evaluates
+local hours per circle, and deduplicates by user, circle, local date, and slot.
+This covers half-hour and quarter-hour zones and repeated DST hours. Missed-task
+reconciliation uses elapsed instants; retention runs globally at 10:30 UTC.
+Personal messages and support use the viewer's zone; banner editors send their
+own zone along with local inputs. Date-only labels are formatted without a zone
+conversion. Nonexistent input times are rejected; repeated wall times choose the
+first occurrence. The calendar helpers use Temporal for day boundaries and DST.

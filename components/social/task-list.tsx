@@ -18,6 +18,7 @@ import {
   taskStatusLabel,
   taskStatusVariant,
 } from "@/components/squad/proof-helpers";
+import { useTimeZone } from "@/components/time-zone-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -128,6 +129,7 @@ export function TaskList({
   historical?: boolean;
   focusId?: string;
 }) {
+  const timeZone = useTimeZone();
   const { circleId, openComposer } = useSocial();
   useEffect(() => {
     if (focusId)
@@ -188,7 +190,8 @@ export function TaskList({
                   )}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Proof due {formatReplyTime(task.dueAt)} · Phoenix time
+                  Proof due {formatReplyTime(task.dueAt, timeZone)} ·{" "}
+                  {timeZone.replaceAll("_", " ")}
                 </p>
                 <Badge
                   variant={

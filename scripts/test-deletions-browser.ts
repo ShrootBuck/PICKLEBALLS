@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
-import { phoenixDateKey, requireDateKey } from "../lib/time";
+import { dateKey, requireDateKey } from "../lib/time";
 import { fixtureEnvironment, launchFixtureBrowser } from "./browser-fixture";
 
 Object.assign(process.env, fixtureEnvironment);
@@ -29,7 +29,7 @@ const task = await db.commitment.create({
     userId: owner,
     circleId: circle.id,
     title: "Cancel this commitment",
-    day: requireDateKey(phoenixDateKey()),
+    day: requireDateKey(dateKey("America/Phoenix")),
     dueAt: new Date(Date.now() + 86400_000),
   },
 });
@@ -171,7 +171,7 @@ try {
     data: {
       userId: owner,
       circleId: circle.id,
-      day: requireDateKey(phoenixDateKey()),
+      day: requireDateKey(dateKey("America/Phoenix")),
       signal: "YAY",
     },
   });
@@ -180,7 +180,7 @@ try {
       checkInId: parent.id,
       userId: owner,
       circleId: circle.id,
-      day: requireDateKey(phoenixDateKey()),
+      day: requireDateKey(dateKey("America/Phoenix")),
       signal: "YAY",
       journal: "Remove this private check-in",
     },

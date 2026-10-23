@@ -1,4 +1,5 @@
 import "server-only";
+import { circleTimeZone } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
 import {
   compareFeedPosts,
@@ -20,7 +21,7 @@ import {
   reviewableCommitmentFilter,
   shouldMarkMissed,
 } from "@/lib/task-policy";
-import { phoenixDateKey, requireDateKey } from "@/lib/time";
+import { dateKey, requireDateKey } from "@/lib/time";
 
 export function countProofsAwaitingVerdict(circleId: string, userId: string) {
   return getPrisma().taskProof.count({
@@ -87,8 +88,10 @@ export function toSocialTask(task: {
 
 export async function getSocialMembers(
   circleId: string,
-  dayKey = phoenixDateKey(),
+  dayKey?: string,
 ): Promise<SocialMember[]> {
+  const today = dateKey(await circleTimeZone(circleId));
+  dayKey ??= today;
   const day = requireDateKey(dayKey);
   const rows = await getPrisma().membership.findMany({
     where: { circleId },
@@ -100,7 +103,7 @@ export async function getSocialMembers(
           commitments: {
             where: {
               circleId,
-              ...(dayKey === phoenixDateKey() ? currentTaskFilter() : { day }),
+              ...(dayKey === today ? currentTaskFilter() : { day }),
             },
             orderBy: { createdAt: "asc" },
             include: socialTaskInclude,

@@ -1,5 +1,3 @@
-import { appTimeZone } from "@/lib/time";
-
 // Compare calendar days in the display zone, not elapsed 24-hour periods.
 // Midnight and daylight-saving transitions should behave like a phone inbox.
 export function calendarDay(date: Date, timeZone: string) {
@@ -14,10 +12,7 @@ export function calendarDay(date: Date, timeZone: string) {
   return Date.UTC(part("year"), part("month") - 1, part("day"));
 }
 
-export function formatMessageClock(
-  value: string | Date,
-  timeZone = appTimeZone,
-) {
+export function formatMessageClock(value: string | Date, timeZone = "UTC") {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hour: "numeric",
@@ -54,7 +49,7 @@ function relativeDay(date: Date, now: Date, timeZone: string) {
 export function formatConversationTime(
   value: string,
   now: Date,
-  timeZone = appTimeZone,
+  timeZone = "UTC",
 ) {
   const date = new Date(value);
   return relativeDay(date, now, timeZone) ?? formatMessageClock(date, timeZone);
@@ -64,7 +59,7 @@ export function formatConversationTime(
 export function formatThreadDivider(
   value: string,
   now: Date,
-  timeZone = appTimeZone,
+  timeZone = "UTC",
 ) {
   const date = new Date(value);
   return {
@@ -73,7 +68,7 @@ export function formatThreadDivider(
   };
 }
 
-export function formatMessageTimestamp(value: string, timeZone = appTimeZone) {
+export function formatMessageTimestamp(value: string, timeZone = "UTC") {
   return new Intl.DateTimeFormat("en-US", {
     timeZone,
     dateStyle: "full",

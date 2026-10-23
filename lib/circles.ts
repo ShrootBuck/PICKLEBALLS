@@ -6,8 +6,10 @@ import {
   circleNameSchema,
   MAX_CIRCLE_NAME_LENGTH,
 } from "@/lib/circle-name";
+import { requireTimeZoneRuntime } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
 import { getPrisma } from "@/lib/prisma";
+import { legacyTimeZone, timeZoneSchema } from "@/lib/time-zone-schema";
 import { serializable } from "@/lib/transaction";
 
 export { ACTIVE_CIRCLE_COOKIE, parseActiveCircleId } from "@/lib/circle-cookie";
@@ -38,14 +40,21 @@ async function uniqueSlug(base: string) {
   return `${base.slice(0, 24)}-${randomBytes(6).toString("hex")}`;
 }
 
-export async function createCircle(userId: string, rawName: string) {
+export async function createCircle(
+  userId: string,
+  rawName: string,
+  rawTimeZone = legacyTimeZone,
+) {
+  const parsedZone = timeZoneSchema.safeParse(rawTimeZone);
+  if (!parsedZone.success) throw new DomainError("Choose a valid time zone.");
+  const timeZone = parsedZone.data;
   const name = rawName.trim().slice(0, MAX_CIRCLE_NAME_LENGTH);
   if (!name) throw new Error("Give your circle a name.");
-  const prisma = getPrisma();
   const slug = await uniqueSlug(slugifyCircleName(name));
-  return prisma.$transaction(async (transaction) => {
+  return serializable(async (transaction) => {
+    if (timeZone !== legacyTimeZone) await requireTimeZoneRuntime(transaction);
     const circle = await transaction.circle.create({
-      data: { slug, name },
+      data: { slug, name, timeZone },
     });
     const membership = await transaction.membership.create({
       data: { userId, circleId: circle.id, role: "OWNER" },
@@ -80,7 +89,7 @@ export async function renameCircle(
     return tx.circle.update({
       where: { id: circleId },
       data: { name: parsed.data },
-      select: { id: true, name: true, slug: true },
+      select: { id: true, name: true, slug: true, timeZone: true },
     });
   });
 }
@@ -105,5 +114,40 @@ export async function removeCircleMember(
         where: { circleId, recipientId: userId },
       });
     return result;
+  });
+}
+
+export async function updateCircleSettings(
+  userId: string,
+  circleId: string,
+  rawName: string,
+  rawTimeZone: string,
+) {
+  const name = circleNameSchema.safeParse(rawName);
+  const timeZone = timeZoneSchema.safeParse(rawTimeZone);
+  if (!name.success) throw new DomainError(circleNameError);
+  if (!timeZone.success) throw new DomainError("Choose a valid time zone.");
+  return serializable(async (tx) => {
+    const member = await tx.membership.findUnique({
+      where: { userId_circleId: { userId, circleId } },
+      include: { circle: true },
+    });
+    if (!member) throw new DomainError("Circle not found.", 404);
+    if (member.role !== "OWNER")
+      throw new DomainError(
+        "Only the circle owner can change its settings.",
+        403,
+      );
+    if (timeZone.data !== member.circle.timeZone) {
+      await requireTimeZoneRuntime(tx);
+      // Cover streaks written by the previous release during the rolling overlap.
+      await tx.$executeRaw`UPDATE "Streak" SET "startedDay" = ("startedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${member.circle.timeZone})::date WHERE "circleId" = ${circleId} AND "startedDay" IS NULL`;
+      await tx.$executeRaw`UPDATE "Streak" SET "retiredTimeZone" = ${member.circle.timeZone} WHERE "circleId" = ${circleId} AND "retiredAt" IS NOT NULL AND "retiredTimeZone" IS NULL`;
+    }
+    return tx.circle.update({
+      where: { id: circleId },
+      data: { name: name.data, timeZone: timeZone.data },
+      select: { id: true, name: true, slug: true, timeZone: true },
+    });
   });
 }

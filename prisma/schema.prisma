@@ -248,6 +248,8 @@ model RateLimit {
 }
 
 model Circle {
+  // Existing circles and old clients retain their original calendar.
+  timeZone String @default("America/Phoenix") @db.VarChar(100)
   id        String   @id @default(cuid())
   slug      String   @unique
   name      String
@@ -388,6 +390,9 @@ model Streak {
   status         StreakStatus     @default(ACTIVE)
   startedAt      DateTime         @default(now())
   retiredAt      DateTime?
+  // Preserve the first calendar day and frozen retirement after a zone change.
+  startedDay     DateTime? @db.Date
+  retiredTimeZone String? @db.VarChar(100)
   // Optional per-day amounts. Each entry copies them, so edits only apply
   // going forward. Units are hundredths, so 1.5 miles is stored as 150.
   dailyCostCents Int?
@@ -435,7 +440,7 @@ model StreakBreak {
 model StreakEntry {
   id         String          @id @default(cuid())
   streakId   String
-  // The Phoenix day the entry counts toward.
+  // The circle calendar day the entry counts toward.
   day        DateTime        @db.Date
   kind       StreakEntryKind
   // When the slip happened, or when the day was logged.
@@ -476,7 +481,7 @@ model StreakEvent {
   @@index([userId, createdAt])
 }
 
-// One nudge per friend, streak, and Phoenix day.
+// One nudge per friend, streak, and circle calendar day.
 model StreakNudge {
   streakId  String
   senderId  String
@@ -769,7 +774,7 @@ model NotificationPreference {
   proofsSubmitted Boolean @default(true)
   streakReminders Boolean @default(true)
   streakWarnings  Boolean @default(true)
-  // Phoenix hours (0-23). Morning asks about yesterday's quit streaks; evening
+  // Hours (0-23) in each circle's time zone. Morning asks about yesterday's quit streaks; evening
   // covers build streaks and streaks that break at midnight.
   streakMorningHour Int   @default(9)
   streakEveningHour Int   @default(23)

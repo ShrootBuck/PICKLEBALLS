@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { jsonError, readJson } from "@/lib/api";
 import { auth } from "@/lib/auth";
-import { circleNameError, circleNameSchema } from "@/lib/circle-name";
+import { circleNameSchema } from "@/lib/circle-name";
 import {
   ACTIVE_CIRCLE_COOKIE,
   createCircle,
@@ -10,9 +10,11 @@ import {
 } from "@/lib/circles";
 import { limitAction } from "@/lib/rate-limit";
 import { hasSameOrigin } from "@/lib/request";
+import { legacyTimeZone, timeZoneSchema } from "@/lib/time-zone-schema";
 
 const createSchema = z.object({
   name: circleNameSchema,
+  timeZone: timeZoneSchema.default(legacyTimeZone),
 });
 
 export async function GET(request: Request) {
@@ -26,6 +28,7 @@ export async function GET(request: Request) {
       id: membership.circle.id,
       slug: membership.circle.slug,
       name: membership.circle.name,
+      timeZone: membership.circle.timeZone,
       role: membership.role,
       joinedAt: membership.createdAt,
     })),
@@ -43,19 +46,24 @@ export async function POST(request: Request) {
     await readJson(request).catch(() => null),
   );
   if (!parsed.success) {
-    return NextResponse.json({ error: circleNameError }, { status: 400 });
+    return NextResponse.json(
+      { error: parsed.error.issues[0].message },
+      { status: 400 },
+    );
   }
   try {
     await limitAction(session.user.id, "circles", 10, 3_600_000);
     const { circle, membership } = await createCircle(
       session.user.id,
       parsed.data.name,
+      parsed.data.timeZone,
     );
     const response = NextResponse.json(
       {
         id: circle.id,
         slug: circle.slug,
         name: circle.name,
+        timeZone: circle.timeZone,
         role: membership.role,
       },
       { status: 201 },

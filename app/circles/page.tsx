@@ -87,6 +87,7 @@ export default async function CirclesPage({
           id: membership.circle.id,
           slug: membership.circle.slug,
           name: membership.circle.name,
+          timeZone: membership.circle.timeZone,
           role: membership.role,
           members: membership.circle.memberships.map((member) => ({
             ...member.user,

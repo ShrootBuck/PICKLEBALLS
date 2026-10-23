@@ -18,11 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  appTimeZone,
-  parsePhoenixLocalDateTime,
-  phoenixDateKey,
-} from "@/lib/time";
+import { dateKey, parseLocalDateTime } from "@/lib/time";
 
 const hours = Array.from({ length: 12 }, (_, index) => String(index + 1));
 const minutes = Array.from({ length: 60 }, (_, index) =>
@@ -45,6 +41,7 @@ const months = [
 
 export function BannerDateTimePicker({
   id,
+  timeZone,
   label,
   value,
   onChange,
@@ -52,6 +49,7 @@ export function BannerDateTimePicker({
   invalid,
 }: {
   id: string;
+  timeZone: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -59,7 +57,7 @@ export function BannerDateTimePicker({
   invalid: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const date = parsePhoenixLocalDateTime(value) ?? undefined;
+  const date = parseLocalDateTime(value, timeZone) ?? undefined;
   const [day, time = "00:00"] = value.split("T");
   const [year, month, dayOfMonth] = day.split("-").map(Number);
   const [hour, minute] = time.split(":");
@@ -101,11 +99,11 @@ export function BannerDateTimePicker({
             required
             selected={date}
             defaultMonth={date}
-            timeZone={appTimeZone}
+            timeZone={timeZone}
             disabled={disabled}
             autoFocus
             onSelect={(selected) => {
-              onChange(`${phoenixDateKey(selected)}T${time}`);
+              onChange(`${dateKey(timeZone, selected)}T${time}`);
               setOpen(false);
             }}
           />

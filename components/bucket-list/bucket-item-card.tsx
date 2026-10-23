@@ -41,10 +41,12 @@ function StatusBadge({ item }: { item: BucketItemView }) {
 export function BucketItemCard({
   item,
   viewerId,
+  timeZone,
   detail = false,
 }: {
   item: BucketItemView;
   viewerId: string;
+  timeZone: string;
   detail?: boolean;
 }) {
   const href = `/bucket-list/${encodeURIComponent(item.id)}`;
@@ -74,7 +76,7 @@ export function BucketItemCard({
         <CardDescription>
           Proposed by{" "}
           {item.proposer.id === viewerId ? "you" : item.proposer.name} ·{" "}
-          {formatCalendarDate(item.createdAt)}
+          {formatCalendarDate(item.createdAt, timeZone)}
         </CardDescription>
         <CardAction>
           <StatusBadge item={item} />
@@ -84,11 +86,11 @@ export function BucketItemCard({
         <CardContent>
           <p className="text-sm font-medium">
             {new Date(item.scheduledFor).toLocaleString("en-US", {
-              timeZone: "America/Phoenix",
+              timeZone,
               dateStyle: "medium",
               timeStyle: "short",
             })}{" "}
-            · Phoenix
+            · {timeZone.replaceAll("_", " ")}
           </p>
         </CardContent>
       )}
@@ -140,9 +142,9 @@ export function BucketItemCard({
         ) : (
           <p className="text-xs text-muted-foreground">
             {item.status === "COMPLETED" && item.completedAt
-              ? `Participants confirmed · Checked off ${formatCalendarDate(item.completedAt)}`
+              ? `Participants confirmed · Checked off ${formatCalendarDate(item.completedAt, timeZone)}`
               : item.approvedAt
-                ? `On the list since ${formatCalendarDate(item.approvedAt)}`
+                ? `On the list since ${formatCalendarDate(item.approvedAt, timeZone)}`
                 : null}
           </p>
         )}

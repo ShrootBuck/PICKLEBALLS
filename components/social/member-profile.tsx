@@ -39,10 +39,10 @@ import {
 import { getMemberStreaks } from "@/lib/streaks";
 import { currentTaskFilter } from "@/lib/task-policy";
 import {
+  dateKey,
+  dayStart,
   formatDayShort,
   parseDateKey,
-  phoenixDateKey,
-  phoenixWallToDate,
   requireDateKey,
   shiftDateKey,
 } from "@/lib/time";
@@ -90,7 +90,7 @@ export async function MemberProfile({
     include: { user: true },
   });
   if (!subject) notFound();
-  const today = phoenixDateKey();
+  const today = dateKey(membership.circle.timeZone);
   const day =
     typeof params.day === "string" &&
     parseDateKey(params.day) &&
@@ -104,7 +104,7 @@ export async function MemberProfile({
     -((requireDateKey(today).getUTCDay() + 6) % 7),
   );
   const nextMonday = shiftDateKey(monday, 7);
-  const screenWeek = latestScreenTimeWeek();
+  const screenWeek = latestScreenTimeWeek(membership.circle.timeZone);
   const [feed, tasks, weeklyTasks, verdicts, screenTime] = await Promise.all([
     tab === "posts"
       ? getFeedPage({ viewerId: session.user.id, circleId, memberId: id })
@@ -135,8 +135,8 @@ export async function MemberProfile({
         reviewerId: id,
         circleId,
         createdAt: {
-          gte: phoenixWallToDate(monday, 0, 0, 0, 0) ?? undefined,
-          lt: phoenixWallToDate(nextMonday, 0, 0, 0, 0) ?? undefined,
+          gte: dayStart(monday, membership.circle.timeZone),
+          lt: dayStart(nextMonday, membership.circle.timeZone),
         },
       },
     }),
@@ -185,7 +185,10 @@ export async function MemberProfile({
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1.5">
               <CalendarDays className="size-3.5" />
-              Joined {formatDayShort(phoenixDateKey(subject.createdAt))}
+              Joined{" "}
+              {formatDayShort(
+                dateKey(membership.circle.timeZone, subject.createdAt),
+              )}
             </span>
           </p>
         </div>
@@ -213,7 +216,8 @@ export async function MemberProfile({
             This week
           </h2>
           <span className="text-xs text-muted-foreground">
-            Since {formatDayShort(monday)} · Phoenix
+            Since {formatDayShort(monday)} ·{" "}
+            {membership.circle.timeZone.replaceAll("_", " ")}
           </span>
         </div>
         <div className="profile-stats">

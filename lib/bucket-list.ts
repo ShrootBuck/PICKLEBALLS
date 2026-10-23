@@ -6,6 +6,7 @@ import {
   openBucketVoteStage,
 } from "@/lib/bucket-list-policy";
 import { settleBucketItem as settle } from "@/lib/bucket-list-settle";
+import { circleTimeZone } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
 import { notifyBucketItem, withNotifications } from "@/lib/notifications";
 import {
@@ -303,6 +304,14 @@ export async function planBucketItem(
   const date = new Date(parsed.data.scheduledFor);
   if (date <= now) throw new DomainError("Choose a future date for the plan.");
   return withNotifications(async (tx, notifications) => {
+    if (
+      parsed.data.timeZone &&
+      parsed.data.timeZone !== (await circleTimeZone(circleId, tx))
+    )
+      throw new DomainError(
+        "Your circle's time zone changed. Reopen the plan before saving.",
+        409,
+      );
     const item = await findItem(tx, itemId, circleId);
     const members = await circleMembers(tx, circleId, userId);
     if (item.proposerId !== userId && members.role !== "OWNER")

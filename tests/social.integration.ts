@@ -869,7 +869,7 @@ test("screen-time readings stay private until confirmation and confirmation is i
       userId: ids.owner,
       circleId: ids.circle,
       mediaId: await media(),
-      weekStart: requireDateKey(latestScreenTimeWeek()),
+      weekStart: requireDateKey(latestScreenTimeWeek("America/Phoenix")),
       dailyAverageMinutes: 123,
     },
   });
@@ -1616,14 +1616,17 @@ test("inactive challenges leave current tasks after seven days, retaining histor
 test("overnight tasks remain visible and accept queued proof after midnight", async () => {
   const { getSocialMembers } = await import("@/lib/social-data");
   const { queueProof } = await import("@/lib/pending-proof");
-  const { phoenixDateKey } = await import("@/lib/time");
+  const { dateKey } = await import("@/lib/time");
   const morning = new Date();
   const yesterday = new Date(morning.getTime() - 23 * 60 * 60 * 1000);
   const commitment = await task(ids.owner, ids.circle, yesterday);
   expect(commitment.dueAt.getTime() - commitment.createdAt.getTime()).toBe(
     86400000,
   );
-  const members = await getSocialMembers(ids.circle, phoenixDateKey(morning));
+  const members = await getSocialMembers(
+    ids.circle,
+    dateKey("America/Phoenix", morning),
+  );
   expect(
     members
       .find((m) => m.id === ids.owner)

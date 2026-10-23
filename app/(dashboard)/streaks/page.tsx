@@ -120,7 +120,8 @@ export default async function StreaksPage({
         <p>
           If a day still has nothing logged when the next day ends, the streak
           resets. Circle streaks post their start, milestones (7, 30, 60, 100,
-          180, and 365 days), and retirement to the feed. Days follow Phoenix
+          180, and 365 days), and retirement to the feed. Days follow{" "}
+          {membership.circle.timeZone.replaceAll("_", " ")}
           time.
         </p>
       </section>

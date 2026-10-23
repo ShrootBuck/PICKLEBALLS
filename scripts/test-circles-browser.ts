@@ -22,6 +22,9 @@ const member = await browser.newContext({
 const page = await owner.newPage();
 const peer = await member.newPage();
 async function openManager(tab: typeof page) {
+  await tab
+    .locator("[data-realtime-connection=live]")
+    .waitFor({ state: "attached" });
   await tab.getByRole("button", { name: /^Circle menu:/ }).click();
   await tab
     .getByRole("menuitem", { name: "Manage circles", exact: true })
@@ -106,12 +109,19 @@ try {
       .count(),
     0,
   );
-  await page.getByRole("button", { name: "Rename", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Rename circle" });
+  await page
+    .getByRole("button", { name: "Edit settings", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Circle settings",
+    exact: true,
+  });
   await dialog
     .getByLabel("Circle name", { exact: true })
     .fill("  Physics & film club  ");
-  await dialog.getByRole("button", { name: "Save name", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Save settings", exact: true })
+    .click();
   await dialog.waitFor({ state: "hidden" });
   await page
     .getByRole("heading", { name: "Physics & film club", exact: true })
@@ -153,7 +163,9 @@ try {
     .getByRole("heading", { name: "Physics & film club", exact: true })
     .waitFor();
   assert.equal(
-    await peer.getByRole("button", { name: "Rename", exact: true }).count(),
+    await peer
+      .getByRole("button", { name: "Edit settings", exact: true })
+      .count(),
     0,
   );
   assert.equal(

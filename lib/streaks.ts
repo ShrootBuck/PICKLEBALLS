@@ -1,6 +1,7 @@
 import { queueReplyMedia } from "@/lib/deletion-storage";
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import { circleTimeZone } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
 import { streakHref } from "@/lib/navigation";
 import {
@@ -29,12 +30,13 @@ import {
   toCardSummary,
 } from "@/lib/streak-policy";
 import {
-  parsePhoenixLocalDateTime,
-  phoenixDateKey,
-  phoenixHour,
+  dateKey,
+  parseLocalDateTime,
   requireDateKey,
   shiftDateKey,
+  zonedHour,
 } from "@/lib/time";
+import { legacyTimeZone } from "@/lib/time-zone-schema";
 import { serializable } from "@/lib/transaction";
 
 const entrySelect = {
@@ -47,7 +49,7 @@ const entrySelect = {
   note: true,
 } as const;
 
-function streakInclude(viewerId: string, now: Date) {
+function streakInclude(viewerId: string, now: Date, timeZone: string) {
   return {
     schedules: true,
     breaks: true,
@@ -57,7 +59,10 @@ function streakInclude(viewerId: string, now: Date) {
       orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
     },
     nudges: {
-      where: { senderId: viewerId, day: requireDateKey(phoenixDateKey(now)) },
+      where: {
+        senderId: viewerId,
+        day: requireDateKey(dateKey(timeZone, now)),
+      },
       select: { senderId: true },
     },
   } satisfies Prisma.StreakInclude;
@@ -173,14 +178,16 @@ export async function createStreak(
     throw new DomainError("Your circle changed. Refresh and try again.", 409);
   return serializable(async (tx) => {
     await requireMember(tx, userId, circleId);
+    const timeZone = await circleTimeZone(circleId, tx);
     const streak = await tx.streak.create({
       data: {
         ...data,
         userId,
         circleId,
         startedAt: now,
+        startedDay: requireDateKey(dateKey(timeZone, now)),
         schedules: {
-          create: { fromDay: requireDateKey(phoenixDateKey(now)), weekdays },
+          create: { fromDay: requireDateKey(dateKey(timeZone, now)), weekdays },
         },
       },
     });
@@ -223,6 +230,7 @@ export async function changeStreak(
   const action = parsed.data;
   return serializable(async (tx) => {
     await requireMember(tx, userId, circleId);
+    const timeZone = await circleTimeZone(circleId, tx);
     const streak = await loadOwnStreak(tx, streakId, userId, circleId);
     const {
       entries,
@@ -237,7 +245,7 @@ export async function changeStreak(
     if (action.action === "details") {
       const { action: _action, weekdays, ...details } = action;
       if (streak.kind === "QUIT") {
-        const summary = summarizeStreak(streak, entries, now);
+        const summary = summarizeStreak(streak, entries, timeZone, now);
         const recorded = new Set(
           entries
             .filter((entry) => entry.kind === "CLEAN")
@@ -265,7 +273,7 @@ export async function changeStreak(
       if (message) throw new DomainError(message);
       // Existing days retain their original rules. Multiple edits in one day
       // replace only tomorrow's revision, including reverting an earlier edit.
-      const tomorrow = shiftDateKey(phoenixDateKey(now), 1);
+      const tomorrow = shiftDateKey(dateKey(timeZone, now), 1);
       if (
         weekdays &&
         weekdays.join() !== scheduledWeekdays(streak, tomorrow).join()
@@ -279,7 +287,7 @@ export async function changeStreak(
       }
       return tx.streak.update({ where: { id: streak.id }, data: details });
     }
-    const today = phoenixDateKey(now);
+    const today = dateKey(timeZone, now);
     const pause = streak.breaks.find(
       (item) => item.resumeDay === null || dayKey(item.resumeDay) > today,
     );
@@ -311,10 +319,10 @@ export async function changeStreak(
       }
       return current;
     }
-    const summary = summarizeStreak(streak, entries, now);
+    const summary = summarizeStreak(streak, entries, timeZone, now);
     const retired = await tx.streak.update({
       where: { id: streak.id },
-      data: { status: "RETIRED", retiredAt: now },
+      data: { status: "RETIRED", retiredAt: now, retiredTimeZone: timeZone },
     });
     if (streak.visibility === "CIRCLE") {
       await tx.streakEvent.create({
@@ -441,10 +449,16 @@ export async function addStreakEntry(
   const action = parsed.data;
   return serializable(async (tx) => {
     await requireMember(tx, userId, circleId);
+    const timeZone = await circleTimeZone(circleId, tx);
     const streak = await loadOwnStreak(tx, streakId, userId, circleId);
     if (streak.status !== "ACTIVE")
       throw new DomainError("This streak is retired.", 409);
-    const before = summarizeStreak(streak, streak.entries, now);
+    if ((action.timeZone ?? legacyTimeZone) !== timeZone)
+      throw new DomainError(
+        "Your circle's time zone changed. Refresh before logging this entry.",
+        409,
+      );
+    const before = summarizeStreak(streak, streak.entries, timeZone, now);
     function requireScheduledDay(day: string) {
       if (isStreakOffDay(streak, day))
         throw new DomainError(
@@ -460,10 +474,10 @@ export async function addStreakEntry(
           "Build streaks can’t slip. Log the days you do it.",
         );
       const chosen = action.occurredAt
-        ? parsePhoenixLocalDateTime(action.occurredAt)
+        ? parseLocalDateTime(action.occurredAt, timeZone)
         : now;
       if (!chosen) throw new DomainError("Choose a valid time.");
-      const window = slipWindow(streak.startedAt, now);
+      const window = slipWindow(streak.startedAt, timeZone, now);
       // datetime-local inputs have minute precision, so allow the current minute.
       if (chosen.getTime() > now.getTime() + 60_000)
         throw new DomainError("That time hasn’t happened yet.");
@@ -478,7 +492,7 @@ export async function addStreakEntry(
           Math.max(chosen.getTime(), window.min.getTime()),
         ),
       );
-      const day = phoenixDateKey(occurredAt);
+      const day = dateKey(timeZone, occurredAt);
       requireScheduledDay(day);
       // Keep saved daily amounts and notes. A slip overrides the clean result.
       const entry = await tx.streakEntry.create({
@@ -516,7 +530,7 @@ export async function addStreakEntry(
       });
       entries = [...entries, entry];
     }
-    const after = summarizeStreak(streak, entries, now);
+    const after = summarizeStreak(streak, entries, timeZone, now);
     const milestones = crossedMilestones(before.settled, after.settled);
     await postMilestones(tx, streak, after, milestones, now);
     return {
@@ -536,12 +550,13 @@ export async function removeStreakEntry(
 ) {
   return serializable(async (tx) => {
     await requireMember(tx, userId, circleId);
+    const timeZone = await circleTimeZone(circleId, tx);
     const streak = await loadOwnStreak(tx, streakId, userId, circleId);
     if (streak.status !== "ACTIVE")
       throw new DomainError("Retired streaks can’t be changed.", 409);
     const entry = streak.entries.find((item) => item.id === entryId);
     if (!entry) throw new DomainError("Entry not found.", 404);
-    if (!isEntryDayOpen(dayKey(entry.day), now))
+    if (!isEntryDayOpen(dayKey(entry.day), timeZone, now))
       throw new DomainError(
         "That day is locked in. Entries can be undone until the end of the next day.",
         409,
@@ -564,6 +579,7 @@ export async function nudgeStreak(
 ) {
   return withNotifications(async (tx, notifications) => {
     await requireMember(tx, senderId, circleId);
+    const timeZone = await circleTimeZone(circleId, tx);
     const streak = await tx.streak.findFirst({
       where: { id: streakId, circleId, visibility: "CIRCLE" },
       include: {
@@ -580,7 +596,7 @@ export async function nudgeStreak(
     await requireMember(tx, streak.userId, circleId).catch(() => {
       throw new DomainError("Streak not found.", 404);
     });
-    const summary = summarizeStreak(streak, streak.entries, now);
+    const summary = summarizeStreak(streak, streak.entries, timeZone, now);
     if (!streakActions(streak, summary).needsLog)
       throw new DomainError(
         "They’re caught up. There’s nothing to nudge about right now.",
@@ -624,6 +640,7 @@ export async function getStreakBoard(
 ) {
   const prisma = getPrisma();
   await requireMember(prisma, viewerId, circleId);
+  const timeZone = await circleTimeZone(circleId, prisma);
   const [rows, members] = await Promise.all([
     prisma.streak.findMany({
       where: {
@@ -633,7 +650,7 @@ export async function getStreakBoard(
         user: { memberships: { some: { circleId } } },
       },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      include: streakInclude(viewerId, now),
+      include: streakInclude(viewerId, now, timeZone),
     }),
     prisma.membership.findMany({
       where: { circleId, userId: { not: viewerId } },
@@ -642,7 +659,11 @@ export async function getStreakBoard(
     }),
   ]);
   const views = rows.map((row) =>
-    toStreakView(row, viewerId, summarizeStreak(row, row.entries, now)),
+    toStreakView(
+      row,
+      viewerId,
+      summarizeStreak(row, row.entries, timeZone, now),
+    ),
   );
   return {
     mine: views.filter((view) => view.mine),
@@ -661,14 +682,19 @@ export async function getStreaksNeedingLog(
   viewerId: string,
   now = new Date(),
 ) {
+  const timeZone = await circleTimeZone(circleId);
   const rows = await getPrisma().streak.findMany({
     where: { circleId, userId: viewerId, status: "ACTIVE" },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    include: streakInclude(viewerId, now),
+    include: streakInclude(viewerId, now, timeZone),
   });
   return rows
     .map((row) =>
-      toStreakView(row, viewerId, summarizeStreak(row, row.entries, now)),
+      toStreakView(
+        row,
+        viewerId,
+        summarizeStreak(row, row.entries, timeZone, now),
+      ),
     )
     .filter((view) => streakActions(view, view.summary).needsLog);
 }
@@ -679,6 +705,7 @@ export async function getMemberStreaks(
   viewerId: string,
   now = new Date(),
 ) {
+  const timeZone = await circleTimeZone(circleId);
   const rows = await getPrisma().streak.findMany({
     where: {
       circleId,
@@ -686,10 +713,14 @@ export async function getMemberStreaks(
       ...(memberId === viewerId ? {} : { visibility: "CIRCLE" as const }),
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    include: streakInclude(viewerId, now),
+    include: streakInclude(viewerId, now, timeZone),
   });
   const views = rows.map((row) =>
-    toStreakView(row, viewerId, summarizeStreak(row, row.entries, now)),
+    toStreakView(
+      row,
+      viewerId,
+      summarizeStreak(row, row.entries, timeZone, now),
+    ),
   );
   return {
     active: views.filter((view) => view.status === "ACTIVE"),
@@ -705,6 +736,7 @@ export async function getStreakDetail(
 ) {
   const prisma = getPrisma();
   await requireMember(prisma, viewerId, circleId);
+  const timeZone = await circleTimeZone(circleId, prisma);
   const row = await prisma.streak.findFirst({
     where: {
       id: streakId,
@@ -713,7 +745,7 @@ export async function getStreakDetail(
       user: { memberships: { some: { circleId } } },
     },
     include: {
-      ...streakInclude(viewerId, now),
+      ...streakInclude(viewerId, now, timeZone),
       events: {
         where: { kind: { not: "STARTED" } },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -728,7 +760,7 @@ export async function getStreakDetail(
     },
   });
   if (!row) return null;
-  const summary = summarizeStreak(row, row.entries, now);
+  const summary = summarizeStreak(row, row.entries, timeZone, now);
   const mine = row.userId === viewerId;
   return {
     streak: toStreakView(row, viewerId, summary),
@@ -753,8 +785,8 @@ function listNames(items: { title: string }[]) {
   return `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
 }
 
-// Runs hourly. Each reminder slot is sent at most once per person, circle, and
-// Phoenix day, and only while something is still waiting.
+// Runs every fifteen minutes, including fractional-offset zones. Each reminder slot is sent at most once per person, circle, and
+// circle calendar day, and only while something is still waiting.
 export async function sendStreakReminders(now = new Date()) {
   const prisma = getPrisma();
   // Quit milestones advance with time, independently of logging or reminder preferences.
@@ -789,7 +821,8 @@ export async function sendStreakReminders(now = new Date()) {
         }))
       )
         return;
-      const summary = summarizeStreak(streak, streak.entries, now);
+      const timeZone = await circleTimeZone(streak.circleId, tx);
+      const summary = summarizeStreak(streak, streak.entries, timeZone, now);
       await postMilestones(
         tx,
         streak,
@@ -799,8 +832,7 @@ export async function sendStreakReminders(now = new Date()) {
       );
     });
   }
-  const today = phoenixDateKey(now);
-  const hour = phoenixHour(now);
+  const oldestDay = shiftDateKey(dateKey("UTC", now), -2);
   const rows = await prisma.streak.findMany({
     where: { status: "ACTIVE" },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -808,15 +840,18 @@ export async function sendStreakReminders(now = new Date()) {
       id: true,
       userId: true,
       circleId: true,
+      circle: { select: { timeZone: true } },
       kind: true,
       title: true,
       startedAt: true,
+      startedDay: true,
+      retiredTimeZone: true,
       retiredAt: true,
       schedules: true,
       breaks: true,
       // Today's and yesterday's states only depend on their own entries.
       entries: {
-        where: { day: { gte: requireDateKey(shiftDateKey(today, -1)) } },
+        where: { day: { gte: requireDateKey(oldestDay) } },
         select: entrySelect,
       },
     },
@@ -841,11 +876,14 @@ export async function sendStreakReminders(now = new Date()) {
   }
   let sent = 0;
   for (const group of groups.values()) {
-    const { userId, circleId } = group[0];
+    const { userId, circleId, circle } = group[0];
+    const timeZone = circle.timeZone;
+    const today = dateKey(timeZone, now);
+    const hour = zonedHour(timeZone, now);
     const prefs = prefsFor(userId);
     const states = group.map((row) => ({
       row,
-      summary: summarizeStreak(row, row.entries, now),
+      summary: summarizeStreak(row, row.entries, timeZone, now),
     }));
     const breaking = states
       .filter(

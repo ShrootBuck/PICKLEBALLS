@@ -19,6 +19,7 @@ import {
   useUploadStatus,
 } from "@/components/media/upload-status";
 import { LikedBy } from "@/components/social/liked-by";
+import { useTimeZone } from "@/components/time-zone-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -91,6 +92,7 @@ function ReplyItem({
   onDeleted: (id: string) => void;
   onLiked: (state: { likeCount: number; likedByMe: boolean }) => void;
 }) {
+  const timeZone = useTimeZone();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(reply.body);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -230,7 +232,7 @@ function ReplyItem({
             dateTime={reply.createdAt}
             className="shrink-0 text-[11px] text-muted-foreground tabular-nums"
           >
-            {formatReplyTime(reply.createdAt)}
+            {formatReplyTime(reply.createdAt, timeZone)}
             {edited ? " · edited" : ""}
           </time>
           {!reply.verdict && mine && !editing ? (

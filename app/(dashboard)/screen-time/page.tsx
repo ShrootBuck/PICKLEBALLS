@@ -43,7 +43,7 @@ export default async function ScreenTimePage({
 }) {
   const { session, membership } = await requirePageMembership();
   const params = await searchParams;
-  const latest = latestScreenTimeWeek();
+  const latest = latestScreenTimeWeek(membership.circle.timeZone);
   const week =
     typeof params.week === "string" && isScreenTimeWeek(params.week, latest)
       ? params.week

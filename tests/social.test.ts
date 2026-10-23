@@ -7,7 +7,7 @@ import {
 import { reconcileFeed, refreshFeedPages } from "@/lib/feed-state";
 import { latestScreenTimeWeek, rankScreenTime } from "@/lib/screen-time";
 import type { FeedPost } from "@/lib/social-types";
-import { formatReplyTime, phoenixDateKey, phoenixDayDueAt } from "@/lib/time";
+import { dateKey, dayDueAt, formatReplyTime } from "@/lib/time";
 
 const author = { id: "member", name: "Member", image: null, initials: "M" };
 function post(id: string, minute = 0): FeedPost {
@@ -105,21 +105,29 @@ test("explicit refresh updates older loaded posts without dropping the reading w
   expect(refreshed.nextCursor).toBe("fresh-tail");
 });
 test("Phoenix midnight and reporting weeks stay distinct", () => {
-  expect(phoenixDateKey(new Date("2026-09-07T06:59:59Z"))).toBe("2026-09-06");
-  expect(phoenixDateKey(new Date("2026-09-07T07:00:00Z"))).toBe("2026-09-07");
-  expect(phoenixDayDueAt("2026-09-06")?.toISOString()).toBe(
+  expect(dateKey("America/Phoenix", new Date("2026-09-07T06:59:59Z"))).toBe(
+    "2026-09-06",
+  );
+  expect(dateKey("America/Phoenix", new Date("2026-09-07T07:00:00Z"))).toBe(
+    "2026-09-07",
+  );
+  expect(dayDueAt("2026-09-06", "America/Phoenix")?.toISOString()).toBe(
     "2026-09-07T06:59:59.999Z",
   );
-  expect(latestScreenTimeWeek(new Date("2026-09-07T07:00:00Z"))).toBe(
-    "2026-08-30",
-  );
+  expect(
+    latestScreenTimeWeek("America/Phoenix", new Date("2026-09-07T07:00:00Z")),
+  ).toBe("2026-08-30");
 });
 test("hydrated timestamps use consistent Phoenix dates and separators", () => {
-  expect(formatReplyTime("2026-10-13T06:59:00Z")).toBe("Oct 12, 11:59 PM");
-  expect(formatReplyTime("2026-10-13T07:00:00Z")).toBe("Oct 13, 12:00 AM");
-  expect(formatReplyTime(new Date("2026-10-13T19:05:00Z"))).toBe(
-    "Oct 13, 12:05 PM",
+  expect(formatReplyTime("2026-10-13T06:59:00Z", "America/Phoenix")).toBe(
+    "Oct 12, 11:59 PM",
   );
+  expect(formatReplyTime("2026-10-13T07:00:00Z", "America/Phoenix")).toBe(
+    "Oct 13, 12:00 AM",
+  );
+  expect(
+    formatReplyTime(new Date("2026-10-13T19:05:00Z"), "America/Phoenix"),
+  ).toBe("Oct 13, 12:05 PM");
 });
 test("screen-time ties and missing submissions retain honest ranks", () => {
   const rows = [50, null, 50, 70].map((minutes, i) => ({

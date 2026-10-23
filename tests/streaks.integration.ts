@@ -25,7 +25,7 @@ const {
 const { getFeedPage } = await import("@/lib/social-data");
 const { setPostLike } = await import("@/lib/post-likes");
 const { createSocialReply } = await import("@/lib/social-replies");
-const { phoenixWallToDate } = await import("@/lib/time");
+const { wallTimeToDate } = await import("@/lib/time");
 const { shiftDateKey } = await import("@/lib/time");
 
 const prisma = getPrisma();
@@ -38,7 +38,7 @@ const reminderId = "streak-reminded";
 // Monday, October 5, 2026 in Phoenix.
 const monday = "2026-10-05";
 const at = (day: string, hour = 9, minute = 0) =>
-  phoenixWallToDate(day, hour, minute, 0, 0) as Date;
+  wallTimeToDate(day, hour, minute, 0, 0, "America/Phoenix") as Date;
 const quitInput = (title: string, extra: Record<string, unknown> = {}) => ({
   circleId,
   title,

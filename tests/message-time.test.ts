@@ -7,15 +7,27 @@ import {
 const now = new Date("2026-10-15T01:30:00Z"); // Oct 14, 6:30 PM in Tucson.
 
 test("inbox timestamps use time today, yesterday, recent weekdays, and older dates", () => {
-  expect(formatConversationTime("2026-10-15T01:05:00Z", now)).toBe("6:05 PM");
-  expect(formatConversationTime("2026-10-14T06:55:00Z", now)).toBe("Yesterday");
-  expect(formatConversationTime("2026-10-13T20:00:00Z", now)).toBe("Yesterday");
-  expect(formatConversationTime("2026-10-12T20:00:00Z", now)).toBe("Monday");
-  expect(formatConversationTime("2026-10-08T20:00:00Z", now)).toBe("Thursday");
-  expect(formatConversationTime("2026-10-07T20:00:00Z", now)).toBe("Oct 7");
-  expect(formatConversationTime("2025-12-31T20:00:00Z", now)).toBe(
-    "Dec 31, 2025",
-  );
+  expect(
+    formatConversationTime("2026-10-15T01:05:00Z", now, "America/Phoenix"),
+  ).toBe("6:05 PM");
+  expect(
+    formatConversationTime("2026-10-14T06:55:00Z", now, "America/Phoenix"),
+  ).toBe("Yesterday");
+  expect(
+    formatConversationTime("2026-10-13T20:00:00Z", now, "America/Phoenix"),
+  ).toBe("Yesterday");
+  expect(
+    formatConversationTime("2026-10-12T20:00:00Z", now, "America/Phoenix"),
+  ).toBe("Monday");
+  expect(
+    formatConversationTime("2026-10-08T20:00:00Z", now, "America/Phoenix"),
+  ).toBe("Thursday");
+  expect(
+    formatConversationTime("2026-10-07T20:00:00Z", now, "America/Phoenix"),
+  ).toBe("Oct 7");
+  expect(
+    formatConversationTime("2025-12-31T20:00:00Z", now, "America/Phoenix"),
+  ).toBe("Dec 31, 2025");
 });
 
 test("midnight changes the label even when a message is only minutes old", () => {
@@ -23,12 +35,14 @@ test("midnight changes the label even when a message is only minutes old", () =>
     formatConversationTime(
       "2026-10-15T06:59:00Z",
       new Date("2026-10-15T07:01:00Z"),
+      "America/Phoenix",
     ),
   ).toBe("Yesterday");
   expect(
     formatConversationTime(
       "2026-10-15T07:00:00Z",
       new Date("2026-10-15T07:01:00Z"),
+      "America/Phoenix",
     ),
   ).toBe("12:00 AM");
 });
@@ -57,15 +71,21 @@ test("inbox dates follow the viewer's zone, including daylight-saving transition
 });
 
 test("thread dividers name the day and keep the time", () => {
-  expect(formatThreadDivider("2026-10-15T01:05:00Z", now)).toEqual({
+  expect(
+    formatThreadDivider("2026-10-15T01:05:00Z", now, "America/Phoenix"),
+  ).toEqual({
     day: "Today",
     time: "6:05 PM",
   });
-  expect(formatThreadDivider("2026-10-13T20:00:00Z", now)).toEqual({
+  expect(
+    formatThreadDivider("2026-10-13T20:00:00Z", now, "America/Phoenix"),
+  ).toEqual({
     day: "Yesterday",
     time: "1:00 PM",
   });
-  expect(formatThreadDivider("2026-10-07T20:00:00Z", now)).toEqual({
+  expect(
+    formatThreadDivider("2026-10-07T20:00:00Z", now, "America/Phoenix"),
+  ).toEqual({
     day: "Oct 7",
     time: "1:00 PM",
   });

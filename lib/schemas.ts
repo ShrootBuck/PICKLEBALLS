@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { mediaIdsSchema } from "@/lib/media-policy";
 import { isPushEndpoint } from "@/lib/push-endpoint";
+import { timeZoneSchema } from "@/lib/time-zone-schema";
 
 export const commitmentInputSchema = z.object({
   title: z.string().trim().min(1).max(100),
@@ -76,6 +77,7 @@ export const proofReviewSchema = z.object({
 });
 
 export const bucketPlanSchema = z.object({
+  timeZone: timeZoneSchema.optional(),
   scheduledFor: z.string().datetime(),
   minimumParticipants: z.number().int().min(1).max(1000),
   everyoneRequired: z.boolean(),

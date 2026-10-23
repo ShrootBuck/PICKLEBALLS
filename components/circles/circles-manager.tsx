@@ -38,6 +38,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { appFetch } from "@/lib/app-refresh";
 import { getInitials } from "@/lib/names";
+import { timeZoneLabel } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 type CircleMember = {
@@ -241,6 +242,9 @@ export function CirclesManager({
                     )}
                   </div>
                   <h2 className="circles-name">{selected.name}</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {timeZoneLabel(selected.timeZone)}
+                  </p>
                   <p className="text-sm text-muted-foreground">
                     {selected.members.length}{" "}
                     {selected.members.length === 1 ? "member" : "members"} ·{" "}

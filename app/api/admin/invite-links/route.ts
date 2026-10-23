@@ -25,6 +25,7 @@ export async function GET(request: Request) {
           groupInviteView(
             link,
             process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin,
+            auth.membership.circle.timeZone,
           ),
         ),
       ),
@@ -69,6 +70,7 @@ export async function POST(request: Request) {
       await groupInviteView(
         link,
         process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin,
+        auth.membership.circle.timeZone,
       ),
       { status: 201 },
     );

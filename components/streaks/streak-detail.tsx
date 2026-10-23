@@ -13,6 +13,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { StreakForm } from "@/components/streaks/streak-form";
+import { useTimeZone } from "@/components/time-zone-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -210,6 +211,7 @@ export function StreakHistoryList({
   view: StreakView;
   history: StreakHistoryDay[];
 }) {
+  const timeZone = useTimeZone();
   if (!history.length)
     return (
       <p className="text-sm text-muted-foreground">
@@ -294,10 +296,10 @@ export function StreakHistoryList({
                       <div className="min-w-0 flex-1">
                         <p>
                           {entry.kind === "SLIP"
-                            ? `Slipped at ${formatHistoryTime(entry.at)}`
+                            ? `Slipped at ${formatHistoryTime(entry.at, timeZone)}`
                             : entry.kind === "CLEAN"
                               ? "Clean day"
-                              : `Logged at ${formatHistoryTime(entry.at)}`}
+                              : `Logged at ${formatHistoryTime(entry.at, timeZone)}`}
                           {amounts.length ? (
                             <span className="text-muted-foreground">
                               {" "}

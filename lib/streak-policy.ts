@@ -1,11 +1,7 @@
 import { z } from "zod";
 import type { SocialAuthor } from "@/lib/social-types";
-import {
-  parseDateKey,
-  phoenixDateKey,
-  phoenixWallToDate,
-  shiftDateKey,
-} from "@/lib/time";
+import { dateKey, dayStart, parseDateKey, shiftDateKey } from "@/lib/time";
+import { timeZoneSchema } from "@/lib/time-zone-schema";
 
 export type StreakKind = "QUIT" | "BUILD";
 export type StreakVisibility = "CIRCLE" | "PRIVATE";
@@ -77,6 +73,8 @@ export function isStreakOffDay(streak: StreakSource, day: string) {
 export type StreakSource = {
   kind: StreakKind;
   startedAt: DateLike;
+  startedDay?: DateLike | null;
+  retiredTimeZone?: string | null;
   retiredAt: DateLike | null;
   dailyCostCents?: number | null;
   dailyUnits?: number | null;
@@ -145,21 +143,23 @@ function dayKeyOf(value: DateLike) {
   return (typeof value === "string" ? value : value.toISOString()).slice(0, 10);
 }
 
-function phoenixMidnight(dayKey: string) {
-  return (phoenixWallToDate(dayKey, 0, 0, 0, 0) as Date).getTime();
-}
-
 export function summarizeStreak(
   streak: StreakSource,
   entries: readonly StreakEntrySource[],
+  timeZone: string,
   now = new Date(),
 ): StreakSummary {
   const startedAt = new Date(streak.startedAt);
   // Retired streaks are frozen as they stood when they were retired.
   const asOf = streak.retiredAt ? new Date(streak.retiredAt) : now;
-  const today = phoenixDateKey(asOf);
+  const zone = streak.retiredAt
+    ? (streak.retiredTimeZone ?? timeZone)
+    : timeZone;
+  const today = dateKey(zone, asOf);
   const yesterday = shiftDateKey(today, -1);
-  const startDay = phoenixDateKey(startedAt);
+  const startDay = streak.startedDay
+    ? dayKeyOf(streak.startedDay)
+    : dateKey(zone, startedAt);
   const month = today.slice(0, 7);
   const byDay = new Map<string, DayTotals>();
   let slips = 0;
@@ -253,7 +253,7 @@ export function summarizeStreak(
       runStartedAt =
         state === "slipped"
           ? (totals?.lastSlip ?? runStartedAt)
-          : phoenixMidnight(runStartDay);
+          : dayStart(runStartDay, zone).getTime();
     }
   }
   const stateOf = new Map(days.map((item) => [item.day, item.state]));
@@ -360,16 +360,27 @@ export function streakActions(
 }
 
 // Slips can be logged for any moment since the start of yesterday.
-export function slipWindow(startedAt: DateLike, now = new Date()) {
-  const start = phoenixMidnight(shiftDateKey(phoenixDateKey(now), -1));
+export function slipWindow(
+  startedAt: DateLike,
+  timeZone: string,
+  now = new Date(),
+) {
+  const start = dayStart(
+    shiftDateKey(dateKey(timeZone, now), -1),
+    timeZone,
+  ).getTime();
   return {
     min: new Date(Math.max(start, new Date(startedAt).getTime())),
     max: now,
   };
 }
 
-export function isEntryDayOpen(day: string, now = new Date()) {
-  return day >= shiftDateKey(phoenixDateKey(now), -1);
+export function isEntryDayOpen(
+  day: string,
+  timeZone: string,
+  now = new Date(),
+) {
+  return day >= shiftDateKey(dateKey(timeZone, now), -1);
 }
 
 export type StreakHistoryEntry = {
@@ -606,7 +617,8 @@ export const streakActionSchema = z.discriminatedUnion("action", [
 export const streakEntrySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("slip"),
-    // Phoenix wall time from a datetime-local input. Omitted means now.
+    timeZone: timeZoneSchema.optional(),
+    // Circle wall time from a datetime-local input. Omitted means now.
     occurredAt: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
@@ -615,6 +627,7 @@ export const streakEntrySchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("log"),
+    timeZone: timeZoneSchema.optional(),
     day: dayKey,
     units: amount.nullable().default(null),
     note: note.default(""),

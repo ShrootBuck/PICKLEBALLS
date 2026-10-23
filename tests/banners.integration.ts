@@ -31,7 +31,7 @@ const { deliverBannerPush, recoverBannerPushes } = await import(
   "@/lib/banner-push"
 );
 const { getRealtimeHub } = await import("@/lib/realtime-server");
-const { phoenixLocalDateTimeValue } = await import("@/lib/time");
+const { localDateTimeValue } = await import("@/lib/time");
 const db = getPrisma();
 const admin = `banner-admin-${randomUUID()}`;
 const user = `banner-user-${randomUUID()}`;
@@ -40,8 +40,14 @@ const draft = () => ({
   message: "An arbitrary announcement",
   color: "#3344ff",
   dismissible: true,
-  startsAt: phoenixLocalDateTimeValue(new Date(Date.now() - 60_000)),
-  endsAt: phoenixLocalDateTimeValue(new Date(Date.now() + 3600_000)),
+  startsAt: localDateTimeValue(
+    new Date(Date.now() - 60_000),
+    "America/Phoenix",
+  ),
+  endsAt: localDateTimeValue(
+    new Date(Date.now() + 3600_000),
+    "America/Phoenix",
+  ),
 });
 function request(
   method: string,
@@ -110,7 +116,7 @@ test("create, edit, and delete preserve exact Phoenix windows and public fields"
   expect(created.headers.get("cache-control")).toBe("no-store");
   const first = (await created.json()).banners[0];
   expect(first.dismissible).toBe(true);
-  expect(phoenixLocalDateTimeValue(new Date(first.startsAt))).toBe(
+  expect(localDateTimeValue(new Date(first.startsAt), "America/Phoenix")).toBe(
     input.startsAt,
   );
   const updated = await adminBannerRoute(
@@ -262,7 +268,10 @@ test("new banners notify every enrolled user once, including the creator and use
       ...draft(),
       dismissible,
       // A scheduled announcement still notifies at creation.
-      startsAt: phoenixLocalDateTimeValue(new Date(Date.now() + 60_000)),
+      startsAt: localDateTimeValue(
+        new Date(Date.now() + 60_000),
+        "America/Phoenix",
+      ),
     };
     const response = await adminBannerRoute(request("POST", input));
     expect(response.status).toBe(201);

@@ -23,7 +23,7 @@ const banner: Banner = {
   updatedAt: "2026-10-20T00:00:00.000Z",
 };
 
-test("banner inputs always interpret wall times in Phoenix, including summer", () => {
+test("legacy banner requests retain their original wall-time interpretation", () => {
   const parsed = bannerInputSchema.parse(input);
   expect(parsed.startsAt.toISOString()).toBe("2026-10-24T03:00:00.000Z");
   expect(
@@ -107,4 +107,23 @@ test("global realtime envelopes cannot broadcast private resources", () => {
         event: { type },
       }).success,
     ).toBe(false);
+});
+
+test("banner editors supply their own zone and reject skipped wall times", () => {
+  const parsed = bannerInputSchema.parse({
+    ...input,
+    timeZone: "Asia/Kathmandu",
+  });
+  expect(parsed.startsAt.toISOString()).toBe("2026-10-23T14:15:00.000Z");
+  expect(
+    bannerInputSchema.safeParse({
+      ...input,
+      timeZone: "America/New_York",
+      startsAt: "2027-03-14T02:30",
+      endsAt: "2027-03-14T04:00",
+    }).success,
+  ).toBe(false);
+  expect(
+    bannerInputSchema.safeParse({ ...input, timeZone: "Nowhere/Else" }).success,
+  ).toBe(false);
 });

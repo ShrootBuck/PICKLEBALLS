@@ -44,13 +44,19 @@ afterAll(async () => {
 });
 async function link() {
   const row = await createGroupInvite(circleId, 7);
-  const view = await groupInviteView(row, "http://localhost");
+  const view = await groupInviteView(
+    row,
+    "http://localhost",
+    "America/Phoenix",
+  );
   assert.ok(view.url);
   const token = new URL(view.url).pathname.split("/").at(-1);
   assert.ok(token);
   expect(row.encryptedToken).not.toContain(token);
   expect(row.tokenHash).toBe(hashInviteToken(token));
-  expect((await groupInviteView(row, "http://localhost")).url).toBe(view.url);
+  expect(
+    (await groupInviteView(row, "http://localhost", "America/Phoenix")).url,
+  ).toBe(view.url);
   return { row, token };
 }
 test("one link supports concurrent OAuth reservations and joins without renaming members", async () => {

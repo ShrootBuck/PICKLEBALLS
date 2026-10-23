@@ -1,7 +1,8 @@
 "use client";
 
-import { Pencil, Plus } from "lucide-react";
+import { Plus, Settings2 } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
+import { TimeZoneField } from "@/components/circles/time-zone-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,8 +29,14 @@ import {
   circleNameSchema,
   MAX_CIRCLE_NAME_LENGTH,
 } from "@/lib/circle-name";
+import { browserTimeZone } from "@/lib/time";
 
-export type SavedCircle = { id: string; name: string; slug: string };
+export type SavedCircle = {
+  id: string;
+  name: string;
+  slug: string;
+  timeZone: string;
+};
 
 export function CircleNameDialog({
   circle,
@@ -41,6 +48,7 @@ export function CircleNameDialog({
   const id = useId();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(circle?.name ?? "");
+  const [timeZone, setTimeZone] = useState(circle?.timeZone ?? "UTC");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -60,8 +68,9 @@ export function CircleNameDialog({
           method: circle ? "PATCH" : "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            ...(circle ? { action: "rename" } : {}),
+            ...(circle ? { action: "settings" } : {}),
             name: parsed.data,
+            timeZone,
           }),
         },
       );
@@ -72,7 +81,7 @@ export function CircleNameDialog({
       setOpen(false);
       toast.add({
         title: circle
-          ? "Circle renamed."
+          ? "Circle settings saved."
           : "Circle created. Invite your people next.",
         type: "success",
       });
@@ -91,6 +100,7 @@ export function CircleNameDialog({
         if (pending) return;
         setOpen(value);
         setName(circle?.name ?? "");
+        setTimeZone(circle?.timeZone ?? browserTimeZone());
         setError(null);
       }}
     >
@@ -103,21 +113,21 @@ export function CircleNameDialog({
         }
       >
         {circle ? (
-          <Pencil data-icon="inline-start" />
+          <Settings2 data-icon="inline-start" />
         ) : (
           <Plus data-icon="inline-start" />
         )}
-        {circle ? "Rename" : "New circle"}
+        {circle ? "Edit settings" : "New circle"}
       </DialogTrigger>
       <DialogContent showCloseButton={!pending}>
         <form onSubmit={save} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>
-              {circle ? "Rename circle" : "Create a circle"}
+              {circle ? "Circle settings" : "Create a circle"}
             </DialogTitle>
             <DialogDescription>
               {circle
-                ? "This also changes the name of your circle's group chat."
+                ? "Choose the name and shared calendar for your circle."
                 : "Give your group a name. You can invite friends once it's created."}
             </DialogDescription>
           </DialogHeader>
@@ -141,6 +151,18 @@ export function CircleNameDialog({
                 Up to {MAX_CIRCLE_NAME_LENGTH} characters.
               </FieldDescription>
             </Field>
+            <TimeZoneField
+              id={`${id}-zone`}
+              value={timeZone}
+              onChange={setTimeZone}
+              disabled={pending}
+            />
+            {circle && timeZone !== circle.timeZone && (
+              <p className="text-sm text-muted-foreground">
+                This changes when today starts for everyone. Recorded dates,
+                task deadlines, and scheduled plans stay unchanged.
+              </p>
+            )}
           </FieldGroup>
           {error && (
             <Alert variant="destructive">
@@ -158,10 +180,14 @@ export function CircleNameDialog({
             </Button>
             <Button
               type="submit"
-              disabled={pending || !name.trim() || name.trim() === circle?.name}
+              disabled={
+                pending ||
+                !name.trim() ||
+                (name.trim() === circle?.name && timeZone === circle?.timeZone)
+              }
             >
               {pending && <Spinner data-icon="inline-start" />}
-              {circle ? "Save name" : "Create circle"}
+              {circle ? "Save settings" : "Create circle"}
             </Button>
           </DialogFooter>
         </form>

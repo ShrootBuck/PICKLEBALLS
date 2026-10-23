@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useTimeZone } from "@/components/time-zone-provider";
 import { formatReplyTime } from "@/lib/time";
 
 export function PostTimestamp({ dateTime }: { dateTime: string }) {
+  const timeZone = useTimeZone();
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     setNow(Date.now());
@@ -13,7 +15,7 @@ export function PostTimestamp({ dateTime }: { dateTime: string }) {
     now === null
       ? null
       : Math.max(0, Math.floor((now - new Date(dateTime).getTime()) / 60_000));
-  const full = formatReplyTime(dateTime);
+  const full = formatReplyTime(dateTime, timeZone);
   const label =
     minutes === null
       ? full

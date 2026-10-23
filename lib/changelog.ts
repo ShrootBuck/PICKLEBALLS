@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792712149632,
+    title: "A time zone for every circle",
+    description:
+      "Choose a time zone when creating a circle, or change it in circle settings. Shared days, streaks, weekly reports, and reminders follow your circle's calendar, wherever your group is.",
+  },
+  {
     timestamp: 1792710790768,
     title: "React with any emoji",
     description:

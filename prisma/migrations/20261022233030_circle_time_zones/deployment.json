@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds circle time zones with the original zone as the default for existing rows and old writers. Preserves streak start dates and retired calendars without changing entries or scheduled instants. Generation 3 code gates new calendars on transaction locks for all older runtimes and raises the runtime floor only after both old services drain. Old request shapes remain supported."
+}

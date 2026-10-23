@@ -15,6 +15,7 @@ import {
   StreakRing,
   StreakWeek,
 } from "@/components/streaks/streak-visuals";
+import { useTimeZone } from "@/components/time-zone-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -123,6 +124,7 @@ export function StreakCard({
   view: StreakView;
   size?: "default" | "hero";
 }) {
+  const timeZone = useTimeZone();
   const { summary } = view;
   const hero = size === "hero";
   const retired = view.status === "RETIRED";
@@ -208,7 +210,7 @@ export function StreakCard({
               )}
             {retired && view.retiredAt && (
               <p className="text-xs text-muted-foreground">
-                Retired {formatCalendarDate(view.retiredAt)}. Best run{" "}
+                Retired {formatCalendarDate(view.retiredAt, timeZone)}. Best run{" "}
                 {daysLabel(summary.longest)}.
               </p>
             )}

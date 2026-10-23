@@ -24,7 +24,7 @@ import {
   formatMessageTimestamp,
 } from "@/lib/message-time";
 import { affects } from "@/lib/realtime-resources";
-import { appTimeZone } from "@/lib/time";
+
 import { cn } from "@/lib/utils";
 import { watchRealtime } from "@/lib/watch-realtime";
 
@@ -48,7 +48,7 @@ export function MessagesInbox({
   const [refreshError, setRefreshError] = useState(false);
   const [clock, setClock] = useState({
     now: new Date(initialNow),
-    timeZone: appTimeZone,
+    timeZone: "UTC",
   });
   useEffect(() => {
     const update = () =>

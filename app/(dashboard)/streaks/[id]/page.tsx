@@ -77,7 +77,10 @@ export default async function StreakPage({
           label: `Slips (${summary.slipsThisMonth} this month)`,
           value: summary.slips,
         }
-      : { label: "Started", value: formatCalendarDate(view.startedAt) },
+      : {
+          label: "Started",
+          value: formatCalendarDate(view.startedAt, membership.circle.timeZone),
+        },
   ];
   return (
     <>
@@ -102,7 +105,8 @@ export default async function StreakPage({
           <AvatarFallback>{view.owner.initials}</AvatarFallback>
         </Avatar>
         {view.mine ? "Your" : `${view.owner.name}’s`} {quit ? "quit" : "build"}{" "}
-        streak, started {formatCalendarDate(view.startedAt)}
+        streak, started{" "}
+        {formatCalendarDate(view.startedAt, membership.circle.timeZone)}
       </Link>
       <StreakCard view={view} size="hero" />
       <section
@@ -159,7 +163,10 @@ export default async function StreakPage({
                         : "Retired"}
                     </span>
                     <span className="block text-xs text-muted-foreground">
-                      {formatCalendarDate(event.createdAt)}
+                      {formatCalendarDate(
+                        event.createdAt,
+                        membership.circle.timeZone,
+                      )}
                     </span>
                   </span>
                   <span className="flex items-center gap-3 text-xs text-muted-foreground">

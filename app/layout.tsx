@@ -6,6 +6,7 @@ import { GlobalBanners } from "@/components/layout/global-banners";
 import { VisualViewportSync } from "@/components/layout/visual-viewport";
 import { RegisterSw } from "@/components/pwa/register-sw";
 import { AppearanceProvider } from "@/components/settings/appearance-provider";
+import { ViewerTimeZoneProvider } from "@/components/time-zone-provider";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { parsePrimaryColor } from "@/lib/appearance";
@@ -147,36 +148,38 @@ export default async function RootLayout({
         <VisualViewportSync />
         <RegisterSw />
         <SessionRenewal />
-        <AppRefreshProvider
-          userId={session?.user.id ?? null}
-          version={crypto.randomUUID()}
-          release={releaseCommit}
-        >
-          <AppearanceProvider
-            key={session?.user.id ?? "guest"}
-            initialColor={primaryColor}
+        <ViewerTimeZoneProvider>
+          <AppRefreshProvider
+            userId={session?.user.id ?? null}
+            version={crypto.randomUUID()}
+            release={releaseCommit}
           >
-            <TooltipProvider>
-              <Toaster>
-                <div
-                  data-slot="app-frame"
-                  className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-                >
-                  <GlobalBanners
-                    initial={banners}
-                    signedIn={Boolean(session)}
-                  />
+            <AppearanceProvider
+              key={session?.user.id ?? "guest"}
+              initialColor={primaryColor}
+            >
+              <TooltipProvider>
+                <Toaster>
                   <div
-                    data-slot="page-frame"
-                    className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto"
+                    data-slot="app-frame"
+                    className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                   >
-                    {children}
+                    <GlobalBanners
+                      initial={banners}
+                      signedIn={Boolean(session)}
+                    />
+                    <div
+                      data-slot="page-frame"
+                      className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto"
+                    >
+                      {children}
+                    </div>
                   </div>
-                </div>
-              </Toaster>
-            </TooltipProvider>
-          </AppearanceProvider>
-        </AppRefreshProvider>
+                </Toaster>
+              </TooltipProvider>
+            </AppearanceProvider>
+          </AppRefreshProvider>
+        </ViewerTimeZoneProvider>
       </body>
     </html>
   );

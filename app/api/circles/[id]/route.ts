@@ -4,12 +4,13 @@ import { jsonError, readJson } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { ACTIVE_CIRCLE_COOKIE, parseActiveCircleId } from "@/lib/circle-cookie";
 import { circleNameError, circleNameSchema } from "@/lib/circle-name";
-import { renameCircle } from "@/lib/circles";
+import { renameCircle, updateCircleSettings } from "@/lib/circles";
 import { drainObjectDeletions } from "@/lib/deletion-storage";
 import { changeCircleLifecycle } from "@/lib/deletions";
 import { DomainError } from "@/lib/errors";
 import { limitAction } from "@/lib/rate-limit";
 import { hasSameOrigin } from "@/lib/request";
+import { timeZoneSchema } from "@/lib/time-zone-schema";
 
 type Context = { params: Promise<{ id: string }> };
 const schema = z.object({
@@ -20,6 +21,11 @@ const schema = z.object({
 const renameSchema = z.object({
   action: z.literal("rename"),
   name: circleNameSchema,
+});
+const settingsSchema = z.object({
+  action: z.literal("settings"),
+  name: circleNameSchema,
+  timeZone: timeZoneSchema,
 });
 export async function PATCH(request: Request, { params }: Context) {
   if (!hasSameOrigin(request))
@@ -41,6 +47,25 @@ export async function PATCH(request: Request, { params }: Context) {
       await limitAction(session.user.id, "circle-rename", 20, 60_000);
       return NextResponse.json(
         await renameCircle(session.user.id, id, parsed.data.name),
+      );
+    }
+    if (
+      input &&
+      typeof input === "object" &&
+      "action" in input &&
+      input.action === "settings"
+    ) {
+      const parsed = settingsSchema.safeParse(input);
+      if (!parsed.success)
+        throw new DomainError(parsed.error.issues[0].message);
+      await limitAction(session.user.id, "circle-settings", 20, 60_000);
+      return NextResponse.json(
+        await updateCircleSettings(
+          session.user.id,
+          id,
+          parsed.data.name,
+          parsed.data.timeZone,
+        ),
       );
     }
     const parsed = schema.safeParse(input);

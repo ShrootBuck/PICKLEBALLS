@@ -39,6 +39,7 @@ export async function groupInviteView(
     joinCount: number;
   },
   origin: string,
+  timeZone: string,
 ) {
   const active = !link.revokedAt && link.expiresAt > new Date();
   let url: string | null = null;
@@ -60,7 +61,7 @@ export async function groupInviteView(
     url,
     expiresAt: link.expiresAt.toISOString(),
     expiresLabel: new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/Phoenix",
+      timeZone,
       month: "short",
       day: "numeric",
       hour: "numeric",

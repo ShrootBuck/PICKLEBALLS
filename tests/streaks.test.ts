@@ -23,7 +23,7 @@ import {
   summarizeStreak,
   toCardSummary,
 } from "@/lib/streak-policy";
-import { phoenixDateKey } from "@/lib/time";
+import { dateKey } from "@/lib/time";
 
 // Phoenix is UTC-7 all year. Monday, September 28, 2026 at 10:00 Phoenix.
 const startedAt = new Date("2026-09-28T17:00:00Z");
@@ -41,7 +41,7 @@ const clean = (day: string, costCents = 500, units = 300) =>
   }) satisfies StreakEntrySource;
 const slip = (when: Date) =>
   ({
-    day: phoenixDateKey(when),
+    day: dateKey("America/Phoenix", when),
     kind: "SLIP",
     occurredAt: when,
     costCents: null,
@@ -58,7 +58,12 @@ const log = (day: string, units: number | null = 1000) =>
 
 describe("quit streaks", () => {
   test("a clean day counts automatically after it ends", () => {
-    const sameDay = summarizeStreak(quit, [], at("2026-09-28", 21));
+    const sameDay = summarizeStreak(
+      quit,
+      [],
+      "America/Phoenix",
+      at("2026-09-28", 21),
+    );
     expect(sameDay.current).toBe(0);
     expect(sameDay.todayState).toBe("pending");
     expect(sameDay.yesterdayState).toBeNull();
@@ -69,7 +74,12 @@ describe("quit streaks", () => {
       breaksTonight: false,
     });
 
-    const nextMorning = summarizeStreak(quit, [], at("2026-09-29"));
+    const nextMorning = summarizeStreak(
+      quit,
+      [],
+      "America/Phoenix",
+      at("2026-09-29"),
+    );
     expect(nextMorning.yesterdayState).toBe("done");
     expect(nextMorning.current).toBe(1);
     const actions = streakActions({ ...quit, status: "ACTIVE" }, nextMorning);
@@ -79,6 +89,7 @@ describe("quit streaks", () => {
     const confirmed = summarizeStreak(
       quit,
       [clean("2026-09-28")],
+      "America/Phoenix",
       at("2026-09-29"),
     );
     expect(confirmed.current).toBe(1);
@@ -88,7 +99,12 @@ describe("quit streaks", () => {
 
   test("unlogged quit days keep counting and accumulate default savings", () => {
     const streak = { ...quit, dailyCostCents: 500, dailyUnits: 300 };
-    const summary = summarizeStreak(streak, [], at("2026-10-02"));
+    const summary = summarizeStreak(
+      streak,
+      [],
+      "America/Phoenix",
+      at("2026-10-02"),
+    );
     expect(summary.days.map((day) => day.state)).toEqual([
       "done",
       "done",
@@ -103,13 +119,16 @@ describe("quit streaks", () => {
     const corrected = summarizeStreak(
       streak,
       [slip(at("2026-10-01", 22))],
+      "America/Phoenix",
       at("2026-10-02"),
     );
     expect(corrected.current).toBe(0);
     expect(corrected.longest).toBe(3);
     expect(corrected.allTime.costCents).toBe(1500);
     expect(corrected.runStartedAt).toBe(at("2026-10-01", 22).toISOString());
-    expect(summarizeStreak(streak, [], at("2026-10-02")).current).toBe(4);
+    expect(
+      summarizeStreak(streak, [], "America/Phoenix", at("2026-10-02")).current,
+    ).toBe(4);
   });
 
   test("several slips in a day reset once and restart the clock at the latest", () => {
@@ -124,6 +143,7 @@ describe("quit streaks", () => {
         slip(first),
         slip(latest),
       ],
+      "America/Phoenix",
       at("2026-10-01", 18),
     );
     expect(summary.todayState).toBe("slipped");
@@ -140,6 +160,7 @@ describe("quit streaks", () => {
     const summary = summarizeStreak(
       quit,
       [clean("2026-09-28"), slip(at("2026-09-28", 22))],
+      "America/Phoenix",
       at("2026-09-29"),
     );
     expect(summary.yesterdayState).toBe("slipped");
@@ -153,6 +174,7 @@ describe("build streaks", () => {
     const summary = summarizeStreak(
       build,
       [log("2026-09-28", 1000), log("2026-09-28", 1500)],
+      "America/Phoenix",
       at("2026-09-28", 22),
     );
     expect(summary.todayState).toBe("done");
@@ -174,6 +196,7 @@ describe("build streaks", () => {
     const bridged = summarizeStreak(
       build,
       [...entries, log("2026-10-05")],
+      "America/Phoenix",
       now,
     );
     expect(bridged.yesterdayState).toBe("missed");
@@ -182,6 +205,7 @@ describe("build streaks", () => {
     const filled = summarizeStreak(
       build,
       [...entries, log("2026-10-05"), log("2026-10-04")],
+      "America/Phoenix",
       now,
     );
     expect(filled.current).toBe(8);
@@ -191,6 +215,7 @@ describe("build streaks", () => {
     const broken = summarizeStreak(
       build,
       [...entries, log("2026-10-05")],
+      "America/Phoenix",
       at("2026-10-06", 8),
     );
     expect(broken.current).toBe(1);
@@ -198,7 +223,12 @@ describe("build streaks", () => {
   });
 
   test("today and yesterday are both open for logs", () => {
-    const summary = summarizeStreak(build, [], at("2026-09-29", 12));
+    const summary = summarizeStreak(
+      build,
+      [],
+      "America/Phoenix",
+      at("2026-09-29", 12),
+    );
     expect(
       streakActions({ ...build, status: "ACTIVE" }, summary).logDays,
     ).toEqual(["2026-09-29", "2026-09-28"]);
@@ -209,6 +239,7 @@ test("retired streaks stay frozen as they were", () => {
   const retired = summarizeStreak(
     { ...quit, retiredAt: at("2026-09-30", 12) },
     [clean("2026-09-28"), clean("2026-09-29")],
+    "America/Phoenix",
     at("2026-12-01"),
   );
   expect(retired.today).toBe("2026-09-30");
@@ -253,7 +284,12 @@ test("history groups entries by day and only undoes open days", () => {
     { ...log("2026-09-28"), id: "a", note: "Morning" },
     { ...log("2026-09-30"), id: "b", note: null },
   ];
-  const summary = summarizeStreak(build, entries, at("2026-10-01", 12));
+  const summary = summarizeStreak(
+    build,
+    entries,
+    "America/Phoenix",
+    at("2026-10-01", 12),
+  );
   const history = streakHistory(summary, entries, { canUndo: true });
   expect(history.map((day) => [day.day, day.state])).toEqual([
     ["2026-09-30", "done"],
@@ -276,12 +312,12 @@ test("history groups entries by day and only undoes open days", () => {
 
 test("slips can be logged from the start of yesterday", () => {
   const now = at("2026-10-01", 12);
-  expect(slipWindow(startedAt, now).min.toISOString()).toBe(
+  expect(slipWindow(startedAt, "America/Phoenix", now).min.toISOString()).toBe(
     "2026-09-30T07:00:00.000Z",
   );
-  expect(slipWindow(at("2026-10-01", 6), now).min.toISOString()).toBe(
-    at("2026-10-01", 6).toISOString(),
-  );
+  expect(
+    slipWindow(at("2026-10-01", 6), "America/Phoenix", now).min.toISOString(),
+  ).toBe(at("2026-10-01", 6).toISOString());
 });
 
 test("amount inputs and formatting", () => {
@@ -390,7 +426,12 @@ describe("scheduled streaks and breaks", () => {
 
   test("weekends bridge successful days without adding counts or amounts", () => {
     const entries = [...workweek.map((day) => log(day)), log("2026-10-05")];
-    const summary = summarizeStreak(weekdays, entries, at("2026-10-05", 20));
+    const summary = summarizeStreak(
+      weekdays,
+      entries,
+      "America/Phoenix",
+      at("2026-10-05", 20),
+    );
     expect(summary.current).toBe(6);
     expect(summary.settled).toBe(6);
     expect(summary.longest).toBe(6);
@@ -401,6 +442,7 @@ describe("scheduled streaks and breaks", () => {
     const sunday = summarizeStreak(
       weekdays,
       entries.slice(0, 5),
+      "America/Phoenix",
       at("2026-10-04"),
     );
     expect(
@@ -413,6 +455,7 @@ describe("scheduled streaks and breaks", () => {
     const summary = summarizeStreak(
       streak,
       workweek.slice(0, 4).map((day) => clean(day)),
+      "America/Phoenix",
       at("2026-10-03"),
     );
     expect(summary.todayState).toBe("off");
@@ -422,6 +465,7 @@ describe("scheduled streaks and breaks", () => {
     const confirmed = summarizeStreak(
       streak,
       workweek.map((day) => clean(day)),
+      "America/Phoenix",
       at("2026-10-04"),
     );
     expect(confirmed.current).toBe(5);
@@ -439,6 +483,7 @@ describe("scheduled streaks and breaks", () => {
     const before = summarizeStreak(
       streak,
       [log("2026-09-28")],
+      "America/Phoenix",
       new Date("2026-10-05T06:59:59Z"),
     );
     expect(before.todayState).toBe("off");
@@ -446,6 +491,7 @@ describe("scheduled streaks and breaks", () => {
     const resumed = summarizeStreak(
       streak,
       [log("2026-09-28"), log("2026-10-05")],
+      "America/Phoenix",
       at("2026-10-05", 20),
     );
     expect(resumed.current).toBe(2);
@@ -461,6 +507,7 @@ describe("scheduled streaks and breaks", () => {
     const summary = summarizeStreak(
       streak,
       [clean("2026-09-28")],
+      "America/Phoenix",
       at("2026-10-10"),
     );
     expect(summary.current).toBe(2);
@@ -471,6 +518,7 @@ describe("scheduled streaks and breaks", () => {
     const slipped = summarizeStreak(
       streak,
       [slip(at("2026-09-30", 10))],
+      "America/Phoenix",
       at("2026-10-10"),
     );
     expect(slipped.slips).toBe(1);
@@ -490,6 +538,7 @@ describe("scheduled streaks and breaks", () => {
     const summary = summarizeStreak(
       streak,
       workweek.map((day) => log(day)),
+      "America/Phoenix",
       at("2026-10-13"),
     );
     expect(summary.days.find((day) => day.day === "2026-10-03")?.state).toBe(
@@ -511,6 +560,7 @@ describe("scheduled streaks and breaks", () => {
     const summary = summarizeStreak(
       streak,
       [log("2026-09-28")],
+      "America/Phoenix",
       at("2026-10-20"),
     );
     expect(summary.current).toBe(1);
@@ -522,14 +572,21 @@ describe("scheduled streaks and breaks", () => {
 test("Phoenix midnight resolves yesterday immediately for both streak kinds", () => {
   const before = new Date("2026-09-30T06:59:59.999Z");
   const after = new Date("2026-09-30T07:00:00.000Z");
-  expect(summarizeStreak(quit, [], before).current).toBe(1);
-  expect(summarizeStreak(quit, [], after).current).toBe(2);
+  expect(summarizeStreak(quit, [], "America/Phoenix", before).current).toBe(1);
+  expect(summarizeStreak(quit, [], "America/Phoenix", after).current).toBe(2);
   const entries = [log("2026-09-28")];
-  expect(summarizeStreak(build, entries, before).current).toBe(1);
-  const missed = summarizeStreak(build, entries, after);
+  expect(
+    summarizeStreak(build, entries, "America/Phoenix", before).current,
+  ).toBe(1);
+  const missed = summarizeStreak(build, entries, "America/Phoenix", after);
   expect(missed.current).toBe(0);
   expect(missed.yesterdayState).toBe("missed");
   expect(
-    summarizeStreak(build, [...entries, log("2026-09-29")], after).current,
+    summarizeStreak(
+      build,
+      [...entries, log("2026-09-29")],
+      "America/Phoenix",
+      after,
+    ).current,
   ).toBe(2);
 });

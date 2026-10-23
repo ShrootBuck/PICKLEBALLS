@@ -1,9 +1,9 @@
 import { getPrisma } from "@/lib/prisma";
 import {
-  phoenixDateKey,
-  phoenixWallToDate,
+  dateKey,
   requireDateKey,
   shiftDateKey,
+  wallTimeToDate,
 } from "@/lib/time";
 
 if (
@@ -13,10 +13,10 @@ if (
   throw new Error("Fixtures require the disposable runner.");
 const prisma = getPrisma();
 const circleId = "demo-circle";
-const today = phoenixDateKey();
+const today = dateKey("America/Phoenix");
 const day = (offset: number) => shiftDateKey(today, offset);
 const at = (offset: number, hour: number, minute = 0) =>
-  phoenixWallToDate(day(offset), hour, minute, 0, 0) as Date;
+  wallTimeToDate(day(offset), hour, minute, 0, 0, "America/Phoenix") as Date;
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, index) => from + index);
 

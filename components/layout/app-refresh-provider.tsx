@@ -20,7 +20,6 @@ import { realtimeCatchUpEvent, subscribeRealtime } from "@/lib/realtime-client";
 import { refreshesRoute } from "@/lib/realtime-resources";
 import type { RealtimeEvent } from "@/lib/realtime-types";
 import { RefreshScheduler } from "@/lib/refresh-scheduler";
-import { phoenixDateKey, phoenixDayDueAt } from "@/lib/time";
 
 export function AppRefreshProvider({
   children,
@@ -40,19 +39,13 @@ export function AppRefreshProvider({
   }, []);
   return (
     <RealtimeProvider userId={userId}>
-      <RefreshDriver userId={userId} version={version} />
+      <RefreshDriver version={version} />
       {children}
     </RealtimeProvider>
   );
 }
 
-function RefreshDriver({
-  userId,
-  version,
-}: {
-  userId: string | null;
-  version: string;
-}) {
+function RefreshDriver({ version }: { version: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const currentPath = useRef(pathname);
@@ -107,24 +100,9 @@ function RefreshDriver({
           activeMutations() > 0 ||
           deploymentPending(),
       );
-    let dayTimer: ReturnType<typeof setTimeout>;
-    const scheduleDayChange = () => {
-      clearTimeout(dayTimer);
-      const now = new Date();
-      const end = phoenixDayDueAt(phoenixDateKey(now));
-      if (!end) return;
-      dayTimer = setTimeout(
-        () => {
-          queue.request();
-          scheduleDayChange();
-        },
-        Math.max(1000, end.getTime() - now.getTime() + 1),
-      );
-    };
     const catchUp = () => {
       updateBlocked();
       queue.request();
-      if (userId) scheduleDayChange();
     };
     const changed = (event: Event) => {
       const data = (event as CustomEvent<RealtimeEvent>).detail ?? {
@@ -136,7 +114,6 @@ function RefreshDriver({
       if (refreshesRoute(currentPath.current, event)) queue.request();
     });
     updateBlocked();
-    if (userId) scheduleDayChange();
     window.addEventListener(refreshEvent, changed);
     window.addEventListener(refreshBusyEvent, updateBlocked);
     window.addEventListener(deploymentChangedEvent, updateBlocked);
@@ -145,7 +122,6 @@ function RefreshDriver({
     document.addEventListener("visibilitychange", updateBlocked);
     return () => {
       disposed = true;
-      clearTimeout(dayTimer);
       queue.dispose();
       unsubscribe();
       window.removeEventListener(refreshEvent, changed);
@@ -156,6 +132,6 @@ function RefreshDriver({
       document.removeEventListener("visibilitychange", updateBlocked);
       scheduler.current = null;
     };
-  }, [router, userId]);
+  }, [router]);
   return null;
 }

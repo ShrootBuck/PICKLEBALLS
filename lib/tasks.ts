@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
+import { circleTimeZone } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
 import { sanitizeImage } from "@/lib/image";
 import { claimMedia } from "@/lib/media";
@@ -24,7 +25,7 @@ import {
   shouldMarkMissed,
   taskDeadline,
 } from "@/lib/task-policy";
-import { phoenixDateKey, requireDateKey } from "@/lib/time";
+import { dateKey, requireDateKey } from "@/lib/time";
 import { serializable } from "@/lib/transaction";
 
 export { DomainError };
@@ -97,11 +98,11 @@ export async function createCommitment(
   if (!parsed.success) throw new DomainError("Fix the task fields.");
   if (parsed.data.circleId && parsed.data.circleId !== circleId)
     throw new DomainError("Your circle changed. Refresh and try again.", 409);
-  const dayKey = phoenixDateKey(now);
-  const day = requireDateKey(dayKey);
   const dueAt = taskDeadline(now);
 
   return serializable(async (transaction) => {
+    const dayKey = dateKey(await circleTimeZone(circleId, transaction), now);
+    const day = requireDateKey(dayKey);
     const task = await transaction.commitment.create({
       data: {
         userId,
@@ -510,9 +511,11 @@ export async function setCheckIn(
   wellbeing?: MoodCheckInInput,
 ) {
   const mood = wellbeing ?? null;
-  const day = requireDateKey(phoenixDateKey(now));
   const cleanBlocker = blocker?.trim() ? blocker.trim().slice(0, 500) : null;
   const result = await serializable(async (transaction) => {
+    const day = requireDateKey(
+      dateKey(await circleTimeZone(circleId, transaction), now),
+    );
     await claimMedia(transaction, mood?.mediaIds ?? [], userId, circleId);
     const checkIn = await transaction.checkIn.upsert({
       where: { userId_circleId_day: { userId, circleId, day } },
