@@ -1276,7 +1276,7 @@ test("half the circle must approve; partial approvals stay queued and concurrent
   ).toHaveLength(0);
 });
 
-test("removing a member does not lower the threshold or verify pending proof", async () => {
+test("removing a member lowers the threshold and verifies qualifying pending proof", async () => {
   const { removeCircleMember } = await import("@/lib/circles");
   const circleId = `departing-${randomUUID()}`;
   await prisma.circle.create({
@@ -1317,14 +1317,14 @@ test("removing a member does not lower the threshold or verify pending proof", a
   expect(
     (await prisma.taskProof.findUniqueOrThrow({ where: { id: posted.id } }))
       .reviewStatus,
-  ).toBe("PENDING");
+  ).toBe("APPROVED");
   expect(
     (
       await prisma.commitment.findUniqueOrThrow({
         where: { id: commitment.id },
       })
     ).status,
-  ).toBe("AWAITING_REVIEW");
+  ).toBe("VERIFIED");
 });
 
 test("pending queue pagination is newest first and cannot reuse timeline cursors", async () => {
@@ -1887,7 +1887,7 @@ test("inbox rows commit with mutations and roll back with a failed transaction",
   ).toBeNull();
 });
 
-test("tasks freeze half-circle approvals and preserve departed reviewers' approvals", async () => {
+test("task thresholds never grow and preserve departed reviewers' approvals", async () => {
   const circleId = `fixed-${randomUUID()}`;
   const users = Array.from({ length: 8 }, () => `fixed-user-${randomUUID()}`);
   await prisma.user.createMany({
@@ -1961,7 +1961,7 @@ test("tasks freeze half-circle approvals and preserve departed reviewers' approv
         where: { id: largerTask.id },
       })
     ).requiredApprovals,
-  ).toBe(4);
+  ).toBe(3);
 });
 
 test("a late challenge reopens an on-time task and permits replacement proof", async () => {

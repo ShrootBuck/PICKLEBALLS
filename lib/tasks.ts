@@ -14,12 +14,14 @@ import {
   withNotifications,
 } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
+import { reconcileProofApprovals } from "@/lib/proof-approvals";
 import { putMedia } from "@/lib/r2";
 import { commitmentInputSchema, proofReviewSchema } from "@/lib/schemas";
 import {
   canEditTask,
   canSubmitProof,
   isLateProof,
+  pendingRequiredApprovals,
   proofApprovalProgress,
   requiredApprovalsForCircle,
   shouldMarkMissed,
@@ -31,6 +33,8 @@ import { serializable } from "@/lib/transaction";
 export { DomainError };
 
 export async function reconcileMissedTasks(circleId: string, now = new Date()) {
+  // Also repairs pending requirements left behind by older app versions.
+  await reconcileProofApprovals(circleId);
   const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   const candidates = await getPrisma().commitment.findMany({
     where: {
@@ -305,8 +309,10 @@ export async function submitProof(
     const memberCount = await transaction.membership.count({
       where: { circleId },
     });
-    const needed =
-      task.requiredApprovals ?? requiredApprovalsForCircle(memberCount);
+    const needed = pendingRequiredApprovals(
+      task.requiredApprovals,
+      memberCount,
+    );
     await transaction.commitment.update({
       where: { id: task.id },
       data: {
@@ -404,9 +410,12 @@ export async function reviewProof(
         proof.ownerId,
         members.map((m) => m.userId),
         [...proof.reviews, { reviewerId, decision: parsed.data.decision }],
-        proof.commitment.requiredApprovals,
+        pendingRequiredApprovals(
+          proof.commitment.requiredApprovals,
+          members.length,
+        ),
       );
-      if (proof.commitment.requiredApprovals === null)
+      if (proof.commitment.requiredApprovals !== progress.requiredApprovals)
         await transaction.commitment.update({
           where: { id: proof.commitmentId },
           data: { requiredApprovals: progress.requiredApprovals },

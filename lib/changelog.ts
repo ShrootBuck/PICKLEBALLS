@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792733187094,
+    title: "Approvals adapt when your circle shrinks",
+    description:
+      "Unfinished tasks need fewer approvals when members leave or are removed. Pending proof verifies automatically if it already has enough approvals. Earned approvals stay valid, and new members never raise an existing task's requirement.",
+  },
+  {
     timestamp: 1792712149632,
     title: "A time zone for every circle",
     description:

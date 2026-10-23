@@ -76,6 +76,14 @@ export function requiredApprovalsForCircle(circleSize: number) {
   return Math.max(0, Math.floor(circleSize / 2));
 }
 
+export function pendingRequiredApprovals(
+  requiredApprovals: number | null,
+  circleSize: number,
+) {
+  const current = requiredApprovalsForCircle(circleSize);
+  return Math.min(requiredApprovals ?? current, current);
+}
+
 export function canEditTask(dueAt: Date, now = new Date()) {
   return now < dueAt;
 }

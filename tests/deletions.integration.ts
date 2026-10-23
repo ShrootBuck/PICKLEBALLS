@@ -329,7 +329,7 @@ test("shared ideas can be permanently deleted by proposer or owner, never peers 
   }
 });
 
-test("leaving preserves history and frozen thresholds; owners must transfer or delete", async () => {
+test("leaving preserves history and lowers thresholds; owners must transfer or delete", async () => {
   const f = await fixture();
   const t = await task(f.member, f.circleId);
   await expect(
@@ -339,7 +339,7 @@ test("leaving preserves history and frozen thresholds; owners must transfer or d
   expect(
     (await db.commitment.findUniqueOrThrow({ where: { id: t.id } }))
       .requiredApprovals,
-  ).toBe(2);
+  ).toBe(1);
   await expect(
     deleteContent("task", t.id, f.member, f.circleId),
   ).rejects.toThrow();
@@ -513,7 +513,7 @@ test("account deletion preserves shared plans, other people's approvals and repl
   expect(
     (await db.commitment.findUniqueOrThrow({ where: { id: theirs.id } }))
       .requiredApprovals,
-  ).toBe(2);
+  ).toBe(1);
 });
 
 test("concurrent transfers cannot leave multiple successors or restore the former owner", async () => {

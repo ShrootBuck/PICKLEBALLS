@@ -3,6 +3,7 @@ import {
   canEditTask,
   currentTaskFilter,
   isCurrentDayTask,
+  pendingRequiredApprovals,
   proofApprovalProgress,
   requiredApprovalsForCircle,
   shouldMarkMissed,
@@ -13,6 +14,14 @@ test("circles require half their members rounded down", () => {
   expect([0, 1, 2, 3, 4, 5, 6, 7, 12].map(requiredApprovalsForCircle)).toEqual([
     0, 0, 1, 1, 2, 2, 3, 3, 6,
   ]);
+});
+
+test("pending approval requirements can fall but never rise", () => {
+  expect(pendingRequiredApprovals(4, 6)).toBe(3);
+  expect(pendingRequiredApprovals(3, 12)).toBe(3);
+  expect(pendingRequiredApprovals(2, 1)).toBe(0);
+  expect(pendingRequiredApprovals(0, 8)).toBe(0);
+  expect(pendingRequiredApprovals(null, 6)).toBe(3);
 });
 
 test("today separates old unresolved work while retaining overnight submission windows", () => {

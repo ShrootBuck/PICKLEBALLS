@@ -8,6 +8,7 @@ import {
 } from "@/lib/deletion-storage";
 import { touchReplies } from "@/lib/direct-messages";
 import { DomainError } from "@/lib/errors";
+import { reconcileProofApprovalsInTransaction } from "@/lib/proof-approvals";
 import { serializable } from "@/lib/transaction";
 
 export async function deletionMembership(
@@ -217,6 +218,7 @@ export async function changeCircleLifecycle(
         await tx.notification.deleteMany({
           where: { recipientId: userId, circleId },
         });
+        await reconcileProofApprovalsInTransaction(tx, circleId);
       } else {
         if (member.role !== "OWNER")
           throw new DomainError("Only the circle owner can do this.", 403);
@@ -360,7 +362,13 @@ export async function deleteOwnAccount(
       await deleteSupportAttachments(tx, {
         OR: [{ ownerId: userId }, { message: { thread: { userId } } }],
       });
+      const memberships = await tx.membership.findMany({
+        where: { userId },
+        select: { circleId: true },
+      });
       await tx.user.delete({ where: { id: userId } });
+      for (const { circleId } of memberships)
+        await reconcileProofApprovalsInTransaction(tx, circleId);
       return { deleted: true };
     },
     { timeout: 60_000 },

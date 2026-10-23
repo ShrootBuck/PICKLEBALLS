@@ -9,6 +9,7 @@ import {
 import { requireTimeZoneRuntime } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
 import { getPrisma } from "@/lib/prisma";
+import { reconcileProofApprovalsInTransaction } from "@/lib/proof-approvals";
 import { legacyTimeZone, timeZoneSchema } from "@/lib/time-zone-schema";
 import { serializable } from "@/lib/transaction";
 
@@ -94,7 +95,7 @@ export async function renameCircle(
   });
 }
 
-// Membership changes never settle votes or change existing proof requirements.
+// Shrinking the circle can settle pending proof, but never reverses a verdict.
 export async function removeCircleMember(
   userId: string,
   circleId: string,
@@ -109,10 +110,12 @@ export async function removeCircleMember(
     const result = await tx.membership.deleteMany({
       where: { userId, circleId, role: "MEMBER" },
     });
-    if (result.count)
+    if (result.count) {
       await tx.notification.deleteMany({
         where: { circleId, recipientId: userId },
       });
+      await reconcileProofApprovalsInTransaction(tx, circleId);
+    }
     return result;
   });
 }
