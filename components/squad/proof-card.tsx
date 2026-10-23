@@ -1,4 +1,5 @@
 import { MediaGallery } from "@/components/media/media-gallery";
+import { CommentMarkdown } from "@/components/social/comment-markdown";
 import { ProofImageViewer } from "@/components/squad/proof-image-viewer";
 import { ReviewProof } from "@/components/squad/review-proof";
 import {
@@ -135,10 +136,14 @@ export function ProofCard({
                   Your proof. Friends decide
                 </Badge>
               ) : proof.alreadyReviewed ? (
-                <Badge variant="outline" className="w-fit">
-                  You already voted
-                  {proof.myReview?.note ? `: “${proof.myReview.note}”` : ""}
-                </Badge>
+                <div className="flex min-w-0 flex-col gap-2">
+                  <Badge variant="outline" className="w-fit">
+                    You already voted
+                  </Badge>
+                  {proof.myReview?.note ? (
+                    <CommentMarkdown>{proof.myReview.note}</CommentMarkdown>
+                  ) : null}
+                </div>
               ) : (
                 <ReviewProof
                   proofId={proof.id}

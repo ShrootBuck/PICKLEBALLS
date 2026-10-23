@@ -18,6 +18,7 @@ import {
   UploadStatus,
   useUploadStatus,
 } from "@/components/media/upload-status";
+import { CommentMarkdown } from "@/components/social/comment-markdown";
 import { LikedBy } from "@/components/social/liked-by";
 import { useTimeZone } from "@/components/time-zone-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -325,9 +326,7 @@ function ReplyItem({
             </div>
           </div>
         ) : (
-          <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-snug">
-            {reply.body}
-          </p>
+          <CommentMarkdown className="mt-0.5">{reply.body}</CommentMarkdown>
         )}
         {reply.mediaIds?.length ? <MediaGallery ids={reply.mediaIds} /> : null}
         {!editing && (
