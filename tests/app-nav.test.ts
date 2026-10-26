@@ -16,6 +16,7 @@ describe("app navigation", () => {
   test("maps every destination and detail page to one item", () => {
     expect(active("/")).toBe("today");
     expect(active("/streaks/abc?circle=c")).toBe("streaks");
+    expect(active("/pomodoro")).toBe("pomodoro");
     expect(active("/feed")).toBe("feed");
     expect(active("/messages?chat=abc")).toBe("messages");
     expect(active("/posts/proof/abc?circle=c")).toBe("feed");
@@ -36,6 +37,7 @@ describe("app navigation", () => {
 
   test("groups items into the four tab bar sections", () => {
     expect(navSectionOf("feed")).toBe("feed");
+    expect(navSectionOf("pomodoro")).toBe("today");
     expect(navSectionOf("messages")).toBe("feed");
     expect(navSectionOf("bucket-list")).toBe("squad");
     expect(navSectionOf("settings")).toBe("you");

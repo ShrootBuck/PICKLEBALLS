@@ -23,6 +23,7 @@ import {
 } from "@/components/layout/circle-switcher";
 import { RealtimeNotice } from "@/components/layout/realtime-provider";
 import { TodayPanel } from "@/components/layout/today-panel";
+import { PomodoroBar } from "@/components/pomodoro/pomodoro-bar";
 import { useSocial } from "@/components/social/social-provider";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -283,6 +284,7 @@ export function AppShell({
             )}
           </div>
         </div>
+        <PomodoroBar />
         <MobileTabBar
           section={section}
           counts={counts}

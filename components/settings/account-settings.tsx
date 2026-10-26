@@ -85,7 +85,11 @@ export function AccountSettings({
             onDeleted={() => {
               try {
                 for (const key of Object.keys(localStorage)) {
-                  if (key.startsWith(`screen-time-read:${userId}:`))
+                  if (
+                    key.startsWith(`screen-time-read:${userId}:`) ||
+                    key === `pb:pomodoro:v1:${userId}` ||
+                    key === `pb:pomodoro:v1:${userId}:alarm`
+                  )
                     localStorage.removeItem(key);
                 }
               } catch {

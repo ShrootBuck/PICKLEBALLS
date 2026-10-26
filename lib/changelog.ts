@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1792993211313,
+    title: "Focus with Pomodoro",
+    description:
+      "Pomodoro gives you focused work sessions, short breaks, and a longer break every four rounds. Adjust your rhythm, keep a timer handy around the app, and see your completed focus rounds privately in this browser.",
+  },
+  {
     timestamp: 1792733187094,
     title: "Approvals adapt when your circle shrinks",
     description:
