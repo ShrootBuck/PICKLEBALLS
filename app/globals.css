@@ -651,6 +651,56 @@
   overscroll-behavior-y: contain;
   scrollbar-gutter: stable;
 }
+.screen-time-reminder {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  max-height: 40%;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  padding: 22px 28px;
+}
+.screen-time-reminder-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+.screen-time-reminder-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.screen-time-reminder-label svg {
+  width: 15px;
+  height: 15px;
+}
+.screen-time-reminder [data-slot="alert-description"] {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.screen-time-reminder-week {
+  font-weight: 600;
+}
+.screen-time-reminder > a {
+  color: var(--foreground);
+}
+@media (max-width: 639px) {
+  .screen-time-reminder {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 16px;
+  }
+}
 .app-columns {
   display: flex;
   justify-content: center;

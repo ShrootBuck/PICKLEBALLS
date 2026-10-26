@@ -33,7 +33,10 @@ export function refreshesRoute(pathname: string, event: RealtimeEvent) {
   if (event.type !== "refresh") return false;
   if (!event.resources) return true;
   // These also supply shared navigation/task controls in DashboardShell.
-  if (affects(event, "tasks", "circles", "profile", "bucket-list")) return true;
+  if (
+    affects(event, "tasks", "circles", "profile", "bucket-list", "screen-time")
+  )
+    return true;
   if (pathname.startsWith("/superadmin")) return true;
   if (pathname.startsWith("/streaks")) return affects(event, "streaks");
   if (pathname === "/screen-time") return affects(event, "screen-time");

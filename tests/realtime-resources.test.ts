@@ -6,6 +6,22 @@ import {
 } from "@/lib/realtime-resources";
 import { realtimeEventSchema } from "@/lib/realtime-types";
 
+test("screen time submissions update the shared reminder on every route", () => {
+  const event = realtimeEventSchema.parse({
+    type: "refresh",
+    resources: ["screen-time"],
+  });
+  for (const path of [
+    "/",
+    "/messages",
+    "/help",
+    "/settings",
+    "/streaks",
+    "/screen-time",
+  ])
+    expect(refreshesRoute(path, event)).toBe(true);
+});
+
 test("notification/preferences changes leave the feed and open chat alone", () => {
   const event = { type: "refresh", resources: ["notifications"] } as const;
   const parsed = realtimeEventSchema.parse(event);

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { BellSlot } from "@/components/layout/bell-slot";
+import { ScreenTimeReminder } from "@/components/layout/screen-time-reminder";
 import { MessageProvider } from "@/components/messages/message-provider";
 import { SocialProvider } from "@/components/social/social-provider";
 import { StreakCelebrationHost } from "@/components/streaks/streak-celebration";
@@ -15,6 +16,7 @@ import {
   getRequestMembership,
   requirePageMembership,
 } from "@/lib/request";
+import { latestScreenTimeWeek } from "@/lib/screen-time";
 import {
   countProofsAwaitingVerdict,
   socialTaskInclude,
@@ -22,7 +24,7 @@ import {
 } from "@/lib/social-data";
 import { isSuperAdmin } from "@/lib/super-admin";
 import { currentTaskFilter } from "@/lib/task-policy";
-import { dateKey } from "@/lib/time";
+import { dateKey, dayStart, requireDateKey, shiftDateKey } from "@/lib/time";
 
 export async function DashboardShell({
   children,
@@ -57,23 +59,41 @@ export async function DashboardShell({
       </div>
     );
   const { membership } = context;
+  const now = new Date();
+  const screenTimeWeek = latestScreenTimeWeek(membership.circle.timeZone, now);
   const day = dateKey(membership.circle.timeZone);
-  const [memberships, tasks, pendingVerdicts, bucketVotes, superAdmin] =
-    await Promise.all([
-      listMyCircles(session.user.id),
-      getPrisma().commitment.findMany({
-        where: {
+  const [
+    memberships,
+    tasks,
+    pendingVerdicts,
+    bucketVotes,
+    superAdmin,
+    screenTimeSubmission,
+  ] = await Promise.all([
+    listMyCircles(session.user.id),
+    getPrisma().commitment.findMany({
+      where: {
+        userId: session.user.id,
+        circleId: membership.circleId,
+        ...currentTaskFilter(),
+      },
+      orderBy: { createdAt: "asc" },
+      include: socialTaskInclude,
+    }),
+    countProofsAwaitingVerdict(membership.circleId, session.user.id),
+    countBucketVotesAwaiting(membership.circleId, session.user.id),
+    isSuperAdmin(session.user.id),
+    getPrisma().screenTimeSubmission.findUnique({
+      where: {
+        userId_circleId_weekStart: {
           userId: session.user.id,
           circleId: membership.circleId,
-          ...currentTaskFilter(),
+          weekStart: requireDateKey(screenTimeWeek),
         },
-        orderBy: { createdAt: "asc" },
-        include: socialTaskInclude,
-      }),
-      countProofsAwaitingVerdict(membership.circleId, session.user.id),
-      countBucketVotesAwaiting(membership.circleId, session.user.id),
-      isSuperAdmin(session.user.id),
-    ]);
+      },
+      select: { id: true },
+    }),
+  ]);
   const { id, name, image, initials } = membership.user;
   return (
     <TimeZoneProvider timeZone={membership.circle.timeZone}>
@@ -94,6 +114,18 @@ export async function DashboardShell({
             pendingVerdicts={pendingVerdicts}
             bucketVotes={bucketVotes}
             superAdmin={superAdmin}
+            screenTimeReminder={
+              <ScreenTimeReminder
+                key={`${id}:${membership.circleId}`}
+                weekStart={screenTimeWeek}
+                submitted={Boolean(screenTimeSubmission)}
+                serverTime={now.getTime()}
+                nextWeekAt={dayStart(
+                  shiftDateKey(screenTimeWeek, 14),
+                  membership.circle.timeZone,
+                ).getTime()}
+              />
+            }
             bell={
               <Suspense fallback={null}>
                 <BellSlot circleId={membership.circleId} userId={id} />

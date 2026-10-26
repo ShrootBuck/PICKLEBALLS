@@ -44,6 +44,7 @@ export function AppShell({
   bucketVotes,
   superAdmin,
   bell,
+  screenTimeReminder,
   children,
 }: {
   circles: ShellCircle[];
@@ -51,6 +52,7 @@ export function AppShell({
   bucketVotes: number;
   superAdmin: boolean;
   bell: ReactNode;
+  screenTimeReminder: ReactNode;
   children: ReactNode;
 }) {
   const { circleId, scrolls } = useSocial();
@@ -95,7 +97,9 @@ export function AppShell({
         return;
       const anchor = hash ? document.getElementById(hash) : null;
       if (anchor && node.contains(anchor))
-        anchor.scrollIntoView({ block: "start" });
+        // Keep the outer app frame and its persistent controls in place.
+        node.scrollTop +=
+          anchor.getBoundingClientRect().top - node.getBoundingClientRect().top;
       else node.scrollTop = target;
       navigating.current = false;
       observer.disconnect();
@@ -256,6 +260,7 @@ export function AppShell({
           counts={counts}
           onReselect={scrollToTop}
         />
+        {screenTimeReminder}
         <div
           ref={scrollRef}
           data-slot="app-scroll"
