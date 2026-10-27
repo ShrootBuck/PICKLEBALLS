@@ -8,6 +8,11 @@ import {
   feedBoundary,
   parseFeedCursor,
 } from "@/lib/feed-cursor";
+import {
+  pendingPostApprovalFilter,
+  postApprovalInclude,
+  postApprovalSummary,
+} from "@/lib/post-approvals";
 import { getPrisma } from "@/lib/prisma";
 import type {
   FeedPage,
@@ -23,17 +28,34 @@ import {
 } from "@/lib/task-policy";
 import { dateKey, requireDateKey } from "@/lib/time";
 
-export function countProofsAwaitingVerdict(circleId: string, userId: string) {
-  return getPrisma().taskProof.count({
-    where: {
-      circleId,
-      reviewStatus: "PENDING",
-      commitment: reviewableCommitmentFilter(),
-      replacedById: null,
-      ownerId: { not: userId },
-      reviews: { none: { reviewerId: userId } },
-    },
-  });
+export async function countProofsAwaitingVerdict(
+  circleId: string,
+  userId: string,
+) {
+  const prisma = getPrisma();
+  const [proofs, posts] = await Promise.all([
+    prisma.taskProof.count({
+      where: {
+        circleId,
+        reviewStatus: "PENDING",
+        commitment: reviewableCommitmentFilter(),
+        replacedById: null,
+        ownerId: { not: userId },
+        reviews: { none: { reviewerId: userId } },
+      },
+    }),
+    prisma.postApprovalState.count({
+      where: {
+        circleId,
+        ...pendingPostApprovalFilter(userId),
+        OR: [
+          { streakEventId: null },
+          { streakEvent: { streak: { visibility: "CIRCLE" } } },
+        ],
+      },
+    }),
+  ]);
+  return proofs + posts;
 }
 
 export const socialAuthorSelect = {
@@ -310,16 +332,23 @@ async function readPosts({
         circleId,
         ...(memberId ? { userId: memberId } : {}),
         ...(pendingOnly
-          ? { id: { in: [] } }
-          : checkInIds
-            ? { id: { in: checkInIds } }
-            : {}),
+          ? { approvalState: { is: pendingPostApprovalFilter(viewerId) } }
+          : {}),
+        ...(timelineOnly
+          ? {
+              NOT: {
+                approvalState: { is: pendingPostApprovalFilter(viewerId) },
+              },
+            }
+          : {}),
+        ...(checkInIds ? { id: { in: checkInIds } } : {}),
         ...feedBoundary("check-in", "createdAt", cursor),
         ...(since ? { createdAt: { gt: since, lte: until } } : {}),
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take,
       include: {
+        approvalState: { include: postApprovalInclude },
         user: { select: socialAuthorSelect },
         checkIn: { select: { _count: { select: { replies: true } } } },
         likes: { where: { userId: viewerId }, select: { id: true }, take: 1 },
@@ -331,17 +360,26 @@ async function readPosts({
         circleId,
         ...(memberId ? { userId: memberId } : {}),
         ...(pendingOnly
-          ? { id: { in: [] } }
-          : screenTimeIds
-            ? { id: { in: screenTimeIds } }
-            : proofIds || checkInIds || streakEventIds
-              ? { id: { in: [] } }
-              : {}),
+          ? { approvalState: { is: pendingPostApprovalFilter(viewerId) } }
+          : {}),
+        ...(timelineOnly
+          ? {
+              NOT: {
+                approvalState: { is: pendingPostApprovalFilter(viewerId) },
+              },
+            }
+          : {}),
+        ...(screenTimeIds
+          ? { id: { in: screenTimeIds } }
+          : proofIds || checkInIds || streakEventIds
+            ? { id: { in: [] } }
+            : {}),
         ...feedBoundary("screen-time", "submittedAt", cursor),
       },
       orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
       take,
       include: {
+        approvalState: { include: postApprovalInclude },
         user: { select: socialAuthorSelect },
         reading: true,
         likes: { where: { userId: viewerId }, select: { id: true }, take: 1 },
@@ -355,18 +393,27 @@ async function readPosts({
         streak: { visibility: "CIRCLE" },
         ...(memberId ? { userId: memberId } : {}),
         ...(pendingOnly
-          ? { id: { in: [] } }
-          : streakEventIds
-            ? { id: { in: streakEventIds } }
-            : proofIds || checkInIds || screenTimeIds
-              ? { id: { in: [] } }
-              : {}),
+          ? { approvalState: { is: pendingPostApprovalFilter(viewerId) } }
+          : {}),
+        ...(timelineOnly
+          ? {
+              NOT: {
+                approvalState: { is: pendingPostApprovalFilter(viewerId) },
+              },
+            }
+          : {}),
+        ...(streakEventIds
+          ? { id: { in: streakEventIds } }
+          : proofIds || checkInIds || screenTimeIds
+            ? { id: { in: [] } }
+            : {}),
         ...feedBoundary("streak", "createdAt", cursor),
         ...(since ? { createdAt: { gt: since, lte: until } } : {}),
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take,
       include: {
+        approvalState: { include: postApprovalInclude },
         user: { select: socialAuthorSelect },
         streak: {
           select: { title: true, kind: true, unitLabel: true },
@@ -384,6 +431,7 @@ async function readPosts({
     ...screenTimes.map(
       (submission): FeedPost => ({
         kind: "screen-time",
+        ...postApprovalSummary(submission.approvalState, viewerId),
         id: submission.id,
         circleId,
         createdAt: submission.submittedAt.toISOString(),
@@ -456,6 +504,7 @@ async function readPosts({
     ...updates.map(
       (u): FeedPost => ({
         kind: "check-in",
+        ...postApprovalSummary(u.approvalState, viewerId),
         id: u.id,
         circleId,
         createdAt: u.createdAt.toISOString(),
@@ -478,6 +527,7 @@ async function readPosts({
     ...streaks.map(
       (event): FeedPost => ({
         kind: "streak",
+        ...postApprovalSummary(event.approvalState, viewerId),
         id: event.id,
         circleId,
         createdAt: event.createdAt.toISOString(),

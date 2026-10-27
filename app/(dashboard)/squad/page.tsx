@@ -79,7 +79,7 @@ export default async function SquadPage({
             ? `${memberCount} ${memberCount === 1 ? "member" : "members"} in this circle. See who showed up today.`
             : view === "log"
               ? "The latest 100 things that happened in this circle."
-              : "Proof waiting for your verdict. Approving or challenging needs a comment."
+              : "Posts waiting for your approval. Add a comment when you review."
         }
         actions={
           view === "log" ? (

@@ -146,8 +146,31 @@ function ScreenTimeBody({ post }: { post: ScreenTimePost }) {
 }
 
 export function PostBody({ post }: { post: InteractivePost }) {
-  if (post.kind === "streak") return <StreakBody post={post} />;
-  if (post.kind === "screen-time") return <ScreenTimeBody post={post} />;
+  if (post.kind !== "proof")
+    return (
+      <>
+        <div className="mb-3 flex justify-end">
+          <Badge
+            variant={post.reviewStatus === "APPROVED" ? "success" : "secondary"}
+          >
+            {post.reviewStatus === "APPROVED" ? (
+              <>
+                <BadgeCheck data-icon="inline-start" /> Verified
+              </>
+            ) : (
+              `${post.approvalCount}/${post.requiredApprovals} approvals`
+            )}
+          </Badge>
+        </div>
+        {post.kind === "streak" ? (
+          <StreakBody post={post} />
+        ) : post.kind === "screen-time" ? (
+          <ScreenTimeBody post={post} />
+        ) : (
+          <CheckInBody post={post} />
+        )}
+      </>
+    );
   const href = postHref(post.circleId, post.kind, post.id);
   return (
     <>

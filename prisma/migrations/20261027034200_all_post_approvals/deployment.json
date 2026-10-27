@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds approval state and votes for check-ins, screen-time submissions, and circle streak posts. Existing non-task posts start with zero votes and the current half-circle threshold; task verdicts, content, attachments, likes, and discussions are preserved. Insert triggers cover old writers during rolling overlap and rollback. Membership triggers lower pending targets. Replacing a screen-time reading archives prior votes and starts a new revision; stale approval requests must supply the current revision. Older clients continue to post/read existing payloads and see approval comments as ordinary replies. New clients use a new endpoint, so older servers fail explicitly without accepting votes. App rollback leaves additive tables and triggers intact; roll forward restores approval UI."
+}

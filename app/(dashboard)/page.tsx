@@ -94,8 +94,8 @@ export default async function TodayPage({
       key: "verdicts",
       href: "/squad",
       icon: CheckCheck,
-      title: `${verdicts} ${verdicts === 1 ? "proof needs" : "proofs need"} your verdict`,
-      description: "Approve or challenge their proof.",
+      title: `${verdicts} ${verdicts === 1 ? "post needs" : "posts need"} your verdict`,
+      description: "Review posts from your circle.",
     });
   if (votes > 0)
     attention.push({

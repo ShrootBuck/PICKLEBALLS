@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1793072481166,
+    title: "Circle approval for every post",
+    description:
+      "Check-ins, screen-time posts, and streak updates now need the same half-circle approval as task proof. Existing check-ins, screen-time posts, and streak updates start with zero approvals. Find posts waiting on you in the review feed, and add a comment when you approve.",
+  },
+  {
     timestamp: 1792993211313,
     title: "Focus with Pomodoro",
     description:

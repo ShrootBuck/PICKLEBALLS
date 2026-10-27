@@ -40,8 +40,8 @@ export default async function FeedPage() {
           <CheckCheck className="size-5 shrink-0 text-primary" />
           <span className="min-w-0 flex-1">
             <strong className="font-semibold">
-              {verdicts} {verdicts === 1 ? "proof is" : "proofs are"} waiting
-              for your verdict
+              {verdicts} {verdicts === 1 ? "post is" : "posts are"} waiting for
+              your verdict
             </strong>
             <span className="block text-xs text-muted-foreground">
               They stay out of the feed until you review them.

@@ -113,11 +113,8 @@ export function SocialProvider({
             )
             .filter(
               (item) =>
-                (key !== "!review" ||
-                  (item.kind === "proof" && item.canReview)) &&
-                (key !== "!timeline" ||
-                  item.kind !== "proof" ||
-                  !item.canReview),
+                (key !== "!review" || item.canReview) &&
+                (key !== "!timeline" || !item.canReview),
             ),
         });
       }

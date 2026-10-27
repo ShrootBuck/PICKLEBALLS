@@ -20,6 +20,14 @@ export type TaskStatus =
   | "RENEGOTIATED"
   | "CANCELLED";
 
+export type PostApprovalProgress = {
+  reviewStatus: ProofStatus;
+  canReview: boolean;
+  requiredApprovals: number;
+  approvalCount: number;
+  approvalRevision: number;
+};
+
 type PostBase = {
   id: string;
   circleId: string;
@@ -44,38 +52,41 @@ export type ProofPost = PostBase & {
   verifiedBy: string | null;
 };
 
-export type CheckInPost = PostBase & {
-  kind: "check-in";
-  mediaIds: string[];
-  signal: string;
-  valence?: number | null;
-  feelings?: string[];
-  impacts?: string[];
-  prompt?: string | null;
-  day: string;
-  checkInId: string;
-  legacyCommentCount: number;
-};
+export type CheckInPost = PostBase &
+  PostApprovalProgress & {
+    kind: "check-in";
+    mediaIds: string[];
+    signal: string;
+    valence?: number | null;
+    feelings?: string[];
+    impacts?: string[];
+    prompt?: string | null;
+    day: string;
+    checkInId: string;
+    legacyCommentCount: number;
+  };
 
-export type StreakPost = PostBase & {
-  kind: "streak";
-  event: "STARTED" | "MILESTONE" | "RETIRED";
-  streakId: string;
-  streakTitle: string;
-  streakKind: "QUIT" | "BUILD";
-  unitLabel: string | null;
-  // The milestone reached, or the final count when retired.
-  count: number;
-  costCents: number | null;
-  units: number | null;
-};
+export type StreakPost = PostBase &
+  PostApprovalProgress & {
+    kind: "streak";
+    event: "STARTED" | "MILESTONE" | "RETIRED";
+    streakId: string;
+    streakTitle: string;
+    streakKind: "QUIT" | "BUILD";
+    unitLabel: string | null;
+    // The milestone reached, or the final count when retired.
+    count: number;
+    costCents: number | null;
+    units: number | null;
+  };
 
-export type ScreenTimePost = PostBase & {
-  kind: "screen-time";
-  mediaId: string;
-  weekStart: string;
-  dailyAverageMinutes: number;
-};
+export type ScreenTimePost = PostBase &
+  PostApprovalProgress & {
+    kind: "screen-time";
+    mediaId: string;
+    weekStart: string;
+    dailyAverageMinutes: number;
+  };
 export type InteractivePost =
   | ProofPost
   | CheckInPost

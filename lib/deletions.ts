@@ -282,6 +282,10 @@ export async function deleteOwnAccount(
         );
       // The database retains anonymous shared attribution through nullable FKs.
       // Decisions stay counted, but personal review text is erased.
+      await tx.postApproval.updateMany({
+        where: { reviewerId: userId },
+        data: { note: "" },
+      });
       await tx.taskProofReview.updateMany({
         where: { reviewerId: userId },
         data: { note: null, mediaIds: [] },

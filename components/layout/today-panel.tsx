@@ -102,7 +102,7 @@ export function TodayPanel({ pendingVerdicts }: { pendingVerdicts: number }) {
               Your friends showed up.
             </strong>
             <span className="text-xs text-muted-foreground">
-              {pendingVerdicts} proof
+              {pendingVerdicts} post
               {pendingVerdicts === 1 ? " needs" : "s need"} a verdict.
             </span>
           </span>

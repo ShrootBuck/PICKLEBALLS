@@ -100,7 +100,7 @@ function countLabel(item: NavItem, count: number) {
     return `${count} unread support conversations`;
   if (item.badge === "messages") return `${count} unread messages`;
   return item.badge === "verdicts"
-    ? `${count} ${count === 1 ? "proof" : "proofs"} to review`
+    ? `${count} ${count === 1 ? "post" : "posts"} to review`
     : `${count} bucket list ${count === 1 ? "vote" : "votes"} waiting on you`;
 }
 

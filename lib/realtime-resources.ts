@@ -64,6 +64,7 @@ export function mutationResources(url: string): RealtimeResource[] | undefined {
   if (path.startsWith("/api/notifications")) return ["notifications"];
   if (path.startsWith("/api/commitments") || path.startsWith("/api/proofs"))
     return ["tasks", "feed"];
+  if (path.startsWith("/api/post-approvals")) return ["feed", "comments"];
   if (path.startsWith("/api/replies")) return ["comments", "feed"];
   if (path.startsWith("/api/likes")) return ["feed"];
   if (path.startsWith("/api/streaks")) return ["streaks", "feed"];

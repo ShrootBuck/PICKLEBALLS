@@ -187,6 +187,8 @@ model User {
   supportAttachments SupportAttachment[]
   supportPushDeliveries SupportPushDelivery[]
   bannerPushDeliveries BannerPushDelivery[]
+  postApprovals PostApproval[]
+
 }
 
 model Session {
@@ -276,6 +278,8 @@ model Circle {
   streaks       Streak[]
   streakEvents  StreakEvent[]
   groupConversation DirectConversation?
+  postApprovalStates PostApprovalState[]
+
 }
 
 model Membership {
@@ -479,6 +483,8 @@ model StreakEvent {
   @@unique([streakId, dedupeKey])
   @@index([circleId, createdAt])
   @@index([userId, createdAt])
+  approvalState PostApprovalState?
+
 }
 
 // One nudge per friend, streak, and circle calendar day.
@@ -607,6 +613,8 @@ model CheckInUpdate {
   @@index([circleId, day, createdAt])
   @@index([userId, day, createdAt])
   @@index([circleId, createdAt, id])
+  approvalState PostApprovalState?
+
 }
 
 model SocialReply {
@@ -1056,6 +1064,8 @@ model ScreenTimeSubmission {
 
   @@unique([userId, circleId, weekStart])
   @@index([circleId, weekStart])
+  approvalState PostApprovalState?
+
 }
 
 // Retired storage, ignored by generation 2. Remove with the staged contract.
@@ -1160,4 +1170,42 @@ model BannerPushDelivery {
   @@unique([bannerId, recipientId])
   @@index([completedAt, nextAttemptAt])
   @@index([recipientId])
+}
+
+// One review state per non-task feed post. Database triggers cover old writers
+// during rolling deploys. Replacing a screen-time reading starts a new revision.
+model PostApprovalState {
+  id                     String @id
+  circleId               String
+  ownerId                String
+  checkInUpdateId        String? @unique
+  streakEventId          String? @unique
+  screenTimeSubmissionId String? @unique
+  requiredApprovals      Int
+  approved               Boolean @default(false)
+  revision               Int @default(0)
+
+  circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  checkInUpdate CheckInUpdate? @relation(fields: [checkInUpdateId], references: [id], onDelete: Cascade)
+  streakEvent StreakEvent? @relation(fields: [streakEventId], references: [id], onDelete: Cascade)
+  screenTimeSubmission ScreenTimeSubmission? @relation(fields: [screenTimeSubmissionId], references: [id], onDelete: Cascade)
+  approvals PostApproval[]
+
+  @@index([circleId, approved])
+}
+
+model PostApproval {
+  id         String @id @default(cuid())
+  stateId    String
+  reviewerId String?
+  revision   Int
+  active     Boolean @default(true)
+  note       String @db.VarChar(500)
+  createdAt  DateTime @default(now())
+
+  state PostApprovalState @relation(fields: [stateId], references: [id], onDelete: Cascade)
+  reviewer User? @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@unique([stateId, reviewerId, revision])
+  @@index([reviewerId])
 }

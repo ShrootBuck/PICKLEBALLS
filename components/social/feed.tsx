@@ -248,7 +248,7 @@ export function Feed({
               <Camera />
             </EmptyMedia>
             <EmptyTitle>
-              {reviewOnly ? "No proof to review" : "No posts yet"}
+              {reviewOnly ? "No posts to review" : "No posts yet"}
             </EmptyTitle>
             <EmptyDescription>
               {reviewOnly

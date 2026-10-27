@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { MediaGallery } from "@/components/media/media-gallery";
+import { ApprovePost } from "@/components/social/approve-post";
 import { PostAvatar } from "@/components/social/post-avatar";
 import { PostBody } from "@/components/social/post-body";
 import {
@@ -73,6 +74,16 @@ export function PostCard({
       <PostBody post={post} />
       <footer className="social-post-actions">
         <PostInteractions post={post} onChange={onChange} />
+        {post.kind !== "proof" && post.canReview && (
+          <ApprovePost
+            post={post}
+            onApproved={(result) => {
+              const patch = { ...result, commentCount: post.commentCount + 1 };
+              patchPost(post, patch);
+              onChange?.(patch);
+            }}
+          />
+        )}
         {post.kind === "proof" && post.canReview && (
           <ReviewProof
             proofId={post.id}
