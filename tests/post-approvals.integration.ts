@@ -311,14 +311,16 @@ test("challenges preserve votes and discussion, leave Review, and block verifica
   ).toMatchObject({ active: false, note: challenge.note });
   // Older app writers cannot bypass the settled verdict.
   await expect(
-    db.postApproval.create({
-      data: {
-        stateId: state.id,
-        reviewerId: f.users[3],
-        revision: 0,
-        note: "Old client",
-      },
-    }),
+    Promise.resolve(
+      db.postApproval.create({
+        data: {
+          stateId: state.id,
+          reviewerId: f.users[3],
+          revision: 0,
+          note: "Old client",
+        },
+      }),
+    ),
   ).rejects.toThrow();
   await db.membership.deleteMany({
     where: { circleId: f.circleId, userId: { in: f.users.slice(3) } },
