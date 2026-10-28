@@ -1,4 +1,5 @@
 import { setTimeout } from "node:timers/promises";
+import { autoApprovePendingPosts } from "@/lib/auto-approvals";
 import { deliverBannerPush, recoverBannerPushes } from "@/lib/banner-push";
 import { drainObjectDeletions } from "@/lib/deletion-storage";
 import { DomainError } from "@/lib/errors";
@@ -19,6 +20,7 @@ import { deliverSupportPush, recoverSupportPushes } from "@/lib/support-push";
 import { reconcileMissedTasks, submitProof } from "@/lib/tasks";
 
 export const handlers = {
+  "auto-approve-posts": async () => autoApprovePendingPosts(),
   "banner-notification": async ({
     deliveryId,
   }: JobPayloads["banner-notification"]) => deliverBannerPush(deliveryId),

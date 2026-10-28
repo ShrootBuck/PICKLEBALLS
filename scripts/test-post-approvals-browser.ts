@@ -66,8 +66,8 @@ try {
     ),
     false,
   );
-  await card.getByRole("button", { name: "Approve post", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Approve this post" });
+  await card.getByRole("button", { name: "Review post", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Review this post" });
   await dialog
     .getByRole("textbox")
     .fill("Nice work sticking with your plan today.");
@@ -81,7 +81,7 @@ try {
   await page.getByText("1/2 approvals", { exact: true }).waitFor();
   assert.equal(
     await page
-      .getByRole("button", { name: "Approve post", exact: true })
+      .getByRole("button", { name: "Review post", exact: true })
       .count(),
     0,
   );
@@ -89,7 +89,7 @@ try {
   await page.getByText("1/2 approvals", { exact: true }).waitFor();
   await page.goto("http://localhost:3318/login?user=sam");
   await page.goto(`http://localhost:3317/posts/check-in/${post.id}`);
-  await page.getByRole("button", { name: "Approve post", exact: true }).click();
+  await page.getByRole("button", { name: "Review post", exact: true }).click();
   await dialog.getByRole("textbox").fill("Glad the practice went well.");
   await dialog.getByRole("button", { name: "Approve", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
@@ -99,6 +99,50 @@ try {
       where: { state: { checkInUpdateId: post.id }, active: true },
     }),
     2,
+  );
+  await page.goto("http://localhost:3318/login");
+  const challengedPost = await db.checkInUpdate.create({
+    data: {
+      checkInId: checkIn.id,
+      userId: "demo-eddie",
+      circleId: "demo-circle",
+      day: checkIn.day,
+      signal: "YAY",
+      journal: "Finished my physics practice and made time for a walk.",
+      createdAt: new Date(),
+    },
+  });
+  await page.goto(`http://localhost:3317/posts/check-in/${challengedPost.id}`);
+  await page.getByRole("button", { name: "Review post", exact: true }).click();
+  await dialog.getByRole("button", { name: "Challenge", exact: true }).click();
+  await dialog
+    .getByRole("textbox")
+    .fill("Please add the missing context for this check-in.");
+  await page.screenshot({ path: `${output}/challenge-desktop.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: `${output}/challenge-mobile.png` });
+  await dialog
+    .getByRole("button", { name: "Challenge it", exact: true })
+    .click();
+  assert.equal(
+    (
+      await db.postApprovalState.findUniqueOrThrow({
+        where: { checkInUpdateId: challengedPost.id },
+      })
+    ).challenged,
+    false,
+  );
+  await dialog
+    .getByRole("button", { name: "Confirm challenge", exact: true })
+    .click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.reload();
+  await page.getByText("Challenged", { exact: true }).waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Review post", exact: true })
+      .count(),
+    0,
   );
   assert.deepEqual(errors, []);
   console.log(

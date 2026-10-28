@@ -513,6 +513,7 @@ model TaskProof {
   completedAt        DateTime @default(now()) @ignore
   isLate             Boolean
   reviewStatus       ProofReviewStatus  @default(PENDING)
+  autoApprovedAt     DateTime?
   replacedById       String?            @unique
 
   commitment Commitment        @relation(fields: [commitmentId], references: [id], onDelete: Cascade)
@@ -1183,6 +1184,9 @@ model PostApprovalState {
   screenTimeSubmissionId String? @unique
   requiredApprovals      Int
   approved               Boolean @default(false)
+  challenged             Boolean @default(false)
+  reviewStartedAt        DateTime @default(now())
+  autoApprovedAt         DateTime?
   revision               Int @default(0)
 
   circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
@@ -1200,6 +1204,7 @@ model PostApproval {
   reviewerId String?
   revision   Int
   active     Boolean @default(true)
+  decision   ProofReviewDecision @default(APPROVED)
   note       String @db.VarChar(500)
   createdAt  DateTime @default(now())
 

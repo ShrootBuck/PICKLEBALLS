@@ -300,6 +300,7 @@ async function readPosts({
         commitmentId: true,
         mediaIds: true,
         reviewStatus: true,
+        autoApprovedAt: true,
         replacedById: true,
         ownerId: true,
         owner: { select: socialAuthorSelect },
@@ -457,6 +458,7 @@ async function readPosts({
         title: p.commitment.title,
         mediaIds: p.mediaIds,
         reviewStatus: p.reviewStatus,
+        autoApprovedAt: p.autoApprovedAt?.toISOString() ?? null,
         expired:
           p.commitment.status === "MISSED" ||
           shouldMarkMissed(

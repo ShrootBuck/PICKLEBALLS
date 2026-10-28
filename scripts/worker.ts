@@ -62,6 +62,7 @@ await register("support-notification", 3);
 await register("banner-notification", 3);
 await register("recover-message-pushes");
 await register("reconcile-missed-tasks");
+await register("auto-approve-posts");
 await register("prune-expired-data");
 await register("recover-media-posts");
 await register("streak-reminders");
@@ -75,6 +76,17 @@ await boss.work<JobPayloads["publish-media-proof"]>(
   async ([job]) => markProofFailed(job.data),
 );
 if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
+  await boss.schedule(
+    "auto-approve-posts",
+    "0 * * * *",
+    {},
+    {
+      tz: "UTC",
+      singletonKey: "schedule",
+      group: { id: "auto-approve-posts" },
+      missed: "once",
+    },
+  );
   await boss.schedule(
     "recover-message-pushes",
     "* * * * *",
@@ -133,6 +145,7 @@ if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
 } else {
   for (const name of [
     "reconcile-missed-tasks",
+    "auto-approve-posts",
     "prune-expired-data",
     "recover-media-posts",
     "streak-reminders",

@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds post challenges, review-start timestamps, and automatic-approval timestamps without removing content or votes. Existing review ages are backfilled from post timestamps. Old approval requests remain supported; challenge requests use a new endpoint so old servers fail rather than approve them. Database guards reject old writes to settled revisions, keep challenged posts unapproved through membership changes, and reset challenge/automatic metadata on screen-time replacement. Challenge records remain inactive for old vote counters. The new hourly worker job is idempotent and ignores challenges, replaced/late proof, and private streak posts. Rollback leaves additive columns and guards intact; old UI may show auto-approved posts as Verified and challenged posts as pending, but cannot override their verdict. No session or existing job payload changes."
+}

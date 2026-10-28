@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1793204160143,
+    title: "Challenge posts and clear old reviews",
+    description:
+      "Approve or challenge check-ins, screen-time posts, and streak updates with a reason. Unchallenged posts and task proof automatically approve after seven days and move to History. Challenged posts stay unapproved.",
+  },
+  {
     timestamp: 1793072481166,
     title: "Circle approval for every post",
     description:

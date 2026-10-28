@@ -1,4 +1,5 @@
 import { schedules, task } from "@trigger.dev/sdk";
+import { autoApprovePendingPosts } from "@/lib/auto-approvals";
 import { DomainError } from "@/lib/errors";
 import { getPrisma } from "@/lib/prisma";
 import { pruneExpiredData } from "@/lib/retention";
@@ -74,4 +75,15 @@ export const pruneData = schedules.task({
   },
   queue: { concurrencyLimit: 1 },
   run: async ({ timestamp }) => pruneExpiredData(timestamp),
+});
+
+export const autoApprovePosts = schedules.task({
+  id: "auto-approve-posts",
+  cron: {
+    pattern: "0 * * * *",
+    timezone: "UTC",
+    environments: ["PRODUCTION"],
+  },
+  queue: { concurrencyLimit: 1 },
+  run: async ({ timestamp }) => autoApprovePendingPosts(timestamp),
 });

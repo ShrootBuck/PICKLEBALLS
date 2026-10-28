@@ -22,6 +22,7 @@ export type TaskStatus =
 
 export type PostApprovalProgress = {
   reviewStatus: ProofStatus;
+  autoApprovedAt?: string | null;
   canReview: boolean;
   requiredApprovals: number;
   approvalCount: number;
@@ -45,6 +46,7 @@ export type ProofPost = PostBase & {
   commitmentId: string;
   mediaIds: string[];
   reviewStatus: ProofStatus;
+  autoApprovedAt?: string | null;
   canReview: boolean;
   expired: boolean;
   requiredApprovals: number;

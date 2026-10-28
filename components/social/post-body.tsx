@@ -151,12 +151,21 @@ export function PostBody({ post }: { post: InteractivePost }) {
       <>
         <div className="mb-3 flex justify-end">
           <Badge
-            variant={post.reviewStatus === "APPROVED" ? "success" : "secondary"}
+            variant={
+              post.reviewStatus === "CHALLENGED"
+                ? "destructive"
+                : post.reviewStatus === "APPROVED"
+                  ? "success"
+                  : "secondary"
+            }
           >
             {post.reviewStatus === "APPROVED" ? (
               <>
-                <BadgeCheck data-icon="inline-start" /> Verified
+                <BadgeCheck data-icon="inline-start" />{" "}
+                {post.autoApprovedAt ? "Auto-approved" : "Verified"}
               </>
+            ) : post.reviewStatus === "CHALLENGED" ? (
+              "Challenged"
             ) : (
               `${post.approvalCount}/${post.requiredApprovals} approvals`
             )}
@@ -198,7 +207,8 @@ export function PostBody({ post }: { post: InteractivePost }) {
                 "Expired"
               ) : post.reviewStatus === "APPROVED" ? (
                 <>
-                  <BadgeCheck data-icon="inline-start" /> Verified
+                  <BadgeCheck data-icon="inline-start" />{" "}
+                  {post.autoApprovedAt ? "Auto-approved" : "Verified"}
                 </>
               ) : post.reviewStatus === "CHALLENGED" ? (
                 "Challenged"

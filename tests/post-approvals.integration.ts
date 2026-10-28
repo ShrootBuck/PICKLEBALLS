@@ -8,7 +8,7 @@ if (
   throw new Error("Use the disposable integration database.");
 mock.module("server-only", () => ({}));
 const { getPrisma } = await import("@/lib/prisma");
-const { approvePost } = await import("@/lib/post-approvals");
+const { approvePost, reviewPost } = await import("@/lib/post-approvals");
 const { getFeedPage, countProofsAwaitingVerdict } = await import(
   "@/lib/social-data"
 );
@@ -256,4 +256,219 @@ test("circle streak posts require approval while private streak events stay inac
     ).items.map((p) => p.kind),
   ).not.toContain("streak");
   expect(await countProofsAwaitingVerdict(f.circleId, f.users[2])).toBe(1);
+});
+
+test("challenges preserve votes and discussion, leave Review, and block verification", async () => {
+  const f = await fixture(6);
+  await approvePost(f.users[1], f.circleId, f.input);
+  const challenge = {
+    ...f.input,
+    decision: "CHALLENGED",
+    note: "This needs more detail.",
+  };
+  await expect(reviewPost(f.users[0], f.circleId, challenge)).rejects.toThrow(
+    "own post",
+  );
+  await expect(reviewPost("outsider", f.circleId, challenge)).rejects.toThrow(
+    "no longer",
+  );
+  await expect(
+    reviewPost(f.users[2], f.circleId, { ...challenge, note: " " }),
+  ).rejects.toThrow("comment");
+  await expect(
+    reviewPost(f.users[2], f.circleId, { ...challenge, revision: 1 }),
+  ).rejects.toThrow("changed");
+  expect(await reviewPost(f.users[2], f.circleId, challenge)).toMatchObject({
+    reviewStatus: "CHALLENGED",
+    approvalCount: 1,
+    canReview: false,
+  });
+  await expect(approvePost(f.users[3], f.circleId, f.input)).rejects.toThrow(
+    "challenged",
+  );
+  expect(await countProofsAwaitingVerdict(f.circleId, f.users[3])).toBe(0);
+  expect(
+    (
+      await getFeedPage({
+        viewerId: f.users[3],
+        circleId: f.circleId,
+        timelineOnly: true,
+      })
+    ).items[0],
+  ).toMatchObject({ reviewStatus: "CHALLENGED", canReview: false });
+  expect(
+    await db.socialReply.findFirst({
+      where: { checkInUpdateId: f.post.id, authorId: f.users[2] },
+    }),
+  ).toMatchObject({ body: "Challenged: This needs more detail." });
+  const state = await db.postApprovalState.findUniqueOrThrow({
+    where: { checkInUpdateId: f.post.id },
+    include: { approvals: true },
+  });
+  expect(state.approvals).toHaveLength(2);
+  expect(
+    state.approvals.find((vote) => vote.decision === "CHALLENGED"),
+  ).toMatchObject({ active: false, note: challenge.note });
+  // Older app writers cannot bypass the settled verdict.
+  await expect(
+    db.postApproval.create({
+      data: {
+        stateId: state.id,
+        reviewerId: f.users[3],
+        revision: 0,
+        note: "Old client",
+      },
+    }),
+  ).rejects.toThrow();
+  await db.membership.deleteMany({
+    where: { circleId: f.circleId, userId: { in: f.users.slice(3) } },
+  });
+  expect(
+    await db.postApprovalState.findUnique({ where: { id: state.id } }),
+  ).toMatchObject({ challenged: true, approved: false });
+});
+
+test("seven-day auto approval respects the boundary, challenges, votes, and repeat runs", async () => {
+  const { autoApprovePendingPosts, autoApprovalDelayMs } = await import(
+    "@/lib/auto-approvals"
+  );
+  const f = await fixture();
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - autoApprovalDelayMs);
+  await db.postApprovalState.update({
+    where: { checkInUpdateId: f.post.id },
+    data: { reviewStartedAt: new Date(cutoff.getTime() + 1) },
+  });
+  await autoApprovePendingPosts(now);
+  expect(
+    await db.postApprovalState.findUnique({
+      where: { checkInUpdateId: f.post.id },
+    }),
+  ).toMatchObject({ approved: false });
+  await approvePost(f.users[1], f.circleId, f.input);
+  await db.postApprovalState.update({
+    where: { checkInUpdateId: f.post.id },
+    data: { reviewStartedAt: cutoff },
+  });
+  await autoApprovePendingPosts(now);
+  expect(
+    await db.postApprovalState.findUnique({
+      where: { checkInUpdateId: f.post.id },
+      include: { approvals: true },
+    }),
+  ).toMatchObject({
+    approved: true,
+    autoApprovedAt: now,
+    approvals: [{ reviewerId: f.users[1] }],
+  });
+  expect(await countProofsAwaitingVerdict(f.circleId, f.users[2])).toBe(0);
+  expect(
+    (
+      await getFeedPage({
+        viewerId: f.users[2],
+        circleId: f.circleId,
+        timelineOnly: true,
+      })
+    ).items[0],
+  ).toMatchObject({
+    reviewStatus: "APPROVED",
+    autoApprovedAt: now.toISOString(),
+  });
+  const challenged = await fixture();
+  await reviewPost(challenged.users[1], challenged.circleId, {
+    ...challenged.input,
+    decision: "CHALLENGED",
+  });
+  await db.postApprovalState.update({
+    where: { checkInUpdateId: challenged.post.id },
+    data: { reviewStartedAt: cutoff },
+  });
+  await autoApprovePendingPosts(now);
+  expect(
+    await db.postApprovalState.findUnique({
+      where: { checkInUpdateId: challenged.post.id },
+    }),
+  ).toMatchObject({ approved: false, challenged: true, autoApprovedAt: null });
+  expect(await autoApprovePendingPosts(now)).toEqual({ approved: 0 });
+});
+
+test("auto approval verifies only current on-time pending task proof, without invented votes", async () => {
+  const { autoApprovePendingPosts, autoApprovalDelayMs } = await import(
+    "@/lib/auto-approvals"
+  );
+  const f = await fixture();
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - autoApprovalDelayMs);
+  const make = async (
+    reviewStatus: "PENDING" | "CHALLENGED",
+    status: "AWAITING_REVIEW" | "CANCELLED" = "AWAITING_REVIEW",
+    isLate = false,
+    submittedAt = cutoff,
+  ) => {
+    const task = await db.commitment.create({
+      data: {
+        userId: f.users[0],
+        circleId: f.circleId,
+        day: cutoff,
+        title: "Practice",
+        dueAt: cutoff,
+        status,
+        proofSubmittedAt: cutoff,
+        requiredApprovals: 2,
+      },
+    });
+    return db.taskProof.create({
+      data: {
+        commitmentId: task.id,
+        ownerId: f.users[0],
+        circleId: f.circleId,
+        isLate,
+        submittedAt,
+        reviewStatus,
+      },
+    });
+  };
+  const eligible = await make("PENDING");
+  const excluded = [
+    await make("CHALLENGED"),
+    await make("PENDING", "CANCELLED"),
+    await make("PENDING", "AWAITING_REVIEW", true),
+    await make(
+      "PENDING",
+      "AWAITING_REVIEW",
+      false,
+      new Date(cutoff.getTime() + 1),
+    ),
+  ];
+  const replaced = await make("PENDING");
+  const replacement = await db.taskProof.create({
+    data: {
+      commitmentId: replaced.commitmentId,
+      ownerId: f.users[0],
+      circleId: f.circleId,
+      isLate: false,
+      submittedAt: now,
+    },
+  });
+  await db.taskProof.update({
+    where: { id: replaced.id },
+    data: { replacedById: replacement.id },
+  });
+  excluded.push(replaced, replacement);
+  await autoApprovePendingPosts(now);
+  expect(
+    await db.taskProof.findUnique({
+      where: { id: eligible.id },
+      include: { commitment: true, reviews: true },
+    }),
+  ).toMatchObject({
+    reviewStatus: "APPROVED",
+    autoApprovedAt: now,
+    commitment: { status: "VERIFIED" },
+    reviews: [],
+  });
+  for (const proof of excluded)
+    expect(
+      await db.taskProof.findUnique({ where: { id: proof.id } }),
+    ).toMatchObject({ reviewStatus: proof.reviewStatus, autoApprovedAt: null });
 });

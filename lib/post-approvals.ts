@@ -11,6 +11,7 @@ const approvalSchema = z.object({
   id: z.string().min(1).max(100),
   revision: z.number().int().nonnegative(),
   note: z.string().trim().min(1).max(500),
+  decision: z.enum(["APPROVED", "CHALLENGED"]),
 });
 
 export const postApprovalInclude = {
@@ -25,6 +26,8 @@ export function postApprovalSummary(
     ownerId: string;
     requiredApprovals: number;
     approved: boolean;
+    challenged: boolean;
+    autoApprovedAt: Date | null;
     revision: number;
     approvals: { reviewerId: string | null }[];
   } | null,
@@ -32,12 +35,18 @@ export function postApprovalSummary(
 ) {
   if (!state) throw new Error("Missing post approval state. Apply migrations.");
   return {
-    reviewStatus: state.approved ? ("APPROVED" as const) : ("PENDING" as const),
+    reviewStatus: state.challenged
+      ? ("CHALLENGED" as const)
+      : state.approved
+        ? ("APPROVED" as const)
+        : ("PENDING" as const),
+    autoApprovedAt: state.autoApprovedAt?.toISOString() ?? null,
     requiredApprovals: state.requiredApprovals,
     approvalCount: state.approvals.length,
     approvalRevision: state.revision,
     canReview:
       !state.approved &&
+      !state.challenged &&
       state.ownerId !== viewerId &&
       !state.approvals.some((approval) => approval.reviewerId === viewerId),
   };
@@ -46,12 +55,28 @@ export function postApprovalSummary(
 export function pendingPostApprovalFilter(viewerId: string) {
   return {
     approved: false,
+    challenged: false,
     ownerId: { not: viewerId },
     approvals: { none: { reviewerId: viewerId, active: true } },
   };
 }
 
-export async function approvePost(
+// Preserve the existing approval endpoint for open sessions. Challenges use a
+// separate endpoint so an older server cannot silently interpret them as approvals.
+export function approvePost(
+  reviewerId: string,
+  circleId: string,
+  input: unknown,
+) {
+  const approval = approvalSchema.omit({ decision: true }).safeParse(input);
+  return reviewPost(
+    reviewerId,
+    circleId,
+    approval.success ? { ...approval.data, decision: "APPROVED" } : input,
+  );
+}
+
+export async function reviewPost(
   reviewerId: string,
   circleId: string,
   input: unknown,
@@ -59,9 +84,9 @@ export async function approvePost(
   const parsed = approvalSchema.safeParse(input);
   if (!parsed.success)
     throw new DomainError(
-      "Add a comment of 1 to 500 characters and refresh the post before approving.",
+      "Add a comment of 1 to 500 characters and refresh the post before reviewing.",
     );
-  const { kind, id, revision, note } = parsed.data;
+  const { kind, id, revision, note, decision } = parsed.data;
   const field = {
     "check-in": "checkInUpdateId",
     "screen-time": "screenTimeSubmissionId",
@@ -88,12 +113,14 @@ export async function approvePost(
       if (!members.some((member) => member.userId === reviewerId))
         throw new DomainError("You are no longer in this circle.", 403);
       if (state.ownerId === reviewerId)
-        throw new DomainError("You cannot approve your own post.", 403);
+        throw new DomainError("You cannot review your own post.", 403);
       if (state.revision !== revision)
         throw new DomainError(
           "This post changed. Refresh and review the latest version.",
           409,
         );
+      if (state.challenged)
+        throw new DomainError("This post has already been challenged.", 409);
       if (state.approved)
         throw new DomainError("This post is already verified.", 409);
       if (
@@ -104,17 +131,32 @@ export async function approvePost(
         state.requiredApprovals,
         members.length,
       );
+      const challenged = decision === "CHALLENGED";
       await tx.postApproval.create({
-        data: { stateId: state.id, reviewerId, revision, note },
+        // Challenge records stay in history but never count as active approvals,
+        // including for older readers during a rolling deployment.
+        data: {
+          stateId: state.id,
+          reviewerId,
+          revision,
+          note,
+          decision,
+          active: !challenged,
+        },
       });
-      const approvalCount = state.approvals.length + 1;
-      const approved = approvalCount >= requiredApprovals;
+      const approvalCount = state.approvals.length + (challenged ? 0 : 1);
+      const approved = !challenged && approvalCount >= requiredApprovals;
       await tx.postApprovalState.update({
         where: { id: state.id },
-        data: { requiredApprovals, approved },
+        data: { requiredApprovals, approved, challenged },
       });
       const reply = await tx.socialReply.create({
-        data: { circleId, authorId: reviewerId, [field]: id, body: note },
+        data: {
+          circleId,
+          authorId: reviewerId,
+          [field]: id,
+          body: challenged ? `Challenged: ${note}` : note,
+        },
       });
       await notifyReplyReceived(
         { replyId: reply.id, authorId: reviewerId, circleId },
@@ -122,7 +164,11 @@ export async function approvePost(
       );
       return {
         canReview: false,
-        reviewStatus: approved ? ("APPROVED" as const) : ("PENDING" as const),
+        reviewStatus: challenged
+          ? ("CHALLENGED" as const)
+          : approved
+            ? ("APPROVED" as const)
+            : ("PENDING" as const),
         approvalCount,
         requiredApprovals,
       };
