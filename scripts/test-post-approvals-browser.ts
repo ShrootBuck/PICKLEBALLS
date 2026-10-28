@@ -74,7 +74,7 @@ try {
   await page.screenshot({ path: `${output}/approve-mobile.png` });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: `${output}/approve-desktop.png` });
-  await dialog.getByRole("button", { name: "Approve", exact: true }).click();
+  await dialog.locator("button[type=submit]").click();
   await dialog.waitFor({ state: "hidden" });
   await card.waitFor({ state: "hidden" });
   await page.goto(`http://localhost:3317/posts/check-in/${post.id}`);
@@ -91,7 +91,7 @@ try {
   await page.goto(`http://localhost:3317/posts/check-in/${post.id}`);
   await page.getByRole("button", { name: "Review post", exact: true }).click();
   await dialog.getByRole("textbox").fill("Glad the practice went well.");
-  await dialog.getByRole("button", { name: "Approve", exact: true }).click();
+  await dialog.locator("button[type=submit]").click();
   await dialog.waitFor({ state: "hidden" });
   await page.getByText("Verified", { exact: true }).waitFor();
   assert.equal(
