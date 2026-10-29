@@ -883,6 +883,7 @@ model SupportPushDelivery {
 // Upload tickets belong to either a circle or a private conversation.
 model MediaUpload {
   id String @id
+  fileName String?
   ownerId String
   circleId String?
   directConversationId String?

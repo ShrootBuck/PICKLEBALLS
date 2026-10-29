@@ -82,7 +82,7 @@ export async function completeMediaUpload(media: MediaUpload) {
         part.Size !== Math.min(mediaPartBytes, size - i * mediaPartBytes),
     )
   )
-    throw new DomainError("Some video chunks are missing. Retry the upload.");
+    throw new DomainError("Some file chunks are missing. Retry the upload.");
   try {
     await client.send(
       new CompleteMultipartUploadCommand({
@@ -103,4 +103,54 @@ export async function completeMediaUpload(media: MediaUpload) {
   const object = await client.send(new HeadObjectCommand(input));
   if (BigInt(object.ContentLength ?? -1) !== media.sizeBytes)
     throw new DomainError("Incomplete upload. Try again.");
+}
+
+// Reconcile with storage after a reload or lost response, rather than trusting
+// browser progress. Completed multipart objects cannot be overwritten by parts.
+export async function mediaUploadProgress(media: MediaUpload) {
+  if (media.ready || media.uploadedAt) return { finalized: true, parts: [] };
+  assertUploadOpen(media);
+  const { client, bucket } = r2();
+  const input = { Bucket: bucket, Key: media.objectKey };
+  try {
+    const object = await client.send(new HeadObjectCommand(input));
+    if (BigInt(object.ContentLength ?? -1) === media.sizeBytes)
+      return {
+        finalized: false,
+        parts: Array.from(
+          { length: Math.ceil(Number(media.sizeBytes) / mediaPartBytes) },
+          (_, i) => i + 1,
+        ),
+      };
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      !["NotFound", "NoSuchKey"].includes(error.name)
+    )
+      throw error;
+  }
+  if (!media.uploadId) return { finalized: false, parts: [] };
+  const result = await client.send(
+    new ListPartsCommand({
+      ...input,
+      UploadId: media.uploadId,
+      MaxParts: 1000,
+    }),
+  );
+  const size = Number(media.sizeBytes);
+  return {
+    finalized: false,
+    parts: (result.Parts ?? [])
+      .filter((part) => {
+        const n = part.PartNumber ?? 0;
+        return (
+          n >= 1 &&
+          n <= Math.ceil(size / mediaPartBytes) &&
+          Boolean(part.ETag) &&
+          part.Size ===
+            Math.min(mediaPartBytes, size - (n - 1) * mediaPartBytes)
+        );
+      })
+      .map((part) => part.PartNumber as number),
+  };
 }

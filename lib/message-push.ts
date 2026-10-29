@@ -78,7 +78,9 @@ export async function deliverMessagePush(id: string) {
       (message.mediaIds.length === 1
         ? message.mediaIds[0].startsWith("v_")
           ? "Sent a video"
-          : "Sent a photo"
+          : message.mediaIds[0].startsWith("f_")
+            ? "Sent a file"
+            : "Sent a photo"
         : "Sent attachments");
     const url = new URL("/messages", "https://app.invalid");
     url.searchParams.set("chat", conversation.id);

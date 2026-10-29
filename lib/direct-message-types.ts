@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { mediaIdsSchema } from "@/lib/media-policy";
+import { messageMediaIdsSchema } from "@/lib/message-file-policy";
 import type { MessagePoll } from "@/lib/message-poll-types";
 import { calendarDay } from "@/lib/message-time";
 import { isReactionEmoji } from "@/lib/reaction-emoji";
@@ -9,12 +9,12 @@ export const directMessageSchema = z
   .object({
     clientId: z.string().uuid(),
     body: z.string().trim().max(4000).default(""),
-    mediaIds: mediaIdsSchema.default([]),
+    mediaIds: messageMediaIdsSchema.default([]),
     replyToId: z.string().min(1).max(64).nullish(),
   })
   .refine(
     (input) => input.body.length > 0 || input.mediaIds.length > 0,
-    "Write a message or attach a photo or video.",
+    "Write a message or attach a file.",
   );
 export const directReactionSchema = z.object({
   emoji: z.string().refine(isReactionEmoji, "Choose one emoji.").nullable(),
@@ -120,7 +120,9 @@ export function messagePreview(message: DirectReplyPreview | null) {
   return message.mediaIds.length === 1
     ? message.mediaIds[0].startsWith("v_")
       ? "Video"
-      : "Photo"
+      : message.mediaIds[0].startsWith("f_")
+        ? "File"
+        : "Photo"
     : `${message.mediaIds.length} attachments`;
 }
 

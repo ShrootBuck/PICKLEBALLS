@@ -4,6 +4,7 @@ import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
+import { multipartFixture } from "./multipart-fixture";
 
 const args = process.argv.slice(2);
 const serve = args.includes("--serve");
@@ -211,6 +212,7 @@ try {
     if (process.argv.includes("--video"))
       console.log(await run(["bun", "scripts/media-fixtures.ts"], env));
     const objects = new Map<string, { data: Uint8Array; type: string }>();
+    const multipart = multipartFixture(objects);
     fixture = Bun.serve({
       hostname: "127.0.0.1",
       port: 3318,
@@ -249,13 +251,16 @@ try {
         }
         const headers = {
           "access-control-allow-origin": "http://localhost:3317",
-          "access-control-allow-methods": "GET, PUT, HEAD, OPTIONS",
+          "access-control-allow-methods":
+            "GET, PUT, POST, DELETE, HEAD, OPTIONS",
           "access-control-allow-headers": "*",
           "access-control-expose-headers": "ETag",
           ETag: '"fixture"',
         };
         if (request.method === "OPTIONS")
           return new Response(null, { headers });
+        const multipartResponse = await multipart(request, headers);
+        if (multipartResponse) return multipartResponse;
         if (request.method === "PUT") {
           objects.set(url.pathname, {
             data: new Uint8Array(await request.arrayBuffer()),

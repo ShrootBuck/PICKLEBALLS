@@ -1,3 +1,4 @@
+import { legacyMessageFiles } from "@/lib/message-file-compatibility";
 import "server-only";
 
 import { createServer, type IncomingMessage } from "node:http";
@@ -152,7 +153,9 @@ function connectClient(socket: WebSocket, session: AuthSession) {
               send({
                 type: "thread",
                 subscriptionId: command.subscriptionId,
-                thread,
+                thread: command.messageFiles
+                  ? thread
+                  : legacyMessageFiles(thread),
               });
               if (thread.moreChanges) watch.queue.request();
             } catch (error) {

@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1793238337922,
+    title: "Share files in messages",
+    description:
+      "Send documents, archives, and other files in DMs and group chats. Attach up to 10 files per message, up to 1 GB each. Interrupted uploads resume from completed chunks, including after a reload when you reselect the originals.",
+  },
+  {
     timestamp: 1793204160143,
     title: "Challenge posts and clear old reviews",
     description:

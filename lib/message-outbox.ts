@@ -1,4 +1,5 @@
 import type { DirectMessageItem } from "@/lib/direct-message-types";
+import type { SavedMessageFile } from "@/lib/message-file-policy";
 import {
   type MessagePollInput,
   pollMessageBody,
@@ -14,6 +15,7 @@ export type OutgoingMessage = MessageDraft & {
   status: string;
   percent: number | null;
   mediaIds?: string[];
+  savedFiles?: SavedMessageFile[];
   message?: DirectMessageItem;
 };
 export type MessageSnapshot = {
@@ -94,6 +96,12 @@ export class MessageOutbox {
     if (!draft || (!draft.body.trim() && !draft.files.length)) return;
     const item: OutgoingMessage = {
       ...draft,
+      savedFiles: draft.files.map((file) => ({
+        name: file.name,
+        size: file.size,
+        lastModified: file.lastModified,
+        uploadKey: crypto.randomUUID(),
+      })),
       clientId: crypto.randomUUID(),
       conversationId: id,
       createdAt: new Date().toISOString(),
@@ -143,10 +151,38 @@ export class MessageOutbox {
     };
     this.emit();
   }
+  reattach(clientId: string, files: File[]) {
+    const item = this.snapshot.outbox.find((row) => row.clientId === clientId);
+    if (!item || item.state !== "failed" || !item.savedFiles) return;
+    const remaining = [...files];
+    const ordered = item.savedFiles.map((saved) => {
+      const index = remaining.findIndex(
+        (file) =>
+          file.name === saved.name &&
+          file.size === saved.size &&
+          file.lastModified === saved.lastModified,
+      );
+      return index >= 0 ? remaining.splice(index, 1)[0] : undefined;
+    });
+    if (remaining.length || ordered.some((file) => !file)) {
+      this.patch(clientId, {
+        status:
+          "Choose the same original files (unchanged names, sizes, and modification dates).",
+      });
+      return;
+    }
+    this.patch(clientId, { files: ordered as File[] });
+    this.retry(clientId);
+  }
   retry(clientId: string) {
     const item = this.snapshot.outbox.find((row) => row.clientId === clientId);
     if (item?.state !== "failed") return;
-    this.patch(clientId, { state: "queued", status: "Queued", percent: null });
+    if (!item.mediaIds && item.savedFiles?.length && !item.files.length) return;
+    this.patch(clientId, {
+      state: "queued",
+      status: "Queued",
+      percent: null,
+    });
     void this.flush(item.conversationId);
   }
   dismiss(clientId: string) {
@@ -217,7 +253,21 @@ export class MessageOutbox {
           });
           this.changed();
         } catch (cause) {
+          const unavailable =
+            cause instanceof Error &&
+            /expired|upload is closed|upload not found|attachments are unavailable|no longer available/i.test(
+              cause.message,
+            );
           this.patch(item.clientId, {
+            ...(unavailable && item.savedFiles?.length
+              ? {
+                  mediaIds: undefined,
+                  savedFiles: item.savedFiles.map((file) => ({
+                    ...file,
+                    uploadKey: crypto.randomUUID(),
+                  })),
+                }
+              : {}),
             state: "failed",
             percent: null,
             status: signal.aborted

@@ -3,8 +3,7 @@ import { getPrisma } from "@/lib/prisma";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const notificationRetentionMs = 7 * DAY_MS;
-// Longer than the longest rate-limit window (1 hour), so no active window
-// loses its count.
+// Retain every active daily upload window; only older counters expire.
 export const rateLimitRetentionMs = DAY_MS;
 
 export async function pruneExpiredData(now = new Date()) {

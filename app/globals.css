@@ -5845,3 +5845,8 @@ section:first-child > .mood-group-label {
   bottom: 2%;
   box-shadow: 0 0 0 4px var(--background);
 }
+
+.dm-compose-file-detail[data-slot="attachment"] {
+  width: 220px;
+  max-width: calc(100vw - 100px);
+}

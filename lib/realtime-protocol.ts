@@ -13,6 +13,7 @@ export const realtimeCommandSchema = z.discriminatedUnion("type", [
   typingInputSchema.extend({ type: z.literal("typing"), conversationId: id }),
   z.object({
     type: z.literal("watch-thread"),
+    messageFiles: z.boolean().optional(),
     subscriptionId: z.string().uuid(),
     conversationId: id,
     sinceRevision: position.optional(),

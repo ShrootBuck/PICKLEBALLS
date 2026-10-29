@@ -11,8 +11,8 @@ import { z } from "zod";
 import { holdAppRefresh } from "@/lib/app-refresh";
 import { messageRequest, messagesChanged } from "@/lib/direct-message-client";
 import type { DirectMessageItem } from "@/lib/direct-message-types";
-import { mediaIdsSchema } from "@/lib/media-policy";
 import { uploadMedia } from "@/lib/media-upload";
+import { messageMediaIdsSchema } from "@/lib/message-file-policy";
 import { MessageOutbox, type MessageSnapshot } from "@/lib/message-outbox";
 import { messagePollSchema } from "@/lib/message-poll-types";
 
@@ -32,7 +32,18 @@ const savedSchema = z.object({
       conversationId: z.string(),
       body: z.string().max(4000),
       createdAt: z.string(),
-      mediaIds: mediaIdsSchema.optional(),
+      mediaIds: messageMediaIdsSchema.optional(),
+      savedFiles: z
+        .array(
+          z.object({
+            name: z.string(),
+            size: z.number(),
+            lastModified: z.number(),
+            uploadKey: z.string().uuid(),
+          }),
+        )
+        .max(10)
+        .optional(),
       replyToId: z.string().max(64).optional(),
     }),
   ),
@@ -51,8 +62,8 @@ export function MessageProvider({
     const persist = (snapshot: MessageSnapshot) => {
       if (!snapshot.ready) return;
       try {
-        // Text and finalized uploads can recover after a reload. Local File objects
-        // stay in memory across app navigation; beforeunload protects those bytes.
+        // Keep file descriptors and idempotent ticket keys, never gigabytes of
+        // file data. After reload the user reselects originals to resume chunks.
         sessionStorage.setItem(
           key,
           JSON.stringify({
@@ -63,11 +74,7 @@ export function MessageProvider({
               ]),
             ),
             outbox: snapshot.outbox
-              .filter(
-                (item) =>
-                  item.state !== "sent" &&
-                  (!item.files.length || item.mediaIds),
-              )
+              .filter((item) => item.state !== "sent")
               .map(
                 ({
                   clientId,
@@ -75,6 +82,7 @@ export function MessageProvider({
                   body,
                   createdAt,
                   mediaIds,
+                  savedFiles,
                   replyToId,
                   poll,
                 }) => ({
@@ -83,6 +91,7 @@ export function MessageProvider({
                   body,
                   createdAt,
                   mediaIds,
+                  savedFiles,
                   replyToId,
                   poll,
                 }),
@@ -105,6 +114,8 @@ export function MessageProvider({
               ? await uploadMedia(item.files, progress, {
                   directConversationId: item.conversationId,
                   deferProcessing: true,
+                  savedFiles: item.savedFiles,
+                  signal,
                 })
               : []);
           uploaded(mediaIds);
@@ -192,7 +203,10 @@ export function MessageProvider({
             ...item,
             files: [],
             state: "failed",
-            status: "Send interrupted. Retry to check delivery.",
+            status:
+              item.savedFiles?.length && !item.mediaIds
+                ? "Reselect the original files to resume. Completed chunks are kept for 24 hours."
+                : "Send interrupted. Retry to check delivery.",
             percent: null,
           })),
         });

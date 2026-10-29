@@ -24,6 +24,7 @@ export async function POST(
         ),
       },
       201,
+      request,
     );
   } catch (error) {
     return jsonError(error);

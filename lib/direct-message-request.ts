@@ -1,6 +1,7 @@
 import "server-only";
 import { auth } from "@/lib/auth";
 import { DomainError } from "@/lib/errors";
+import { legacyMessageFiles } from "@/lib/message-file-compatibility";
 import { hasSameOrigin } from "@/lib/request";
 
 export async function directMessageUser(request: Request) {
@@ -11,8 +12,17 @@ export async function directMessageUser(request: Request) {
   return session.user.id;
 }
 
-export const privateMessageResponse = (value: unknown, status = 200) =>
-  Response.json(value, {
-    status,
-    headers: { "cache-control": "private, no-store" },
-  });
+export const privateMessageResponse = (
+  value: unknown,
+  status = 200,
+  request?: Request,
+) =>
+  Response.json(
+    request && request.headers.get("x-pb-message-files") !== "1"
+      ? legacyMessageFiles(value)
+      : value,
+    {
+      status,
+      headers: { "cache-control": "private, no-store" },
+    },
+  );

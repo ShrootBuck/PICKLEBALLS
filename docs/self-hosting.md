@@ -498,3 +498,31 @@ Personal messages and support use the viewer's zone; banner editors send their
 own zone along with local inputs. Date-only labels are formatted without a zone
 conversion. Nonexistent input times are rejected; repeated wall times choose the
 first occurrence. The calendar helpers use Temporal for day boundaries and DST.
+
+### Files in messages
+
+DMs and circle chats accept up to 10 attachments per message, with a 1 GiB
+(1,073,741,824-byte) limit per file. Proof upload rules are separate. Supported
+photos and videos retain their previews; other file types are private downloads.
+
+Each user can start 100 message uploads per hour and reserve 50 GiB per day
+(accounted in rounded-up MiB). Reservations are atomic and survive attachment
+or message deletion. Reusing an upload ticket does not spend the budget again.
+There are separate generous request limits for ticket creation, chunk signing,
+and finalization. These limits use the shared database, not process memory.
+
+Uploads go directly to S3-compatible storage in 8 MiB parts. The message outbox
+saves upload IDs and file descriptors in session storage. After a reload, users
+reselect unchanged originals; the server checks the storage manifest and skips
+completed parts. File bytes are not copied into browser storage. Unclaimed new
+message uploads expire after 24 hours and the deletion worker aborts multipart
+uploads and removes abandoned objects. Existing conversations retain access to
+claimed attachments until the message or its owning account/conversation is
+deleted. General files are streamed with byte-range support and attachment
+headers, with access checked on every download.
+
+The filename migration is additive. Older open clients receive a refresh notice
+for general files through both HTTP and realtime. Deploy web and worker together
+as usual; during overlap an older web process can reject the new file type, and
+the saved outbox can be retried after rollout. Keep the new migration applied if
+rolling application code back, and redeploy this release to restore file sending.

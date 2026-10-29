@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Film, ImageIcon, ImagePlus, X } from "lucide-react";
+import { ArrowUp, FileIcon, Film, Paperclip, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { CreatePoll } from "@/components/messages/create-poll";
 import { useMessages } from "@/components/messages/message-provider";
@@ -10,18 +10,21 @@ import {
   Attachment,
   AttachmentAction,
   AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
   AttachmentGroup,
   AttachmentMedia,
+  AttachmentTitle,
 } from "@/components/ui/attachment";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  maxMediaCount,
-  mediaMimeType,
-  uploadTicketSchema,
-} from "@/lib/media-policy";
+  fileSize,
+  maxMessageFileBytes,
+  maxMessageFiles,
+} from "@/lib/message-file-policy";
 import type { MessageDraft } from "@/lib/message-outbox";
 
 const emptyDraft: MessageDraft = { body: "", files: [] };
@@ -57,25 +60,29 @@ export function MessageComposer({
   }, [draft.replyToId]);
 
   function change(next: Partial<MessageDraft>) {
-    store.setDraft(id, { ...draft, ...next });
+    store.setDraft(id, {
+      ...(store.getSnapshot().drafts[id] ?? emptyDraft),
+      ...next,
+    });
     setError("");
   }
   function addFiles(files: File[]) {
     if (!ready || !files.length) return;
-    if (draft.files.length + files.length > maxMediaCount) {
-      setError("Attach up to six photos or videos at a time.");
+    if (draft.files.length + files.length > maxMessageFiles) {
+      setError("Attach up to 10 files at a time.");
       return;
     }
     if (
       files.some(
         (file) =>
-          !uploadTicketSchema.safeParse({
-            mimeType: mediaMimeType(file),
-            sizeBytes: file.size,
-          }).success,
+          file.size === 0 ||
+          file.size > maxMessageFileBytes ||
+          file.name.length > 255,
       )
     ) {
-      setError("Choose a photo up to 100 MB or a video up to 5 GB.");
+      setError(
+        "Each file must be nonempty and at most 1 GB, with a filename of up to 255 characters.",
+      );
       return;
     }
     change({ files: [...draft.files, ...files] });
@@ -156,7 +163,7 @@ export function MessageComposer({
                   key={`${index}-${file.name}`}
                   size="xs"
                   state="idle"
-                  className="dm-compose-file"
+                  className="dm-compose-file-detail"
                   title={file.name}
                 >
                   <AttachmentMedia variant="image">
@@ -166,9 +173,15 @@ export function MessageComposer({
                     ) : file.type.startsWith("video/") ? (
                       <Film />
                     ) : (
-                      <ImageIcon />
+                      <FileIcon />
                     )}
                   </AttachmentMedia>
+                  <AttachmentContent>
+                    <AttachmentTitle>{file.name}</AttachmentTitle>
+                    <AttachmentDescription>
+                      {fileSize(file.size)}
+                    </AttachmentDescription>
+                  </AttachmentContent>
                   <AttachmentActions>
                     <AttachmentAction
                       aria-label={`Remove ${file.name}`}
@@ -185,6 +198,11 @@ export function MessageComposer({
               ))}
             </AttachmentGroup>
           )}
+          {draft.files.length > 0 && (
+            <p className="px-3 pt-1 text-xs text-muted-foreground">
+              {draft.files.length} / 10 files · Up to 1 GB each
+            </p>
+          )}
           <div className="dm-compose-row">
             {group && <CreatePoll conversationId={id} onSend={onSend} />}
             <Button
@@ -192,21 +210,21 @@ export function MessageComposer({
               variant="ghost"
               size="icon-sm"
               className="dm-attach"
-              disabled={!ready || draft.files.length >= maxMediaCount}
-              aria-label="Attach photos or videos"
-              title="Attach photos or videos"
+              disabled={!ready || draft.files.length >= maxMessageFiles}
+              aria-label="Attach files"
+              title="Attach up to 10 files, 1 GB each"
               onClick={() => input.current?.click()}
             >
-              <ImagePlus />
+              <Paperclip />
             </Button>
             <Input
               ref={input}
               className="sr-only"
               tabIndex={-1}
               type="file"
+              disabled={!ready}
               multiple
               aria-label="Choose message attachments"
-              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,video/mp4,video/webm,video/quicktime,.mkv,.avi,.m4v,.mpg,.mpeg,.ts"
               onChange={(event) => {
                 addFiles(Array.from(event.target.files ?? []));
                 event.target.value = "";

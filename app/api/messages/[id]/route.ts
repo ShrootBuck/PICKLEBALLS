@@ -28,6 +28,8 @@ export async function GET(request: Request, context: Context) {
     if (!input.success) throw new DomainError("Invalid message cursor.");
     return privateMessageResponse(
       await directThread(userId, (await context.params).id, input.data),
+      200,
+      request,
     );
   } catch (error) {
     return jsonError(error);
@@ -43,7 +45,7 @@ export async function POST(request: Request, context: Context) {
       (await context.params).id,
       await readJson(request),
     );
-    return privateMessageResponse({ message }, 201);
+    return privateMessageResponse({ message }, 201, request);
   } catch (error) {
     return jsonError(error);
   }
@@ -62,6 +64,8 @@ export async function PATCH(request: Request, context: Context) {
         (await context.params).id,
         input.data.through,
       ),
+      200,
+      request,
     );
   } catch (error) {
     return jsonError(error);

@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds a nullable filename without changing or deleting existing rows. Message attachments add the f_ ID kind alongside existing image/video IDs, with a separate ten-item message schema; proof schemas remain unchanged. New HTTP and realtime clients advertise file support, while new servers give older open clients a refresh notice instead of broken images. Older servers reject unsupported file uploads/sends without losing the saved client outbox, so a retry after rollout succeeds. Multipart completion seals file objects before publication; files remain protected by conversation membership and message existence. Existing image/video jobs and storage keys remain compatible. Rollback keeps the additive column and stored files; file sending requires the new release. No session, queue payload, or destructive schema changes."
+}

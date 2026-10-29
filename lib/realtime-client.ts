@@ -22,6 +22,7 @@ function requestThread(subscriptionId: string, watch: ThreadWatch) {
   return (
     connection?.send({
       type: "watch-thread",
+      messageFiles: true,
       subscriptionId,
       conversationId: watch.conversationId,
       sinceRevision: watch.revision(),

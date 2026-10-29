@@ -4,8 +4,10 @@ import {
   ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
 import type { Prisma } from "@/generated/prisma/client";
+import { uploadLifetimeMs } from "@/lib/media-policy";
 import { getPrisma } from "@/lib/prisma";
 import { r2 } from "@/lib/r2";
+import { serializable } from "@/lib/transaction";
 
 // Repeat successful cleanup past the lifetime of signed uploads and encoders.
 // Never expire a failed job. Keys stay private in this worker-only outbox.
@@ -37,12 +39,13 @@ export async function deleteMediaRows(
 ) {
   const media = await tx.mediaUpload.findMany({ where });
   const entries = media.flatMap((item) => [
-    { key: item.objectKey, prefix: false, uploadId: null as string | null },
+    { key: item.objectKey, prefix: false, uploadId: item.uploadId },
     ...(item.posterKey
       ? [{ key: item.posterKey, prefix: false, uploadId: null }]
       : []),
     { key: `staging/${item.id}`, prefix: false, uploadId: item.uploadId },
     { key: `media/${item.id}/`, prefix: true, uploadId: null },
+    { key: `staging/${item.id}/`, prefix: true, uploadId: null },
   ]);
   const unique = [
     ...new Map(entries.map((entry) => [entry.key, entry])).values(),
@@ -100,6 +103,25 @@ export async function drainObjectDeletions(now = new Date()) {
     await deleteSupportAttachments(tx, {
       id: { in: abandoned.map((file) => file.id) },
       messageId: null,
+    });
+  });
+  // An expired message upload must not accumulate indefinitely. Serialize with
+  // sendDirectMessage so cleanup can never delete an attachment being claimed.
+  await serializable(async (tx) => {
+    const where = {
+      claimed: false,
+      directConversationId: { not: null },
+      fileName: { not: null },
+      createdAt: { lt: new Date(now.getTime() - uploadLifetimeMs) },
+    };
+    const abandoned = await tx.mediaUpload.findMany({
+      where,
+      select: { id: true },
+      take: 100,
+    });
+    await deleteMediaRows(tx, {
+      ...where,
+      id: { in: abandoned.map((file) => file.id) },
     });
   });
   const jobs = await prisma.objectDeletion.findMany({

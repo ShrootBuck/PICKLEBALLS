@@ -4,6 +4,11 @@ import {
   mediaMimeType,
   uploadTicketSchema,
 } from "@/lib/media-policy";
+import {
+  maxMessageFiles,
+  messageUploadSchema,
+  type SavedMessageFile,
+} from "@/lib/message-file-policy";
 import { prepareProofPhoto } from "@/lib/proof-upload";
 
 type UploadState = {
@@ -18,9 +23,17 @@ type UploadState = {
 // A retry in this tab reuses completed chunks, including when the composer closes and reopens.
 const uploads = new WeakMap<File, UploadState>();
 
-async function jsonRequest(url: string, method: string, body?: unknown) {
+async function jsonRequest(
+  url: string,
+  method: string,
+  body?: unknown,
+  signal?: AbortSignal,
+) {
   const response = await fetch(url, {
     method,
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(120_000)])
+      : AbortSignal.timeout(120_000),
     headers: { "content-type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
@@ -33,7 +46,9 @@ function putChunk(
   blob: Blob,
   mimeType: string | null,
   progress: (loaded: number) => void,
+  signal?: AbortSignal,
 ) {
+  signal?.throwIfAborted();
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", url);
@@ -44,7 +59,12 @@ function putChunk(
     if (mimeType) xhr.setRequestHeader("content-type", mimeType);
     let lastProgress = Date.now();
     let done = false;
-    const cleanup = () => clearInterval(stallTimer);
+    const abort = () => xhr.abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    const cleanup = () => {
+      clearInterval(stallTimer);
+      signal?.removeEventListener("abort", abort);
+    };
     const stallTimer = setInterval(() => {
       // No bytes moved for a full minute: the connection is stuck. Abort so
       // the caller retries this chunk instead of hanging until xhr.timeout.
@@ -114,7 +134,12 @@ async function checkMediaReady(id: string) {
 export async function uploadMedia(
   files: File[],
   onProgress?: (message: string, percent?: number) => void,
-  options?: { deferProcessing?: boolean; directConversationId?: string },
+  options?: {
+    deferProcessing?: boolean;
+    directConversationId?: string;
+    savedFiles?: SavedMessageFile[];
+    signal?: AbortSignal;
+  },
 ) {
   const release = holdAppRefresh();
   const warn = (event: BeforeUnloadEvent) => {
@@ -123,40 +148,80 @@ export async function uploadMedia(
   };
   window.addEventListener("beforeunload", warn);
   try {
-    if (!files.length || files.length > maxMediaCount)
+    if (
+      !files.length ||
+      files.length >
+        (options?.directConversationId ? maxMessageFiles : maxMediaCount)
+    )
       throw new Error("Choose one to six photos or videos.");
     const ids: string[] = [];
     for (const [index, source] of files.entries()) {
+      options?.signal?.throwIfAborted();
       let state = uploads.get(source);
-      if (state?.scope !== options?.directConversationId) state = undefined;
+      if (
+        state?.scope !== options?.directConversationId ||
+        (options?.savedFiles?.[index] &&
+          !state?.id.endsWith(options.savedFiles[index].uploadKey))
+      )
+        state = undefined;
       if (!state) {
         onProgress?.(`Preparing ${index + 1} of ${files.length}…`);
-        const file = source.type.startsWith("image/")
-          ? await prepareProofPhoto(source)
-          : source;
-        const mimeType = mediaMimeType(file);
-        const input = uploadTicketSchema.safeParse({
-          mimeType,
-          sizeBytes: file.size,
-        });
+        const file =
+          !options?.directConversationId && source.type.startsWith("image/")
+            ? await prepareProofPhoto(source)
+            : source;
+        const mimeType = options?.directConversationId
+          ? file.type
+          : mediaMimeType(file);
+        const input = options?.directConversationId
+          ? messageUploadSchema.safeParse({
+              mimeType,
+              sizeBytes: file.size,
+              fileName: source.name,
+              directConversationId: options.directConversationId,
+              uploadKey:
+                options.savedFiles?.[index]?.uploadKey ?? crypto.randomUUID(),
+            })
+          : uploadTicketSchema.safeParse({ mimeType, sizeBytes: file.size });
         if (!input.success)
           throw new Error(
-            "Use a supported photo up to 100 MB or video up to 5 GB.",
+            options?.directConversationId
+              ? "Attach up to 10 nonempty files, each at most 1 GB."
+              : "Use a supported photo up to 100 MB or video up to 5 GB.",
           );
-        const ticket = await jsonRequest("/api/media", "POST", {
-          ...input.data,
-          directConversationId: options?.directConversationId,
-        });
+        const ticket = await jsonRequest(
+          "/api/media",
+          "POST",
+          {
+            ...input.data,
+            directConversationId: options?.directConversationId,
+          },
+          options?.signal,
+        );
         state = {
           ...ticket,
           scope: options?.directConversationId,
           file,
           parts: new Set(),
-          finalized: false,
+          finalized: ticket.finalized ?? false,
         };
         uploads.set(source, state as UploadState);
       }
       const current = state as UploadState;
+      if (
+        options?.directConversationId &&
+        current.partSize &&
+        !current.finalized
+      ) {
+        const resumed = await jsonRequest(
+          `/api/media/${current.id}`,
+          "PATCH",
+          { resume: true },
+          options.signal,
+        );
+        current.parts = new Set<number>(resumed.parts);
+        current.finalized = resumed.finalized;
+      }
       const reportBytes = (loaded: number) => {
         onProgress?.(
           `Uploading ${index + 1} of ${files.length}: ${source.name}`,
@@ -197,14 +262,35 @@ export async function uploadMedia(
                   `/api/media/${current.id}`,
                   "PATCH",
                   { part },
+                  options?.signal,
                 );
-                await putChunk(url, chunk, null, (loaded) =>
-                  reportBytes(start + loaded),
+                await putChunk(
+                  url,
+                  chunk,
+                  null,
+                  (loaded) =>
+                    reportBytes(
+                      [...current.parts].reduce(
+                        (total, n) =>
+                          total +
+                          Math.min(
+                            partSize,
+                            current.file.size - (n - 1) * partSize,
+                          ),
+                        0,
+                      ) + loaded,
+                    ),
+                  options?.signal,
                 );
                 current.parts.add(part);
                 break;
               } catch (error) {
-                if (isFatalUploadError(error) || attempt >= 5) throw error;
+                if (
+                  options?.signal?.aborted ||
+                  isFatalUploadError(error) ||
+                  attempt >= 5
+                )
+                  throw error;
                 onProgress?.(
                   `Connection interrupted. Retrying ${source.name} (attempt ${attempt + 1} of 5). Your progress is saved.`,
                 );
@@ -226,10 +312,16 @@ export async function uploadMedia(
                 current.file,
                 current.file.type,
                 reportBytes,
+                options?.signal,
               );
               break;
             } catch (error) {
-              if (isFatalUploadError(error) || attempt >= 5) throw error;
+              if (
+                options?.signal?.aborted ||
+                isFatalUploadError(error) ||
+                attempt >= 5
+              )
+                throw error;
               onProgress?.(
                 `Connection interrupted. Retrying ${source.name} (attempt ${attempt + 1} of 5)…`,
               );
@@ -246,7 +338,12 @@ export async function uploadMedia(
         onProgress?.(
           `Finishing ${index + 1} of ${files.length}: ${source.name}…`,
         );
-        await jsonRequest(`/api/media/${current.id}`, "POST");
+        await jsonRequest(
+          `/api/media/${current.id}`,
+          "POST",
+          undefined,
+          options?.signal,
+        );
         current.finalized = true;
       }
       if (
@@ -254,7 +351,12 @@ export async function uploadMedia(
         current.id.startsWith("v_") &&
         !options?.deferProcessing
       )
-        await jsonRequest(`/api/media/${current.id}`, "POST");
+        await jsonRequest(
+          `/api/media/${current.id}`,
+          "POST",
+          undefined,
+          options?.signal,
+        );
       ids.push(current.id);
     }
     window.removeEventListener("beforeunload", warn);

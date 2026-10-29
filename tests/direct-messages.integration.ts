@@ -547,6 +547,36 @@ test("notes belong to one account across circles, stay silent, and preserve priv
   ).not.toBeNull();
 });
 
+test("ten general files are private to their conversation and cannot become proof", async () => {
+  const chat = await directPair(a, b);
+  const uploads = await Promise.all(
+    Array.from({ length: 10 }, () =>
+      prisma.mediaUpload.create({
+        data: {
+          id: `f_${randomUUID()}`,
+          ownerId: a,
+          directConversationId: chat.id,
+          ready: true,
+          fileName: "notes.pdf",
+          mimeType: "application/octet-stream",
+          sizeBytes: 1024 ** 3,
+          objectKey: `files/${randomUUID()}`,
+        },
+      }),
+    ),
+  );
+  const ids = uploads.map((upload) => upload.id);
+  const message = await sendDirectMessage(a, chat.id, input("", ids));
+  expect(message.mediaIds).toEqual(ids);
+  expect(await authorizedMedia(headers(b), ids[0])).not.toBeNull();
+  expect(await authorizedMedia(headers(stranger), ids[0])).toBeNull();
+  await expect(
+    prisma.$transaction((tx) => claimMedia(tx, [ids[0]], a, circle)),
+  ).rejects.toThrow();
+  await deleteDirectMessage(a, chat.id, message.id);
+  expect(await authorizedMedia(headers(b), ids[0])).toBeNull();
+});
+
 test("circle and account deletion clean up group files without deleting unrelated conversations", async () => {
   const { id } = await directPair(a, b);
   const self = await directPair(b, b);

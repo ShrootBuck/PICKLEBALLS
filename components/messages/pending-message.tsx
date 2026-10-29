@@ -1,11 +1,13 @@
 "use client";
 
-import { CircleAlert, Film, ImageIcon } from "lucide-react";
+import { CircleAlert, FileIcon, Film } from "lucide-react";
+import { useRef } from "react";
 import { UploadStatus } from "@/components/media/upload-status";
 import { useMessages } from "@/components/messages/message-provider";
 import { useObjectUrls } from "@/components/messages/use-object-urls";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Message,
   MessageContent,
@@ -24,8 +26,13 @@ export function PendingMessage({
 }) {
   const { store } = useMessages();
   const previews = useObjectUrls(item.files);
+  const picker = useRef<HTMLInputElement>(null);
+  const needsFiles = Boolean(
+    item.savedFiles?.length && !item.mediaIds && !item.files.length,
+  );
   const failed = item.state === "failed";
-  const attachments = item.files.length || item.mediaIds?.length || 0;
+  const attachments =
+    item.files.length || item.mediaIds?.length || item.savedFiles?.length || 0;
   return (
     <Message
       align="end"
@@ -56,7 +63,7 @@ export function PendingMessage({
                         ) : file.type.startsWith("video/") ? (
                           <Film aria-hidden="true" />
                         ) : (
-                          <ImageIcon aria-hidden="true" />
+                          <FileIcon aria-hidden="true" />
                         )}
                         <span className="sr-only">{file.name}</span>
                       </span>
@@ -86,10 +93,28 @@ export function PendingMessage({
               <Button
                 size="xs"
                 variant="secondary"
-                onClick={() => store.retry(item.clientId)}
+                onClick={() =>
+                  needsFiles
+                    ? picker.current?.click()
+                    : store.retry(item.clientId)
+                }
               >
-                Retry send
+                {needsFiles ? "Reselect files to resume" : "Retry send"}
               </Button>
+              <Input
+                ref={picker}
+                className="sr-only"
+                type="file"
+                multiple
+                aria-label="Reselect original attachments"
+                onChange={(event) => {
+                  store.reattach(
+                    item.clientId,
+                    Array.from(event.target.files ?? []),
+                  );
+                  event.target.value = "";
+                }}
+              />
               <Button
                 size="xs"
                 variant="ghost"
@@ -103,6 +128,11 @@ export function PendingMessage({
         {failed ? (
           <p role="alert" className="dm-send-error">
             {item.status}
+            {needsFiles && (
+              <span className="block">
+                {item.savedFiles?.map((file) => file.name).join(", ")}
+              </span>
+            )}
           </p>
         ) : (
           item.files.length > 0 &&

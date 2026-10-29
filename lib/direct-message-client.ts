@@ -55,12 +55,15 @@ export async function messageRequest<T>(
   const response = await fetch(url, {
     method,
     cache: "no-store",
+    headers: {
+      "x-pb-message-files": "1",
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
     signal: signal
       ? AbortSignal.any([signal, AbortSignal.timeout(20_000)])
       : AbortSignal.timeout(20_000),
     ...(body !== undefined
       ? {
-          headers: { "content-type": "application/json" },
           body: JSON.stringify(body),
         }
       : {}),

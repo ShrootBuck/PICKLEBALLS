@@ -214,3 +214,54 @@ test("realtime confirmation releases a stalled response without waiting for its 
   expect(store.getSnapshot().outbox[0].state).toBe("sent");
   store.stop();
 });
+
+test("reload recovery requires matching originals and preserves upload identities", async () => {
+  const { MessageOutbox } = await import("@/lib/message-outbox");
+  let delivered: import("@/lib/message-outbox").OutgoingMessage | undefined;
+  const store = new MessageOutbox(
+    async (item) => {
+      delivered = item;
+      throw new Error("Test stopped after resume");
+    },
+    () => {},
+    () => {},
+  );
+  const file = new File(["original"], "archive.zip", { lastModified: 42 });
+  store.restore({
+    drafts: {},
+    outbox: [
+      {
+        body: "Keep this draft",
+        files: [],
+        clientId: crypto.randomUUID(),
+        conversationId: "chat",
+        createdAt: new Date().toISOString(),
+        state: "failed",
+        status: "Reselect originals",
+        percent: null,
+        savedFiles: [
+          {
+            name: file.name,
+            size: file.size,
+            lastModified: file.lastModified,
+            uploadKey: crypto.randomUUID(),
+          },
+        ],
+      },
+    ],
+  });
+  store.start();
+  const item = store.getSnapshot().outbox[0];
+  store.retry(item.clientId);
+  expect(delivered).toBeUndefined();
+  store.reattach(item.clientId, [
+    new File(["changed!"], "archive.zip", { lastModified: 43 }),
+  ]);
+  expect(delivered).toBeUndefined();
+  store.reattach(item.clientId, [file]);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(delivered?.savedFiles).toEqual(item.savedFiles);
+  expect(delivered?.body).toBe("Keep this draft");
+  expect(delivered?.files).toEqual([file]);
+  store.stop();
+});

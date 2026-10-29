@@ -3,7 +3,7 @@
 import { MoreHorizontal, Plus, Reply, SmilePlus, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
-import { MediaGallery } from "@/components/media/media-gallery";
+import { MessageAttachments } from "@/components/messages/message-attachments";
 import { MessagePoll } from "@/components/messages/message-poll";
 import { MessageSenderAvatar } from "@/components/messages/message-sender-avatar";
 import { DeleteAction } from "@/components/settings/delete-action";
@@ -256,7 +256,7 @@ export function DirectMessage({
             )}
             {!deleted && message.mediaIds.length > 0 && (
               <div className="dm-part dm-media">
-                <MediaGallery ids={message.mediaIds} compact />
+                <MessageAttachments ids={message.mediaIds} />
               </div>
             )}
             {((message.body && !message.poll) || deleted) && (

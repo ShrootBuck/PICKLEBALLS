@@ -5,9 +5,14 @@ import { DomainError } from "@/lib/errors";
 import { sanitizeImage } from "@/lib/image";
 import { authorizedMedia, ownedMediaScope } from "@/lib/media-access";
 import { startMediaProcessing } from "@/lib/media-dispatch";
-import { completeMediaUpload, signMediaPart } from "@/lib/media-multipart";
+import {
+  completeMediaUpload,
+  mediaUploadProgress,
+  signMediaPart,
+} from "@/lib/media-multipart";
 import { mediaVersion, playbackTicket } from "@/lib/media-playback";
 import { uploadLifetimeMs } from "@/lib/media-policy";
+import { safeFileName } from "@/lib/message-file-policy";
 import { getPrisma } from "@/lib/prisma";
 import { immutableImageResponse, putMedia, r2, videoResponse } from "@/lib/r2";
 import { limitAction } from "@/lib/rate-limit";
@@ -23,7 +28,7 @@ export async function POST(request: Request, context: Context) {
   const auth = await getRequestMembership(request.headers);
   if (!auth) return Response.json({ error: "Sign in first." }, { status: 401 });
   try {
-    await limitAction(auth.session.user.id, "media-finalize", 60, 600_000);
+    await limitAction(auth.session.user.id, "media-finalize", 300, 600_000);
     const { id } = await context.params;
     const ticket = await getPrisma().mediaUpload.findFirst({
       where: {
@@ -48,6 +53,14 @@ export async function POST(request: Request, context: Context) {
     }
     if (Date.now() - ticket.createdAt.getTime() > uploadLifetimeMs)
       throw new DomainError("Upload expired. Choose the file again.");
+    if (ticket.id.startsWith("f_")) {
+      await completeMediaUpload(ticket);
+      await getPrisma().mediaUpload.updateMany({
+        where: { id, ready: false },
+        data: { ready: true, uploadedAt: new Date(), uploadId: null },
+      });
+      return Response.json({ id, ready: true });
+    }
     if (ticket.mimeType.startsWith("video/")) {
       await completeMediaUpload(ticket);
       await getPrisma().mediaUpload.updateMany({
@@ -57,6 +70,7 @@ export async function POST(request: Request, context: Context) {
       await startMediaProcessing(id);
       return Response.json({ id, ready: false }, { status: 202 });
     }
+    if (ticket.uploadId) await completeMediaUpload(ticket);
     const { client, bucket } = r2();
     const object = await client.send(
       new GetObjectCommand({ Bucket: bucket, Key: ticket.objectKey }),
@@ -87,7 +101,13 @@ export async function POST(request: Request, context: Context) {
     await putMedia(key, data, mimeType);
     await getPrisma().mediaUpload.updateMany({
       where: { id, ready: false },
-      data: { ready: true, objectKey: key, mimeType, sizeBytes: data.length },
+      data: {
+        ready: true,
+        objectKey: key,
+        mimeType,
+        sizeBytes: data.length,
+        uploadId: null,
+      },
     });
     await client.send(
       new DeleteObjectCommand({ Bucket: bucket, Key: ticket.objectKey }),
@@ -111,6 +131,36 @@ export async function GET(request: Request, context: Context) {
         );
       return response;
     };
+    if (media.id.startsWith("f_")) {
+      if (new URL(request.url).searchParams.get("metadata") === "1")
+        return Response.json(
+          {
+            name: media.fileName ?? "attachment",
+            size: Number(media.sizeBytes),
+          },
+          { headers: { "cache-control": "private, no-store" } },
+        );
+      const response = await videoResponse(
+        media.objectKey,
+        "application/octet-stream",
+        request,
+        false,
+      );
+      const name = safeFileName(media.fileName ?? "attachment");
+      const encoded = encodeURIComponent(name).replace(
+        /[!'()*]/g,
+        (c) => `%${c.charCodeAt(0).toString(16)}`,
+      );
+      response.headers.set(
+        "content-disposition",
+        `attachment; filename="attachment"; filename*=UTF-8''${encoded}`,
+      );
+      response.headers.set(
+        "content-security-policy",
+        "sandbox; default-src 'none'",
+      );
+      return response;
+    }
     if (new URL(request.url).searchParams.get("playback") === "1") {
       return Response.json(await playbackTicket(media), {
         headers: { "cache-control": "private, no-store" },
@@ -155,7 +205,15 @@ export async function PATCH(request: Request, context: Context) {
       },
     });
     if (!media) throw new DomainError("Upload not found.", 404);
-    const input = (await readJson(request)) as { part?: number };
+    await limitAction(auth.session.user.id, "media-parts", 6000, 600_000);
+    const input = (await readJson(request)) as {
+      part?: number;
+      resume?: boolean;
+    };
+    if (input?.resume === true)
+      return Response.json(await mediaUploadProgress(media), {
+        headers: { "cache-control": "private, no-store" },
+      });
     const url = await signMediaPart(media, Number(input?.part));
     return Response.json({ url });
   } catch (error) {

@@ -15,7 +15,7 @@ export async function POST(
       (await context.params).id,
       await readJson(request),
     );
-    return privateMessageResponse({ ok: true });
+    return privateMessageResponse({ ok: true }, 200, request);
   } catch (error) {
     return jsonError(error);
   }

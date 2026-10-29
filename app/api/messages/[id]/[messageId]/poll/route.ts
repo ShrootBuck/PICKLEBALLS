@@ -12,9 +12,18 @@ export async function PUT(request: Request, context: Context) {
     const userId = await directMessageUser(request);
     await limitAction(userId, "dm-poll", 120, 60_000);
     const { id, messageId } = await context.params;
-    return privateMessageResponse({
-      message: await voteOnPoll(userId, id, messageId, await readJson(request)),
-    });
+    return privateMessageResponse(
+      {
+        message: await voteOnPoll(
+          userId,
+          id,
+          messageId,
+          await readJson(request),
+        ),
+      },
+      200,
+      request,
+    );
   } catch (error) {
     return jsonError(error);
   }
@@ -24,9 +33,13 @@ export async function PATCH(request: Request, context: Context) {
     const userId = await directMessageUser(request);
     await limitAction(userId, "dm-poll", 120, 60_000);
     const { id, messageId } = await context.params;
-    return privateMessageResponse({
-      message: await closePoll(userId, id, messageId),
-    });
+    return privateMessageResponse(
+      {
+        message: await closePoll(userId, id, messageId),
+      },
+      200,
+      request,
+    );
   } catch (error) {
     return jsonError(error);
   }

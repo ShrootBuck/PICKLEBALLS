@@ -4,7 +4,7 @@ import { getRequestMembership } from "@/lib/request";
 export async function GET(request: Request) {
   const auth = await getRequestMembership(request.headers);
   if (!auth) return Response.json({ error: "Sign in first." }, { status: 401 });
-  const ids = new URL(request.url).searchParams.getAll("id").slice(0, 6);
+  const ids = new URL(request.url).searchParams.getAll("id").slice(0, 10);
   const media = await getPrisma().mediaUpload.findMany({
     where: {
       id: { in: ids },

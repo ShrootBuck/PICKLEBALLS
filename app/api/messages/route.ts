@@ -11,16 +11,24 @@ export async function GET(request: Request) {
     const userId = auth.session.user.id;
     const circleId = auth.membership.circleId;
     if (new URL(request.url).searchParams.has("unread"))
-      return privateMessageResponse({
-        unread: await directUnreadCount(userId, circleId),
-      });
-    return privateMessageResponse({
-      conversations: await directInbox(
-        userId,
-        circleId,
-        new URL(request.url).searchParams.get("chat") ?? undefined,
-      ),
-    });
+      return privateMessageResponse(
+        {
+          unread: await directUnreadCount(userId, circleId),
+        },
+        200,
+        request,
+      );
+    return privateMessageResponse(
+      {
+        conversations: await directInbox(
+          userId,
+          circleId,
+          new URL(request.url).searchParams.get("chat") ?? undefined,
+        ),
+      },
+      200,
+      request,
+    );
   } catch (error) {
     return jsonError(error);
   }
