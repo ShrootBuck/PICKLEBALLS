@@ -1,5 +1,5 @@
-import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { SerializedPrismaPg } from "@/lib/prisma-pg";
 
 const globalForPrisma = globalThis as unknown as {
   pickleBallsPrisma?: PrismaClient;
@@ -17,7 +17,7 @@ function createPrismaClient() {
       "postgresql://pickle_balls:pickle_balls@localhost:5432/pickle_balls";
   }
 
-  const adapter = new PrismaPg({ connectionString });
+  const adapter = new SerializedPrismaPg({ connectionString });
   return new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
