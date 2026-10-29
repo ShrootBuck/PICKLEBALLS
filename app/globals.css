@@ -5736,6 +5736,11 @@ section:first-child > .mood-group-label {
 #ph-conversations-widget-container {
   display: none;
 }
+/* Keep the floating help control clear of message composer actions. */
+body:has(.dm-thread) .support-launcher {
+  display: none;
+}
+
 .support-launcher {
   position: fixed;
   z-index: 40;
