@@ -37,7 +37,11 @@ test("review migration preserves populated history, supports rollback and guards
     const before = await Promise.all(
       tables.map(
         async (table) =>
-          (await db.query(`SELECT * FROM "${table}" ORDER BY id`)).rows,
+          (
+            await db.query<Record<string, unknown>>(
+              `SELECT * FROM "${table}" ORDER BY id`,
+            )
+          ).rows,
       ),
     );
     const stateBefore = (await db.query('SELECT * FROM "PostApprovalState"'))
@@ -55,15 +59,22 @@ test("review migration preserves populated history, supports rollback and guards
           tables[i] === "TaskProof" ? { ...row, autoApprovedAt: null } : row,
         ),
       );
-    const state = (await db.query('SELECT * FROM "PostApprovalState"')).rows[0];
+    const state = (
+      await db.query<{ reviewStartedAt: Date }>(
+        'SELECT * FROM "PostApprovalState"',
+      )
+    ).rows[0];
     expect(state).toMatchObject({
       challenged: false,
       autoApprovedAt: null,
       approved: false,
     });
     expect(state.reviewStartedAt).toEqual(
-      (await db.query('SELECT "createdAt" FROM "CheckInUpdate"')).rows[0]
-        .createdAt,
+      (
+        await db.query<{ createdAt: Date }>(
+          'SELECT "createdAt" FROM "CheckInUpdate"',
+        )
+      ).rows[0].createdAt,
     );
     await db.exec(`UPDATE "PostApprovalState" SET challenged=true WHERE "checkInUpdateId"='recent';
       DELETE FROM "Membership" WHERE "userId"='peer';`);
