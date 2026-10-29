@@ -122,12 +122,14 @@ export function MessageComposer({
           {draft.replyToId && (
             <div className="dm-compose-reply">
               <p className="dm-compose-reply-text">
-                Replying to{" "}
-                <span className="dm-compose-reply-name">
-                  {reply?.name ?? "a message"}
+                <span className="dm-compose-reply-heading truncate">
+                  Replying to{" "}
+                  <span className="dm-compose-reply-name">
+                    {reply?.name ?? "a message"}
+                  </span>
                 </span>
                 {reply && (
-                  <span className="dm-compose-reply-preview">
+                  <span className="dm-compose-reply-preview truncate">
                     {reply.preview}
                   </span>
                 )}

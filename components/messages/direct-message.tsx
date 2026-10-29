@@ -208,20 +208,6 @@ export function DirectMessage({
         >
           {senderName}
         </MessageHeader>
-        {replyTo && !deleted && (
-          <Button
-            variant="plain"
-            size={null}
-            type="button"
-            className="dm-reply-quote"
-            aria-label={`Replying to ${replyName}: ${messagePreview(replyTo)}. Show original message`}
-            onClick={() => onJump(replyTo.id)}
-          >
-            <span className="dm-reply-spine" aria-hidden="true" />
-            <span className="dm-reply-name">{replyName}</span>
-            <span className="dm-reply-text">{messagePreview(replyTo)}</span>
-          </Button>
-        )}
         <div className="dm-bubble-row">
           <Bubble
             ref={bubble}
@@ -235,10 +221,26 @@ export function DirectMessage({
             align={align}
             className="dm-bubble"
             data-emoji={emoji || undefined}
+            data-reply={Boolean(replyTo && !deleted) || undefined}
             data-deleted={deleted || undefined}
             data-poll={Boolean(message.poll) || undefined}
             {...(deleted || message.poll ? {} : press)}
           >
+            {replyTo && !deleted && (
+              <Button
+                variant="plain"
+                size={null}
+                type="button"
+                className="dm-reply-quote"
+                aria-label={`Replying to ${replyName}: ${messagePreview(replyTo)}. Show original message`}
+                onClick={() => onJump(replyTo.id)}
+              >
+                <span className="dm-reply-name truncate">{replyName}</span>
+                <span className="dm-reply-text truncate">
+                  {messagePreview(replyTo)}
+                </span>
+              </Button>
+            )}
             {!deleted && message.poll && (
               <BubbleContent className="dm-part">
                 <MessagePoll

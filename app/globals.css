@@ -4742,69 +4742,64 @@ section:first-child > .mood-group-label {
 .dm-message[data-align="end"] .dm-bubble-row {
   flex-direction: row-reverse;
 }
-/* Reply quote: a spine curving into the bubble, then the quoted author and text. */
-.dm-reply-quote,
+/* Reply previews stay inside their bubble, with a quiet inset quote. */
 .dm-reaction {
   min-width: 0;
   min-height: 0;
   border: 0;
   font-weight: 400;
 }
-.dm-reply-quote {
+.dm-reply-quote[data-slot="button"] {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  max-width: min(78%, 540px);
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
   min-width: 0;
-  padding: 2px 12px 4px 30px;
-  position: relative;
-  font-size: 12.5px;
-  line-height: 1.3;
-  color: var(--muted-foreground);
+  min-height: 44px;
+  contain: inline-size;
+  padding: 7px 10px;
+  border: 0;
+  border-inline-start: 3px solid var(--primary);
+  border-radius: 4px 11px 11px 4px;
+  background: color-mix(in oklch, var(--foreground), transparent 95%);
+  color: inherit;
   text-align: start;
-  border-radius: 8px;
   cursor: pointer;
-}
-.dm-message[data-align="end"] .dm-reply-quote {
-  padding: 2px 30px 4px 12px;
-}
-.dm-reply-spine {
-  position: absolute;
-  top: 50%;
-  bottom: -2px;
-  inset-inline-start: 14px;
-  width: 14px;
-  border-block-start: 2px solid var(--border);
-  border-inline-start: 2px solid var(--border);
-  border-start-start-radius: 6px;
-}
-.dm-message[data-align="end"] .dm-reply-spine {
-  inset-inline-start: auto;
-  inset-inline-end: 14px;
-  border-inline-start: 0;
-  border-inline-end: 2px solid var(--border);
-  border-start-start-radius: 0;
-  border-start-end-radius: 6px;
+  transition: background 140ms ease;
 }
 .dm-reply-name {
-  flex-shrink: 0;
-  font-weight: 600;
-  color: var(--foreground);
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 650;
+  color: var(--primary);
 }
 .dm-reply-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 12.5px;
+  line-height: 1.4;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.dm-bubble[data-align="end"][data-reply]:not([data-poll]) .dm-reply-quote {
+  border-inline-start-color: currentColor;
+  background: color-mix(in oklch, var(--primary-foreground), transparent 92%);
+}
+.dm-bubble[data-align="end"][data-reply]:not([data-poll]) .dm-reply-name {
+  color: inherit;
 }
 @media (hover: hover) {
-  .dm-reply-quote:hover .dm-reply-text {
-    color: var(--foreground);
+  .dm-reply-quote[data-slot="button"]:hover {
+    background: color-mix(in oklch, var(--foreground), transparent 90%);
+  }
+  .dm-bubble[data-align="end"][data-reply]:not([data-poll])
+    .dm-reply-quote:hover {
+    background: color-mix(in oklch, var(--primary-foreground), transparent 86%);
   }
 }
 .dm-reply-quote:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 /* Flash the original after jumping to it from a reply. */
 [data-slot="message-scroller-item"][data-highlight] .dm-bubble {
@@ -4823,6 +4818,35 @@ section:first-child > .mood-group-label {
   flex: 0 1 auto;
   max-width: min(78%, 540px);
   gap: 2px;
+}
+/* Quote length cannot stretch a short answer across the conversation. */
+.dm-bubble[data-reply][data-slot="bubble"] {
+  min-width: min(240px, 78%);
+  padding: 6px;
+  gap: 2px;
+  border-radius: 18px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+.dm-bubble[data-reply][data-align="end"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.dm-bubble[data-reply][data-poll] {
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+}
+.dm-bubble[data-reply] [data-slot="bubble-content"] {
+  align-self: stretch;
+  width: 100%;
+  padding: 5px 6px 3px;
+  background: transparent;
+  color: inherit;
+}
+.dm-bubble[data-reply] .dm-media {
+  margin-top: 4px;
+  border-radius: 12px;
 }
 .dm-part {
   border-radius: var(--dm-radius);
@@ -5369,30 +5393,29 @@ section:first-child > .mood-group-label {
 .dm-compose-reply {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 6px 0 14px;
+  gap: 8px;
+  margin: 8px 8px 0;
+  padding: 7px 8px 7px 10px;
+  border-inline-start: 3px solid var(--primary);
+  border-radius: 4px 12px 12px 4px;
+  background: color-mix(in oklch, var(--primary), transparent 94%);
 }
 .dm-compose-reply-text {
   display: flex;
+  flex-direction: column;
   flex: 1;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
   font-size: 12.5px;
+  line-height: 1.4;
   color: var(--muted-foreground);
-  white-space: nowrap;
+}
+.dm-compose-reply-heading {
+  color: var(--primary);
+  font-size: 12px;
 }
 .dm-compose-reply-name {
-  flex-shrink: 0;
-  font-weight: 600;
-  color: var(--foreground);
-}
-.dm-compose-reply-preview {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.dm-compose-reply-preview::before {
-  content: "· ";
+  font-weight: 650;
 }
 .dm-compose-files[data-slot="attachment-group"] {
   gap: 8px;

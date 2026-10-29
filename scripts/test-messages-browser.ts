@@ -370,6 +370,14 @@ try {
     { width: 320, height: 568 },
   ]) {
     await page.setViewportSize(viewport);
+    await page.waitForFunction(
+      () =>
+        Number.parseFloat(
+          document.documentElement.style.getPropertyValue(
+            "--visual-viewport-height",
+          ),
+        ) === window.visualViewport?.height,
+    );
     await composer.waitFor();
     assert.equal(
       await page.evaluate(
@@ -544,15 +552,20 @@ try {
     .click();
   await page.waitForURL(`${app}/messages`);
   const otherList = await (await you.request.get(`${app}/api/messages`)).json();
-  assert.equal(otherList.conversations.length, 1);
-  assert.notEqual(otherList.conversations[0].id, groupId);
+  assert.equal(otherList.conversations.length, 2);
+  assert.equal(
+    otherList.conversations.filter((chat: { isSelf?: boolean }) => chat.isSelf)
+      .length,
+    1,
+  );
+  const otherGroup = otherList.conversations.find(
+    (chat: { kind: string }) => chat.kind === "group",
+  );
+  assert.ok(otherGroup);
+  assert.notEqual(otherGroup.id, groupId);
   assert.equal(await page.locator(".dm-thread").count(), 0);
   assert.equal(
-    (
-      await sam.request.get(
-        `${app}/api/messages/${otherList.conversations[0].id}`,
-      )
-    ).status(),
+    (await sam.request.get(`${app}/api/messages/${otherGroup.id}`)).status(),
     404,
   );
   assert.deepEqual(errors, []);
