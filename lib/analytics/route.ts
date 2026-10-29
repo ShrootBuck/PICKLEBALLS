@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { analyticsContext } from "@/lib/analytics/context";
+import { analyticsContext, setAnalyticsTrace } from "@/lib/analytics/context";
 import { mutationEvent } from "@/lib/analytics/events";
 import { writeLog } from "@/lib/analytics/logs";
 import {
@@ -31,7 +31,14 @@ export function instrumentRoute<Args extends [Request, ...unknown[]]>(
             >
           | undefined;
         try {
-          span = getPostHogServer()?.startSpan(`${request.method} ${route}`);
+          span = getPostHogServer()?.startSpan(`${request.method} ${route}`, {
+            kind: "server",
+            attributes: {
+              "http.request.method": request.method,
+              "http.route": route,
+            },
+          });
+          setAnalyticsTrace(span?.traceparent());
         } catch {
           /* Fail open. */
         }
@@ -88,10 +95,6 @@ export function instrumentRoute<Args extends [Request, ...unknown[]]>(
               captureServerEvent("api_request_failed", properties);
             }
             span?.setAttribute("http.response.status_code", response.status);
-            if (context?.userId)
-              span?.setAttribute("posthog.distinct_id", context.userId);
-            if (context?.sessionId)
-              span?.setAttribute("posthog.session_id", context.sessionId);
             span?.setStatus(response.status >= 500 ? "error" : "ok");
           } catch {
             /* A capture failure cannot turn a committed mutation into a 500. */
@@ -114,6 +117,13 @@ export function instrumentRoute<Args extends [Request, ...unknown[]]>(
           throw error;
         } finally {
           try {
+            const context = analyticsContext.getStore();
+            if (context?.userId)
+              span?.setAttribute("posthogDistinctId", context.userId);
+            if (context?.sessionId)
+              span?.setAttribute("sessionId", context.sessionId);
+            if (context?.requestId)
+              span?.setAttribute("request_id", context.requestId);
             span?.end();
           } catch {
             /* Never affect a response. */

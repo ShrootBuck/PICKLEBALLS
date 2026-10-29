@@ -1,5 +1,6 @@
 import { afterAll, expect, mock, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { type Context, trace } from "@opentelemetry/api";
 import type { AnalyticsContext } from "@/lib/analytics/context";
 
 mock.module("server-only", () => ({}));
@@ -37,7 +38,13 @@ test("route bundles use the startup logger and shared request context", () => {
   initializeLogs();
   expect(console.info).toBe(originalConsole);
   context.run(
-    { requestId: "request-123", sessionId: "session-123", route: "/api/mood" },
+    {
+      requestId: "request-123",
+      sessionId: "session-123",
+      route: "/api/mood",
+      traceId: "a".repeat(32),
+      spanId: "b".repeat(16),
+    },
     () => {
       setAnalyticsActor({ id: "member-123" }, "circle-123");
       writeLog("info", "POST /api/mood 200", {
@@ -47,6 +54,11 @@ test("route bundles use the startup logger and shared request context", () => {
     },
   );
   expect(emitted).toHaveLength(1);
+  expect(trace.getSpanContext(emitted[0].context as Context)).toMatchObject({
+    traceId: "a".repeat(32),
+    spanId: "b".repeat(16),
+    traceFlags: 1,
+  });
   expect(emitted[0]).toMatchObject({
     body: "POST /api/mood 200",
     attributes: {

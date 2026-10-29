@@ -1,4 +1,5 @@
 import "server-only";
+import { ROOT_CONTEXT, TraceFlags, trace } from "@opentelemetry/api";
 import { SeverityNumber } from "@opentelemetry/api-logs";
 import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
 import { resourceFromAttributes } from "@opentelemetry/resources";
@@ -82,6 +83,14 @@ export function writeLog(
       circle_id: context?.circleId,
     });
     globalAnalytics.pickleBallsLogProvider?.getLogger("pickleballs").emit({
+      context:
+        context?.traceId && context.spanId
+          ? trace.setSpanContext(ROOT_CONTEXT, {
+              traceId: context.traceId,
+              spanId: context.spanId,
+              traceFlags: TraceFlags.SAMPLED,
+            })
+          : undefined,
       severityText: level,
       severityNumber: {
         info: SeverityNumber.INFO,

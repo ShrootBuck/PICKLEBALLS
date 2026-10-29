@@ -1,9 +1,10 @@
 import { createServer } from "node:http";
-import { analyticsContext } from "@/lib/analytics/context";
+import { analyticsContext, setAnalyticsTrace } from "@/lib/analytics/context";
 import { initializeLogs, shutdownLogs, writeLog } from "@/lib/analytics/logs";
 import {
   captureServerEvent,
   captureServerException,
+  getPostHogServer,
   shutdownAnalytics,
 } from "@/lib/analytics/server";
 import { registerDeploymentVerification } from "@/lib/deployment-verification-worker";
@@ -67,8 +68,24 @@ async function register<N extends JobName>(name: N, concurrency = 1) {
         },
         async () => {
           const started = performance.now();
+          let span:
+            | ReturnType<
+                NonNullable<ReturnType<typeof getPostHogServer>>["startSpan"]
+              >
+            | undefined;
+          let succeeded = false;
+          try {
+            span = getPostHogServer()?.startSpan(`job:${name}`, {
+              kind: "consumer",
+              attributes: { "job.type": name, "job.id": job.id },
+            });
+            setAnalyticsTrace(span?.traceparent());
+          } catch {
+            /* Tracing cannot prevent a job from running. */
+          }
           try {
             const result = await handler(job.data, signal);
+            succeeded = true;
             const properties = {
               job: name,
               duration_ms: Math.round(performance.now() - started),
@@ -84,6 +101,15 @@ async function register<N extends JobName>(name: N, concurrency = 1) {
             captureServerException(error, { job: name });
             writeLog("error", "Background job failed", { job: name, error });
             throw error;
+          } finally {
+            try {
+              if (data.userId)
+                span?.setAttribute("posthogDistinctId", data.userId);
+              span?.setStatus(succeeded ? "ok" : "error");
+              span?.end();
+            } catch {
+              /* Preserve the job result if telemetry fails. */
+            }
           }
         },
       );

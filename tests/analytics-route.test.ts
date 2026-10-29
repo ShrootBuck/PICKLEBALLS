@@ -7,12 +7,22 @@ const events: {
   user?: string;
 }[] = [];
 let broken = false;
+const spans: { options: unknown; attributes: Record<string, unknown> }[] = [];
 mock.module("@/lib/analytics/server", () => ({
   analyticsConfig: () => ({ key: "test", host: "https://example.invalid" }),
   getPostHogServer: () => ({
-    startSpan: () => {
+    startSpan: (_name: string, options: unknown) => {
       if (broken) throw new Error("SDK failed");
-      return { end() {}, setAttribute() {}, setStatus() {} };
+      const recorded = { options, attributes: {} as Record<string, unknown> };
+      spans.push(recorded);
+      return {
+        end() {},
+        setAttribute: (key: string, value: unknown) => {
+          recorded.attributes[key] = value;
+        },
+        setStatus() {},
+        traceparent: () => `00-${"a".repeat(32)}-${"b".repeat(16)}-01`,
+      };
     },
   }),
   captureServerEvent: (
@@ -37,6 +47,7 @@ const { instrumentRoute } = await import("@/lib/analytics/route");
 
 test("only confirmed successful mutations emit product events", async () => {
   events.length = 0;
+  spans.length = 0;
   const response = Response.json(
     { ok: true },
     {
@@ -50,7 +61,12 @@ test("only confirmed successful mutations emit product events", async () => {
     return response;
   });
   const actual = await route(
-    new Request("https://example.test/api/commitments", { method: "POST" }),
+    new Request("https://example.test/api/commitments", {
+      method: "POST",
+      headers: {
+        cookie: "pb_analytics_session=01a185df-adca-72c1-9899-d10f3a97aa43",
+      },
+    }),
   );
   expect(actual).toBe(response);
   expect(actual.headers.get("set-cookie")).toBe("original=1");
@@ -58,6 +74,14 @@ test("only confirmed successful mutations emit product events", async () => {
   expect(events[0].props.input).toEqual({
     title: "Study",
     token: "[redacted]",
+  });
+  expect(spans[0]).toMatchObject({
+    options: { kind: "server" },
+    attributes: {
+      posthogDistinctId: "alice",
+      sessionId: "01a185df-adca-72c1-9899-d10f3a97aa43",
+      "http.response.status_code": 201,
+    },
   });
   events.length = 0;
   await instrumentRoute("/api/commitments", async () =>

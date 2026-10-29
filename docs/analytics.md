@@ -20,8 +20,8 @@ them at runtime. Local `.env.local` and preview deployments use `false`.
 `PB_TEST_DATABASE` disables server capture and disables the browser SDK in
 fixture builds. Keep `.env` pointed at the local database.
 
-Private source map upload is optional and uses `@posthog/nextjs-config`:
-set `POSTHOG_PROJECT_ID=695530` and `POSTHOG_API_KEY` with the source map upload
+Private source map upload is enabled using `@posthog/nextjs-config`:
+`POSTHOG_PROJECT_ID=695530` and `POSTHOG_API_KEY` with the source map upload
 preset on **web build only**, using Coolify BuildKit secrets. Never prefix
 this key with `NEXT_PUBLIC`, commit it, or expose it at runtime. Source maps
 are deleted after upload. If upload is enabled but fails, the production
@@ -66,6 +66,10 @@ available alongside PostHog Logs.
 Server capture, logging and request context share process-wide state across
 Next's instrumentation and route bundles. Browser IP-derived geography is
 enabled, and startup logs make all three service connections verifiable.
+Request spans use the native server kind, worker spans use consumer, and
+PostHog's `posthogDistinctId`/`sessionId` attributes connect them to people
+and recordings. Logs carry the same OpenTelemetry trace and span IDs; server
+events and exceptions also carry `$trace_id`/`$span_id`.
 
 ## Flags, experiments, surveys and support
 
@@ -79,6 +83,26 @@ enabled, and startup logs make all three service connections verifiable.
 - Survey SDK and PostHog Support are enabled. No survey or experiment is
   launched. The existing in-app support flow is instrumented and retained;
   PostHog's floating Support widget is not shown automatically.
+
+## Project workspace and self-driving
+
+The primary dashboard is [Pickle Balls Product Health](https://us.posthog.com/project/695530/dashboard/2274861),
+with ten native charts covering people, accountability, habits, conversations,
+bucket lists, media, failures, background jobs, support and AI. The project
+uses America/Phoenix time and restricts recordings to `https://pickle-balls.com`.
+Replay sampling is 100%, with 30-day retention.
+
+Eighteen relevant self-driving scouts run daily. Their repository scope is
+`shrootbuck/pickleballs`; steering explicitly excludes other repositories,
+accounts for four users and fresh data, and asks for evidence-linked reports.
+Automatic PRs, comments and implementation changes are off. The existing
+GitHub installation also serves another project, so its preexisting repository
+access remains intact.
+
+The `Pickle Balls workflow friction` Replay Vision monitor samples eligible
+recordings at 100%, emits findings to the self-driving inbox, and is restricted
+to free credits with a 2,500-credit limit. Inactive sessions can be rejected
+by PostHog's eligibility rules. AI observability is also an enabled signal source.
 
 ## Verification and operations
 
