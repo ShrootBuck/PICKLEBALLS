@@ -55,22 +55,131 @@
 [data-primary-color="pink"] {
   --primary: #f5a0ce;
 }
+[data-primary-color="fuchsia"] {
+  --primary: #e99af5;
+}
 [data-primary-color="violet"] {
   --primary: #c4afff;
+}
+[data-primary-color="indigo"] {
+  --primary: #aaa2ff;
 }
 [data-primary-color="blue"] {
   --primary: #9cb9ff;
 }
+[data-primary-color="cyan"] {
+  --primary: #79d7ef;
+}
+[data-primary-color="teal"] {
+  --primary: #62d2c3;
+}
 [data-primary-color="mint"] {
   --primary: #75d4b0;
 }
+[data-primary-color="green"] {
+  --primary: #8bd17c;
+}
+[data-primary-color="lime"] {
+  --primary: #c3dc75;
+}
+[data-primary-color="yellow"] {
+  --primary: #f2d675;
+}
 [data-primary-color="amber"] {
   --primary: #edc27c;
+}
+[data-primary-color="orange"] {
+  --primary: #f5ad72;
+}
+[data-primary-color="coral"] {
+  --primary: #ffa68f;
+}
+[data-primary-color="red"] {
+  --primary: #f58e8e;
 }
 :root[data-primary-color]:not([data-primary-color="neutral"]) {
   --ring: var(--primary);
   --accent: color-mix(in srgb, var(--primary) 15%, #19191c);
   --accent-foreground: var(--primary);
+}
+
+/* A typed color interpolates smoothly instead of jumping between presets. */
+@property --rainbow-primary {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #f5a0ce;
+}
+
+:root[data-primary-color="rainbow"] {
+  --primary: var(--rainbow-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-primary-color="rainbow"] {
+    animation: rainbow-accent 90s linear infinite;
+  }
+}
+
+/* Six seconds between adjacent hues, with an identical start/end color. */
+@keyframes rainbow-accent {
+  0%,
+  100% {
+    --rainbow-primary: #f5a0ce;
+  }
+  6.6667% {
+    --rainbow-primary: #e99af5;
+  }
+  13.3333% {
+    --rainbow-primary: #c4afff;
+  }
+  20% {
+    --rainbow-primary: #aaa2ff;
+  }
+  26.6667% {
+    --rainbow-primary: #9cb9ff;
+  }
+  33.3333% {
+    --rainbow-primary: #79d7ef;
+  }
+  40% {
+    --rainbow-primary: #62d2c3;
+  }
+  46.6667% {
+    --rainbow-primary: #75d4b0;
+  }
+  53.3333% {
+    --rainbow-primary: #8bd17c;
+  }
+  60% {
+    --rainbow-primary: #c3dc75;
+  }
+  66.6667% {
+    --rainbow-primary: #f2d675;
+  }
+  73.3333% {
+    --rainbow-primary: #edc27c;
+  }
+  80% {
+    --rainbow-primary: #f5ad72;
+  }
+  86.6667% {
+    --rainbow-primary: #ffa68f;
+  }
+  93.3333% {
+    --rainbow-primary: #f58e8e;
+  }
+}
+
+.rainbow-swatch {
+  background: conic-gradient(
+    #f5a0ce,
+    #c4afff,
+    #9cb9ff,
+    #75d4b0,
+    #edc27c,
+    #f58e8e,
+    #f5a0ce
+  );
 }
 
 /* Damped-spring curves sampled into linear(). spring overshoots about 6%,

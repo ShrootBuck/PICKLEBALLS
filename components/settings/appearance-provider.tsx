@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { appFetch } from "@/lib/app-refresh";
-import type { PrimaryColor } from "@/lib/appearance";
+import type { PrimaryColor, SolidPrimaryColor } from "@/lib/appearance";
 
 const AppearanceContext = createContext<{
   primaryColor: PrimaryColor;
@@ -10,6 +10,7 @@ const AppearanceContext = createContext<{
   error: string | null;
   saved: boolean;
   chooseColor: (color: PrimaryColor) => Promise<void>;
+  toggleRainbow: (enabled: boolean) => Promise<void>;
 } | null>(null);
 
 export function AppearanceProvider({
@@ -24,9 +25,13 @@ export function AppearanceProvider({
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
+  const lastSolidColor = useRef<SolidPrimaryColor>(
+    initialColor === "rainbow" ? "neutral" : initialColor,
+  );
   useEffect(() => {
     if (pending.current) return;
     setPrimaryColor(initialColor);
+    if (initialColor !== "rainbow") lastSolidColor.current = initialColor;
     document.documentElement.dataset.primaryColor = initialColor;
   }, [initialColor]);
 
@@ -46,6 +51,7 @@ export function AppearanceProvider({
         body: JSON.stringify({ primaryColor: color }),
       });
       if (!response.ok) throw new Error("Could not save color.");
+      if (color !== "rainbow") lastSolidColor.current = color;
       setSaved(true);
     } catch {
       setPrimaryColor(previous);
@@ -57,9 +63,13 @@ export function AppearanceProvider({
     }
   }
 
+  async function toggleRainbow(enabled: boolean) {
+    await chooseColor(enabled ? "rainbow" : lastSolidColor.current);
+  }
+
   return (
     <AppearanceContext
-      value={{ primaryColor, saving, saved, error, chooseColor }}
+      value={{ primaryColor, saving, saved, error, chooseColor, toggleRainbow }}
     >
       {children}
     </AppearanceContext>
