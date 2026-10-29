@@ -39,17 +39,37 @@ test("proxy sends to the vendor without leaking app cookies or authorization", a
 });
 test("remote config and replay scripts use the asset host", async () => {
   const urls: string[] = [];
-  globalThis.fetch = mock(async (url) => {
+  const origins: (string | null)[] = [];
+  const referrers: (string | null)[] = [];
+  globalThis.fetch = mock(async (url, options) => {
     urls.push(String(url));
+    origins.push(new Headers(options?.headers).get("origin"));
+    referrers.push(new Headers(options?.headers).get("referer"));
     return new Response("{}");
   }) as unknown as typeof fetch;
   await GET(
-    new Request("https://pickle-balls.com/ingest/array/public/config.js"),
+    new Request("https://pickle-balls.com/ingest/array/public/config.js", {
+      headers: {
+        referer: "https://pickle-balls.com/join/private?token=secret",
+      },
+    }),
   );
-  await GET(new Request("https://pickle-balls.com/ingest/static/recorder.js"));
+  await GET(
+    new Request("https://pickle-balls.com/ingest/static/recorder.js", {
+      headers: { origin: "https://pickle-balls.com" },
+    }),
+  );
   expect(urls).toEqual([
     "https://us-assets.i.posthog.com/array/public/config.js",
     "https://us-assets.i.posthog.com/static/recorder.js",
+  ]);
+  expect(origins).toEqual([
+    "https://pickle-balls.com",
+    "https://pickle-balls.com",
+  ]);
+  expect(referrers).toEqual([
+    "https://pickle-balls.com/",
+    "https://pickle-balls.com/",
   ]);
 });
 test("oversize requests and upstream failures are bounded", async () => {

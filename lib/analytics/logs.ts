@@ -11,14 +11,16 @@ import { analyticsConfig } from "@/lib/analytics/server";
 import { analyticsProperties, redactSecrets } from "@/lib/analytics/shared";
 import { releaseCommit } from "@/lib/release-id";
 
-let provider: LoggerProvider | undefined;
-let initialized = false;
+const globalAnalytics = globalThis as typeof globalThis & {
+  pickleBallsLogProvider?: LoggerProvider;
+  pickleBallsLogsInitialized?: boolean;
+};
 export function initializeLogs(service = "pickleballs-web") {
-  if (initialized) return;
+  if (globalAnalytics.pickleBallsLogsInitialized) return;
   const config = analyticsConfig();
   if (!config) return;
   try {
-    provider = new LoggerProvider({
+    globalAnalytics.pickleBallsLogProvider = new LoggerProvider({
       resource: resourceFromAttributes({
         "service.name": service,
         "service.version": releaseCommit ?? "development",
@@ -37,7 +39,7 @@ export function initializeLogs(service = "pickleballs-web") {
         }),
       ],
     });
-    initialized = true;
+    globalAnalytics.pickleBallsLogsInitialized = true;
     // Preserve stdout (Coolify) and mirror application diagnostics to PostHog.
     for (const level of ["log", "info", "warn", "error", "debug"] as const) {
       const original = console[level].bind(console);
@@ -79,7 +81,7 @@ export function writeLog(
       route: context?.route,
       circle_id: context?.circleId,
     });
-    provider?.getLogger("pickleballs").emit({
+    globalAnalytics.pickleBallsLogProvider?.getLogger("pickleballs").emit({
       severityText: level,
       severityNumber: {
         info: SeverityNumber.INFO,
@@ -100,7 +102,7 @@ export function writeLog(
 }
 export async function shutdownLogs() {
   try {
-    await provider?.shutdown();
+    await globalAnalytics.pickleBallsLogProvider?.shutdown();
   } catch {
     /* Best effort. */
   }

@@ -8,7 +8,9 @@ import {
 } from "@/lib/analytics/shared";
 import { releaseCommit } from "@/lib/release-id";
 
-let client: PostHog | undefined;
+const globalAnalytics = globalThis as typeof globalThis & {
+  pickleBallsPostHog?: PostHog;
+};
 export function analyticsConfig() {
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
   const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
@@ -28,7 +30,7 @@ export function getPostHogServer() {
   const config = analyticsConfig();
   if (!config) return null;
   try {
-    client ??= new PostHog(config.key, {
+    globalAnalytics.pickleBallsPostHog ??= new PostHog(config.key, {
       host: config.host,
       flushAt: 20,
       flushInterval: 5_000,
@@ -50,7 +52,7 @@ export function getPostHogServer() {
         properties: analyticsProperties(event.properties ?? {}),
       }),
     });
-    return client;
+    return globalAnalytics.pickleBallsPostHog;
   } catch {
     return null;
   }
@@ -115,14 +117,14 @@ export function captureServerException(
 }
 export async function flushAnalytics() {
   try {
-    await client?.flush();
+    await globalAnalytics.pickleBallsPostHog?.flush();
   } catch {
     /* Best effort. */
   }
 }
 export async function shutdownAnalytics() {
   try {
-    await client?.shutdown(3_000);
+    await globalAnalytics.pickleBallsPostHog?.shutdown(3_000);
   } catch {
     /* Shutdown stays bounded. */
   }

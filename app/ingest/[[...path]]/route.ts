@@ -31,6 +31,22 @@ async function proxyPostHog(request: Request) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  // Remote config checks the browser origin against the replay domain allowlist.
+  // Asset GETs usually supply Referer rather than Origin. Forward just its origin,
+  // never page paths, query strings, app cookies, or credentials.
+  const browserOrigin =
+    request.headers.get("origin") ?? request.headers.get("referer");
+  if (browserOrigin) {
+    try {
+      const origin = new URL(browserOrigin);
+      if (["https:", "http:"].includes(origin.protocol)) {
+        headers.set("origin", origin.origin);
+        headers.set("referer", `${origin.origin}/`);
+      }
+    } catch {
+      /* Invalid origin metadata cannot prevent event ingestion. */
+    }
+  }
   const ip = request.headers.get("x-forwarded-for");
   if (ip) headers.set("x-forwarded-for", ip);
   try {

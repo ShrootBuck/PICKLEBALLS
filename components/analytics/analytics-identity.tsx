@@ -12,25 +12,28 @@ export function AnalyticsIdentity({
   circle: { id: string; name: string; role: string } | null;
   release: string | null;
 }) {
+  const userId = user?.id;
+  const name = user?.name;
+  const email = user?.email;
+  const createdAt = user?.createdAt;
+  const circleId = circle?.id;
+  const circleName = circle?.name;
+  const circleRole = circle?.role;
   useEffect(() => {
     if (!initializeAnalytics()) return;
     try {
       // A persisted identity may belong to a previous account on this device.
       if (
         posthog.get_property("pb_user_id") &&
-        posthog.get_property("pb_user_id") !== user?.id
+        posthog.get_property("pb_user_id") !== userId
       )
         posthog.reset(true);
-      if (user) {
-        posthog.identify(
-          user.id,
-          { name: user.name, email: user.email },
-          { created_at: user.createdAt },
-        );
-        posthog.register({ pb_user_id: user.id, release, signed_in: true });
-        if (circle) {
-          posthog.group("circle", circle.id, { name: circle.name });
-          posthog.register({ circle_id: circle.id, circle_role: circle.role });
+      if (userId) {
+        posthog.identify(userId, { name, email }, { created_at: createdAt });
+        posthog.register({ pb_user_id: userId, release, signed_in: true });
+        if (circleId) {
+          posthog.group("circle", circleId, { name: circleName });
+          posthog.register({ circle_id: circleId, circle_role: circleRole });
         } else {
           posthog.resetGroups();
           posthog.unregister("circle_id");
@@ -42,6 +45,15 @@ export function AnalyticsIdentity({
     } catch {
       /* Analytics cannot break rendering or sign-out. */
     }
-  }, [user, circle, release]);
+  }, [
+    userId,
+    name,
+    email,
+    createdAt,
+    circleId,
+    circleName,
+    circleRole,
+    release,
+  ]);
   return null;
 }

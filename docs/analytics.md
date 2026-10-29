@@ -56,11 +56,16 @@ Replay has its own transport and masking callbacks rather than truncating
 rrweb snapshots through the generic event sanitizer.
 
 Browser requests go through `/ingest`, which routes only to fixed PostHog
-hosts and strips app authorization/cookies. It supports both `/array` and
+hosts and strips app authorization/cookies. The browser origin is forwarded
+for PostHog's recording-domain allowlist; referrer paths and queries are not.
+It supports both `/array` and
 `/static` asset paths. Server/worker SDKs send directly to PostHog.
 Batching, bounded queues/timeouts and guarded capture keep telemetry failures
 from changing application responses or job outcomes. Coolify stdout remains
 available alongside PostHog Logs.
+Server capture, logging and request context share process-wide state across
+Next's instrumentation and route bundles. Browser IP-derived geography is
+enabled, and startup logs make all three service connections verifiable.
 
 ## Flags, experiments, surveys and support
 

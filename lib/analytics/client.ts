@@ -29,6 +29,7 @@ export function initializeAnalytics() {
       defaults: "2026-08-30",
       capture_pageview: "history_change",
       capture_pageleave: true,
+      ip: true,
       autocapture: true,
       person_profiles: "identified_only",
       capture_exceptions: {
@@ -112,6 +113,10 @@ export function initializeAnalytics() {
       document.cookie = `pb_analytics_session=${sessionId}; Path=/; SameSite=Lax; Max-Age=86400${location.protocol === "https:" ? "; Secure" : ""}`;
     });
     initialized = true;
+    posthog.captureLog({
+      body: "Browser observability initialized",
+      level: "info",
+    });
     return true;
   } catch {
     return false;

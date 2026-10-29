@@ -8,7 +8,13 @@ export type AnalyticsContext = {
   route?: string;
   input?: unknown;
 };
-export const analyticsContext = new AsyncLocalStorage<AnalyticsContext>();
+// Instrumentation and route handlers can live in different Next server bundles.
+const globalAnalytics = globalThis as typeof globalThis & {
+  pickleBallsAnalyticsContext?: AsyncLocalStorage<AnalyticsContext>;
+};
+globalAnalytics.pickleBallsAnalyticsContext ??=
+  new AsyncLocalStorage<AnalyticsContext>();
+export const analyticsContext = globalAnalytics.pickleBallsAnalyticsContext;
 export function setAnalyticsActor(
   user: { id: string } | null | undefined,
   circleId?: string,
