@@ -8,6 +8,7 @@ import { GlobalBanners } from "@/components/layout/global-banners";
 import { VisualViewportSync } from "@/components/layout/visual-viewport";
 import { RegisterSw } from "@/components/pwa/register-sw";
 import { AppearanceProvider } from "@/components/settings/appearance-provider";
+import { SupportWidget } from "@/components/support/support-widget";
 import { ViewerTimeZoneProvider } from "@/components/time-zone-provider";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -194,6 +195,14 @@ export default async function RootLayout({
             >
               <TooltipProvider>
                 <Toaster>
+                  <SupportWidget
+                    key={session?.user.id ?? "guest"}
+                    user={
+                      session
+                        ? { name: session.user.name, email: session.user.email }
+                        : null
+                    }
+                  />
                   <div
                     data-slot="app-frame"
                     className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"

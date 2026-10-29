@@ -81,11 +81,27 @@ events and exceptions also carry `$trace_id`/`$span_id`.
   Evaluate future experiment flags only when exposing the relevant feature;
   PostHog records those exposures. Do not use flags as authorization checks.
 - Survey SDK and PostHog Support are enabled. No survey or experiment is
-  launched. Support uses PostHog's native widget, ticket store and staff inbox.
-  `/help` points users to the chat bubble; the admin Support inbox opens PostHog.
-  The native Pickle Balls composer, inbox, attachment handling and push jobs
-  have been retired. Their database tables remain intact for rollback, and
-  old API writes return 410 so an old tab retains its unsent draft.
+  launched. Support uses a branded Pickle Balls interface with PostHog's
+  public Conversations SDK, ticket store and staff inbox. The floating Help
+  button and `/help` open the same panel: a desktop window and mobile sheet.
+  It includes conversation history, unread replies, per-conversation drafts,
+  resolved conversations and guest email recovery. Drafts survive closing the
+  panel and switching conversations, but are not persisted across a reload.
+  The admin Support inbox still opens PostHog.
+  The former Pickle Balls support backend, attachment handling and push jobs
+  remain retired. Their database tables stay intact for rollback, and old API
+  writes return 410 so an old tab retains its unsent draft. The public SDK has
+  no attachment-upload method; the branded composer sends text, and safely
+  renders received rich text and image links.
+- The SDK's native widget is hidden through `conversations.hide()`, including
+  late initialization. A host-container CSS guard prevents an initial flash.
+  Remote widget settings remain enabled for older app sessions. Calls that
+  select the SDK's active ticket are serialized with sending; account changes
+  invalidate pending operations. A missing send acknowledgement preserves the
+  draft and checks message history before offering an explicit retry, because
+  the SDK does not expose a send idempotency key. Polling runs every five
+  seconds with the panel open and every 30 seconds while closed, pauses when
+  the page is hidden, and only marks a visible conversation read.
 - `POSTHOG_SUPPORT_IDENTITY_SECRET` is a **web runtime-only** secret from
   Support settings. The server signs only the authenticated session user ID
   with HMAC-SHA256. The browser receives the per-user hash, calls `setIdentity`,
@@ -124,6 +140,13 @@ Run `bun run lint`, `bun run typecheck --incremental false`, `bun run test`,
 and relevant integration tests. The analytics tests cover secret redaction,
 concurrent identity isolation, successful mutation boundaries, deduplication,
 telemetry failure isolation and proxy credential/header boundaries.
+For the branded support UI, start `bun run test:fixture`, then run
+`bun run test:browser support` and `bun run test:browser support --webkit`.
+The disposable fixture substitutes a local Conversations SDK double; it never
+sends support messages or recovery emails through production PostHog. Browser
+checks cover drafts, ticket routing, uncertain delivery, unread replies, guest
+recovery and mobile layout, and save desktop/mobile PNGs in
+`/private/tmp/pb-branded-support`.
 
 Deploy through the normal main/Coolify flow. Verify both service commits at
 `/api/health?release=1`. Visit real production pages, then inspect PostHog

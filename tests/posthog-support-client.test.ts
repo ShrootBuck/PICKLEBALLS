@@ -22,20 +22,20 @@ afterEach(() => {
 });
 test("account changes discard verified identity before connecting the next account", () => {
   const disconnect = activateSupportWidget("alice", "alice-signature");
-  expect(calls).toEqual([["identity", "alice", "alice-signature"], ["show"]]);
+  expect(calls).toEqual([["identity", "alice", "alice-signature"], ["hide"]]);
   disconnect();
   const disconnectNext = activateSupportWidget("bob", "bob-signature");
   expect(calls.slice(2)).toEqual([
     ["hide"],
     ["clear"],
     ["identity", "bob", "bob-signature"],
-    ["show"],
+    ["hide"],
   ]);
   disconnectNext();
 });
 test("guest sessions clear verified identity and disabled fixtures do not start support", () => {
   const disconnect = activateSupportWidget();
-  expect(calls).toEqual([["clear"], ["show"]]);
+  expect(calls).toEqual([["clear"], ["hide"]]);
   disconnect();
   calls.length = 0;
   enabled = false;

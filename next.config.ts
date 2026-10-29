@@ -1,4 +1,5 @@
 import { availableParallelism } from "node:os";
+import { resolve } from "node:path";
 import { withPostHogConfig } from "@posthog/nextjs-config";
 import type { NextConfig } from "next";
 import { releaseCommit } from "./lib/release-id";
@@ -22,6 +23,22 @@ const mediaOrigin =
         : "";
 
 const nextConfig: NextConfig = {
+  ...(process.env.PB_TEST_DATABASE === "disposable-docker" &&
+  process.env.PB_TEST_BUILD === "1"
+    ? {
+        webpack(config, { webpack }) {
+          // The disposable browser fixture exercises the real chat UI/controller
+          // against a local SDK double. Production never imports this module.
+          config.plugins.push(
+            new webpack.NormalModuleReplacementPlugin(
+              /[/\\]lib[/\\]posthog-support-client(?:\.ts)?$/,
+              resolve(process.cwd(), "tests/fixtures/support-client.ts"),
+            ),
+          );
+          return config;
+        },
+      }
+    : {}),
   skipTrailingSlashRedirect: true,
   ...(process.env.PB_TEST_DATABASE
     ? { env: { NEXT_PUBLIC_POSTHOG_ENABLED: "false" } }

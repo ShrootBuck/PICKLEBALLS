@@ -5729,11 +5729,47 @@ section:first-child > .mood-group-label {
     padding: 20px 16px 16px;
     gap: 20px;
   }
-  /* Keep the vendor launcher above mobile navigation; the open chat uses its own viewport layout. */
-  body:has(.app-shell) #ph-conversations-widget-container
-    > div:has(button[aria-label^="Open chat"]) {
-    /* biome-ignore lint/complexity/noImportantStyles: the vendor uses an inline bottom offset. */
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* The SDK's hide() removes its widget. Prevent a flash while it initializes;
+   only the host container is hidden, with no dependency on its inner markup. */
+#ph-conversations-widget-container {
+  display: none;
+}
+.support-launcher {
+  position: fixed;
+  z-index: 40;
+  right: max(20px, env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  border-radius: 999px;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--background) 60%, transparent);
+}
+[data-slot="sheet-content"].support-panel {
+  gap: 0;
+  height: min(720px, calc(var(--visual-viewport-height, 100dvh) - 40px));
+  overflow: hidden;
+}
+@media (width >= 48rem) {
+  [data-slot="sheet-content"].support-panel {
+    left: auto;
+    right: 24px;
+    bottom: 24px;
+    width: 420px;
+    max-width: calc(100vw - 48px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+  }
+}
+@media (width < 48rem) {
+  body:has(.app-shell) .support-launcher {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+  [data-slot="sheet-content"].support-panel {
+    height: calc(
+      var(--visual-viewport-height, 100dvh) -
+      max(12px, env(safe-area-inset-top, 0px))
+    );
+    max-height: none;
   }
 }
 

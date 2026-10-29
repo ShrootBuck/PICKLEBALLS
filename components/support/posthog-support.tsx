@@ -13,7 +13,10 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
-import { useSupportStatus } from "@/lib/posthog-support-client";
+import {
+  openSupportChat,
+  useSupportStatus,
+} from "@/lib/posthog-support-client";
 
 export function PostHogSupport({ signedIn }: { signedIn: boolean }) {
   const status = useSupportStatus();
@@ -37,13 +40,18 @@ export function PostHogSupport({ signedIn }: { signedIn: boolean }) {
           </EmptyTitle>
           <EmptyDescription>
             {status === "ready"
-              ? "Open the chat bubble in the bottom-right corner to send a message or check your replies."
+              ? "Send a message, check your replies, or pick up a previous conversation."
               : status === "loading"
                 ? "Your conversations will be ready in a moment."
                 : "Refresh and try again. If you use a content blocker, allow support chat on this site."}
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent aria-live="polite">
+          {status === "ready" && (
+            <Button size="lg" onClick={openSupportChat}>
+              <MessageCircle data-icon="inline-start" /> Contact support
+            </Button>
+          )}
           {status === "loading" && <Spinner />}
           {status === "unavailable" && (
             <Button onClick={() => window.location.reload()}>Try again</Button>

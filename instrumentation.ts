@@ -22,13 +22,16 @@ export const onRequestError: Instrumentation.onRequestError = async (
   _request,
   context,
 ) => {
-  if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  const { captureServerException, flushAnalytics } = await import(
-    "@/lib/analytics/server"
-  );
-  captureServerException(error, {
-    route: context.routePath,
-    route_type: context.routeType,
-  });
-  await flushAnalytics();
+  // Keep the import inside the positive runtime branch so Next can omit
+  // Node-only dependencies from its Edge instrumentation bundle.
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { captureServerException, flushAnalytics } = await import(
+      "@/lib/analytics/server"
+    );
+    captureServerException(error, {
+      route: context.routePath,
+      route_type: context.routeType,
+    });
+    await flushAnalytics();
+  }
 };
