@@ -2,6 +2,7 @@
 
 import { MessageCircle } from "lucide-react";
 import Link from "next/link";
+import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -18,10 +19,10 @@ export function PostHogSupport({ signedIn }: { signedIn: boolean }) {
   const status = useSupportStatus();
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
-      <header className="page-header">
-        <h1>Help & feedback</h1>
-        <p>Got a question, found a bug, or have an idea? Talk to us.</p>
-      </header>
+      <PageHeader
+        title="Help & feedback"
+        description="Got a question, found a bug, or have an idea? Talk to us."
+      />
       <Empty>
         <EmptyHeader>
           <EmptyMedia variant="icon">
