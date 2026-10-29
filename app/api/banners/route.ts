@@ -1,3 +1,6 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { bannerResponse, bannerSnapshot } from "@/lib/banners";
 
-export const GET = () => bannerResponse(() => bannerSnapshot());
+const handleGET = () => bannerResponse(() => bannerSnapshot());
+
+export const GET = instrumentRoute("/api/banners", handleGET);

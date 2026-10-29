@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import {
   getPostLikes,
@@ -9,7 +10,7 @@ import {
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 
-export async function PUT(request: Request) {
+async function handlePUT(request: Request) {
   if (!hasSameOrigin(request))
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   const auth = await getRequestMembership(request.headers);
@@ -32,7 +33,7 @@ export async function PUT(request: Request) {
   }
 }
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const auth = await getRequestMembership(request.headers);
   if (!auth)
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });
@@ -57,3 +58,6 @@ export async function GET(request: Request) {
     return jsonError(error);
   }
 }
+
+export const PUT = instrumentRoute("/api/likes", handlePUT);
+export const GET = instrumentRoute("/api/likes", handleGET);

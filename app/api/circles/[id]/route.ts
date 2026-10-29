@@ -1,5 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import { setAnalyticsActor } from "@/lib/analytics/context";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { ACTIVE_CIRCLE_COOKIE, parseActiveCircleId } from "@/lib/circle-cookie";
@@ -27,10 +29,11 @@ const settingsSchema = z.object({
   name: circleNameSchema,
   timeZone: timeZoneSchema,
 });
-export async function PATCH(request: Request, { params }: Context) {
+async function handlePATCH(request: Request, { params }: Context) {
   if (!hasSameOrigin(request))
     return Response.json({ error: "Bad origin." }, { status: 403 });
   const session = await auth.api.getSession({ headers: request.headers });
+  setAnalyticsActor(session?.user);
   if (!session)
     return Response.json({ error: "Sign in first." }, { status: 401 });
   try {
@@ -95,3 +98,5 @@ export async function PATCH(request: Request, { params }: Context) {
     return jsonError(error);
   }
 }
+
+export const PATCH = instrumentRoute("/api/circles/[id]", handlePATCH);

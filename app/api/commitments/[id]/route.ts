@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 import { updateCommitment } from "@/lib/tasks";
 
 export const runtime = "nodejs";
 
-export async function PATCH(
+async function handlePATCH(
   request: Request,
   context: RouteContext<"/api/commitments/[id]">,
 ) {
@@ -27,3 +28,5 @@ export async function PATCH(
     return jsonError(error);
   }
 }
+
+export const PATCH = instrumentRoute("/api/commitments/[id]", handlePATCH);

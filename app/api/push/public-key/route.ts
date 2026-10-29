@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { getVapidPublicKey } from "@/lib/push";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+async function handleGET() {
   const publicKey = getVapidPublicKey();
   if (!publicKey) {
     return NextResponse.json(
@@ -13,3 +14,5 @@ export async function GET() {
   }
   return NextResponse.json({ publicKey });
 }
+
+export const GET = instrumentRoute("/api/push/public-key", handleGET);

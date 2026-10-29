@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { toast } from "@/components/ui/toast";
+import { captureClientEvent } from "@/lib/analytics/client";
 import {
   createPomodoro,
   type PomodoroAction,
@@ -78,6 +79,16 @@ export function PomodoroProvider({
         setState(next);
         setNow(time);
         if (next === previous) return;
+        if (!staleControl && action.type !== "tick")
+          captureClientEvent(`pomodoro_${action.type}`, {
+            mode: next.mode,
+            status: next.status,
+          });
+        if (next.notice && next.notice.id !== previous.notice?.id)
+          captureClientEvent("pomodoro_completed", {
+            mode: next.notice.mode,
+            $insert_id: next.notice.id,
+          });
         try {
           localStorage.setItem(key, JSON.stringify(next));
         } catch {

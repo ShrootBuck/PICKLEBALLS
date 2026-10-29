@@ -5,6 +5,7 @@ import {
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { queueObjectDeletion } from "@/lib/deletion-storage";
 import { deletionMembership } from "@/lib/deletions";
@@ -29,7 +30,7 @@ import {
 } from "@/lib/upload-budget";
 
 export const runtime = "nodejs";
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   if (!hasSameOrigin(request))
     return Response.json({ error: "Bad origin." }, { status: 403 });
   const auth = await getRequestMembership(request.headers);
@@ -206,3 +207,5 @@ export async function POST(request: Request) {
     return jsonError(error);
   }
 }
+
+export const POST = instrumentRoute("/api/media", handlePOST);

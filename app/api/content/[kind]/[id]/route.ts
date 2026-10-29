@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { z } from "zod";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { drainObjectDeletions } from "@/lib/deletion-storage";
 import { deleteContent } from "@/lib/deletions";
@@ -15,7 +16,7 @@ const kinds = z.enum([
   "bucket-item",
   "task",
 ]);
-export async function DELETE(
+async function handleDELETE(
   request: Request,
   { params }: { params: Promise<{ kind: string; id: string }> },
 ) {
@@ -50,3 +51,5 @@ export async function DELETE(
     return jsonError(error);
   }
 }
+
+export const DELETE = instrumentRoute("/api/content/[kind]/[id]", handleDELETE);

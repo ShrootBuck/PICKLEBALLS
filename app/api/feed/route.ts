@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError } from "@/lib/api";
 import { getRequestMembership } from "@/lib/request";
 import { getFeedPage } from "@/lib/social-data";
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const auth = await getRequestMembership(request.headers);
   if (!auth)
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });
@@ -36,3 +37,5 @@ export async function GET(request: Request) {
     return jsonError(error);
   }
 }
+
+export const GET = instrumentRoute("/api/feed", handleGET);

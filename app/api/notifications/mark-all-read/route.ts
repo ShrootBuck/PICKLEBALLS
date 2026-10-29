@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError } from "@/lib/api";
 import { inboxKinds } from "@/lib/notification-policy";
 import { getPrisma } from "@/lib/prisma";
@@ -6,7 +7,7 @@ import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   if (!hasSameOrigin(request)) {
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   }
@@ -29,3 +30,8 @@ export async function POST(request: Request) {
     return jsonError(error);
   }
 }
+
+export const POST = instrumentRoute(
+  "/api/notifications/mark-all-read",
+  handlePOST,
+);

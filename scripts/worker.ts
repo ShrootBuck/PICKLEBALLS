@@ -1,4 +1,11 @@
 import { createServer } from "node:http";
+import { analyticsContext } from "@/lib/analytics/context";
+import { initializeLogs, shutdownLogs, writeLog } from "@/lib/analytics/logs";
+import {
+  captureServerEvent,
+  captureServerException,
+  shutdownAnalytics,
+} from "@/lib/analytics/server";
 import { registerDeploymentVerification } from "@/lib/deployment-verification-worker";
 import { getPrisma } from "@/lib/prisma";
 import { createQueueClient, type JobName, type JobPayloads } from "@/lib/queue";
@@ -10,6 +17,7 @@ import {
   markProofFailed,
 } from "@/lib/worker-handlers";
 
+initializeLogs("pickleballs-worker");
 const boss = await createQueueClient(true);
 const shutdown = new AbortController();
 let ready = false;
@@ -49,7 +57,36 @@ async function register<N extends JobName>(name: N, concurrency = 1) {
         data: JobPayloads[N],
         signal: AbortSignal,
       ) => Promise<unknown>;
-      return handler(job.data, signal);
+      const data = job.data as { userId?: string; circleId?: string };
+      return analyticsContext.run(
+        {
+          userId: data.userId,
+          circleId: data.circleId,
+          requestId: job.id,
+          route: `job:${name}`,
+        },
+        async () => {
+          const started = performance.now();
+          try {
+            const result = await handler(job.data, signal);
+            const properties = {
+              job: name,
+              duration_ms: Math.round(performance.now() - started),
+            };
+            captureServerEvent("background_job_completed", properties);
+            writeLog("info", "Background job completed", properties);
+            return result;
+          } catch (error) {
+            captureServerEvent("background_job_failed", {
+              job: name,
+              duration_ms: Math.round(performance.now() - started),
+            });
+            captureServerException(error, { job: name });
+            writeLog("error", "Background job failed", { job: name, error });
+            throw error;
+          }
+        },
+      );
     },
   );
 }
@@ -164,6 +201,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const)
     shutdown.abort();
     health.close();
     await boss.stop({ graceful: true, timeout: 25000 });
+    await Promise.allSettled([shutdownAnalytics(), shutdownLogs()]);
     await getPrisma().$disconnect();
     process.exit(0);
   });

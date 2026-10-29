@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { startPendingProof } from "@/lib/media-dispatch";
 import { queueProof } from "@/lib/pending-proof";
@@ -10,7 +11,7 @@ import { submitProof } from "@/lib/tasks";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-export async function POST(
+async function handlePOST(
   request: Request,
   context: RouteContext<"/api/commitments/[id]/proof">,
 ) {
@@ -102,3 +103,5 @@ export async function POST(
     return jsonError(error);
   }
 }
+
+export const POST = instrumentRoute("/api/commitments/[id]/proof", handlePOST);

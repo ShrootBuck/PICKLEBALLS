@@ -1,3 +1,4 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { refreshDiscordAvatar } from "@/lib/discord-avatar";
 import { getPrisma } from "@/lib/prisma";
 import { limitAction } from "@/lib/rate-limit";
@@ -13,7 +14,7 @@ function failure(status: number) {
 }
 
 export const runtime = "nodejs";
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const auth = await getRequestMembership(request.headers);
   if (!auth) return failure(404);
   const userId = new URL(request.url).searchParams.get("userId");
@@ -89,3 +90,5 @@ export async function GET(request: Request) {
     return failure(502);
   }
 }
+
+export const GET = instrumentRoute("/api/avatar", handleGET);

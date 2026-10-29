@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { getPrisma } from "@/lib/prisma";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 
 export const runtime = "nodejs";
 
 // Revoke = soft-delete. The token hash stays so old links stay dead.
-export async function DELETE(
+async function handleDELETE(
   _request: Request,
   context: RouteContext<"/api/admin/invites/[id]">,
 ) {
@@ -42,3 +43,5 @@ export async function DELETE(
   });
   return NextResponse.json({ revoked: true });
 }
+
+export const DELETE = instrumentRoute("/api/admin/invites/[id]", handleDELETE);

@@ -1,0 +1,97 @@
+# PostHog
+
+Production uses the US PostHog project **Pickle Balls**, ID `695530`.
+The implementation collects broad product content as requested by the owner.
+Passwords, credentials, cookies, authorization headers, invitation tokens,
+signed URL parameters, and binary uploads are excluded or redacted.
+
+## Configuration
+
+Set these on both Coolify web and worker:
+
+```dotenv
+NEXT_PUBLIC_POSTHOG_KEY=<public project token>
+NEXT_PUBLIC_POSTHOG_HOST=https://us.i.posthog.com
+NEXT_PUBLIC_POSTHOG_ENABLED=true
+```
+
+Web needs the public variables at build time and runtime. The worker needs
+them at runtime. Local `.env.local` and preview deployments use `false`.
+`PB_TEST_DATABASE` disables server capture and disables the browser SDK in
+fixture builds. Keep `.env` pointed at the local database.
+
+Private source map upload is optional and uses `@posthog/nextjs-config`:
+set `POSTHOG_PROJECT_ID=695530` and `POSTHOG_API_KEY` with the source map upload
+preset on **web build only**, using Coolify BuildKit secrets. Never prefix
+this key with `NEXT_PUBLIC`, commit it, or expose it at runtime. Source maps
+are deleted after upload. If upload is enabled but fails, the production
+build fails before replacing the running application. Without this key,
+errors still arrive but minified browser stacks cannot be fully resolved.
+
+## Collection
+
+| Area | Signals |
+| --- | --- |
+| Browser | SPA pageviews/pageleaves, clicks, rage/dead clicks, heatmaps, web vitals, replay, console logs, unhandled errors/rejections, recoverable React errors |
+| Identity | Stable authenticated user ID, name/email, creation time, active circle and role; reset on sign-out/account change |
+| Product | Successful task/proof/review, check-in/mood, streak, bucket list, message/poll/reaction, media, screen-time, circle/member/invite, notification, support, banner and account mutations |
+| Pomodoro | Timer actions and completed phases, excluding routine timer ticks |
+| Server | API status, duration, request ID, authenticated actor, correlation session, route spans and unexpected exceptions |
+| Worker | Background job completion/failure, duration, job type/ID and authenticated job owner when available |
+| AI | `$ai_generation`, model/provider, prompt, structured response, token counts, duration, errors, trace ID and feature |
+
+`lib/analytics/events.ts` is the event-name inventory. Mutation events fire
+only after successful HTTP responses, with bounded sanitized input. Events
+ending in `requested` report accepted asynchronous work; they do not claim
+that processing finished. Failed requests use `api_request_failed`.
+Reads and typing do not count as product conversions. Durable sends with a
+client ID use a stable `$insert_id` to deduplicate retries.
+
+Raw media bytes, network request/response bodies and headers are not recorded.
+Replay records visible product text and ordinary form values. Password fields,
+hidden fields, credential inputs and `[data-analytics-private]` are blocked.
+Text and URL scrubbers also remove recognizable credentials. Structured
+strings are bounded to 8 KB; arrays to 50 entries and recursion to 12 levels.
+Replay has its own transport and masking callbacks rather than truncating
+rrweb snapshots through the generic event sanitizer.
+
+Browser requests go through `/ingest`, which routes only to fixed PostHog
+hosts and strips app authorization/cookies. It supports both `/array` and
+`/static` asset paths. Server/worker SDKs send directly to PostHog.
+Batching, bounded queues/timeouts and guarded capture keep telemetry failures
+from changing application responses or job outcomes. Coolify stdout remains
+available alongside PostHog Logs.
+
+## Flags, experiments, surveys and support
+
+- `screen-time-ai-enabled`: server flag, true for everyone. False pauses new
+  AI extraction calls. A missing flag or evaluation outage defaults to true.
+- `session-replay-enabled`: browser flag, true for everyone. False stops
+  replay collection. Existing product behavior is unaffected.
+- `serverFeatureFlag` and `clientFeatureFlag` supply explicit fallbacks.
+  Evaluate future experiment flags only when exposing the relevant feature;
+  PostHog records those exposures. Do not use flags as authorization checks.
+- Survey SDK and PostHog Support are enabled. No survey or experiment is
+  launched. The existing in-app support flow is instrumented and retained;
+  PostHog's floating Support widget is not shown automatically.
+
+## Verification and operations
+
+Run `bun run lint`, `bun run typecheck --incremental false`, `bun run test`,
+and relevant integration tests. The analytics tests cover secret redaction,
+concurrent identity isolation, successful mutation boundaries, deduplication,
+telemetry failure isolation and proxy credential/header boundaries.
+
+Deploy through the normal main/Coolify flow. Verify both service commits at
+`/api/health?release=1`. Visit real production pages, then inspect PostHog
+Activity, People, Replay and Logs for the same session/release. Query the
+`pickleballs-web`, `pickleballs-worker` and `pickleballs-browser` log services.
+Source map upload, when configured, must show successful symbol sets in the
+build and PostHog Error Tracking settings.
+
+Events start at deployment, without backfilling prior activity. New event
+charts stay empty until someone performs the corresponding action. Analytics
+can lose queued events during abrupt termination or browser blocking; it is
+not an audit ledger. Never manufacture production actions to fill charts.
+Turn off capture by setting `NEXT_PUBLIC_POSTHOG_ENABLED=false` and rebuilding
+web/redeploying worker. The replay flag can stop recordings independently.

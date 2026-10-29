@@ -1,10 +1,12 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { DomainError } from "@/lib/errors";
 import { limitAction } from "@/lib/rate-limit";
 import { readBoundedBody } from "@/lib/request-body";
 import { saveSupportScreenshot } from "@/lib/support-files";
 import { supportActor, supportResponse } from "@/lib/support-request";
 import { supportFileBytes } from "@/lib/support-types";
-export const POST = (request: Request) =>
+
+const handlePOST = (request: Request) =>
   supportResponse(async () => {
     const actor = await supportActor(request);
     await limitAction(actor.userId, "support-screenshots", 20, 600_000);
@@ -24,3 +26,5 @@ export const POST = (request: Request) =>
       }),
     );
   }, 201);
+
+export const POST = instrumentRoute("/api/support/attachments", handlePOST);

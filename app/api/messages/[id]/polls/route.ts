@@ -1,3 +1,4 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import {
   directMessageUser,
@@ -8,7 +9,7 @@ import { limitAction } from "@/lib/rate-limit";
 
 // A distinct endpoint makes an older server reject a poll safely during rollout,
 // rather than stripping its payload and accepting it as an ordinary message.
-export async function POST(
+async function handlePOST(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
@@ -30,3 +31,5 @@ export async function POST(
     return jsonError(error);
   }
 }
+
+export const POST = instrumentRoute("/api/messages/[id]/polls", handlePOST);

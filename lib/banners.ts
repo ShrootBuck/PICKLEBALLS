@@ -1,4 +1,5 @@
 import "server-only";
+import { setAnalyticsActor } from "@/lib/analytics/context";
 
 import { jsonError, readJson } from "@/lib/api";
 import { auth } from "@/lib/auth";
@@ -66,6 +67,7 @@ export function adminBannerRoute(
       if (request.method !== "GET" && !hasSameOrigin(request))
         throw new DomainError("Bad origin.", 403);
       const session = await auth.api.getSession({ headers: request.headers });
+      setAnalyticsActor(session?.user);
       if (!session) throw new DomainError("Sign in first.", 401);
       if (!(await isSuperAdmin(session.user.id)))
         throw new DomainError("Not found.", 404);

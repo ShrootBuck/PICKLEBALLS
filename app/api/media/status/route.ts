@@ -1,7 +1,8 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { getPrisma } from "@/lib/prisma";
 import { getRequestMembership } from "@/lib/request";
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const auth = await getRequestMembership(request.headers);
   if (!auth) return Response.json({ error: "Sign in first." }, { status: 401 });
   const ids = new URL(request.url).searchParams.getAll("id").slice(0, 10);
@@ -19,3 +20,5 @@ export async function GET(request: Request) {
 }
 
 import { ownedMediaScope } from "@/lib/media-access";
+
+export const GET = instrumentRoute("/api/media/status", handleGET);

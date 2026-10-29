@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
@@ -6,7 +7,7 @@ import { reviewProof } from "@/lib/tasks";
 
 export const runtime = "nodejs";
 
-export async function POST(
+async function handlePOST(
   request: Request,
   context: RouteContext<"/api/proofs/[id]/review">,
 ) {
@@ -29,3 +30,5 @@ export async function POST(
     return jsonError(error);
   }
 }
+
+export const POST = instrumentRoute("/api/proofs/[id]/review", handlePOST);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import {
   directMessageUser,
@@ -15,7 +16,7 @@ import { limitAction } from "@/lib/rate-limit";
 type Context = { params: Promise<{ id: string }> };
 const position = z.coerce.number().int().min(0).max(2147483647);
 
-export async function GET(request: Request, context: Context) {
+async function handleGET(request: Request, context: Context) {
   try {
     const userId = await directMessageUser(request);
     const input = z
@@ -36,7 +37,7 @@ export async function GET(request: Request, context: Context) {
   }
 }
 
-export async function POST(request: Request, context: Context) {
+async function handlePOST(request: Request, context: Context) {
   try {
     const userId = await directMessageUser(request);
     await limitAction(userId, "dm-send", 60, 60_000);
@@ -51,7 +52,7 @@ export async function POST(request: Request, context: Context) {
   }
 }
 
-export async function PATCH(request: Request, context: Context) {
+async function handlePATCH(request: Request, context: Context) {
   try {
     const userId = await directMessageUser(request);
     const input = z
@@ -71,3 +72,7 @@ export async function PATCH(request: Request, context: Context) {
     return jsonError(error);
   }
 }
+
+export const GET = instrumentRoute("/api/messages/[id]", handleGET);
+export const POST = instrumentRoute("/api/messages/[id]", handlePOST);
+export const PATCH = instrumentRoute("/api/messages/[id]", handlePATCH);

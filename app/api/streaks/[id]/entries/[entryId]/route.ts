@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError } from "@/lib/api";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 import { removeStreakEntry } from "@/lib/streaks";
 
-export async function DELETE(
+async function handleDELETE(
   request: Request,
   context: { params: Promise<{ id: string; entryId: string }> },
 ) {
@@ -28,3 +29,8 @@ export async function DELETE(
     return jsonError(error);
   }
 }
+
+export const DELETE = instrumentRoute(
+  "/api/streaks/[id]/entries/[entryId]",
+  handleDELETE,
+);

@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 import { changeStreak, deleteStreak } from "@/lib/streaks";
 
-export async function PATCH(
+async function handlePATCH(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
@@ -30,7 +31,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
@@ -49,3 +50,6 @@ export async function DELETE(
     return jsonError(error);
   }
 }
+
+export const PATCH = instrumentRoute("/api/streaks/[id]", handlePATCH);
+export const DELETE = instrumentRoute("/api/streaks/[id]", handleDELETE);

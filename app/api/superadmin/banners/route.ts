@@ -1,4 +1,8 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { adminBannerRoute } from "@/lib/banners";
 
-export const GET = (request: Request) => adminBannerRoute(request);
-export const POST = GET;
+const handleGET = (request: Request) => adminBannerRoute(request);
+const handlePOST = handleGET;
+
+export const GET = instrumentRoute("/api/superadmin/banners", handleGET);
+export const POST = instrumentRoute("/api/superadmin/banners", handlePOST);

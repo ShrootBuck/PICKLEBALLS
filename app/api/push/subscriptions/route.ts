@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { getPrisma } from "@/lib/prisma";
 import { limitAction } from "@/lib/rate-limit";
@@ -8,7 +9,7 @@ import { pushSubscriptionSchema } from "@/lib/schemas";
 
 export const runtime = "nodejs";
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   if (!hasSameOrigin(request)) {
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   }
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ subscriptions: subs });
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   if (!hasSameOrigin(request)) {
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   }
@@ -92,7 +93,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
+async function handleDELETE(request: Request) {
   if (!hasSameOrigin(request)) {
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   }
@@ -116,3 +117,7 @@ export async function DELETE(request: Request) {
     return jsonError(error);
   }
 }
+
+export const GET = instrumentRoute("/api/push/subscriptions", handleGET);
+export const POST = instrumentRoute("/api/push/subscriptions", handlePOST);
+export const DELETE = instrumentRoute("/api/push/subscriptions", handleDELETE);

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { voteOnBucketItem } from "@/lib/bucket-list";
 import { limitAction } from "@/lib/rate-limit";
@@ -6,7 +7,7 @@ import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 
 export const runtime = "nodejs";
 
-export async function PUT(
+async function handlePUT(
   request: Request,
   context: RouteContext<"/api/bucket-list/[id]/vote">,
 ) {
@@ -29,3 +30,5 @@ export async function PUT(
     return jsonError(error);
   }
 }
+
+export const PUT = instrumentRoute("/api/bucket-list/[id]/vote", handlePUT);

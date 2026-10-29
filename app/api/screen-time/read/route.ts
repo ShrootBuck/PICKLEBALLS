@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import {
   readScreenTimeInBackground,
@@ -17,7 +18,7 @@ const schema = z.object({
   circleId: z.string().min(1).max(64),
 });
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   if (!hasSameOrigin(request))
     return Response.json({ error: "Bad origin." }, { status: 403 });
   const auth = await getRequestMembership(request.headers);
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const auth = await getRequestMembership(request.headers);
   if (!auth) return Response.json({ error: "Sign in first." }, { status: 401 });
   const runId = new URL(request.url).searchParams.get("runId");
@@ -61,3 +62,6 @@ export async function GET(request: Request) {
     return jsonError(error);
   }
 }
+
+export const POST = instrumentRoute("/api/screen-time/read", handlePOST);
+export const GET = instrumentRoute("/api/screen-time/read", handleGET);

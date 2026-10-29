@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { planBucketItem, withdrawBucketItem } from "@/lib/bucket-list";
 import { limitAction } from "@/lib/rate-limit";
@@ -6,7 +7,7 @@ import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 
 export const runtime = "nodejs";
 
-export async function DELETE(
+async function handleDELETE(
   request: Request,
   context: RouteContext<"/api/bucket-list/[id]">,
 ) {
@@ -29,7 +30,7 @@ export async function DELETE(
   }
 }
 
-export async function PATCH(
+async function handlePATCH(
   request: Request,
   context: RouteContext<"/api/bucket-list/[id]">,
 ) {
@@ -52,3 +53,6 @@ export async function PATCH(
     return jsonError(error);
   }
 }
+
+export const DELETE = instrumentRoute("/api/bucket-list/[id]", handleDELETE);
+export const PATCH = instrumentRoute("/api/bucket-list/[id]", handlePATCH);

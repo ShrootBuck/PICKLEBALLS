@@ -1,3 +1,4 @@
+import { setAnalyticsActor } from "@/lib/analytics/context";
 import "server-only";
 
 import { cookies, headers } from "next/headers";
@@ -31,9 +32,11 @@ async function getMembership(
 
 export async function getRequestMembership(requestHeaders: Headers) {
   const session = await auth.api.getSession({ headers: requestHeaders });
+  setAnalyticsActor(session?.user);
   if (!session) return null;
   const preferred = parseActiveCircleId(requestHeaders.get("cookie"));
   const membership = await getMembership(session.user.id, preferred);
+  setAnalyticsActor(session.user, membership?.circleId);
   return membership ? { session, membership } : null;
 }
 

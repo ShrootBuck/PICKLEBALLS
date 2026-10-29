@@ -1,3 +1,4 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import {
   directMessageUser,
@@ -10,7 +11,7 @@ import {
 import { limitAction } from "@/lib/rate-limit";
 
 type Context = { params: Promise<{ id: string; messageId: string }> };
-export async function PUT(request: Request, context: Context) {
+async function handlePUT(request: Request, context: Context) {
   try {
     const userId = await directMessageUser(request);
     await limitAction(userId, "dm-react", 120, 60_000);
@@ -31,7 +32,7 @@ export async function PUT(request: Request, context: Context) {
     return jsonError(error);
   }
 }
-export async function DELETE(request: Request, context: Context) {
+async function handleDELETE(request: Request, context: Context) {
   try {
     const userId = await directMessageUser(request);
     await limitAction(userId, "dm-delete", 60, 60_000);
@@ -47,3 +48,9 @@ export async function DELETE(request: Request, context: Context) {
     return jsonError(error);
   }
 }
+
+export const PUT = instrumentRoute("/api/messages/[id]/[messageId]", handlePUT);
+export const DELETE = instrumentRoute(
+  "/api/messages/[id]/[messageId]",
+  handleDELETE,
+);

@@ -1,4 +1,5 @@
 import { availableParallelism } from "node:os";
+import { withPostHogConfig } from "@posthog/nextjs-config";
 import type { NextConfig } from "next";
 import { releaseCommit } from "./lib/release-id";
 
@@ -21,6 +22,10 @@ const mediaOrigin =
         : "";
 
 const nextConfig: NextConfig = {
+  skipTrailingSlashRedirect: true,
+  ...(process.env.PB_TEST_DATABASE
+    ? { env: { NEXT_PUBLIC_POSTHOG_ENABLED: "false" } }
+    : {}),
   deploymentId: releaseCommit || undefined,
   // Docker's shared checks already typechecked this exact source. Local builds
   // keep Next's default typecheck, and bun run typecheck remains available.
@@ -62,7 +67,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: `default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https://cdn.discordapp.com https://fav.farm ${mediaOrigin}; media-src 'self' blob: ${mediaOrigin}; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; connect-src 'self' ${websocketOrigin.origin} ${mediaOrigin}; worker-src 'self'`,
+            value: `default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https://cdn.discordapp.com https://fav.farm ${mediaOrigin}; media-src 'self' blob: ${mediaOrigin}; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; connect-src 'self' ${websocketOrigin.origin} ${mediaOrigin}; worker-src 'self' blob:`,
           },
         ],
       },
@@ -107,4 +112,17 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// The upload credential exists only in the web build environment, never NEXT_PUBLIC.
+export default process.env.POSTHOG_API_KEY && !process.env.PB_TEST_DATABASE
+  ? withPostHogConfig(nextConfig, {
+      personalApiKey: process.env.POSTHOG_API_KEY,
+      projectId: process.env.POSTHOG_PROJECT_ID,
+      host: "https://us.posthog.com",
+      sourcemaps: {
+        enabled: true,
+        releaseName: "pickleballs-web",
+        releaseVersion: releaseCommit ?? undefined,
+        deleteAfterUpload: true,
+      },
+    })
+  : nextConfig;

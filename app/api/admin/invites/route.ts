@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import {
   createInviteToken,
@@ -12,7 +13,7 @@ import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 
 const schema = z.object({ label: z.string().trim().min(1).max(80) });
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   if (!hasSameOrigin(request))
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   const auth = await getRequestMembership(request.headers);
@@ -61,3 +62,5 @@ export async function POST(request: Request) {
     return jsonError(error);
   }
 }
+
+export const POST = instrumentRoute("/api/admin/invites", handlePOST);

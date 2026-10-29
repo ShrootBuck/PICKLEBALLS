@@ -1,10 +1,12 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import {
   directMessageUser,
   privateMessageResponse,
 } from "@/lib/direct-message-request";
 import { publishTyping } from "@/lib/message-typing";
-export async function POST(
+
+async function handlePOST(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
@@ -20,3 +22,5 @@ export async function POST(
     return jsonError(error);
   }
 }
+
+export const POST = instrumentRoute("/api/messages/[id]/typing", handlePOST);

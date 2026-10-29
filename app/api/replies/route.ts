@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { likeInclude, likeSummary } from "@/lib/like-summary";
 import { getPrisma } from "@/lib/prisma";
@@ -10,7 +11,7 @@ import { createSocialReply } from "@/lib/social-replies";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   if (!hasSameOrigin(request)) {
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   }
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const auth = await getRequestMembership(request.headers);
   if (!auth)
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });
@@ -119,3 +120,6 @@ export async function GET(request: Request) {
     return jsonError(error);
   }
 }
+
+export const POST = instrumentRoute("/api/replies", handlePOST);
+export const GET = instrumentRoute("/api/replies", handleGET);

@@ -1,3 +1,4 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import {
   directMessageUser,
@@ -7,7 +8,7 @@ import { closePoll, voteOnPoll } from "@/lib/direct-messages";
 import { limitAction } from "@/lib/rate-limit";
 
 type Context = { params: Promise<{ id: string; messageId: string }> };
-export async function PUT(request: Request, context: Context) {
+async function handlePUT(request: Request, context: Context) {
   try {
     const userId = await directMessageUser(request);
     await limitAction(userId, "dm-poll", 120, 60_000);
@@ -28,7 +29,7 @@ export async function PUT(request: Request, context: Context) {
     return jsonError(error);
   }
 }
-export async function PATCH(request: Request, context: Context) {
+async function handlePATCH(request: Request, context: Context) {
   try {
     const userId = await directMessageUser(request);
     await limitAction(userId, "dm-poll", 120, 60_000);
@@ -44,3 +45,12 @@ export async function PATCH(request: Request, context: Context) {
     return jsonError(error);
   }
 }
+
+export const PUT = instrumentRoute(
+  "/api/messages/[id]/[messageId]/poll",
+  handlePUT,
+);
+export const PATCH = instrumentRoute(
+  "/api/messages/[id]/[messageId]/poll",
+  handlePATCH,
+);

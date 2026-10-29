@@ -1,3 +1,4 @@
+import { captureServerEvent, serverFeatureFlag } from "@/lib/analytics/server";
 import "server-only";
 
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
@@ -58,7 +59,30 @@ async function runStructured<S extends z.ZodType>({
   messages: NonNullable<Parameters<typeof generateText>[0]["messages"]>;
 }) {
   const started = Date.now();
+  const traceId = crypto.randomUUID();
+  const aiInput = [
+    { role: "system", content: `${aiPersonality}\n\n${system}` },
+    ...messages.map((message) => ({
+      ...message,
+      content: Array.isArray(message.content)
+        ? message.content.map((part) =>
+            part.type === "file" || part.type === "image"
+              ? { type: part.type, content: "[binary attachment]" }
+              : part,
+          )
+        : message.content,
+    })),
+  ];
   try {
+    if (
+      (await serverFeatureFlag(
+        "screen-time-ai-enabled",
+        userId,
+        true,
+        circleId,
+      )) === false
+    )
+      throw new Error("AI_TEMPORARILY_DISABLED");
     await reserveAICall(userId);
     const result = await generateText({
       model: model(userId),
@@ -84,6 +108,27 @@ async function runStructured<S extends z.ZodType>({
         outputTokens: result.totalUsage?.outputTokens ?? null,
       },
     });
+    captureServerEvent(
+      "$ai_generation",
+      {
+        $ai_trace_id: traceId,
+        $ai_session_id: null,
+        $ai_model: aiModelId,
+        $ai_provider: "openrouter",
+        $ai_input: aiInput,
+        $ai_output_choices: [
+          { role: "assistant", content: JSON.stringify(result.output) },
+        ],
+        $ai_input_tokens: result.totalUsage?.inputTokens,
+        $ai_output_tokens: result.totalUsage?.outputTokens,
+        $ai_latency: (Date.now() - started) / 1000,
+        $ai_is_error: false,
+        $ai_stream: false,
+        feature,
+        circle_id: circleId,
+      },
+      userId,
+    );
     return result.output as z.infer<S>;
   } catch (error) {
     let code = "UNKNOWN_AI_ERROR";
@@ -115,6 +160,22 @@ async function runStructured<S extends z.ZodType>({
         },
       })
       .catch(() => undefined);
+    captureServerEvent(
+      "$ai_generation",
+      {
+        $ai_trace_id: traceId,
+        $ai_session_id: null,
+        $ai_model: aiModelId,
+        $ai_provider: "openrouter",
+        $ai_input: aiInput,
+        $ai_latency: (Date.now() - started) / 1000,
+        $ai_is_error: true,
+        $ai_error: code,
+        feature,
+        circle_id: circleId,
+      },
+      userId,
+    );
     throw error;
   }
 }

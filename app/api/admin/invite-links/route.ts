@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { createGroupInvite, groupInviteView } from "@/lib/group-invites";
 import { getPrisma } from "@/lib/prisma";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const auth = await getRequestMembership(request.headers);
   if (auth?.membership.role !== "OWNER")
     return NextResponse.json({ error: "Not found." }, { status: 404 });
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   if (!hasSameOrigin(request))
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   const auth = await getRequestMembership(request.headers);
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
+async function handleDELETE(request: Request) {
   if (!hasSameOrigin(request))
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   const auth = await getRequestMembership(request.headers);
@@ -122,3 +123,7 @@ export async function DELETE(request: Request) {
     return jsonError(error);
   }
 }
+
+export const GET = instrumentRoute("/api/admin/invite-links", handleGET);
+export const POST = instrumentRoute("/api/admin/invite-links", handlePOST);
+export const DELETE = instrumentRoute("/api/admin/invite-links", handleDELETE);

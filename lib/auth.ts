@@ -7,6 +7,7 @@ import {
   getOAuthState,
 } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { captureServerEvent } from "@/lib/analytics/server";
 import { ensureBootstrapMembership } from "@/lib/bootstrap";
 import { ACTIVE_CIRCLE_COOKIE } from "@/lib/circle-cookie";
 import {
@@ -168,6 +169,17 @@ export const auth = betterAuth({
     }),
   },
   databaseHooks: {
+    session: {
+      create: {
+        after: async (session) => {
+          captureServerEvent(
+            "user_signed_in",
+            { provider: "discord" },
+            session.userId,
+          );
+        },
+      },
+    },
     user: {
       update: {
         before: async (userData) => {
@@ -189,6 +201,11 @@ export const auth = betterAuth({
           const discordId =
             typeof user.discordId === "string" ? user.discordId : null;
           await ensureBootstrapMembership(user.id, discordId);
+          captureServerEvent(
+            "user_signed_up",
+            { provider: "discord" },
+            user.id,
+          );
         },
       },
     },

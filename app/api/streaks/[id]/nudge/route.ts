@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError } from "@/lib/api";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 import { nudgeStreak } from "@/lib/streaks";
 
-export async function POST(
+async function handlePOST(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
@@ -23,3 +24,5 @@ export async function POST(
     return jsonError(error);
   }
 }
+
+export const POST = instrumentRoute("/api/streaks/[id]/nudge", handlePOST);

@@ -1,4 +1,6 @@
 import { after, NextResponse } from "next/server";
+import { setAnalyticsActor } from "@/lib/analytics/context";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { ACTIVE_CIRCLE_COOKIE } from "@/lib/circle-cookie";
@@ -7,13 +9,14 @@ import { deleteOwnAccount } from "@/lib/deletions";
 import { limitAction } from "@/lib/rate-limit";
 import { hasSameOrigin } from "@/lib/request";
 
-export async function DELETE(request: Request) {
+async function handleDELETE(request: Request) {
   if (!hasSameOrigin(request))
     return Response.json({ error: "Bad origin." }, { status: 403 });
   const session = await auth.api.getSession({
     headers: request.headers,
     query: { disableCookieCache: true },
   });
+  setAnalyticsActor(session?.user);
   if (!session)
     return Response.json({ error: "Sign in first." }, { status: 401 });
   try {
@@ -43,3 +46,5 @@ export async function DELETE(request: Request) {
     return jsonError(error);
   }
 }
+
+export const DELETE = instrumentRoute("/api/account", handleDELETE);

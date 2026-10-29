@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
@@ -6,7 +7,7 @@ import { deleteSocialReply, updateSocialReply } from "@/lib/social-replies";
 
 export const runtime = "nodejs";
 
-export async function PATCH(
+async function handlePATCH(
   request: Request,
   context: RouteContext<"/api/replies/[id]">,
 ) {
@@ -32,7 +33,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: Request,
   context: RouteContext<"/api/replies/[id]">,
 ) {
@@ -56,3 +57,6 @@ export async function DELETE(
     return jsonError(error);
   }
 }
+
+export const PATCH = instrumentRoute("/api/replies/[id]", handlePATCH);
+export const DELETE = instrumentRoute("/api/replies/[id]", handleDELETE);

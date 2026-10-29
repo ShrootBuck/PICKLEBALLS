@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { getPrisma } from "@/lib/prisma";
 import { immutableImageResponse } from "@/lib/r2";
 import { getRequestMembership } from "@/lib/request";
 
 export const runtime = "nodejs";
 
-export async function GET(
+async function handleGET(
   request: Request,
   context: RouteContext<"/api/proofs/[id]/image">,
 ) {
@@ -37,3 +38,5 @@ export async function GET(
   }
   return new Response(image.data, { headers });
 }
+
+export const GET = instrumentRoute("/api/proofs/[id]/image", handleGET);

@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { cookies } from "next/headers";
+import { AnalyticsIdentity } from "@/components/analytics/analytics-identity";
 import { SessionRenewal } from "@/components/auth/session-renewal";
 import { AppRefreshProvider } from "@/components/layout/app-refresh-provider";
 import { GlobalBanners } from "@/components/layout/global-banners";
@@ -11,6 +13,7 @@ import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { parsePrimaryColor } from "@/lib/appearance";
 import { bannerSnapshot } from "@/lib/banners";
+import { ACTIVE_CIRCLE_COOKIE } from "@/lib/circle-cookie";
 import { getPrisma } from "@/lib/prisma";
 import { releaseCommit } from "@/lib/release-id";
 import { getPageSession } from "@/lib/request";
@@ -132,6 +135,17 @@ export default async function RootLayout({
         select: { primaryColor: true },
       })
     : null;
+  const preferredCircleId = (await cookies()).get(ACTIVE_CIRCLE_COOKIE)?.value;
+  const activeCircle = session
+    ? await getPrisma().membership.findFirst({
+        where: {
+          userId: session.user.id,
+          ...(preferredCircleId ? { circleId: preferredCircleId } : {}),
+        },
+        select: { role: true, circle: { select: { id: true, name: true } } },
+        orderBy: { createdAt: "asc" },
+      })
+    : null;
   const primaryColor = parsePrimaryColor(user?.primaryColor);
   const banners = await bannerSnapshot();
   return (
@@ -145,6 +159,24 @@ export default async function RootLayout({
         <link rel="apple-touch-icon" href="/apple-icon" />
       </head>
       <body className="flex h-dvh min-h-0 flex-col overflow-hidden touch-manipulation antialiased">
+        <AnalyticsIdentity
+          user={
+            session
+              ? {
+                  id: session.user.id,
+                  name: session.user.name,
+                  email: session.user.email,
+                  createdAt: session.user.createdAt.toISOString(),
+                }
+              : null
+          }
+          circle={
+            activeCircle
+              ? { ...activeCircle.circle, role: activeCircle.role }
+              : null
+          }
+          release={releaseCommit}
+        />
         <VisualViewportSync />
         <RegisterSw />
         <SessionRenewal />

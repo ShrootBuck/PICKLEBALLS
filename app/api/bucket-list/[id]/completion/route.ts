@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import {
   cancelBucketItemCompletion,
@@ -9,7 +10,7 @@ import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 
 export const runtime = "nodejs";
 
-export async function POST(
+async function handlePOST(
   request: Request,
   context: RouteContext<"/api/bucket-list/[id]/completion">,
 ) {
@@ -33,7 +34,7 @@ export async function POST(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: Request,
   context: RouteContext<"/api/bucket-list/[id]/completion">,
 ) {
@@ -55,3 +56,12 @@ export async function DELETE(
     return jsonError(error);
   }
 }
+
+export const POST = instrumentRoute(
+  "/api/bucket-list/[id]/completion",
+  handlePOST,
+);
+export const DELETE = instrumentRoute(
+  "/api/bucket-list/[id]/completion",
+  handleDELETE,
+);

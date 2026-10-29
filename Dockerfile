@@ -37,9 +37,16 @@ RUN --mount=type=bind,source=.,target=/release-context --mount=type=secret,id=SO
 
 FROM release AS build
 COPY --from=checks /app/.checks-passed /app/.checks-passed
+# bun install intentionally skips dependency scripts. Install the official uploader
+# only in the web build image; it never needs application credentials to install.
+RUN --mount=type=secret,id=SOURCE_COMMIT node node_modules/@posthog/cli/install.js
 ARG S3_PUBLIC_ENDPOINT=https://s3.pickle-balls.com
 ARG NEXT_PUBLIC_APP_URL=https://pickle-balls.com
 ARG NEXT_PUBLIC_VAPID_PUBLIC_KEY
+ARG NEXT_PUBLIC_POSTHOG_KEY
+ARG NEXT_PUBLIC_POSTHOG_HOST
+ARG NEXT_PUBLIC_POSTHOG_ENABLED
+ARG POSTHOG_PROJECT_ID
 ENV PB_SELF_HOSTED=true NEXT_TELEMETRY_DISABLED=1 PB_BUILD_TYPECHECKED=true
 # Build-only placeholders, never copied into runtime environment configuration.
 RUN NODE_OPTIONS=--max-old-space-size-percentage=100 DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build DISCORD_CLIENT_ID=build DISCORD_CLIENT_SECRET=build BETTER_AUTH_SECRET=build-only-not-a-runtime-secret-000000 node node_modules/next/dist/bin/next build

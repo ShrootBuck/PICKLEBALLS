@@ -1,9 +1,11 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError } from "@/lib/api";
 import { DomainError } from "@/lib/errors";
 import { immutableImageResponse } from "@/lib/r2";
 import { authorizedSupportScreenshot } from "@/lib/support-files";
 import { supportActor } from "@/lib/support-request";
-export async function GET(
+
+async function handleGET(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
@@ -23,3 +25,5 @@ export async function GET(
   response.headers.set("x-content-type-options", "nosniff");
   return response;
 }
+
+export const GET = instrumentRoute("/api/support/attachments/[id]", handleGET);

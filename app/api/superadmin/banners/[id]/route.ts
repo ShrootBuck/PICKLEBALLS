@@ -1,6 +1,16 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { adminBannerRoute } from "@/lib/banners";
 
 type Context = { params: Promise<{ id: string }> };
-export const PATCH = (request: Request, context: Context) =>
+const handlePATCH = (request: Request, context: Context) =>
   adminBannerRoute(request, context.params);
-export const DELETE = PATCH;
+const handleDELETE = handlePATCH;
+
+export const PATCH = instrumentRoute(
+  "/api/superadmin/banners/[id]",
+  handlePATCH,
+);
+export const DELETE = instrumentRoute(
+  "/api/superadmin/banners/[id]",
+  handleDELETE,
+);

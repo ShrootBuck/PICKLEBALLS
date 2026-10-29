@@ -1,3 +1,4 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { DomainError } from "@/lib/errors";
 import { startPendingProof } from "@/lib/media-dispatch";
@@ -5,7 +6,7 @@ import { pendingProofStatus } from "@/lib/pending-proof";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 import { serializable } from "@/lib/transaction";
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const auth = await getRequestMembership(request.headers);
   if (!auth) return Response.json({ error: "Sign in first." }, { status: 401 });
   return Response.json(
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
     { headers: { "cache-control": "private, no-store" } },
   );
 }
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   if (!hasSameOrigin(request))
     return Response.json({ error: "Bad origin." }, { status: 403 });
   const auth = await getRequestMembership(request.headers);
@@ -86,3 +87,6 @@ export async function POST(request: Request) {
     return jsonError(error);
   }
 }
+
+export const GET = instrumentRoute("/api/media/pending", handleGET);
+export const POST = instrumentRoute("/api/media/pending", handlePOST);

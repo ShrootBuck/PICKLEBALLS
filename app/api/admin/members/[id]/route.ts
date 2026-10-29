@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { removeCircleMember } from "@/lib/circles";
 import { getInitials } from "@/lib/names";
@@ -13,7 +14,7 @@ const memberNameSchema = z.object({
   name: z.string().trim().min(1).max(80),
 });
 
-export async function PATCH(
+async function handlePATCH(
   request: Request,
   context: RouteContext<"/api/admin/members/[id]">,
 ) {
@@ -55,7 +56,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: Request,
   context: RouteContext<"/api/admin/members/[id]">,
 ) {
@@ -94,3 +95,6 @@ export async function DELETE(
     return jsonError(error);
   }
 }
+
+export const PATCH = instrumentRoute("/api/admin/members/[id]", handlePATCH);
+export const DELETE = instrumentRoute("/api/admin/members/[id]", handleDELETE);

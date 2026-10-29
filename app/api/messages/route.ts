@@ -1,10 +1,11 @@
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError } from "@/lib/api";
 import { privateMessageResponse } from "@/lib/direct-message-request";
 import { directInbox, directUnreadCount } from "@/lib/direct-messages";
 import { DomainError } from "@/lib/errors";
 import { getRequestMembership } from "@/lib/request";
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   try {
     const auth = await getRequestMembership(request.headers);
     if (!auth) throw new DomainError("Sign in to a circle first.", 401);
@@ -33,3 +34,5 @@ export async function GET(request: Request) {
     return jsonError(error);
   }
 }
+
+export const GET = instrumentRoute("/api/messages", handleGET);

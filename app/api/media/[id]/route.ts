@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DeleteObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { DomainError } from "@/lib/errors";
 import { sanitizeImage } from "@/lib/image";
@@ -22,7 +23,7 @@ import { readBoundedBody } from "@/lib/request-body";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 type Context = { params: Promise<{ id: string }> };
-export async function POST(request: Request, context: Context) {
+async function handlePOST(request: Request, context: Context) {
   if (!hasSameOrigin(request))
     return Response.json({ error: "Bad origin." }, { status: 403 });
   const auth = await getRequestMembership(request.headers);
@@ -117,7 +118,7 @@ export async function POST(request: Request, context: Context) {
     return jsonError(error);
   }
 }
-export async function GET(request: Request, context: Context) {
+async function handleGET(request: Request, context: Context) {
   try {
     const { id } = await context.params;
     const media = await authorizedMedia(request.headers, id);
@@ -191,7 +192,7 @@ export async function GET(request: Request, context: Context) {
   }
 }
 
-export async function PATCH(request: Request, context: Context) {
+async function handlePATCH(request: Request, context: Context) {
   if (!hasSameOrigin(request))
     return Response.json({ error: "Bad origin." }, { status: 403 });
   const auth = await getRequestMembership(request.headers);
@@ -220,3 +221,7 @@ export async function PATCH(request: Request, context: Context) {
     return jsonError(error);
   }
 }
+
+export const POST = instrumentRoute("/api/media/[id]", handlePOST);
+export const GET = instrumentRoute("/api/media/[id]", handleGET);
+export const PATCH = instrumentRoute("/api/media/[id]", handlePATCH);
