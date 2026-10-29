@@ -42,7 +42,7 @@ export async function DashboardShell({
     : await requirePageMembership();
   if (!context)
     return (
-      <div className="support-standalone">
+      <div className="flex h-dvh min-h-0 flex-col">
         <header className="flex items-center gap-3 border-b px-5 py-3">
           <Link href="/circles" className="social-wordmark">
             <span className="brand-symbol">p.</span> Pickle Balls

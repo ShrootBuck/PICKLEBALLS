@@ -121,7 +121,6 @@ await register("read-screen-time");
 await register("publish-media-proof", 5);
 await register("notification", 3);
 await register("message-notification", 3);
-await register("support-notification", 3);
 await register("banner-notification", 3);
 await register("recover-message-pushes");
 await register("reconcile-missed-tasks");

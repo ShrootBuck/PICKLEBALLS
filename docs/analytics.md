@@ -81,8 +81,22 @@ events and exceptions also carry `$trace_id`/`$span_id`.
   Evaluate future experiment flags only when exposing the relevant feature;
   PostHog records those exposures. Do not use flags as authorization checks.
 - Survey SDK and PostHog Support are enabled. No survey or experiment is
-  launched. The existing in-app support flow is instrumented and retained;
-  PostHog's floating Support widget is not shown automatically.
+  launched. Support uses PostHog's native widget, ticket store and staff inbox.
+  `/help` points users to the chat bubble; the admin Support inbox opens PostHog.
+  The native Pickle Balls composer, inbox, attachment handling and push jobs
+  have been retired. Their database tables remain intact for rollback, and
+  old API writes return 410 so an old tab retains its unsent draft.
+- `POSTHOG_SUPPORT_IDENTITY_SECRET` is a **web runtime-only** secret from
+  Support settings. The server signs only the authenticated session user ID
+  with HMAC-SHA256. The browser receives the per-user hash, calls `setIdentity`,
+  and clears it on account changes/logout. Never put the signing secret in
+  a public variable or build. This gives signed-in users cross-device tickets.
+  Guests use PostHog's browser session and email identification/recovery.
+- Support's public `X-Conversations-Token` header passes through `/ingest`
+  only on widget API paths. App cookies and authorization headers still never
+  reach PostHog. Identity hashes and widget session credentials are redacted
+  from analytics properties and URLs. Widget settings and notifications are
+  managed in PostHog; Pickle Balls' old support push preference is retired.
 
 ## Project workspace and self-driving
 

@@ -14,6 +14,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { parsePrimaryColor } from "@/lib/appearance";
 import { bannerSnapshot } from "@/lib/banners";
 import { ACTIVE_CIRCLE_COOKIE } from "@/lib/circle-cookie";
+import { supportIdentityHash } from "@/lib/posthog-support-server";
 import { getPrisma } from "@/lib/prisma";
 import { releaseCommit } from "@/lib/release-id";
 import { getPageSession } from "@/lib/request";
@@ -176,6 +177,7 @@ export default async function RootLayout({
               : null
           }
           release={releaseCommit}
+          supportHash={supportIdentityHash(session?.user.id)}
         />
         <VisualViewportSync />
         <RegisterSw />

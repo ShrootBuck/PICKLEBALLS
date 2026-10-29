@@ -16,7 +16,6 @@ import type { JobPayloads } from "@/lib/queue";
 import { pruneExpiredData } from "@/lib/retention";
 import { readScreenTime } from "@/lib/screen-time-server";
 import { sendStreakReminders } from "@/lib/streaks";
-import { deliverSupportPush, recoverSupportPushes } from "@/lib/support-push";
 import { reconcileMissedTasks, submitProof } from "@/lib/tasks";
 
 export const handlers = {
@@ -27,15 +26,8 @@ export const handlers = {
   "message-notification": async ({
     deliveryId,
   }: JobPayloads["message-notification"]) => deliverMessagePush(deliveryId),
-  "support-notification": async ({
-    deliveryId,
-  }: JobPayloads["support-notification"]) => deliverSupportPush(deliveryId),
   "recover-message-pushes": async () =>
-    Promise.all([
-      recoverMessagePushes(),
-      recoverSupportPushes(),
-      recoverBannerPushes(),
-    ]),
+    Promise.all([recoverMessagePushes(), recoverBannerPushes()]),
   "read-screen-time": async (data: JobPayloads["read-screen-time"]) => {
     try {
       return {

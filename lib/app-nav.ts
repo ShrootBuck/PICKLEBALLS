@@ -23,7 +23,7 @@ export type NavItem = {
   label: string;
   href: string;
   section: NavSectionId;
-  badge?: "verdicts" | "votes" | "messages" | "support" | "supportTeam";
+  badge?: "verdicts" | "votes" | "messages";
   access?: "owner" | "superadmin";
 };
 
@@ -84,7 +84,6 @@ export const navItems: NavItem[] = [
     label: "Help & feedback",
     href: "/help",
     section: "you",
-    badge: "support",
   },
   {
     id: "owner",
@@ -100,7 +99,6 @@ export const navItems: NavItem[] = [
     href: "/superadmin",
     section: "you",
     access: "superadmin",
-    badge: "supportTeam",
   },
 ];
 

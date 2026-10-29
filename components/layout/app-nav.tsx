@@ -81,8 +81,6 @@ export type NavCounts = {
   verdicts: number;
   votes: number;
   messages: number;
-  support: number;
-  supportTeam: number;
 };
 type NavigationProps = {
   items: NavItem[];
@@ -96,8 +94,6 @@ const groups: { label: string; sections: NavSectionId[] }[] = [
 ];
 
 function countLabel(item: NavItem, count: number) {
-  if (item.badge === "support" || item.badge === "supportTeam")
-    return `${count} unread support conversations`;
   if (item.badge === "messages") return `${count} unread messages`;
   return item.badge === "verdicts"
     ? `${count} ${count === 1 ? "post" : "posts"} to review`

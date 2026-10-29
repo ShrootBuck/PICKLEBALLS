@@ -17,7 +17,6 @@ export type JobPayloads = {
   "publish-media-proof": { id: string; attempt: number };
   notification: { notificationId: string };
   "message-notification": { deliveryId: string };
-  "support-notification": { deliveryId: string };
   "banner-notification": { deliveryId: string };
   "recover-message-pushes": Record<string, never>;
   "auto-approve-posts": Record<string, never>;
@@ -46,11 +45,6 @@ export const queues: Record<JobName, Omit<Queue, "name">> = {
     retryLimit: 0,
   },
   "recover-message-pushes": { policy: "exclusive", expireInSeconds: 120 },
-  "support-notification": {
-    policy: "exclusive",
-    expireInSeconds: 120,
-    retryLimit: 0,
-  },
   "banner-notification": {
     policy: "exclusive",
     expireInSeconds: 120,

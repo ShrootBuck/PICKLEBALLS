@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1793250708893,
+    title: "Support in chat",
+    description:
+      "Ask for help, report a problem, and read replies through the chat bubble anywhere in the app. Your conversations follow your signed-in account across devices. The old Help & feedback inbox has been retired.",
+  },
+  {
     timestamp: 1793238337922,
     title: "Share files in messages",
     description:

@@ -805,7 +805,7 @@ enum SupportStatus {
   RESOLVED
 }
 
-// Private communication with the team, independent of circle membership.
+// Retired native-support storage. Preserve for rollback/archive; PostHog owns new tickets.
 model SupportThread {
   id String @id @default(cuid())
   userId String

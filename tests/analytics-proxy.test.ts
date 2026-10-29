@@ -91,3 +91,30 @@ test("oversize requests and upstream failures are bounded", async () => {
     (await GET(new Request("https://pickle-balls.com/ingest/flags/"))).status,
   ).toBe(502);
 });
+test("Support forwards only its public widget token, without app credentials", async () => {
+  const requests: RequestInit[] = [];
+  globalThis.fetch = mock(async (_url, options) => {
+    requests.push(options ?? {});
+    return Response.json({ count: 0, results: [] });
+  }) as unknown as typeof fetch;
+  const headers = {
+    "x-conversations-token": "public-support-token",
+    cookie: "app-session",
+    authorization: "Bearer app-token",
+  };
+  await GET(
+    new Request(
+      "https://pickle-balls.com/ingest/api/conversations/v1/widget/tickets",
+      { headers },
+    ),
+  );
+  await GET(new Request("https://pickle-balls.com/ingest/flags", { headers }));
+  expect(new Headers(requests[0].headers).get("x-conversations-token")).toBe(
+    "public-support-token",
+  );
+  expect(new Headers(requests[0].headers).has("cookie")).toBe(false);
+  expect(new Headers(requests[0].headers).has("authorization")).toBe(false);
+  expect(new Headers(requests[1].headers).has("x-conversations-token")).toBe(
+    false,
+  );
+});

@@ -1,6 +1,6 @@
 /** Shared capture policy. Product content is allowed; credentials never are. */
 const credentialKey =
-  /password|passwd|secret|token|authorization|cookie|credential|signature|(^|[_-])api[_-]?key|claimnonce|endpoint|p256dh|^auth$/i;
+  /password|passwd|secret|token|authorization|cookie|credential|signature|identity[_-]?hash|widget[_-]?session[_-]?id|(^|[_-])api[_-]?key|claimnonce|endpoint|p256dh|^auth$/i;
 export function redactSecrets(value: string): string {
   return value
     .replace(

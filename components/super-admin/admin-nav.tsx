@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const sections = [
-  { href: "/superadmin/feedback", label: "Feedback", icon: Inbox },
+  { href: "/superadmin/feedback", label: "Support inbox", icon: Inbox },
   { href: "/superadmin/banners", label: "Banners", icon: Megaphone },
 ];
 

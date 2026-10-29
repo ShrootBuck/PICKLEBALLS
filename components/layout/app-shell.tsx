@@ -36,7 +36,6 @@ import {
   visibleNavItems,
 } from "@/lib/app-nav";
 import { useDirectUnread } from "@/lib/direct-message-client";
-import { useSupportUnread } from "@/lib/support-client";
 import { cn } from "@/lib/utils";
 
 export function AppShell({
@@ -72,13 +71,10 @@ export function AppShell({
   const section = navSectionOf(active);
   const layout = pageLayout(active, pathname);
   const unreadMessages = useDirectUnread();
-  const support = useSupportUnread();
   const counts: NavCounts = {
     verdicts: pendingVerdicts,
     votes: bucketVotes,
     messages: unreadMessages,
-    support: support.unread,
-    supportTeam: support.teamUnread,
   };
   const activeItem = navItems.find((item) => item.id === active);
   const sectionLabel = navSections.find((item) => item.id === section)?.label;
@@ -208,29 +204,11 @@ export function AppShell({
           </p>
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <Link
-              href={
-                superAdmin && support.teamUnread
-                  ? "/superadmin/feedback"
-                  : `/help?from=${encodeURIComponent(pathname)}`
-              }
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "icon" }),
-                "relative",
-              )}
-              aria-label={
-                superAdmin && support.teamUnread
-                  ? `Feedback inbox, ${support.teamUnread} unread`
-                  : support.unread
-                    ? `Help & feedback, ${support.unread} unread`
-                    : "Help & feedback"
-              }
+              href={`/help?from=${encodeURIComponent(pathname)}`}
+              className={buttonVariants({ variant: "ghost", size: "icon" })}
+              aria-label="Help & feedback"
             >
               <LifeBuoy />
-              {support.unread + support.teamUnread > 0 && (
-                <Badge className="nav-count">
-                  {Math.min(99, support.unread + support.teamUnread)}
-                </Badge>
-              )}
             </Link>
             <Link
               href="/messages"

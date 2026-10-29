@@ -31,6 +31,12 @@ async function proxyPostHog(request: Request) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  // The Support SDK uses a public widget token, independent of app credentials.
+  if (path.startsWith("/api/conversations/v1/widget/")) {
+    const token = request.headers.get("x-conversations-token");
+    if (token && token.length <= 500)
+      headers.set("x-conversations-token", token);
+  }
   // Remote config checks the browser origin against the replay domain allowlist.
   // Asset GETs usually supply Referer rather than Origin. Forward just its origin,
   // never page paths, query strings, app cookies, or credentials.
