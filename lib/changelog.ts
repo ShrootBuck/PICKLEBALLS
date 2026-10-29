@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1793313156972,
+    title: "Get someone's attention with @mentions",
+    description:
+      "Type @ and choose a person in messages, posts, comments, reviews, bucket-list details, and shared streak notes. Names link to their profile, and mentions notify people who can see the conversation. Chat mentions respect message notification settings.",
+  },
+  {
     timestamp: 1793250708893,
     title: "Support in chat",
     description:

@@ -11,6 +11,8 @@ import {
   directReactionSchema,
 } from "@/lib/direct-message-types";
 import { DomainError } from "@/lib/errors";
+import { normalizeMentions } from "@/lib/mention-access";
+import { mentionText } from "@/lib/mentions";
 import {
   type MessagePollInput,
   pollMessageBody,
@@ -94,7 +96,7 @@ const toMessage = (row: MessageRow): DirectMessageItem => ({
   replyTo: row.replyTo && {
     ...row.replyTo,
     // The quote shows one line; the full text lives on the original message.
-    body: row.replyTo.body.slice(0, 280),
+    body: mentionText(row.replyTo.body).slice(0, 280),
     deletedAt: row.replyTo.deletedAt?.toISOString() ?? null,
   },
 });
@@ -466,7 +468,13 @@ async function saveDirectMessage(
             ? new Date()
             : null,
         clientId,
-        body,
+        body: await normalizeMentions(
+          body,
+          userId,
+          { conversationId: id },
+          tx,
+          4000,
+        ),
         mediaIds,
         replyToId: replyToId ?? null,
         sequence: next.sequence,

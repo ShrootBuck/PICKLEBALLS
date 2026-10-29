@@ -77,6 +77,9 @@ export async function deleteContent(
         if (!reply) throw new DomainError("Reply not found.", 404);
         await deleteMediaRows(tx, { id: { in: reply.mediaIds } });
         await tx.socialReply.delete({ where: { id } });
+        await tx.notification.deleteMany({
+          where: { circleId, data: { path: ["replyId"], equals: id } },
+        });
       } else if (kind === "proof") {
         const proof = await tx.taskProof.findFirst({
           where: { id, ownerId: userId, circleId },

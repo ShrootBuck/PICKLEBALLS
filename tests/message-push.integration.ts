@@ -25,6 +25,7 @@ const { getPrisma } = await import("@/lib/prisma");
 const { sendDirectMessage, readDirectMessages, deleteDirectMessage } =
   await import("@/lib/direct-messages");
 const { deliverMessagePush } = await import("@/lib/message-push");
+const { mentionToken } = await import("@/lib/mentions");
 const prisma = getPrisma();
 const sender = "push-sender",
   recipient = "push-recipient",
@@ -72,6 +73,39 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await prisma.$disconnect();
+});
+
+test("DM and group mentions use one readable message alert and respect muted chats", async () => {
+  const token = mentionToken({
+    id: recipient,
+    name: recipient,
+    circleId: circle,
+  });
+  for (const conversationId of [dm, group]) {
+    push.mockClear();
+    const message = await send(conversationId, `Hi ${token} ${token}`);
+    const delivery = await deliveryFor(message.id);
+    await deliverMessagePush(delivery.id);
+    await deliverMessagePush(delivery.id);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith(
+      recipient,
+      expect.objectContaining({
+        title: `${sender} mentioned you${conversationId === group ? " in The group" : ""}`,
+        body: `Hi @${recipient} @${recipient}`,
+      }),
+      true,
+    );
+  }
+  await prisma.notificationPreference.create({
+    data: { userId: recipient, directMessages: false, groupMessages: false },
+  });
+  push.mockClear();
+  for (const conversationId of [dm, group])
+    await deliverMessagePush(
+      (await deliveryFor((await send(conversationId, token)).id)).id,
+    );
+  expect(push).not.toHaveBeenCalled();
 });
 
 test("DM sends save one delivery with the message, retries do not duplicate it, and pushes open the private chat", async () => {

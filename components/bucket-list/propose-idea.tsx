@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
+import { MentionTextarea } from "@/components/mentions/mention-textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +17,6 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { appFetch } from "@/lib/app-refresh";
 
@@ -124,10 +124,11 @@ export function ProposeIdea({
                   (optional)
                 </span>
               </FieldLabel>
-              <Textarea
+              <MentionTextarea
+                circleId={circleId}
                 id={`propose-details-${id}`}
                 value={details}
-                onChange={(event) => setDetails(event.target.value)}
+                onValueChange={setDetails}
                 maxLength={500}
                 placeholder="Where, when, or why it would be legendary"
                 disabled={pending}

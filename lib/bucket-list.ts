@@ -8,6 +8,7 @@ import {
 import { settleBucketItem as settle } from "@/lib/bucket-list-settle";
 import { circleTimeZone } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
+import { normalizeMentions } from "@/lib/mention-access";
 import { notifyBucketItem, withNotifications } from "@/lib/notifications";
 import {
   bucketCompletionSchema,
@@ -64,7 +65,15 @@ export async function proposeBucketItem(
         circleId,
         proposerId: userId,
         title: parsed.data.title,
-        details: parsed.data.details || null,
+        details: parsed.data.details
+          ? await normalizeMentions(
+              parsed.data.details,
+              userId,
+              { circleId },
+              tx,
+              500,
+            )
+          : null,
         createdAt: now,
         votes: {
           create: { userId, stage: "PROPOSAL", inFavor: true, createdAt: now },

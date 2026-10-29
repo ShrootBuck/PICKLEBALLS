@@ -7,8 +7,11 @@ import { DomainError } from "@/lib/errors";
 import { sanitizeImage } from "@/lib/image";
 import { claimMedia } from "@/lib/media";
 import { mediaIdsSchema } from "@/lib/media-policy";
+import { normalizeMentions } from "@/lib/mention-access";
 import type { MoodCheckInInput } from "@/lib/mood";
+import { postHref } from "@/lib/navigation";
 import {
+  notifyMentions,
   notifyProofReviewed,
   notifyProofSubmitted,
   withNotifications,
@@ -214,6 +217,15 @@ export async function submitProof(
   if (image && objectKey) await putMedia(objectKey, image.data, image.mimeType);
 
   return withNotifications(async (transaction, notifications) => {
+    const normalizedOwnerNote = ownerNote
+      ? await normalizeMentions(
+          ownerNote,
+          userId,
+          { circleId },
+          transaction,
+          500,
+        )
+      : null;
     if (pendingProofId) {
       const pending = await transaction.pendingProof.findFirst({
         where: {
@@ -264,7 +276,7 @@ export async function submitProof(
       },
     });
     if (!task) throw new DomainError("Task not found.", 404);
-    if (ownerNote && ownerNote.length > 500)
+    if (normalizedOwnerNote && normalizedOwnerNote.length > 500)
       throw new DomainError("Keep the proof note under 500 characters.");
     if (!canSubmitProof(task, now)) {
       throw new DomainError(
@@ -285,7 +297,7 @@ export async function submitProof(
         commitmentId: task.id,
         ownerId: userId,
         circleId,
-        ownerNote: ownerNote || null,
+        ownerNote: normalizedOwnerNote,
         submittedAt: pendingProofId ? new Date() : now,
         isLate: !task.proofSubmittedAt && isLateProof(task.dueAt, now),
         mediaIds,
@@ -429,7 +441,15 @@ export async function reviewProof(
           reviewerId,
           circleId,
           decision: parsed.data.decision,
-          note: parsed.data.note || null,
+          note: parsed.data.note
+            ? await normalizeMentions(
+                parsed.data.note,
+                reviewerId,
+                { circleId },
+                transaction,
+                500,
+              )
+            : null,
           mediaIds: parsed.data.mediaIds,
           createdAt: now,
         },
@@ -521,15 +541,33 @@ export async function setCheckIn(
 ) {
   const mood = wellbeing ?? null;
   const cleanBlocker = blocker?.trim() ? blocker.trim().slice(0, 500) : null;
-  const result = await serializable(async (transaction) => {
+  const result = await withNotifications(async (transaction, notifications) => {
+    const blockerText = cleanBlocker
+      ? await normalizeMentions(
+          cleanBlocker,
+          userId,
+          { circleId },
+          transaction,
+          500,
+        )
+      : null;
+    const journal = mood?.journal
+      ? await normalizeMentions(
+          mood.journal.trim(),
+          userId,
+          { circleId },
+          transaction,
+          5000,
+        )
+      : null;
     const day = requireDateKey(
       dateKey(await circleTimeZone(circleId, transaction), now),
     );
     await claimMedia(transaction, mood?.mediaIds ?? [], userId, circleId);
     const checkIn = await transaction.checkIn.upsert({
       where: { userId_circleId_day: { userId, circleId, day } },
-      update: { signal, blocker: cleanBlocker },
-      create: { userId, circleId, day, signal, blocker: cleanBlocker },
+      update: { signal, blocker: blockerText },
+      create: { userId, circleId, day, signal, blocker: blockerText },
     });
     // Each immutable update is a social post. The daily row retains current status and legacy discussions.
     const update = await transaction.checkInUpdate.create({
@@ -539,14 +577,14 @@ export async function setCheckIn(
         circleId,
         day,
         signal,
-        blocker: cleanBlocker,
+        blocker: blockerText,
         ...(mood
           ? {
               mediaIds: mood.mediaIds ?? [],
               valence: mood.valence,
               feelings: mood.feelings,
               impacts: mood.impacts,
-              journal: mood.journal.trim() || null,
+              journal,
               prompt: (mood.journal.trim() && mood.prompt) || null,
             }
           : {}),
@@ -562,6 +600,18 @@ export async function setCheckIn(
         metadata: { updateId: update.id, signal },
       },
     });
+    await notifyMentions(
+      {
+        actorId: userId,
+        circleId,
+        body: journal ?? blockerText ?? "",
+        sourceKey: `check-in:${update.id}`,
+        entityId: update.id,
+        url: postHref(circleId, "check-in", update.id),
+        contextLabel: "a check-in",
+      },
+      notifications,
+    );
     return { checkIn, update };
   });
   return result;

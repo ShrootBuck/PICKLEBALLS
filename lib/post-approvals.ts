@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/lib/errors";
+import { normalizeMentions } from "@/lib/mention-access";
 import { notifyReplyReceived, withNotifications } from "@/lib/notifications";
 import { pendingRequiredApprovals } from "@/lib/task-policy";
 
@@ -86,7 +87,7 @@ export async function reviewPost(
     throw new DomainError(
       "Add a comment of 1 to 500 characters and refresh the post before reviewing.",
     );
-  const { kind, id, revision, note, decision } = parsed.data;
+  const { kind, id, revision, decision } = parsed.data;
   const field = {
     "check-in": "checkInUpdateId",
     "screen-time": "screenTimeSubmissionId",
@@ -94,6 +95,13 @@ export async function reviewPost(
   }[kind];
   try {
     return await withNotifications(async (tx, notifications) => {
+      const note = await normalizeMentions(
+        parsed.data.note,
+        reviewerId,
+        { circleId },
+        tx,
+        parsed.data.decision === "CHALLENGED" ? 488 : 500,
+      );
       const state = await tx.postApprovalState.findFirst({
         where: { circleId, [field]: id },
         include: {

@@ -4,6 +4,7 @@ import type { ActivityKind } from "@/generated/prisma/enums";
 // activity notices stay in storage but no longer appear in the inbox.
 export const inboxKinds: ActivityKind[] = [
   "REPLY_POSTED",
+  "MENTIONED",
   "PROOF_SUBMITTED",
   "PROOF_APPROVED",
   "PROOF_CHALLENGED",

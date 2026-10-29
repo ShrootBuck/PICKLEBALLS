@@ -2,6 +2,7 @@ import "server-only";
 
 import { idempotencyKeys, tasks } from "@trigger.dev/sdk";
 import type { ActivityKind, Prisma } from "@/generated/prisma/client";
+import { mentionText, readMentions } from "@/lib/mentions";
 import {
   bucketItemHref,
   postHref,
@@ -89,7 +90,9 @@ export async function getNotificationPrefsByUser(
 }
 
 function snippet(text: string | null | undefined, max = 140) {
-  const clean = (text ?? "").trim().replaceAll(/\s+/g, " ");
+  const clean = mentionText(text ?? "")
+    .trim()
+    .replaceAll(/\s+/g, " ");
   if (!clean) return "";
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
@@ -196,6 +199,7 @@ export async function notifyReplyReceived(
     replyId: string;
     authorId: string;
     circleId: string;
+    previousBody?: string;
   },
   context?: NotificationContext,
 ) {
@@ -236,13 +240,14 @@ export async function notifyReplyReceived(
         select: {
           id: true,
           userId: true,
-          streak: { select: { title: true } },
+          streak: { select: { title: true, visibility: true } },
         },
       },
       screenTimeSubmission: { select: { id: true, userId: true } },
     },
   });
   if (!reply || reply.authorId !== input.authorId) return [];
+  if (reply.streakEvent?.streak.visibility === "PRIVATE") return [];
 
   const authorName = reply.author.name;
   const preview = snippet(reply.body || "Sent an attachment");
@@ -342,6 +347,15 @@ export async function notifyReplyReceived(
   const destination = jobs[0];
   if (!target || !destination) return [];
 
+  const mentioned = new Set(
+    readMentions(reply.body).map((mention) => mention.userId),
+  );
+  const previous = new Set(
+    readMentions(input.previousBody ?? "").map((mention) => mention.userId),
+  );
+  for (const recipientId of mentioned)
+    jobs.unshift({ ...destination, recipientId, context: "a comment" });
+
   const participants = await prisma.socialReply.findMany({
     where: {
       circleId: input.circleId,
@@ -393,6 +407,8 @@ export async function notifyReplyReceived(
   const recipients = jobs.filter((job) => {
     if (
       job.recipientId === input.authorId ||
+      (input.previousBody !== undefined &&
+        (!mentioned.has(job.recipientId) || previous.has(job.recipientId))) ||
       seen.has(job.recipientId) ||
       !memberIds.has(job.recipientId)
     ) {
@@ -403,28 +419,99 @@ export async function notifyReplyReceived(
   });
   const prefsFor = await getNotificationPrefsByUser([...seen], prisma);
   const results = await Promise.all(
-    recipients.map((job) =>
-      createNotificationAndPush(
+    recipients.map(async (job) => {
+      if (
+        input.previousBody !== undefined &&
+        (await prisma.notification.findUnique({
+          where: { dedupeKey: `reply:${reply.id}:${job.recipientId}` },
+          select: { id: true },
+        }))
+      )
+        return null;
+      return createNotificationAndPush(
         {
           recipientId: job.recipientId,
           actorId: input.authorId,
           circleId: input.circleId,
           dedupeKey: `reply:${reply.id}:${job.recipientId}`,
-          kind: "REPLY_POSTED",
+          kind: mentioned.has(job.recipientId) ? "MENTIONED" : "REPLY_POSTED",
           entityId: job.entityId,
-          title: `${authorName} replied to ${job.context}`,
+          title: mentioned.has(job.recipientId)
+            ? `${authorName} mentioned you in a comment`
+            : `${authorName} replied to ${job.context}`,
           body: preview || "New reply.",
           data: {
-            url: job.url ?? squadHref(input.circleId, job.entityId),
+            url: mentioned.has(job.recipientId)
+              ? `${(job.url ?? squadHref(input.circleId, job.entityId)).split("#")[0]}#reply-${reply.id}`
+              : (job.url ?? squadHref(input.circleId, job.entityId)),
             replyId: reply.id,
           },
           prefs: prefsFor(job.recipientId),
         },
         context,
-      ),
-    ),
+      );
+    }),
   );
   return results.filter(Boolean);
+}
+
+export async function notifyMentions(
+  input: {
+    actorId: string;
+    circleId: string;
+    body: string;
+    sourceKey: string;
+    entityId: string;
+    url: string;
+    contextLabel: string;
+    excludeIds?: string[];
+  },
+  context: NotificationContext,
+) {
+  const ids = [
+    ...new Set(readMentions(input.body).map((mention) => mention.userId)),
+  ].filter((id) => id !== input.actorId && !input.excludeIds?.includes(id));
+  if (!ids.length) return;
+  const prisma = context.prisma;
+  const [actor, members, existing] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: input.actorId },
+      select: { name: true },
+    }),
+    prisma.membership.findMany({
+      where: { circleId: input.circleId, userId: { in: ids } },
+      select: { userId: true },
+    }),
+    prisma.notification.findMany({
+      where: { dedupeKey: { in: ids.map((id) => `${input.sourceKey}:${id}`) } },
+      select: { recipientId: true },
+    }),
+  ]);
+  const sent = new Set(
+    existing.map((notification) => notification.recipientId),
+  );
+  const prefsFor = await getNotificationPrefsByUser(
+    members.map((member) => member.userId),
+    prisma,
+  );
+  for (const { userId } of members) {
+    if (sent.has(userId)) continue;
+    await createNotificationAndPush(
+      {
+        recipientId: userId,
+        actorId: input.actorId,
+        circleId: input.circleId,
+        kind: "MENTIONED",
+        entityId: input.entityId,
+        dedupeKey: `${input.sourceKey}:${userId}`,
+        title: `${actor?.name ?? "Someone"} mentioned you in ${input.contextLabel}`,
+        body: snippet(input.body),
+        data: { url: input.url },
+        prefs: prefsFor(userId),
+      },
+      context,
+    );
+  }
 }
 
 export async function notifyProofSubmitted(
@@ -459,6 +546,9 @@ export async function notifyProofSubmitted(
     select: { userId: true },
   });
   const note = snippet(proof.ownerNote);
+  const mentioned = new Set(
+    readMentions(proof.ownerNote ?? "").map((mention) => mention.userId),
+  );
   const prefsFor = await getNotificationPrefsByUser(
     members.map((member) => member.userId),
     prisma,
@@ -473,7 +563,9 @@ export async function notifyProofSubmitted(
           dedupeKey: `proof:${proof.id}:${member.userId}`,
           kind: "PROOF_SUBMITTED",
           entityId: proof.id,
-          title: `${proof.owner.name} submitted proof for “${proof.commitment.title}”`,
+          title: mentioned.has(member.userId)
+            ? `${proof.owner.name} mentioned you in proof for “${proof.commitment.title}”`
+            : `${proof.owner.name} submitted proof for “${proof.commitment.title}”`,
           body: note || "Needs your review.",
           data: {
             url: postHref(input.circleId, "proof", proof.id),
@@ -516,6 +608,20 @@ export async function notifyProofReviewed(
   if (!review || review.reviewerId !== input.reviewerId) return null;
   const approved = review.decision === "APPROVED";
   const note = snippet(review.note);
+  if (context)
+    await notifyMentions(
+      {
+        actorId: input.reviewerId,
+        circleId: input.circleId,
+        body: review.note ?? "",
+        sourceKey: `review:${review.id}`,
+        entityId: review.proof.id,
+        url: `${postHref(input.circleId, "proof", review.proof.id)}&focus=${encodeURIComponent(review.id)}#comments`,
+        contextLabel: "a proof review",
+        excludeIds: [review.proof.ownerId],
+      },
+      context,
+    );
   return createNotificationAndPush(
     {
       recipientId: review.proof.ownerId,
@@ -609,6 +715,11 @@ export async function notifyBucketItem(
     { kind: ActivityKind; title: string; body: string }
   >;
   const message = messages[input.event];
+  const mentioned = new Set(
+    input.event === "PROPOSED"
+      ? readMentions(item.details ?? "").map((mention) => mention.userId)
+      : [],
+  );
   // A cancelled check-off can be requested again, so each request is its own round.
   const round =
     input.event === "COMPLETION_REQUESTED"
@@ -628,7 +739,9 @@ export async function notifyBucketItem(
           dedupeKey: `bucket:${input.event.toLowerCase()}:${item.id}:v${item.planVersion}${round}:${member.userId}`,
           kind: message.kind,
           entityId: item.id,
-          title: message.title,
+          title: mentioned.has(member.userId)
+            ? `${name} mentioned you in “${item.title}”`
+            : message.title,
           body: message.body,
           data: {
             url: bucketItemHref(input.circleId, item.id),

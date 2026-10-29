@@ -2,6 +2,7 @@
 
 import { ArrowUp, FileIcon, Film, Paperclip, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { MentionTextarea } from "@/components/mentions/mention-textarea";
 import { CreatePoll } from "@/components/messages/create-poll";
 import { useMessages } from "@/components/messages/message-provider";
 import { useObjectUrls } from "@/components/messages/use-object-urls";
@@ -19,7 +20,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   fileSize,
   maxMessageFileBytes,
@@ -230,7 +230,8 @@ export function MessageComposer({
                 event.target.value = "";
               }}
             />
-            <Textarea
+            <MentionTextarea
+              conversationId={id}
               id={fieldId}
               ref={textarea}
               rows={1}
@@ -245,9 +246,9 @@ export function MessageComposer({
                   ? "Write a note"
                   : `Message ${group ? name : name.split(" ")[0]}`
               }
-              onChange={(event) => {
-                change({ body: event.target.value });
-                typing.current.change(event.target.value);
+              onValueChange={(body) => {
+                change({ body });
+                typing.current.change(body);
               }}
               onBlur={() => typing.current.stop()}
               onKeyDown={(event) => {

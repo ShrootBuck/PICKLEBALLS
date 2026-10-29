@@ -14,6 +14,7 @@ import {
   UploadStatus,
   useUploadStatus,
 } from "@/components/media/upload-status";
+import { MentionTextarea } from "@/components/mentions/mention-textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,7 +34,6 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { appFetch } from "@/lib/app-refresh";
@@ -235,13 +235,13 @@ export function ReviewProof({
                     ? "Reason (required)"
                     : "Comment (required)"}
                 </FieldLabel>
-                <Textarea
+                <MentionTextarea
                   ref={noteRef}
                   id={`review-note-${id}`}
                   name="note"
                   value={note}
-                  onChange={(event) => {
-                    setNote(event.target.value);
+                  onValueChange={(value) => {
+                    setNote(value);
                     setNoteInvalid(false);
                     setError(null);
                     setConfirmChallenge(false);

@@ -22,6 +22,7 @@ import {
   UploadStatus,
   useUploadStatus,
 } from "@/components/media/upload-status";
+import { MentionTextarea } from "@/components/mentions/mention-textarea";
 import { MoodCheckInSheet } from "@/components/social/mood-check-in";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { appFetch, holdAppRefresh } from "@/lib/app-refresh";
 import { uploadMedia } from "@/lib/media-upload";
@@ -429,10 +429,11 @@ function ComposerForm({
                   (optional)
                 </span>
               </FieldLabel>
-              <Textarea
+              <MentionTextarea
+                circleId={circleId}
                 id="social-caption"
                 value={note}
-                onChange={(e) => setNote(e.target.value)}
+                onValueChange={setNote}
                 maxLength={500}
                 disabled={pending}
                 placeholder="A little context for your friends…"

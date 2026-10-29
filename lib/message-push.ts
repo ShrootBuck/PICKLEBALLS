@@ -1,4 +1,5 @@
 import "server-only";
+import { mentionText, readMentions } from "@/lib/mentions";
 import { getNotificationPrefs } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { sendPushToUser } from "@/lib/push";
@@ -74,7 +75,7 @@ export async function deliverMessagePush(id: string) {
       return { skipped: true };
     }
     const preview =
-      message.body.trim().replaceAll(/\s+/g, " ") ||
+      mentionText(message.body).trim().replaceAll(/\s+/g, " ") ||
       (message.mediaIds.length === 1
         ? message.mediaIds[0].startsWith("v_")
           ? "Sent a video"
@@ -86,15 +87,23 @@ export async function deliverMessagePush(id: string) {
     url.searchParams.set("chat", conversation.id);
     if (conversation.circleId)
       url.searchParams.set("circle", conversation.circleId);
+    const mentioned = readMentions(message.body).some(
+      (mention) => mention.userId === recipientId,
+    );
     const result = await sendPushToUser(
       recipientId,
       {
-        title: conversation.circle
-          ? `${message.sender?.name} in ${conversation.circle.name}`.slice(
+        title: mentioned
+          ? `${message.sender?.name} mentioned you${conversation.circle ? ` in ${conversation.circle.name}` : ""}`.slice(
               0,
               120,
             )
-          : (message.sender?.name ?? "New message").slice(0, 120),
+          : conversation.circle
+            ? `${message.sender?.name} in ${conversation.circle.name}`.slice(
+                0,
+                120,
+              )
+            : (message.sender?.name ?? "New message").slice(0, 120),
         body: preview.length > 140 ? `${preview.slice(0, 139)}…` : preview,
         url: `${url.pathname}${url.search}`,
         // Retries replace this message's alert instead of adding duplicates.

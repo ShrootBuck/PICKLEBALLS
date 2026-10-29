@@ -1,4 +1,5 @@
 import { queueReplyMedia } from "@/lib/deletion-storage";
+import { normalizeMentions } from "@/lib/mention-access";
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { circleTimeZone } from "@/lib/circle-time";
@@ -7,6 +8,7 @@ import { streakHref } from "@/lib/navigation";
 import {
   createNotificationAndPush,
   getNotificationPrefsByUser,
+  notifyMentions,
   withNotifications,
 } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
@@ -447,7 +449,7 @@ export async function addStreakEntry(
   if (!parsed.success)
     throw new DomainError(firstIssue(parsed, "Check your entry."));
   const action = parsed.data;
-  return serializable(async (tx) => {
+  return withNotifications(async (tx, notifications) => {
     await requireMember(tx, userId, circleId);
     const timeZone = await circleTimeZone(circleId, tx);
     const streak = await loadOwnStreak(tx, streakId, userId, circleId);
@@ -466,7 +468,9 @@ export async function addStreakEntry(
           409,
         );
     }
-    const note = action.note || null;
+    const note = action.note
+      ? await normalizeMentions(action.note, userId, { circleId }, tx, 280)
+      : null;
     let entries = streak.entries;
     if (action.action === "slip") {
       if (streak.kind !== "QUIT")
@@ -533,8 +537,22 @@ export async function addStreakEntry(
     const after = summarizeStreak(streak, entries, timeZone, now);
     const milestones = crossedMilestones(before.settled, after.settled);
     await postMilestones(tx, streak, after, milestones, now);
+    const entry = entries.at(-1);
+    if (streak.visibility === "CIRCLE" && entry)
+      await notifyMentions(
+        {
+          actorId: userId,
+          circleId,
+          body: note ?? "",
+          sourceKey: `streak-entry:${entry.id}`,
+          entityId: streak.id,
+          url: `${streakHref(circleId, streak.id)}#entry-${entry.id}`,
+          contextLabel: "a streak note",
+        },
+        notifications,
+      );
     return {
-      entry: entries.at(-1),
+      entry,
       summary: toCardSummary(after),
       milestone: milestones.at(-1) ?? null,
     };
@@ -567,6 +585,12 @@ export async function removeStreakEntry(
         409,
       );
     await tx.streakEntry.delete({ where: { id: entry.id } });
+    await tx.notification.deleteMany({
+      where: {
+        circleId,
+        dedupeKey: { startsWith: `streak-entry:${entry.id}:` },
+      },
+    });
     return { id: entry.id };
   });
 }

@@ -19,6 +19,7 @@ import {
   type DirectInboxItem,
   messagePreview,
 } from "@/lib/direct-message-types";
+import { mentionText } from "@/lib/mentions";
 import {
   formatConversationTime,
   formatMessageTimestamp,
@@ -128,12 +129,12 @@ export function MessagesInbox({
         </span>
       );
     if (pending.length)
-      return `Sending: ${pending.at(-1)?.body || "Attachment"}`;
+      return `Sending: ${mentionText(pending.at(-1)?.body ?? "") || "Attachment"}`;
     if (draft)
       return (
         <>
           <span className="dm-preview-draft">Draft:</span>{" "}
-          {draft.body || "Attachment"}
+          {mentionText(draft.body) || "Attachment"}
         </>
       );
     const message = item.lastMessage;

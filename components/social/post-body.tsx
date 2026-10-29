@@ -3,6 +3,7 @@
 import { BadgeCheck, ChevronRight, Trophy } from "lucide-react";
 import Link from "next/link";
 import { MediaGallery } from "@/components/media/media-gallery";
+import { MentionText } from "@/components/mentions/mention-text";
 import { ImpactList } from "@/components/mood/mood-display";
 import { MoodShape } from "@/components/mood/mood-shape";
 import {
@@ -55,7 +56,7 @@ function CheckInBody({ post }: { post: CheckInPost }) {
           className="social-check-in whitespace-pre-wrap break-words"
           data-prompted={post.body && post.prompt ? true : undefined}
         >
-          {post.body}
+          <MentionText>{post.body}</MentionText>
         </p>
       )}
     </div>
@@ -220,7 +221,11 @@ export function PostBody({ post }: { post: InteractivePost }) {
           <div className="feed-media">
             <MediaGallery ids={post.mediaIds} legacyProofId={post.id} />
           </div>
-          {post.body && <p className="social-post-caption">{post.body}</p>}
+          {post.body && (
+            <p className="social-post-caption">
+              <MentionText>{post.body}</MentionText>
+            </p>
+          )}
           {post.verifiedBy && post.reviewStatus === "APPROVED" && (
             <p className="mt-2 text-xs text-muted-foreground">
               Verified by {post.verifiedBy}

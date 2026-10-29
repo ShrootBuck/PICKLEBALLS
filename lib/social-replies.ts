@@ -3,6 +3,7 @@ import "server-only";
 
 import { DomainError } from "@/lib/errors";
 import { claimMedia } from "@/lib/media";
+import { normalizeMentions } from "@/lib/mention-access";
 import { notifyReplyReceived, withNotifications } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { replyEditSchema, socialReplySchema } from "@/lib/schemas";
@@ -27,9 +28,16 @@ export async function createSocialReply(
     throw new DomainError("Write a reply between 1 and 500 characters.");
   }
 
-  const { targetType, targetId, body, mediaIds } = parsed.data;
+  const { targetType, targetId, mediaIds } = parsed.data;
 
   return withNotifications(async (transaction, notifications) => {
+    const body = await normalizeMentions(
+      parsed.data.body,
+      authorId,
+      { circleId },
+      transaction,
+      500,
+    );
     await claimMedia(transaction, mediaIds, authorId, circleId);
     if (targetType === "COMMITMENT") {
       const task = await transaction.commitment.findFirst({
@@ -350,10 +358,28 @@ export async function updateSocialReply(
       409,
     );
   }
-  return getPrisma().socialReply.update({
-    where: { id: reply.id },
-    data: { body: parsed.data.body },
-    include: { author: { select: authorSelect } },
+  return withNotifications(async (tx, notifications) => {
+    const current = await tx.socialReply.findUniqueOrThrow({
+      where: { id: reply.id },
+    });
+    const updated = await tx.socialReply.update({
+      where: { id: reply.id },
+      data: {
+        body: await normalizeMentions(
+          parsed.data.body,
+          authorId,
+          { circleId },
+          tx,
+          500,
+        ),
+      },
+      include: { author: { select: authorSelect } },
+    });
+    await notifyReplyReceived(
+      { replyId: reply.id, authorId, circleId, previousBody: current.body },
+      notifications,
+    );
+    return updated;
   });
 }
 

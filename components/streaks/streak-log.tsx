@@ -2,6 +2,7 @@
 
 import { Check, Minus, Plus } from "lucide-react";
 import { type ComponentProps, useId, useRef, useState } from "react";
+import { MentionTextarea } from "@/components/mentions/mention-textarea";
 import { celebrateStreak } from "@/components/streaks/streak-celebration";
 import { countLabel, totalsParts } from "@/components/streaks/streak-text";
 import { useTimeZone } from "@/components/time-zone-provider";
@@ -22,7 +23,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { appFetch, holdAppRefresh } from "@/lib/app-refresh";
@@ -313,19 +313,24 @@ function StreakLogSheet({
                     : "Add a note (optional)"}
                 </FieldLabel>
                 {mode === "slip" ? (
-                  <Textarea
+                  <MentionTextarea
+                    circleId={streak.circleId}
+                    mentionsDisabled={streak.visibility === "PRIVATE"}
                     id={`${id}-note`}
                     value={note}
-                    onChange={(event) => setNote(event.target.value)}
+                    onValueChange={setNote}
                     maxLength={280}
                     placeholder="Long day, coffee was right there."
                     disabled={pending}
                   />
                 ) : (
-                  <Input
+                  <MentionTextarea
+                    circleId={streak.circleId}
+                    mentionsDisabled={streak.visibility === "PRIVATE"}
+                    rows={1}
                     id={`${id}-note`}
                     value={note}
-                    onChange={(event) => setNote(event.target.value)}
+                    onValueChange={setNote}
                     maxLength={280}
                     placeholder={
                       quit

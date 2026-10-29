@@ -3,6 +3,7 @@
 import { MoreHorizontal, Plus, Reply, SmilePlus, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
+import { MentionText } from "@/components/mentions/mention-text";
 import { MessageAttachments } from "@/components/messages/message-attachments";
 import { MessagePoll } from "@/components/messages/message-poll";
 import { MessageSenderAvatar } from "@/components/messages/message-sender-avatar";
@@ -262,7 +263,11 @@ export function DirectMessage({
             {((message.body && !message.poll) || deleted) && (
               <BubbleContent className="dm-part">
                 <p className="dm-text">
-                  {deleted ? "Message deleted" : message.body}
+                  {deleted ? (
+                    "Message deleted"
+                  ) : (
+                    <MentionText>{message.body}</MentionText>
+                  )}
                 </p>
               </BubbleContent>
             )}

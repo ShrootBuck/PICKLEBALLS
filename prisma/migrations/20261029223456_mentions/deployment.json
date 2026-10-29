@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds the MENTIONED activity kind without changing or removing existing rows, columns, sessions, or queue payloads. Mentions are stored as ordinary Markdown profile links in existing text fields, so old comment clients retain readable links and old chat clients retain the complete source text. Existing send APIs, limits, outbox drafts, and message pushes remain compatible. Older inbox filters omit the new kind until refreshed; no extra chat push is created. Application rollback keeps the additive enum value and saved text; roll forward restores mention rendering and notifications. No enum values or user data are removed on rollback."
+}

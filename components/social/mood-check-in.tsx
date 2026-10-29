@@ -13,6 +13,7 @@ import {
   UploadStatus,
   useUploadStatus,
 } from "@/components/media/upload-status";
+import { MentionTextarea } from "@/components/mentions/mention-textarea";
 import {
   FeelingPicker,
   type FeelingPickerState,
@@ -32,7 +33,6 @@ import {
 } from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { Toggle } from "@/components/ui/toggle";
 import { appFetch } from "@/lib/app-refresh";
@@ -349,12 +349,12 @@ export function MoodCheckInSheet({ onClose }: { onClose: () => void }) {
                   <ImpactList ids={chosenImpacts} className="mt-1.5" />
                 </div>
               </div>
-              <Textarea
+              <MentionTextarea
                 aria-label={prompt}
                 className="mood-journal"
                 placeholder="Write as much or as little as you like."
                 value={journal}
-                onChange={(event) => setJournal(event.target.value)}
+                onValueChange={setJournal}
                 maxLength={5000}
                 rows={5}
                 disabled={pending}

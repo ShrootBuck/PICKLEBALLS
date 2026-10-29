@@ -2,6 +2,7 @@
 
 import { Check, Gavel, MessageSquareWarning } from "lucide-react";
 import { useId, useState } from "react";
+import { MentionTextarea } from "@/components/mentions/mention-textarea";
 import { PostBody } from "@/components/social/post-body";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,6 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { appFetch } from "@/lib/app-refresh";
@@ -180,11 +180,11 @@ export function ApprovePost({
                   ? "Reason (required)"
                   : "Comment (required)"}
               </FieldLabel>
-              <Textarea
+              <MentionTextarea
                 id={`approve-note-${id}`}
                 value={note}
-                onChange={(event) => {
-                  setNote(event.target.value);
+                onValueChange={(value) => {
+                  setNote(value);
                   setConfirmChallenge(false);
                   setError(null);
                 }}

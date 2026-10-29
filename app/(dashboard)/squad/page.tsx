@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CircleDestination } from "@/components/circles/circle-destination";
 import { PageHeader } from "@/components/layout/page-header";
+import { MentionText } from "@/components/mentions/mention-text";
 import { MoodBadge } from "@/components/mood/mood-display";
 import { Feed } from "@/components/social/feed";
 import { UserPresence } from "@/components/social/user-presence";
@@ -130,7 +131,7 @@ export default async function SquadPage({
                   </p>
                   {member.note && (
                     <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
-                      {member.note}
+                      <MentionText>{member.note}</MentionText>
                     </p>
                   )}
                   {member.signal &&

@@ -3,6 +3,7 @@
 import { CircleAlert, FileIcon, Film } from "lucide-react";
 import { useRef } from "react";
 import { UploadStatus } from "@/components/media/upload-status";
+import { MentionText } from "@/components/mentions/mention-text";
 import { useMessages } from "@/components/messages/message-provider";
 import { useObjectUrls } from "@/components/messages/use-object-urls";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
@@ -73,7 +74,9 @@ export function PendingMessage({
             )}
             {item.body && (
               <BubbleContent className="dm-part">
-                <p className="dm-text">{item.body}</p>
+                <p className="dm-text">
+                  <MentionText>{item.body}</MentionText>
+                </p>
               </BubbleContent>
             )}
           </Bubble>

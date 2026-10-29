@@ -5807,3 +5807,21 @@ body:has(.dm-thread) .support-launcher {
   width: 220px;
   max-width: calc(100vw - 100px);
 }
+
+/* Selected mentions keep their identity in all social text surfaces. */
+.mention-link {
+  border-radius: 0.25rem;
+  background: color-mix(in oklch, currentColor 10%, transparent);
+  padding: 0.05em 0.2em;
+  font-weight: 600;
+  text-decoration: none;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.mention-link:hover {
+  text-decoration: underline;
+}
+.mention-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

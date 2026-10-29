@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mentionText } from "@/lib/mentions";
 import { messageMediaIdsSchema } from "@/lib/message-file-policy";
 import type { MessagePoll } from "@/lib/message-poll-types";
 import { calendarDay } from "@/lib/message-time";
@@ -116,7 +117,7 @@ export type DirectInboxItem = ConversationDetails & {
 export function messagePreview(message: DirectReplyPreview | null) {
   if (!message) return "No messages yet";
   if (message.deletedAt) return "Message deleted";
-  if (message.body) return message.body;
+  if (message.body) return mentionText(message.body);
   return message.mediaIds.length === 1
     ? message.mediaIds[0].startsWith("v_")
       ? "Video"

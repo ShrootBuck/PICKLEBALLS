@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HistoryNav } from "@/components/history/history-nav";
 import { PageHeader } from "@/components/layout/page-header";
+import { MentionText } from "@/components/mentions/mention-text";
 import { ImpactList, MoodBadge } from "@/components/mood/mood-display";
 import { TaskProofButton } from "@/components/social/task-list";
 import { ProofCard } from "@/components/squad/proof-card";
@@ -368,7 +369,9 @@ export default async function HistoryPage({
                             )}
                             {item.journal || item.blocker ? (
                               <p className="whitespace-pre-wrap break-words text-sm leading-snug text-pretty">
-                                {item.journal ?? item.blocker}
+                                <MentionText>
+                                  {item.journal ?? item.blocker ?? ""}
+                                </MentionText>
                               </p>
                             ) : null}
                             <Link

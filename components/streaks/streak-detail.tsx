@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { MentionText } from "@/components/mentions/mention-text";
 import { StreakForm } from "@/components/streaks/streak-form";
 import { useTimeZone } from "@/components/time-zone-provider";
 import { Badge } from "@/components/ui/badge";
@@ -284,6 +285,7 @@ export function StreakHistoryList({
                   return (
                     <li
                       key={entry.id}
+                      id={`entry-${entry.id}`}
                       className="flex items-start gap-3 text-sm"
                     >
                       <Icon
@@ -309,7 +311,7 @@ export function StreakHistoryList({
                         </p>
                         {entry.note && (
                           <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">
-                            {entry.note}
+                            <MentionText>{entry.note}</MentionText>
                           </p>
                         )}
                       </div>

@@ -1,4 +1,5 @@
 import { MediaGallery } from "@/components/media/media-gallery";
+import { MentionText } from "@/components/mentions/mention-text";
 import { CommentMarkdown } from "@/components/social/comment-markdown";
 import { ProofImageViewer } from "@/components/squad/proof-image-viewer";
 import { ReviewProof } from "@/components/squad/review-proof";
@@ -122,7 +123,7 @@ export function ProofCard({
                   compact && "line-clamp-2 text-muted-foreground",
                 )}
               >
-                “{proof.ownerNote}”
+                “<MentionText>{proof.ownerNote}</MentionText>”
               </p>
             ) : null}
             {compact ? (

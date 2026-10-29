@@ -1,6 +1,7 @@
 import { MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { BucketItemActions } from "@/components/bucket-list/bucket-item-actions";
+import { MentionText } from "@/components/mentions/mention-text";
 import {
   Avatar,
   AvatarFallback,
@@ -102,7 +103,7 @@ export function BucketItemCard({
               !detail && "line-clamp-3",
             )}
           >
-            {item.details}
+            <MentionText>{item.details}</MentionText>
           </p>
         </CardContent>
       )}

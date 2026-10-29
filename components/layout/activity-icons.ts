@@ -1,5 +1,6 @@
 import {
   Activity,
+  AtSign,
   BellRing,
   CheckCircle2,
   CircleDashed,
@@ -18,6 +19,8 @@ import {
 
 export function activityIcon(kind: string) {
   switch (kind) {
+    case "MENTIONED":
+      return AtSign;
     case "TASK_CREATED":
       return PencilLine;
     case "PROOF_SUBMITTED":

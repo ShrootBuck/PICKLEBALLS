@@ -1,10 +1,16 @@
+import Link from "next/link";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { mentionTarget } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
 
 const components: Components = {
   a: ({ href, children }) =>
-    href ? (
+    href && mentionTarget(href) ? (
+      <Link href={href} prefetch={false} className="mention-link">
+        {children}
+      </Link>
+    ) : href ? (
       <a href={href} target="_blank" rel="noopener noreferrer nofollow ugc">
         {children}
       </a>

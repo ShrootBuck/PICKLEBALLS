@@ -18,6 +18,7 @@ import {
   UploadStatus,
   useUploadStatus,
 } from "@/components/media/upload-status";
+import { MentionTextarea } from "@/components/mentions/mention-textarea";
 import { CommentMarkdown } from "@/components/social/comment-markdown";
 import { LikedBy } from "@/components/social/liked-by";
 import { useTimeZone } from "@/components/time-zone-provider";
@@ -31,7 +32,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { appFetch } from "@/lib/app-refresh";
 import { uploadMedia } from "@/lib/media-upload";
 import { formatReplyTime } from "@/lib/time";
@@ -287,10 +287,10 @@ function ReplyItem({
         )}
         {editing ? (
           <div className="mt-1.5 flex flex-col gap-1.5">
-            <Textarea
+            <MentionTextarea
               aria-label="Edit reply"
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onValueChange={setDraft}
               maxLength={500}
               rows={2}
               disabled={busy}
@@ -705,11 +705,11 @@ export function SocialReplyThread({
                 <FieldGroup className="gap-2">
                   <Field data-invalid={Boolean(error)}>
                     <FieldLabel htmlFor={inputId}>{contextLabel}</FieldLabel>
-                    <Textarea
+                    <MentionTextarea
                       id={inputId}
                       ref={inputRef}
                       value={body}
-                      onChange={(event) => setBody(event.target.value)}
+                      onValueChange={setBody}
                       onKeyDown={(event) => {
                         if (
                           !event.nativeEvent.isComposing &&
