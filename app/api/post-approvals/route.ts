@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { approvePost } from "@/lib/post-approvals";
 import { limitAction } from "@/lib/rate-limit";
@@ -28,4 +28,4 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const POST = instrumentRoute("/api/post-approvals", handlePOST);
+export const POST = handlePOST;

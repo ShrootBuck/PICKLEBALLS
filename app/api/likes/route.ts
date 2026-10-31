@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import {
   getPostLikes,
@@ -59,5 +59,5 @@ async function handleGET(request: Request) {
   }
 }
 
-export const PUT = instrumentRoute("/api/likes", handlePUT);
-export const GET = instrumentRoute("/api/likes", handleGET);
+export const PUT = handlePUT;
+export const GET = handleGET;

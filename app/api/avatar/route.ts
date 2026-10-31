@@ -1,4 +1,3 @@
-import { instrumentRoute } from "@/lib/analytics/route";
 import { refreshDiscordAvatar } from "@/lib/discord-avatar";
 import { getPrisma } from "@/lib/prisma";
 import { limitAction } from "@/lib/rate-limit";
@@ -91,4 +90,4 @@ async function handleGET(request: Request) {
   }
 }
 
-export const GET = instrumentRoute("/api/avatar", handleGET);
+export const GET = handleGET;

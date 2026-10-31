@@ -20,7 +20,6 @@ test("Node production driver keeps relation reads and transaction cleanup serial
       env: {
         ...process.env,
         NODE_OPTIONS: "",
-        NEXT_PUBLIC_POSTHOG_ENABLED: "false",
       },
       encoding: "utf8",
       timeout: 20_000,

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { voteOnBucketItem } from "@/lib/bucket-list";
 import { limitAction } from "@/lib/rate-limit";
@@ -31,4 +31,4 @@ async function handlePUT(
   }
 }
 
-export const PUT = instrumentRoute("/api/bucket-list/[id]/vote", handlePUT);
+export const PUT = handlePUT;

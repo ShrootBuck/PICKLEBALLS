@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError } from "@/lib/api";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
@@ -30,7 +30,4 @@ async function handleDELETE(
   }
 }
 
-export const DELETE = instrumentRoute(
-  "/api/streaks/[id]/entries/[entryId]",
-  handleDELETE,
-);
+export const DELETE = handleDELETE;

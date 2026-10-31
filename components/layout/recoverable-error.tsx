@@ -2,22 +2,19 @@
 
 import { TriangleAlert } from "lucide-react";
 import { useEffect } from "react";
-import { ReportProblemLink } from "@/components/support/report-problem-link";
+
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { captureClientException } from "@/lib/analytics/client";
+
 import { checkDeployment, deploymentPending } from "@/lib/deployment-client";
 
 export function RecoverableError({
-  error,
+  error: _error,
   retry,
 }: {
   error: Error & { digest?: string };
   retry: () => void;
 }) {
-  useEffect(() => {
-    captureClientException(error, { boundary: "route", digest: error.digest });
-  }, [error]);
   useEffect(() => {
     // Survives boundary remounts. Persistent errors never retry indefinitely.
     const key = `pb:render-retry:${location.pathname}`;
@@ -66,7 +63,6 @@ export function RecoverableError({
       >
         Try again
       </Button>
-      <ReportProblemLink errorId={error.digest} />
     </div>
   );
 }

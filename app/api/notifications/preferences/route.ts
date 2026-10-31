@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import type { NotificationPrefs } from "@/lib/notification-policy";
 import {
@@ -55,5 +55,5 @@ async function handlePUT(request: Request) {
   }
 }
 
-export const GET = instrumentRoute("/api/notifications/preferences", handleGET);
-export const PUT = instrumentRoute("/api/notifications/preferences", handlePUT);
+export const GET = handleGET;
+export const PUT = handlePUT;

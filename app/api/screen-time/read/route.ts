@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import {
   readScreenTimeInBackground,
@@ -63,5 +63,5 @@ async function handleGET(request: Request) {
   }
 }
 
-export const POST = instrumentRoute("/api/screen-time/read", handlePOST);
-export const GET = instrumentRoute("/api/screen-time/read", handleGET);
+export const POST = handlePOST;
+export const GET = handleGET;

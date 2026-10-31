@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 import { updateCommitment } from "@/lib/tasks";
@@ -29,4 +29,4 @@ async function handlePATCH(
   }
 }
 
-export const PATCH = instrumentRoute("/api/commitments/[id]", handlePATCH);
+export const PATCH = handlePATCH;

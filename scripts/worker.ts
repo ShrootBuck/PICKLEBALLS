@@ -1,12 +1,5 @@
 import { createServer } from "node:http";
-import { analyticsContext, setAnalyticsTrace } from "@/lib/analytics/context";
-import { initializeLogs, shutdownLogs, writeLog } from "@/lib/analytics/logs";
-import {
-  captureServerEvent,
-  captureServerException,
-  getPostHogServer,
-  shutdownAnalytics,
-} from "@/lib/analytics/server";
+
 import { registerDeploymentVerification } from "@/lib/deployment-verification-worker";
 import { getPrisma } from "@/lib/prisma";
 import { createQueueClient, type JobName, type JobPayloads } from "@/lib/queue";
@@ -18,7 +11,6 @@ import {
   markProofFailed,
 } from "@/lib/worker-handlers";
 
-initializeLogs("pickleballs-worker");
 const boss = await createQueueClient(true);
 const shutdown = new AbortController();
 let ready = false;
@@ -58,61 +50,16 @@ async function register<N extends JobName>(name: N, concurrency = 1) {
         data: JobPayloads[N],
         signal: AbortSignal,
       ) => Promise<unknown>;
-      const data = job.data as { userId?: string; circleId?: string };
-      return analyticsContext.run(
-        {
-          userId: data.userId,
-          circleId: data.circleId,
-          requestId: job.id,
-          route: `job:${name}`,
-        },
-        async () => {
-          const started = performance.now();
-          let span:
-            | ReturnType<
-                NonNullable<ReturnType<typeof getPostHogServer>>["startSpan"]
-              >
-            | undefined;
-          let succeeded = false;
-          try {
-            span = getPostHogServer()?.startSpan(`job:${name}`, {
-              kind: "consumer",
-              attributes: { "job.type": name, "job.id": job.id },
-            });
-            setAnalyticsTrace(span?.traceparent());
-          } catch {
-            /* Tracing cannot prevent a job from running. */
-          }
-          try {
-            const result = await handler(job.data, signal);
-            succeeded = true;
-            const properties = {
-              job: name,
-              duration_ms: Math.round(performance.now() - started),
-            };
-            captureServerEvent("background_job_completed", properties);
-            writeLog("info", "Background job completed", properties);
-            return result;
-          } catch (error) {
-            captureServerEvent("background_job_failed", {
-              job: name,
-              duration_ms: Math.round(performance.now() - started),
-            });
-            captureServerException(error, { job: name });
-            writeLog("error", "Background job failed", { job: name, error });
-            throw error;
-          } finally {
-            try {
-              if (data.userId)
-                span?.setAttribute("posthogDistinctId", data.userId);
-              span?.setStatus(succeeded ? "ok" : "error");
-              span?.end();
-            } catch {
-              /* Preserve the job result if telemetry fails. */
-            }
-          }
-        },
-      );
+      try {
+        return await handler(job.data, signal);
+      } catch (error) {
+        console.error("Background job failed", {
+          job: name,
+          id: job.id,
+          error,
+        });
+        throw error;
+      }
     },
   );
 }
@@ -226,7 +173,6 @@ for (const signal of ["SIGTERM", "SIGINT"] as const)
     shutdown.abort();
     health.close();
     await boss.stop({ graceful: true, timeout: 25000 });
-    await Promise.allSettled([shutdownAnalytics(), shutdownLogs()]);
     await getPrisma().$disconnect();
     process.exit(0);
   });

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import {
   cancelBucketItemCompletion,
@@ -57,11 +57,5 @@ async function handleDELETE(
   }
 }
 
-export const POST = instrumentRoute(
-  "/api/bucket-list/[id]/completion",
-  handlePOST,
-);
-export const DELETE = instrumentRoute(
-  "/api/bucket-list/[id]/completion",
-  handleDELETE,
-);
+export const POST = handlePOST;
+export const DELETE = handleDELETE;

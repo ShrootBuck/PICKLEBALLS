@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { proposeBucketItem } from "@/lib/bucket-list";
 import { limitAction } from "@/lib/rate-limit";
@@ -26,4 +26,4 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const POST = instrumentRoute("/api/bucket-list", handlePOST);
+export const POST = handlePOST;

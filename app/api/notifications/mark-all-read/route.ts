@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError } from "@/lib/api";
 import { inboxKinds } from "@/lib/notification-policy";
 import { getPrisma } from "@/lib/prisma";
@@ -31,7 +31,4 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const POST = instrumentRoute(
-  "/api/notifications/mark-all-read",
-  handlePOST,
-);
+export const POST = handlePOST;

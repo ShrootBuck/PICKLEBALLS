@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1793476053049,
+    title: "In-app support removed",
+    description:
+      "The support chat and Help & feedback inbox are no longer available.",
+  },
+  {
     timestamp: 1793313156972,
     title: "Get someone's attention with @mentions",
     description:

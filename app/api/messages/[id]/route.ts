@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import {
   directMessageUser,
@@ -73,6 +73,6 @@ async function handlePATCH(request: Request, context: Context) {
   }
 }
 
-export const GET = instrumentRoute("/api/messages/[id]", handleGET);
-export const POST = instrumentRoute("/api/messages/[id]", handlePOST);
-export const PATCH = instrumentRoute("/api/messages/[id]", handlePATCH);
+export const GET = handleGET;
+export const POST = handlePOST;
+export const PATCH = handlePATCH;

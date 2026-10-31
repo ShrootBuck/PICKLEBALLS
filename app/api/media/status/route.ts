@@ -1,4 +1,3 @@
-import { instrumentRoute } from "@/lib/analytics/route";
 import { getPrisma } from "@/lib/prisma";
 import { getRequestMembership } from "@/lib/request";
 
@@ -21,4 +20,4 @@ async function handleGET(request: Request) {
 
 import { ownedMediaScope } from "@/lib/media-access";
 
-export const GET = instrumentRoute("/api/media/status", handleGET);
+export const GET = handleGET;

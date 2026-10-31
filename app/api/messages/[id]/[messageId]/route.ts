@@ -1,4 +1,3 @@
-import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import {
   directMessageUser,
@@ -49,8 +48,5 @@ async function handleDELETE(request: Request, context: Context) {
   }
 }
 
-export const PUT = instrumentRoute("/api/messages/[id]/[messageId]", handlePUT);
-export const DELETE = instrumentRoute(
-  "/api/messages/[id]/[messageId]",
-  handleDELETE,
-);
+export const PUT = handlePUT;
+export const DELETE = handleDELETE;

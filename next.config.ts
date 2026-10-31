@@ -1,6 +1,4 @@
 import { availableParallelism } from "node:os";
-import { resolve } from "node:path";
-import { withPostHogConfig } from "@posthog/nextjs-config";
 import type { NextConfig } from "next";
 import { releaseCommit } from "./lib/release-id";
 
@@ -23,26 +21,7 @@ const mediaOrigin =
         : "";
 
 const nextConfig: NextConfig = {
-  ...(process.env.PB_TEST_DATABASE === "disposable-docker" &&
-  process.env.PB_TEST_BUILD === "1"
-    ? {
-        webpack(config, { webpack }) {
-          // The disposable browser fixture exercises the real chat UI/controller
-          // against a local SDK double. Production never imports this module.
-          config.plugins.push(
-            new webpack.NormalModuleReplacementPlugin(
-              /[/\\]lib[/\\]posthog-support-client(?:\.ts)?$/,
-              resolve(process.cwd(), "tests/fixtures/support-client.ts"),
-            ),
-          );
-          return config;
-        },
-      }
-    : {}),
   skipTrailingSlashRedirect: true,
-  ...(process.env.PB_TEST_DATABASE
-    ? { env: { NEXT_PUBLIC_POSTHOG_ENABLED: "false" } }
-    : {}),
   deploymentId: releaseCommit || undefined,
   // Docker's shared checks already typechecked this exact source. Local builds
   // keep Next's default typecheck, and bun run typecheck remains available.
@@ -129,17 +108,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-// The upload credential exists only in the web build environment, never NEXT_PUBLIC.
-export default process.env.POSTHOG_API_KEY && !process.env.PB_TEST_DATABASE
-  ? withPostHogConfig(nextConfig, {
-      personalApiKey: process.env.POSTHOG_API_KEY,
-      projectId: process.env.POSTHOG_PROJECT_ID,
-      host: "https://us.posthog.com",
-      sourcemaps: {
-        enabled: true,
-        releaseName: "pickleballs-web",
-        releaseVersion: releaseCommit ?? undefined,
-        deleteAfterUpload: true,
-      },
-    })
-  : nextConfig;
+export default nextConfig;

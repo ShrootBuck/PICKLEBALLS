@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
@@ -58,5 +58,5 @@ async function handleDELETE(
   }
 }
 
-export const PATCH = instrumentRoute("/api/replies/[id]", handlePATCH);
-export const DELETE = instrumentRoute("/api/replies/[id]", handleDELETE);
+export const PATCH = handlePATCH;
+export const DELETE = handleDELETE;

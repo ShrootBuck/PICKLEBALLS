@@ -1,6 +1,5 @@
 import { after, NextResponse } from "next/server";
-import { setAnalyticsActor } from "@/lib/analytics/context";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { ACTIVE_CIRCLE_COOKIE } from "@/lib/circle-cookie";
@@ -16,7 +15,7 @@ async function handleDELETE(request: Request) {
     headers: request.headers,
     query: { disableCookieCache: true },
   });
-  setAnalyticsActor(session?.user);
+
   if (!session)
     return Response.json({ error: "Sign in first." }, { status: 401 });
   try {
@@ -47,4 +46,4 @@ async function handleDELETE(request: Request) {
   }
 }
 
-export const DELETE = instrumentRoute("/api/account", handleDELETE);
+export const DELETE = handleDELETE;

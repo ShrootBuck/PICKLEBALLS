@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { getPrisma } from "@/lib/prisma";
 import { limitAction } from "@/lib/rate-limit";
@@ -118,6 +118,6 @@ async function handleDELETE(request: Request) {
   }
 }
 
-export const GET = instrumentRoute("/api/push/subscriptions", handleGET);
-export const POST = instrumentRoute("/api/push/subscriptions", handlePOST);
-export const DELETE = instrumentRoute("/api/push/subscriptions", handleDELETE);
+export const GET = handleGET;
+export const POST = handlePOST;
+export const DELETE = handleDELETE;

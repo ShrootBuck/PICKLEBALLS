@@ -1,6 +1,6 @@
 "use client";
 
-import { LifeBuoy, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -203,13 +203,6 @@ export function AppShell({
             )}
           </p>
           <div className="ml-auto flex shrink-0 items-center gap-1">
-            <Link
-              href={`/help?from=${encodeURIComponent(pathname)}`}
-              className={buttonVariants({ variant: "ghost", size: "icon" })}
-              aria-label="Help & feedback"
-            >
-              <LifeBuoy />
-            </Link>
             <Link
               href="/messages"
               className={cn(

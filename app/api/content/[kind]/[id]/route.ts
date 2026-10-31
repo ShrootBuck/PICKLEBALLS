@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { drainObjectDeletions } from "@/lib/deletion-storage";
 import { deleteContent } from "@/lib/deletions";
@@ -52,4 +52,4 @@ async function handleDELETE(
   }
 }
 
-export const DELETE = instrumentRoute("/api/content/[kind]/[id]", handleDELETE);
+export const DELETE = handleDELETE;

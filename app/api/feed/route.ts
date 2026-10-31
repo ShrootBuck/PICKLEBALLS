@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError } from "@/lib/api";
 import { getRequestMembership } from "@/lib/request";
 import { getFeedPage } from "@/lib/social-data";
@@ -38,4 +38,4 @@ async function handleGET(request: Request) {
   }
 }
 
-export const GET = instrumentRoute("/api/feed", handleGET);
+export const GET = handleGET;

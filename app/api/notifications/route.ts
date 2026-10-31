@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError } from "@/lib/api";
 import { inboxKinds, notificationInboxSince } from "@/lib/notification-policy";
 import { getPrisma } from "@/lib/prisma";
@@ -65,4 +65,4 @@ async function handleGET(request: Request) {
   }
 }
 
-export const GET = instrumentRoute("/api/notifications", handleGET);
+export const GET = handleGET;

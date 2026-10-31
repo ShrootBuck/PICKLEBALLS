@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { startPendingProof } from "@/lib/media-dispatch";
 import { queueProof } from "@/lib/pending-proof";
@@ -104,4 +104,4 @@ async function handlePOST(
   }
 }
 
-export const POST = instrumentRoute("/api/commitments/[id]/proof", handlePOST);
+export const POST = handlePOST;

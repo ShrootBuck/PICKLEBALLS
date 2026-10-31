@@ -1,4 +1,3 @@
-import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import {
   directMessageUser,
@@ -23,4 +22,4 @@ async function handlePOST(
   }
 }
 
-export const POST = instrumentRoute("/api/messages/[id]/typing", handlePOST);
+export const POST = handlePOST;

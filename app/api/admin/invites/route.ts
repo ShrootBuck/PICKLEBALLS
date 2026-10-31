@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import {
   createInviteToken,
@@ -63,4 +63,4 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const POST = instrumentRoute("/api/admin/invites", handlePOST);
+export const POST = handlePOST;

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { setAnalyticsActor } from "@/lib/analytics/context";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { circleNameSchema } from "@/lib/circle-name";
@@ -21,7 +20,7 @@ const createSchema = z.object({
 
 async function handleGET(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
-  setAnalyticsActor(session?.user);
+
   if (!session) {
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   }
@@ -42,7 +41,7 @@ async function handlePOST(request: Request) {
   if (!hasSameOrigin(request))
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   const session = await auth.api.getSession({ headers: request.headers });
-  setAnalyticsActor(session?.user);
+
   if (!session) {
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   }
@@ -84,5 +83,5 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const GET = instrumentRoute("/api/circles", handleGET);
-export const POST = instrumentRoute("/api/circles", handlePOST);
+export const GET = handleGET;
+export const POST = handlePOST;

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { likeInclude, likeSummary } from "@/lib/like-summary";
 import { getPrisma } from "@/lib/prisma";
@@ -121,5 +121,5 @@ async function handleGET(request: Request) {
   }
 }
 
-export const POST = instrumentRoute("/api/replies", handlePOST);
-export const GET = instrumentRoute("/api/replies", handleGET);
+export const POST = handlePOST;
+export const GET = handleGET;

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { getPrisma } from "@/lib/prisma";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 
@@ -44,4 +44,4 @@ async function handleDELETE(
   return NextResponse.json({ revoked: true });
 }
 
-export const DELETE = instrumentRoute("/api/admin/invites/[id]", handleDELETE);
+export const DELETE = handleDELETE;

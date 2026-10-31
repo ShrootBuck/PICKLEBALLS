@@ -1,4 +1,3 @@
-import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import { DomainError } from "@/lib/errors";
 import { startPendingProof } from "@/lib/media-dispatch";
@@ -88,5 +87,5 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const GET = instrumentRoute("/api/media/pending", handleGET);
-export const POST = instrumentRoute("/api/media/pending", handlePOST);
+export const GET = handleGET;
+export const POST = handlePOST;

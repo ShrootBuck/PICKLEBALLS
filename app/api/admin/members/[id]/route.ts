@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { removeCircleMember } from "@/lib/circles";
 import { getInitials } from "@/lib/names";
@@ -96,5 +96,5 @@ async function handleDELETE(
   }
 }
 
-export const PATCH = instrumentRoute("/api/admin/members/[id]", handlePATCH);
-export const DELETE = instrumentRoute("/api/admin/members/[id]", handleDELETE);
+export const PATCH = handlePATCH;
+export const DELETE = handleDELETE;

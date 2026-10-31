@@ -464,7 +464,6 @@ export function LandingPage() {
         </Link>
         <p>Made for the things you want to do.</p>
         <nav aria-label="Footer navigation">
-          <Link href="/help">Help & feedback</Link>
           <Link href="/sign-in">Sign in</Link>
         </nav>
       </footer>

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { createGroupInvite, groupInviteView } from "@/lib/group-invites";
 import { getPrisma } from "@/lib/prisma";
@@ -124,6 +124,6 @@ async function handleDELETE(request: Request) {
   }
 }
 
-export const GET = instrumentRoute("/api/admin/invite-links", handleGET);
-export const POST = instrumentRoute("/api/admin/invite-links", handlePOST);
-export const DELETE = instrumentRoute("/api/admin/invite-links", handleDELETE);
+export const GET = handleGET;
+export const POST = handlePOST;
+export const DELETE = handleDELETE;

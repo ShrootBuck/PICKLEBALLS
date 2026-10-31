@@ -262,14 +262,11 @@ try {
     .waitFor({ state: "attached" });
   await firstCard.waitFor();
 
-  await user.goto(`${origin}/help?new=1`);
+  await user.goto(`${origin}/settings`);
   await user
     .locator("[data-realtime-connection=live]")
     .waitFor({ state: "attached" });
   await strip(user, first).waitFor();
-  await user
-    .getByLabel("Subject", { exact: true })
-    .fill("Unsaved draft survives banner updates");
   await guest.goto(`${origin}/sign-in`);
   await strip(guest, first).waitFor();
   const secondInput = {
@@ -334,9 +331,6 @@ try {
     0,
     "Dismissal survives reload",
   );
-  await user
-    .getByLabel("Subject", { exact: true })
-    .fill("Unsaved draft survives banner updates");
 
   await firstCard.getByRole("button", { name: "Edit", exact: true }).click();
   await admin
@@ -348,10 +342,6 @@ try {
   await strip(user, first)
     .getByText(`${prefix}: Updated announcement`, { exact: true })
     .waitFor();
-  assert.equal(
-    await user.getByLabel("Subject", { exact: true }).inputValue(),
-    "Unsaved draft survives banner updates",
-  );
 
   // The schedule transitions without a page reload or a background worker.
   const time = Date.now();

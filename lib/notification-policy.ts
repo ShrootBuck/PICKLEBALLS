@@ -26,7 +26,6 @@ export function notificationInboxSince(now = Date.now()) {
 export type NotificationPrefs = {
   directMessages: boolean;
   groupMessages: boolean;
-  // Retained in the preferences API for old tabs; PostHog now owns support notifications.
   supportReplies: boolean;
   proofsSubmitted: boolean;
   streakReminders: boolean;

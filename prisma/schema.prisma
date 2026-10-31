@@ -806,7 +806,7 @@ enum SupportStatus {
   RESOLVED
 }
 
-// Retired native-support storage. Preserve for rollback/archive; PostHog owns new tickets.
+// Archived native-support records, retained without an active support interface.
 model SupportThread {
   id String @id @default(cuid())
   userId String

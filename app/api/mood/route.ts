@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { DomainError } from "@/lib/errors";
 import { moodCheckInSchema, moodTone } from "@/lib/mood";
@@ -34,4 +34,4 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const POST = instrumentRoute("/api/mood", handlePOST);
+export const POST = handlePOST;

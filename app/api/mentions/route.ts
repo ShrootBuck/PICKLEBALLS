@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError } from "@/lib/api";
 import { directMessageUser } from "@/lib/direct-message-request";
 import { DomainError } from "@/lib/errors";
@@ -30,4 +30,4 @@ async function handleGET(request: Request) {
   }
 }
 
-export const GET = instrumentRoute("/api/mentions", handleGET);
+export const GET = handleGET;

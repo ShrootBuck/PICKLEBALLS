@@ -1,21 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { cookies } from "next/headers";
-import { AnalyticsIdentity } from "@/components/analytics/analytics-identity";
+
 import { SessionRenewal } from "@/components/auth/session-renewal";
 import { AppRefreshProvider } from "@/components/layout/app-refresh-provider";
 import { GlobalBanners } from "@/components/layout/global-banners";
 import { VisualViewportSync } from "@/components/layout/visual-viewport";
 import { RegisterSw } from "@/components/pwa/register-sw";
 import { AppearanceProvider } from "@/components/settings/appearance-provider";
-import { SupportWidget } from "@/components/support/support-widget";
+
 import { ViewerTimeZoneProvider } from "@/components/time-zone-provider";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { parsePrimaryColor } from "@/lib/appearance";
 import { bannerSnapshot } from "@/lib/banners";
-import { ACTIVE_CIRCLE_COOKIE } from "@/lib/circle-cookie";
-import { supportIdentityHash } from "@/lib/posthog-support-server";
+
 import { getPrisma } from "@/lib/prisma";
 import { releaseCommit } from "@/lib/release-id";
 import { getPageSession } from "@/lib/request";
@@ -137,17 +135,6 @@ export default async function RootLayout({
         select: { primaryColor: true },
       })
     : null;
-  const preferredCircleId = (await cookies()).get(ACTIVE_CIRCLE_COOKIE)?.value;
-  const activeCircle = session
-    ? await getPrisma().membership.findFirst({
-        where: {
-          userId: session.user.id,
-          ...(preferredCircleId ? { circleId: preferredCircleId } : {}),
-        },
-        select: { role: true, circle: { select: { id: true, name: true } } },
-        orderBy: { createdAt: "asc" },
-      })
-    : null;
   const primaryColor = parsePrimaryColor(user?.primaryColor);
   const banners = await bannerSnapshot();
   return (
@@ -161,25 +148,6 @@ export default async function RootLayout({
         <link rel="apple-touch-icon" href="/apple-icon" />
       </head>
       <body className="flex h-dvh min-h-0 flex-col overflow-hidden touch-manipulation antialiased">
-        <AnalyticsIdentity
-          user={
-            session
-              ? {
-                  id: session.user.id,
-                  name: session.user.name,
-                  email: session.user.email,
-                  createdAt: session.user.createdAt.toISOString(),
-                }
-              : null
-          }
-          circle={
-            activeCircle
-              ? { ...activeCircle.circle, role: activeCircle.role }
-              : null
-          }
-          release={releaseCommit}
-          supportHash={supportIdentityHash(session?.user.id)}
-        />
         <VisualViewportSync />
         <RegisterSw />
         <SessionRenewal />
@@ -195,14 +163,6 @@ export default async function RootLayout({
             >
               <TooltipProvider>
                 <Toaster>
-                  <SupportWidget
-                    key={session?.user.id ?? "guest"}
-                    user={
-                      session
-                        ? { name: session.user.name, email: session.user.email }
-                        : null
-                    }
-                  />
                   <div
                     data-slot="app-frame"
                     className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { DomainError } from "@/lib/errors";
 import { limitAction } from "@/lib/rate-limit";
@@ -38,4 +38,4 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const POST = instrumentRoute("/api/screen-time", handlePOST);
+export const POST = handlePOST;

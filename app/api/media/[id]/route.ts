@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DeleteObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { DomainError } from "@/lib/errors";
 import { sanitizeImage } from "@/lib/image";
@@ -222,6 +222,6 @@ async function handlePATCH(request: Request, context: Context) {
   }
 }
 
-export const POST = instrumentRoute("/api/media/[id]", handlePOST);
-export const GET = instrumentRoute("/api/media/[id]", handleGET);
-export const PATCH = instrumentRoute("/api/media/[id]", handlePATCH);
+export const POST = handlePOST;
+export const GET = handleGET;
+export const PATCH = handlePATCH;

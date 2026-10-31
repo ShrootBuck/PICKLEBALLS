@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { inboxKinds } from "@/lib/notification-policy";
 import { getPrisma } from "@/lib/prisma";
@@ -61,4 +61,4 @@ async function handlePATCH(
   }
 }
 
-export const PATCH = instrumentRoute("/api/notifications/[id]", handlePATCH);
+export const PATCH = handlePATCH;

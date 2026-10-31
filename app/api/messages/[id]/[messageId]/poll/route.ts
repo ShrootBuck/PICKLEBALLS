@@ -1,4 +1,3 @@
-import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError, readJson } from "@/lib/api";
 import {
   directMessageUser,
@@ -46,11 +45,5 @@ async function handlePATCH(request: Request, context: Context) {
   }
 }
 
-export const PUT = instrumentRoute(
-  "/api/messages/[id]/[messageId]/poll",
-  handlePUT,
-);
-export const PATCH = instrumentRoute(
-  "/api/messages/[id]/[messageId]/poll",
-  handlePATCH,
-);
+export const PUT = handlePUT;
+export const PATCH = handlePATCH;

@@ -49,7 +49,6 @@ export function AuthScreen({ children }: { children: ReactNode }) {
             <Link href="/" className="flex items-center gap-1.5">
               <ArrowLeft className="size-3" aria-hidden="true" /> Back to home
             </Link>
-            <Link href="/help">Help & feedback</Link>
           </div>
         </div>
       </section>

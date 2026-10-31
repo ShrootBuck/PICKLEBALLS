@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { setAnalyticsActor } from "@/lib/analytics/context";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { appearanceSchema } from "@/lib/appearance";
 import { auth } from "@/lib/auth";
@@ -12,7 +11,7 @@ async function handlePUT(request: Request) {
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   }
   const session = await auth.api.getSession({ headers: request.headers });
-  setAnalyticsActor(session?.user);
+
   if (!session) {
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   }
@@ -35,4 +34,4 @@ async function handlePUT(request: Request) {
   }
 }
 
-export const PUT = instrumentRoute("/api/settings/appearance", handlePUT);
+export const PUT = handlePUT;

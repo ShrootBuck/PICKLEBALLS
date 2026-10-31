@@ -1,4 +1,3 @@
-import { instrumentRoute } from "@/lib/analytics/route";
 import { jsonError } from "@/lib/api";
 import { privateMessageResponse } from "@/lib/direct-message-request";
 import { directInbox, directUnreadCount } from "@/lib/direct-messages";
@@ -35,4 +34,4 @@ async function handleGET(request: Request) {
   }
 }
 
-export const GET = instrumentRoute("/api/messages", handleGET);
+export const GET = handleGET;

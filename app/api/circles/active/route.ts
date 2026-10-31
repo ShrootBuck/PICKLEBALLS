@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { setAnalyticsActor } from "@/lib/analytics/context";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { ACTIVE_CIRCLE_COOKIE } from "@/lib/circles";
@@ -14,7 +13,7 @@ async function handlePOST(request: Request) {
   if (!hasSameOrigin(request))
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   const session = await auth.api.getSession({ headers: request.headers });
-  setAnalyticsActor(session?.user);
+
   if (!session) {
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   }
@@ -48,4 +47,4 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const POST = instrumentRoute("/api/circles/active", handlePOST);
+export const POST = handlePOST;

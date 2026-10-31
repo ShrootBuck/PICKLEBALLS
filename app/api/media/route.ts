@@ -5,7 +5,7 @@ import {
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { instrumentRoute } from "@/lib/analytics/route";
+
 import { jsonError, readJson } from "@/lib/api";
 import { queueObjectDeletion } from "@/lib/deletion-storage";
 import { deletionMembership } from "@/lib/deletions";
@@ -208,4 +208,4 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const POST = instrumentRoute("/api/media", handlePOST);
+export const POST = handlePOST;
