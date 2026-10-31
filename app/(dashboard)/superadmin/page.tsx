@@ -3,5 +3,5 @@ import { requireSuperAdmin } from "@/lib/super-admin";
 
 export default async function SuperAdminPage() {
   await requireSuperAdmin();
-  redirect("/superadmin/feedback");
+  redirect("/superadmin/banners");
 }
