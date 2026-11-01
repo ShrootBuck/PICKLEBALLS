@@ -18,7 +18,6 @@ import {
   Shield,
   Smartphone,
   SunMedium,
-  Timer,
   UserRound,
   Users,
 } from "lucide-react";
@@ -60,7 +59,6 @@ import { cn } from "@/lib/utils";
 export const navIcons: Record<NavItemId, LucideIcon> = {
   today: SunMedium,
   streaks: Flame,
-  pomodoro: Timer,
   feed: Newspaper,
   messages: MessageCircle,
   review: CheckCheck,

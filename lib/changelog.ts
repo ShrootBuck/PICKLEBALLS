@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1793566955308,
+    title: "Focus timer removed",
+    description:
+      "The focus timer and browser-local focus session history are no longer available.",
+  },
+  {
     timestamp: 1793476053049,
     title: "In-app support removed",
     description:
@@ -42,12 +48,6 @@ export const changelogEntries: ChangelogEntry[] = [
     title: "Circle approval for every post",
     description:
       "Check-ins, screen-time posts, and streak updates now need the same half-circle approval as task proof. Existing check-ins, screen-time posts, and streak updates start with zero approvals. Find posts waiting on you in the review feed, and add a comment when you approve.",
-  },
-  {
-    timestamp: 1792993211313,
-    title: "Focus with Pomodoro",
-    description:
-      "Pomodoro gives you focused work sessions, short breaks, and a longer break every four rounds. Adjust your rhythm, keep a timer handy around the app, and see your completed focus rounds privately in this browser.",
   },
   {
     timestamp: 1792733187094,

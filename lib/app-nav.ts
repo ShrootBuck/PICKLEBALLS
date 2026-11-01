@@ -3,7 +3,6 @@ export type NavSectionId = "today" | "feed" | "squad" | "you";
 export type NavItemId =
   | "today"
   | "streaks"
-  | "pomodoro"
   | "feed"
   | "messages"
   | "review"
@@ -40,7 +39,6 @@ export const navSections: {
 export const navItems: NavItem[] = [
   { id: "today", label: "Today", href: "/", section: "today" },
   { id: "streaks", label: "Streaks", href: "/streaks", section: "today" },
-  { id: "pomodoro", label: "Pomodoro", href: "/pomodoro", section: "today" },
   { id: "feed", label: "Feed", href: "/feed", section: "feed" },
   {
     id: "messages",
@@ -105,7 +103,6 @@ export function activeNavItem(
 ): NavItemId | null {
   if (pathname === "/") return "today";
   if (under(pathname, "/streaks")) return "streaks";
-  if (under(pathname, "/pomodoro")) return "pomodoro";
   if (under(pathname, "/messages")) return "messages";
   if (under(pathname, "/feed") || under(pathname, "/posts")) return "feed";
   if (under(pathname, "/squad")) {
@@ -147,7 +144,6 @@ export function visibleNavItems(access: {
 // Wide pages hold boards, calendars, and grids. Feed-shaped pages keep a
 // readable column and get the Today panel beside them on large screens.
 const widePages = new Set<NavItemId>([
-  "pomodoro",
   "today",
   "messages",
   "streaks",
