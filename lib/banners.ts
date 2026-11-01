@@ -89,6 +89,7 @@ export function adminBannerRoute(
             data: parsed.data,
           });
           if (!result.count) throw new DomainError("Banner not found.", 404);
+          await dispatchBannerPushes(id);
         } else {
           const banner = await serializable(async (tx) => {
             const created = await tx.banner.create({ data: parsed.data });

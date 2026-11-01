@@ -7,7 +7,12 @@ export async function deliverBannerPush(id: string) {
   const prisma = getPrisma();
   const now = new Date();
   const claim = await prisma.bannerPushDelivery.updateMany({
-    where: { id, completedAt: null, nextAttemptAt: { lte: now } },
+    where: {
+      id,
+      completedAt: null,
+      nextAttemptAt: { lte: now },
+      banner: { startsAt: { lte: now } },
+    },
     data: {
       attempts: { increment: 1 },
       nextAttemptAt: new Date(now.getTime() + 2 * 60_000),
@@ -21,10 +26,16 @@ export async function deliverBannerPush(id: string) {
     });
     if (!delivery) return { skipped: true };
     const { banner, recipientId } = delivery;
-    // Announce scheduled banners at creation too. Never send an expired notice.
-    const eligible =
-      banner.endsAt > now &&
-      delivery.createdAt.getTime() > now.getTime() - 86400_000;
+    // Recheck after claiming: an admin may have postponed the banner.
+    if (banner.startsAt > now) {
+      await prisma.bannerPushDelivery.updateMany({
+        where: { id, completedAt: null },
+        data: { nextAttemptAt: now },
+      });
+      return { skipped: true };
+    }
+    // Scheduled announcements can be created arbitrarily far in advance.
+    const eligible = banner.endsAt > now;
     if (eligible) {
       const message = banner.message.trim().replaceAll(/\s+/g, " ");
       await sendPushToUser(
@@ -73,6 +84,7 @@ export async function dispatchBannerPushes(bannerId?: string) {
         bannerId,
         completedAt: null,
         nextAttemptAt: { lte: new Date() },
+        banner: { startsAt: { lte: new Date() } },
       },
       select: { id: true, attempts: true },
       orderBy: [{ nextAttemptAt: "asc" }, { id: "asc" }],

@@ -267,7 +267,7 @@ test("new banners notify every enrolled user once, including the creator and use
     const input = {
       ...draft(),
       dismissible,
-      // A scheduled announcement still notifies at creation.
+      // Scheduled announcements wait until they become visible.
       startsAt: localDateTimeValue(
         new Date(Date.now() + 60_000),
         "America/Phoenix",
@@ -282,6 +282,25 @@ test("new banners notify every enrolled user once, including the creator and use
     expect(deliveries.map((row) => row.recipientId).sort()).toEqual(
       [admin, user].sort(),
     );
+    expect(push).not.toHaveBeenCalled();
+    await recoverBannerPushes();
+    await deliverBannerPush(deliveries[0].id);
+    expect(push).not.toHaveBeenCalled();
+    expect(
+      await db.bannerPushDelivery.count({
+        where: { bannerId: banner.id, completedAt: null },
+      }),
+    ).toBe(2);
+    // Simulate activation of a banner created more than a day ago.
+    await db.bannerPushDelivery.updateMany({
+      where: { bannerId: banner.id },
+      data: { createdAt: new Date(Date.now() - 3 * 86400_000) },
+    });
+    await db.banner.update({
+      where: { id: banner.id },
+      data: { startsAt: new Date(Date.now() - 1000) },
+    });
+    await recoverBannerPushes();
     expect(push).toHaveBeenCalledTimes(2);
     for (const recipient of [admin, user])
       expect(push).toHaveBeenCalledWith(
