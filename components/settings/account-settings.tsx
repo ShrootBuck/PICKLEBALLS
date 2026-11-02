@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { ConnectedAccounts } from "@/components/settings/connected-accounts";
 import { DeleteAction } from "@/components/settings/delete-action";
 import { SignOutButton } from "@/components/settings/sign-out-button";
 import { Button } from "@/components/ui/button";
@@ -11,15 +12,22 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import { toast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 
 export function AccountSettings({
   userId,
   showCirclesLink = true,
+  linkedProviders,
+  googleEnabled,
+  accountError,
 }: {
   userId: string;
   showCirclesLink?: boolean;
+  linkedProviders: string[];
+  googleEnabled: boolean;
+  accountError?: string;
 }) {
   const [busy, setBusy] = useState(false);
   async function reauthenticate() {
@@ -27,11 +35,7 @@ export function AccountSettings({
     try {
       const out = await authClient.signOut();
       if (out.error) throw new Error("Could not sign out.");
-      const result = await authClient.signIn.social({
-        provider: "discord",
-        callbackURL: "/circles",
-      });
-      if (result.error) throw new Error(result.error.message);
+      window.location.assign("/sign-in");
     } catch {
       toast.add({
         title: "Could not sign in again. Try signing out and back in.",
@@ -54,9 +58,17 @@ export function AccountSettings({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
+        <ConnectedAccounts
+          linkedProviders={linkedProviders}
+          googleEnabled={googleEnabled}
+          callbackPath={showCirclesLink ? "/settings" : "/circles"}
+          error={accountError}
+        />
+        <Separator />
         <p className="text-sm text-muted-foreground">
           Before deleting your account, transfer or delete every circle you own.
-          Sign in again if your last sign-in was more than 10 minutes ago.
+          Sign in again before connecting a login or deleting your account if
+          your last sign-in was more than 10 minutes ago.
         </p>
         <div className="flex flex-wrap gap-2">
           {showCirclesLink && (
@@ -69,7 +81,7 @@ export function AccountSettings({
             </Button>
           )}
           <Button variant="outline" disabled={busy} onClick={reauthenticate}>
-            {busy ? "Opening Discord..." : "Sign in again"}
+            {busy ? "Opening sign-in..." : "Sign in again"}
           </Button>
           <SignOutButton />
           <DeleteAction

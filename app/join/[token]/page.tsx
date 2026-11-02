@@ -3,12 +3,12 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { AuthScreen } from "@/components/auth/auth-screen";
-import { DiscordButton } from "@/components/auth/discord-button";
+import { SignInButtons } from "@/components/auth/sign-in-buttons";
 import { JoinCircleButton } from "@/components/join/join-circle-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { auth } from "@/lib/auth";
+import { auth, googleSignInEnabled } from "@/lib/auth";
 import { findGroupInvite, groupInvitePrefix } from "@/lib/group-invites";
 import { hashInviteToken } from "@/lib/invites";
 import { getPrisma } from "@/lib/prisma";
@@ -87,7 +87,7 @@ export default async function JoinPage({
             </AlertTitle>
             <AlertDescription>
               {reserved
-                ? "Finish the Discord sign-in you started, or try this link again in 10 minutes."
+                ? "Finish the sign-in you started, or try this link again in 10 minutes."
                 : "Ask the circle owner for a new link. It may have expired, been revoked, or already been used."}
             </AlertDescription>
           </Alert>
@@ -120,19 +120,19 @@ export default async function JoinPage({
           <p className="text-sm text-muted-foreground">
             {session
               ? `Signed in as ${session.user.name}.`
-              : "Continue with Discord to create your account or sign in. You'll land straight in this circle."}
+              : "Sign in to create your account or return to it. You'll land straight in this circle."}
           </p>
           {!session ? (
             <p className="text-xs text-muted-foreground">
               {!reusable && "label" in invite && invite.label
                 ? `You'll appear as ${invite.label}.`
-                : "Your Discord name and photo become your profile."}
+                : "Your name and photo become your profile."}
             </p>
           ) : null}
         </div>
         {error ? (
           <Alert variant="destructive">
-            <AlertTitle>Discord sign-in didn't finish</AlertTitle>
+            <AlertTitle>Sign-in didn't finish</AlertTitle>
             <AlertDescription>
               Your invite is still here. Try again when you're ready.
             </AlertDescription>
@@ -141,7 +141,10 @@ export default async function JoinPage({
         {session ? (
           <JoinCircleButton token={token} alreadyMember={Boolean(already)} />
         ) : (
-          <DiscordButton inviteToken={token} />
+          <SignInButtons
+            inviteToken={token}
+            googleEnabled={googleSignInEnabled}
+          />
         )}
         <p className="text-xs text-muted-foreground">
           Free to join. No extra setup required.

@@ -12,9 +12,19 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-export function CirclesAccount({ userId }: { userId: string }) {
+export function CirclesAccount({
+  userId,
+  linkedProviders,
+  googleEnabled,
+  accountError,
+}: {
+  userId: string;
+  linkedProviders: string[];
+  googleEnabled: boolean;
+  accountError?: string;
+}) {
   return (
-    <Dialog>
+    <Dialog defaultOpen={Boolean(accountError)}>
       <DialogTrigger render={<Button variant="ghost" />}>
         <UserRound data-icon="inline-start" /> Account
       </DialogTrigger>
@@ -25,7 +35,13 @@ export function CirclesAccount({ userId }: { userId: string }) {
             Manage your sign-in and account.
           </DialogDescription>
         </DialogHeader>
-        <AccountSettings userId={userId} showCirclesLink={false} />
+        <AccountSettings
+          userId={userId}
+          showCirclesLink={false}
+          linkedProviders={linkedProviders}
+          googleEnabled={googleEnabled}
+          accountError={accountError}
+        />
       </DialogContent>
     </Dialog>
   );

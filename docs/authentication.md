@@ -1,9 +1,9 @@
 # Authentication and session lifetime
 
-Discord proves identity at sign-in. Pickle Balls then issues its own revocable,
+Google or Discord proves identity at sign-in. Pickle Balls then issues its own revocable,
 database-backed session in an HttpOnly cookie (Secure in production, SameSite=Lax).
-Discord access-token expiry does not expire this app session. Discord API token
-refresh is separate; Discord authorization revocation is not currently monitored
+Provider access-token expiry does not expire this app session. Provider API token
+refresh is separate; provider authorization revocation is not currently monitored
 as an app-session revocation signal.
 
 Sessions have a rolling 365-day lifetime and renew at most once per day. There is
@@ -18,6 +18,11 @@ session lifecycle. It checks on mount, focus/visibility return, reconnection and
 hourly while a session is known. Offline checks are skipped. A due GET response
 triggers Better Auth's POST refresh, updating the database expiry and browser
 cookie together. Transient failures do not trigger navigation or erase drafts.
+The client sends an explicit empty JSON object for renewal POSTs. Better Auth
+1.7 otherwise sends a bodyless request that Next exposes as a stream, causing
+the auth handler to reject renewal with HTTP 415. The real HTTP browser check
+(`bun run test:browser session-http`) verifies both the database expiry and the
+renewed browser cookie, along with continued origin protection.
 
 `deferSessionRefresh` keeps server component, API and WebSocket session reads
 from advancing the database expiry without delivering the renewed cookie. Cookie
@@ -29,3 +34,30 @@ Existing unexpired sessions adopt the new lifetime on their next browser renewal
 expired sessions are never resurrected. Previously loaded app versions need to
 load the new client once to activate this renewal lifecycle. No schema migration
 or bulk extension of stored sessions is needed.
+
+## Google setup and connected accounts
+
+Google is enabled only when both server-only `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET` are present. Configure a Google Cloud Web application OAuth
+client with `https://pickle-balls.com/api/auth/callback/google` as its production
+redirect URI. Local development uses `http://localhost:3000/api/auth/callback/google`.
+The consent audience must be External and In production so visitors can sign in
+without joining a test-user list. Only `openid`, `email`, and `profile` scopes are
+requested. Keep the client secret in Coolify, never in client code or git.
+
+Both providers support normal registration and the same reserved-invite flow.
+Matching emails link automatically only when the stored account and incoming
+provider have both verified that email. There are no trusted-provider bypasses.
+
+Settings and the Circles account dialog also let an authenticated user explicitly
+connect another provider, including one with a different email. This requires a
+session created less than ten minutes ago, verified incoming identity, and a
+provider account that is not already owned by another user. OAuth state and PKCE
+bind the connection to the initiating account. Accounts are never merged.
+Provider logins preserve the primary email, display name, and initials. Existing
+circles, ownership, messages, and sessions retain the same user ID.
+
+An existing Discord user whose Google email differs must first sign in with
+Discord and use **Connect Google** in account settings. Starting with Google on
+the public sign-in page would create a separate account because those emails do
+not match. The settings copy makes this path visible to returning users.

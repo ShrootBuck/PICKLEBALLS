@@ -34,7 +34,7 @@ let fail = false;
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
-  fetch(request) {
+  async fetch(request) {
     const path = new URL(request.url).pathname;
     if (path === "/client.js")
       return new Response(script, {
@@ -45,6 +45,13 @@ const server = Bun.serve({
         return Response.json({ message: "Temporary failure" }, { status: 503 });
       const headers = new Headers({ "cache-control": "no-store" });
       if (request.method === "POST") {
+        // Match the real Next/Better Call HTTP boundary, which rejects a
+        // bodyless POST represented as a stream without a JSON content type.
+        assert.match(
+          request.headers.get("content-type") ?? "",
+          /application\/json/,
+        );
+        assert.deepEqual(await request.json(), {});
         due = false;
         refreshes++;
         headers.set(

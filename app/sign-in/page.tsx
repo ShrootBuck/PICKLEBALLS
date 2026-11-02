@@ -3,9 +3,9 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthScreen } from "@/components/auth/auth-screen";
-import { DiscordButton } from "@/components/auth/discord-button";
+import { SignInButtons } from "@/components/auth/sign-in-buttons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { auth } from "@/lib/auth";
+import { auth, googleSignInEnabled } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -26,29 +26,33 @@ export default async function SignInPage({
             Welcome back.
           </h2>
           <p className="text-sm text-muted-foreground">
-            Continue with Discord to pick up where you left off. New here? This
-            creates your account, too.
+            Sign in to pick up where you left off. New here? This creates your
+            account, too.
           </p>
         </div>
         {query.invite === "required" && (
           <Alert>
             <AlertTitle>New here?</AlertTitle>
             <AlertDescription>
-              Accounts are free. Continue with Discord, then start your own
-              circle, or open a friend&apos;s invite link to join theirs.
+              Accounts are free. Sign in, then start your own circle, or open a
+              friend&apos;s invite link to join theirs.
             </AlertDescription>
           </Alert>
         )}
         {query.error && (
           <Alert variant="destructive">
-            <AlertTitle>Access denied.</AlertTitle>
+            <AlertTitle>Sign-in didn't finish</AlertTitle>
             <AlertDescription>
-              That Discord sign-in did not work. Try again or use your invite
-              link.
+              Try again when you're ready. If you already have an account, use a
+              connected sign-in method.
             </AlertDescription>
           </Alert>
         )}
-        <DiscordButton />
+        <SignInButtons googleEnabled={googleSignInEnabled} />
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Already use a different login? Sign in with it first, then connect
+          Google or Discord in Settings to keep the same account.
+        </p>
         <p className="text-center text-sm text-muted-foreground">
           Starting fresh?{" "}
           <Link

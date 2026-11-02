@@ -121,6 +121,8 @@ try {
     NEXT_PUBLIC_APP_URL: "http://localhost:3317",
     DISCORD_CLIENT_ID: "test",
     DISCORD_CLIENT_SECRET: "test",
+    GOOGLE_CLIENT_ID: "test-google",
+    GOOGLE_CLIENT_SECRET: "test-google-secret",
     OPENROUTER_API_KEY: "",
     TRIGGER_SECRET_KEY: "",
     BOOTSTRAP_DISCORD_USER_ID: "",

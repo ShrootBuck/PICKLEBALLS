@@ -4,6 +4,7 @@ import {
   APIError,
   addOAuthServerContext,
   createAuthMiddleware,
+  getAuthoritativeSessionFromCtx,
   getOAuthState,
 } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
@@ -35,11 +36,32 @@ const configuredOrigins = [
   process.env.NEXT_PUBLIC_APP_URL,
 ].filter((value): value is string => Boolean(value));
 
+export const googleSignInEnabled = Boolean(
+  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
+);
+
+function supportedProvider(provider: unknown) {
+  return (
+    provider === "discord" || (provider === "google" && googleSignInEnabled)
+  );
+}
+
 export const auth = betterAuth({
   appName: "Pickle Balls",
   database: prismaAdapter(getPrisma(), { provider: "postgresql" }),
   trustedOrigins: [...new Set(configuredOrigins)],
   socialProviders: {
+    ...(googleSignInEnabled
+      ? {
+          google: {
+            clientId: process.env.GOOGLE_CLIENT_ID ?? "",
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+            disableImplicitSignUp: true,
+            overrideUserInfoOnSignIn: true,
+            prompt: "select_account" as const,
+          },
+        }
+      : {}),
     discord: {
       clientId:
         process.env.DISCORD_CLIENT_ID ??
@@ -90,25 +112,30 @@ export const auth = betterAuth({
     },
     validateUserInfo: async ({ source }) => {
       if (source.action !== "create-user") return;
-      if (source.oauth?.providerId !== "discord") {
-        return { error: "discord_only" };
+      if (!supportedProvider(source.oauth?.providerId)) {
+        return { error: "unsupported_sign_in_provider" };
       }
-
-      const discordId = source.oauth.profile?.id;
-      if (
-        typeof discordId === "string" &&
-        process.env.BOOTSTRAP_DISCORD_USER_ID === discordId
-      ) {
-        return;
-      }
-
-      // Open registration: any Discord user may sign up. An invite is only
+      // Open registration: Google and Discord users may sign up. An invite is only
       // needed to join somebody else's circle; creating your own happens
       // on /circles after sign-in.
     },
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/link-social") {
+        const session = await getAuthoritativeSessionFromCtx(ctx);
+        if (!session) throw new APIError("UNAUTHORIZED");
+        if (
+          Date.now() - new Date(session.session.createdAt).getTime() >=
+          10 * 60_000
+        ) {
+          throw new APIError("FORBIDDEN", {
+            code: "SESSION_NOT_FRESH",
+            message: "Sign in again before connecting another sign-in method.",
+          });
+        }
+        return;
+      }
       if (ctx.path !== "/sign-in/social") return;
       const body = ctx.body as
         | {
@@ -116,9 +143,9 @@ export const auth = betterAuth({
             additionalData?: { inviteToken?: unknown };
           }
         | undefined;
-      if (body?.provider !== "discord") return;
+      if (!supportedProvider(body?.provider)) return;
 
-      const token = body.additionalData?.inviteToken;
+      const token = body?.additionalData?.inviteToken;
       if (typeof token !== "string" || token.length === 0) return;
       const reservation = await reserveInvite(token);
       if (!reservation) {
@@ -133,14 +160,23 @@ export const auth = betterAuth({
     }),
     after: createAuthMiddleware(async (ctx) => {
       // Better Auth hooks receive the route pattern, not the resolved URL.
-      if (
-        ctx.path !== "/callback/:id" ||
-        ctx.params?.id !== "discord" ||
-        !ctx.context.newSession
-      )
+      if (ctx.path !== "/callback/:id" || !supportedProvider(ctx.params?.id))
         return;
       const claim = oauthClaim(await getOAuthState());
       if (!claim) return;
+      if (!ctx.context.newSession) {
+        // A valid OAuth cancellation should let a personal invite retry
+        // immediately. The server-only nonce prevents releasing another flow.
+        await getPrisma().invite.updateMany({
+          where: {
+            id: claim.inviteId,
+            claimNonce: claim.claimNonce,
+            usedAt: null,
+          },
+          data: { claimNonce: null, claimExpiresAt: null },
+        });
+        return;
+      }
       const invite = await findReservedInvite(claim.inviteId, claim.claimNonce);
       if (!invite) throw ctx.redirect("/circles?invite=expired");
       const userId = ctx.context.newSession.user.id;
@@ -172,12 +208,19 @@ export const auth = betterAuth({
     user: {
       update: {
         before: async (userData) => {
-          // Invite labels own the display name. Discord re-logins may
-          // refresh the avatar and handle, but must not clobber the label.
+          // Invite labels own the display name. Provider re-logins may
+          // refresh the avatar and handle, but must not clobber the label or
+          // switch the primary email when connected providers use different ones.
           // (Prisma skips `undefined` fields, so this preserves name/initials.)
           if (typeof userData.name === "string") {
             return {
-              data: { ...userData, name: undefined, initials: undefined },
+              data: {
+                ...userData,
+                name: undefined,
+                initials: undefined,
+                email: undefined,
+                emailVerified: undefined,
+              },
             };
           }
         },
@@ -198,6 +241,7 @@ export const auth = betterAuth({
     // Rolling lifetime: continued browser use can stay signed in indefinitely.
     expiresIn: 60 * 60 * 24 * 365,
     updateAge: 60 * 60 * 24,
+    freshAge: 10 * 60,
     // Only the browser's POST refresh may extend the session. Server component,
     // API and WebSocket reads cannot reliably deliver the matching Set-Cookie.
     deferSessionRefresh: true,
@@ -207,7 +251,18 @@ export const auth = betterAuth({
   account: {
     encryptOAuthTokens: true,
     storeStateStrategy: "database",
-    accountLinking: { enabled: false },
+    accountLinking: {
+      enabled: true,
+      // A matching email can reuse an account only when both the existing
+      // account and the incoming provider have verified it. No provider gets
+      // a verification bypass, and profile labels stay unchanged on linking.
+      requireLocalEmailVerified: true,
+      trustedProviders: [],
+      // Different emails are allowed only for deliberate linking from an
+      // authenticated account. Automatic linking still requires an email match.
+      allowDifferentEmails: true,
+      updateUserInfoOnLink: false,
+    },
   },
   rateLimit: {
     enabled: true,
@@ -216,7 +271,9 @@ export const auth = betterAuth({
     max: 60,
     customRules: {
       "/sign-in/social": { window: 60, max: 8 },
+      "/link-social": { window: 60, max: 8 },
       "/callback/discord": { window: 60, max: 12 },
+      "/callback/google": { window: 60, max: 12 },
     },
   },
   advanced: {

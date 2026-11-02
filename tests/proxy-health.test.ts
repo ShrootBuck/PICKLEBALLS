@@ -2,6 +2,17 @@ import { expect, test } from "bun:test";
 import { NextRequest } from "next/server";
 import { proxy } from "../proxy";
 
+test("the privacy page is public without opening nested private routes", () => {
+  expect(
+    proxy(new NextRequest("https://pickle-balls.com/privacy")).headers.get(
+      "x-middleware-next",
+    ),
+  ).toBe("1");
+  expect(
+    proxy(new NextRequest("https://pickle-balls.com/privacy/private")).status,
+  ).toBe(307);
+});
+
 test("container health checks pass the login gate without exposing other APIs", () => {
   const health = proxy(new NextRequest("https://pickle-balls.com/api/health"));
   expect(health.headers.get("x-middleware-next")).toBe("1");

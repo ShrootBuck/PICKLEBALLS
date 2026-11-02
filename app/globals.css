@@ -2263,21 +2263,15 @@ li:last-child > .attention-row {
   font-weight: 500;
   color: var(--foreground);
 }
-.landing-focus {
+.landing-proof {
   margin-top: 24px;
   padding: 18px;
   border: 1px solid color-mix(in srgb, var(--primary) 25%, var(--border));
   border-radius: 8px;
   background: var(--landing-soft);
 }
-.landing-focus > div:first-child {
+.landing-proof > div:first-child {
   color: var(--primary);
-}
-.landing-timer {
-  font-family: var(--font-commit-mono), monospace;
-  font-size: 32px;
-  letter-spacing: -0.06em;
-  line-height: 1;
 }
 .landing-tasks {
   margin-top: 8px;
@@ -2624,6 +2618,31 @@ li:last-child > .attention-row {
   outline-offset: 5px;
   border-radius: 4px;
 }
+@font-face {
+  font-family: "Google Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/google-sans.woff2") format("woff2");
+}
+
+.google-sign-in {
+  background: #fff;
+  border-color: #747775;
+  color: #1f1f1f;
+  font-family: "Google Sans", Arial, sans-serif;
+  font-weight: 500;
+  gap: 10px;
+}
+.google-sign-in:hover {
+  background: #f2f2f2;
+  color: #1f1f1f;
+}
+.google-sign-in img {
+  width: 20px;
+  height: auto;
+}
+
 .auth-layout {
   min-height: 100dvh;
   display: grid;
@@ -2706,11 +2725,8 @@ li:last-child > .attention-row {
   .landing-preview-body h2 {
     font-size: 24px;
   }
-  .landing-focus {
+  .landing-proof {
     padding: 14px;
-  }
-  .landing-timer {
-    font-size: 26px;
   }
   .landing-friend-note {
     right: 0;
@@ -2863,7 +2879,7 @@ li:last-child > .attention-row {
   .landing-preview-body {
     padding: 16px;
   }
-  .landing-focus > div:last-child {
+  .landing-proof > div:last-child {
     align-items: start;
     flex-direction: column;
   }

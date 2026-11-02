@@ -14,6 +14,7 @@ export function proxy(request: NextRequest) {
   // layout and Today page branch on the session themselves.
   if (
     request.nextUrl.pathname === "/" ||
+    request.nextUrl.pathname === "/privacy" ||
     request.nextUrl.pathname === "/ingest" ||
     request.nextUrl.pathname.startsWith("/ingest/") ||
     request.nextUrl.pathname === "/help" ||

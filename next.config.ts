@@ -63,7 +63,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: `default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https://cdn.discordapp.com https://fav.farm ${mediaOrigin}; media-src 'self' blob: ${mediaOrigin}; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; connect-src 'self' ${websocketOrigin.origin} ${mediaOrigin}; worker-src 'self' blob:`,
+            value: `default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https://cdn.discordapp.com https://*.googleusercontent.com https://fav.farm ${mediaOrigin}; media-src 'self' blob: ${mediaOrigin}; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; connect-src 'self' ${websocketOrigin.origin} ${mediaOrigin}; worker-src 'self' blob:`,
           },
         ],
       },

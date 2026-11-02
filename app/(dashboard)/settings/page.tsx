@@ -1,5 +1,6 @@
 import { ArrowRight, Bell, Palette, ScrollText, UserRound } from "lucide-react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { CircleSettings } from "@/components/circles/circle-settings";
 import { PageHeader } from "@/components/layout/page-header";
@@ -9,12 +10,21 @@ import { AccountSettings } from "@/components/settings/account-settings";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { auth, googleSignInEnabled } from "@/lib/auth";
 import { requirePageMembership } from "@/lib/request";
 
 export const metadata: Metadata = { title: "Settings" };
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ account?: string; error?: string }>;
+}) {
   const { session, membership } = await requirePageMembership();
+  const accounts = await auth.api.listUserAccounts({
+    headers: await headers(),
+  });
+  const query = await searchParams;
   return (
     <>
       <PageHeader title="Settings" />
@@ -77,7 +87,14 @@ export default async function SettingsPage() {
             aria-label="Account and circles"
             className="settings-section"
           >
-            <AccountSettings userId={session.user.id} />
+            <AccountSettings
+              userId={session.user.id}
+              linkedProviders={accounts.map((account) => account.providerId)}
+              googleEnabled={googleSignInEnabled}
+              accountError={
+                query.account === "error" ? (query.error ?? "oauth") : undefined
+              }
+            />
           </section>
           <div className="flex max-w-2xl">
             <Link

@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1793594939621,
+    title: "Sign in with Google",
+    description:
+      "Use Google or Discord to sign in. Connect both in account settings to keep the same circles and history, even when your emails differ.",
+  },
+  {
     timestamp: 1793566955308,
     title: "Focus timer removed",
     description:

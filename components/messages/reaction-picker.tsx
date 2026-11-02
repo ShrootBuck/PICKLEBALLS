@@ -115,15 +115,17 @@ export default function ReactionPicker({
               </div>
             ),
             Emoji: ({ emoji, ...props }) => (
-              <button
+              <Button
                 {...props}
+                variant="plain"
+                size="icon"
                 className="dm-emoji-option"
                 title={emoji.label}
                 aria-pressed={selected === emoji.emoji}
                 disabled={disabled}
               >
                 {emoji.emoji}
-              </button>
+              </Button>
             ),
           }}
         />

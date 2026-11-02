@@ -3,8 +3,8 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthScreen } from "@/components/auth/auth-screen";
-import { DiscordButton } from "@/components/auth/discord-button";
-import { auth } from "@/lib/auth";
+import { SignInButtons } from "@/components/auth/sign-in-buttons";
+import { auth, googleSignInEnabled } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Start your circle" };
 
@@ -20,14 +20,14 @@ export default async function SignUpPage() {
             Start your circle.
           </h2>
           <p className="text-sm text-muted-foreground">
-            A space for your plans and your people. Continue with Discord, then
-            create your first circle.
+            A space for your plans and your people. Sign in, then create your
+            first circle.
           </p>
         </div>
-        <DiscordButton />
+        <SignInButtons googleEnabled={googleSignInEnabled} />
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Free to use. Your Discord name and photo become your profile. Have an
-          invite? Open your friend's link to join their circle directly.
+          Free to use. Your name and photo become your profile. Have an invite?
+          Open your friend's link to join their circle directly.
         </p>
         <p className="text-center text-sm text-muted-foreground">
           Already in a circle?{" "}

@@ -14,9 +14,18 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 const errors: string[] = [];
-page.on("pageerror", (error) => errors.push(error.message));
+page.on("pageerror", (error) => {
+  errors.push(error.message);
+  console.error(`Page error at ${page.url()}: ${error.stack}`);
+});
+async function checkTitle(title: string) {
+  await page.waitForFunction((expected) => document.title === expected, title);
+  assert.equal(await page.title(), title);
+  await page.waitForLoadState("networkidle");
+}
 async function render(name: string) {
   await page.evaluate(() => document.fonts.ready);
+  await page.waitForLoadState("networkidle");
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: width > 768 ? 1000 : 844 });
     assert.ok(
@@ -56,7 +65,7 @@ async function render(name: string) {
 try {
   await page.goto(app);
   await page.locator("#landing-title").waitFor();
-  assert.equal(await page.title(), "Pickle Balls · Make progress. Together.");
+  await checkTitle("Pickle Balls · Make progress. Together.");
   assert.equal(
     new URL(
       (await page.locator('link[rel="canonical"]').getAttribute("href")) ?? "",
@@ -70,6 +79,10 @@ try {
   assert.equal((await context.request.get(social)).status(), 200);
   assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
   await render("landing");
+  assert.doesNotMatch(
+    await page.locator("main").innerText(),
+    /focus timer|24:08/i,
+  );
   await page.getByRole("link", { name: "Take a look" }).click();
   await page.waitForURL(`${app}/#how-it-works`);
   const question = page
@@ -79,7 +92,9 @@ try {
   await page.keyboard.press("Enter");
   assert.equal(await question.locator("..").getAttribute("open"), "");
   assert.ok(
-    await page.getByText("A Discord account.", { exact: false }).isVisible(),
+    await page
+      .getByText("A Google or Discord account.", { exact: false })
+      .isVisible(),
   );
   await page.keyboard.press("Enter");
   assert.equal(await question.locator("..").getAttribute("open"), null);
@@ -89,33 +104,75 @@ try {
     .click();
   await page.waitForURL(`${app}/sign-up`);
   await page.getByRole("button", { name: "Continue with Discord" }).waitFor();
-  assert.equal(await page.title(), "Start your circle · Pickle Balls");
+  await checkTitle("Start your circle · Pickle Balls");
   await render("sign-up");
+  assert.ok(
+    await page
+      .getByRole("button", { name: "Continue with Google" })
+      .isVisible(),
+  );
+  const attempts: string[] = [];
+  let release: (() => void) | undefined;
   await page.route("**/api/auth/sign-in/social", async (route) => {
     const data = route.request().postDataJSON();
-    assert.equal(data.provider, "discord");
+    attempts.push(data.provider);
     assert.equal(data.callbackURL, "/");
     assert.equal(data.requestSignUp, true);
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
     await route.fulfill({
       status: 400,
       contentType: "application/json",
-      body: JSON.stringify({ message: "Please try again." }),
+      body: JSON.stringify({ message: `Please retry ${data.provider}.` }),
     });
   });
-  await page.getByRole("button", { name: "Continue with Discord" }).click();
-  await page.getByText("Please try again.", { exact: true }).waitFor();
-  assert.ok(
+  for (const provider of ["Google", "Discord"]) {
     await page
-      .getByRole("button", { name: "Continue with Discord" })
-      .isEnabled(),
-  );
+      .getByRole("button", { name: `Continue with ${provider}` })
+      .click();
+    await page
+      .getByRole("button", { name: `Opening ${provider}...` })
+      .waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: `Opening ${provider}...` })
+        .isEnabled(),
+      false,
+    );
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: `Continue with ${provider === "Google" ? "Discord" : "Google"}`,
+        })
+        .isEnabled(),
+      false,
+    );
+    while (!release) await new Promise((resolve) => setTimeout(resolve, 10));
+    release();
+    release = undefined;
+    await page
+      .getByText(`Please retry ${provider.toLowerCase()}.`, { exact: true })
+      .waitFor();
+    assert.ok(
+      await page
+        .getByRole("button", { name: `Continue with ${provider}` })
+        .isEnabled(),
+    );
+  }
+  assert.deepEqual(attempts, ["google", "discord"]);
   await page.goto(`${app}/sign-in`);
   await page.getByRole("heading", { name: "Welcome back." }).waitFor();
-  assert.equal(await page.title(), "Sign in · Pickle Balls");
+  await checkTitle("Sign in · Pickle Balls");
   await render("sign-in");
   await page.goto(`${app}/sign-in?error=oauth`);
-  await page.getByText("Access denied.", { exact: true }).waitFor();
+  await page.getByText("Sign-in didn't finish", { exact: true }).waitFor();
   await render("sign-in-error");
+  await page.goto(`${app}/privacy`);
+  await page
+    .getByRole("heading", { name: "Privacy policy", exact: true })
+    .waitFor();
+  await render("privacy");
   await page.goto(`${app}/join/invalid`);
   await page
     .getByText("This invite is no longer available", { exact: true })
@@ -127,15 +184,27 @@ try {
   );
   await page.getByRole("link", { name: "Back to home" }).click();
   await page.waitForURL(`${app}/`);
+  await page.locator("#landing-title").waitFor();
+  await checkTitle("Pickle Balls · Make progress. Together.");
+  const missing = await page.goto(`${app}/missing-page.html`);
+  assert.equal(missing?.status(), 404);
+  await page
+    .getByRole("heading", { name: "This page wandered off." })
+    .waitFor();
+  await render("not-found");
+  await page.getByRole("link", { name: "Back to home", exact: true }).click();
+  await page.waitForURL(`${app}/`);
+  await page.locator("#landing-title").waitFor();
+  await checkTitle("Pickle Balls · Make progress. Together.");
   // Existing members still get Today, including after the public metadata change.
   await context.request.get("http://localhost:3318/login");
   await page.goto(app);
   await page.locator("#landing-title").waitFor({ state: "detached" });
-  assert.equal(await page.title(), "Today · Pickle Balls");
+  await checkTitle("Today · Pickle Balls");
   assert.equal(await page.locator(".landing-page").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
-    `${engine}: public routes fit at 320/390/768/1440px; CTA links, keyboard FAQ, Discord initiation/retry, invite error, social image, and member homepage passed. Screenshots: ${shots}`,
+    `${engine}: public routes fit at 320/390/768/1440px; CTA links, keyboard FAQ, Google and Discord initiation/retry, invite error, social image, and member homepage passed. Screenshots: ${shots}`,
   );
 } finally {
   await browser.close();

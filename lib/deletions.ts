@@ -271,7 +271,7 @@ export async function deleteOwnAccount(
       if (!session) throw new DomainError("Sign in first.", 401);
       if (now.getTime() - session.createdAt.getTime() >= 10 * 60_000)
         throw new DomainError(
-          "Sign in again with Discord, then return here to delete your account.",
+          "Sign in again, then return here to delete your account.",
           403,
         );
       const owned = await tx.membership.findMany({

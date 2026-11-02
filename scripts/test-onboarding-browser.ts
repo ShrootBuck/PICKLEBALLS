@@ -162,9 +162,7 @@ try {
     .waitFor();
   await render(preview, "guest-invite");
   await preview.goto(`${url}?error=oauth`);
-  await preview
-    .getByText("Discord sign-in didn't finish", { exact: true })
-    .waitFor();
+  await preview.getByText("Sign-in didn't finish", { exact: true }).waitFor();
   // Real sign-in initiation carries the token and both return destinations.
   await preview.route("**/api/auth/sign-in/social", async (route) => {
     const data = route.request().postDataJSON();
@@ -174,15 +172,20 @@ try {
     await route.fulfill({
       status: 400,
       contentType: "application/json",
-      body: JSON.stringify({ message: "Please retry Discord sign-in." }),
+      body: JSON.stringify({
+        message: `Please retry ${data.provider} sign-in.`,
+      }),
     });
   });
-  await preview
-    .getByRole("button", { name: "Join with Discord", exact: true })
-    .click();
-  await preview
-    .getByText("Please retry Discord sign-in.", { exact: true })
-    .waitFor();
+  for (const [provider, label] of [
+    ["google", "Continue with Google"],
+    ["discord", "Join with Discord"],
+  ]) {
+    await preview.getByRole("button", { name: label, exact: true }).click();
+    await preview
+      .getByText(`Please retry ${provider} sign-in.`, { exact: true })
+      .waitFor();
+  }
   assert.equal(new URL(preview.url()).pathname, new URL(url).pathname);
   const post = (context: typeof owner, path: string, data: object) =>
     context.request.post(`${app}${path}`, { headers: { origin: app }, data });

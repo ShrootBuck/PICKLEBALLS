@@ -7,7 +7,7 @@ import { CirclesAccount } from "@/components/circles/circles-account";
 import { CirclesManager } from "@/components/circles/circles-manager";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { auth } from "@/lib/auth";
+import { auth, googleSignInEnabled } from "@/lib/auth";
 import { parseActiveCircleId } from "@/lib/circle-cookie";
 import { getPrisma } from "@/lib/prisma";
 
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Circles" };
 export default async function CirclesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ invite?: string }>;
+  searchParams: Promise<{ invite?: string; account?: string; error?: string }>;
 }) {
   const headerStore = await headers();
   const session = await auth.api.getSession({ headers: headerStore });
@@ -42,6 +42,7 @@ export default async function CirclesPage({
   const activeId = parseActiveCircleId(headerStore.get("cookie"));
   const activeIsMember = memberships.some((m) => m.circleId === activeId);
   const params = await searchParams;
+  const accounts = await auth.api.listUserAccounts({ headers: headerStore });
   return (
     <main className="circles-page">
       <header className="circles-topbar">
@@ -63,7 +64,14 @@ export default async function CirclesPage({
               Back to app
             </Button>
           )}
-          <CirclesAccount userId={session.user.id} />
+          <CirclesAccount
+            userId={session.user.id}
+            linkedProviders={accounts.map((account) => account.providerId)}
+            googleEnabled={googleSignInEnabled}
+            accountError={
+              params.account === "error" ? (params.error ?? "oauth") : undefined
+            }
+          />
         </div>
       </header>
       {params.invite === "expired" ? (

@@ -65,7 +65,7 @@ export function InvitePanel() {
     <form onSubmit={submit} className="min-w-0">
       <Card>
         <CardHeader>
-          <CardTitle>One-time Discord invite</CardTitle>
+          <CardTitle>One-time invite</CardTitle>
           <CardDescription>
             Copy the link before leaving this page; it cannot be shown again.
           </CardDescription>

@@ -215,7 +215,7 @@ export function GroupInvitePanel({
       <CardHeader>
         <CardTitle>Invite your group</CardTitle>
         <CardDescription>
-          One link for your whole group chat. Friends join with Discord, even at
+          One link for your whole group chat. Friends sign in and join, even at
           the same time.
         </CardDescription>
       </CardHeader>

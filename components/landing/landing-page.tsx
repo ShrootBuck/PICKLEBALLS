@@ -8,8 +8,8 @@ import {
   LockKeyhole,
   MessageCircle,
   Mountain,
+  Paperclip,
   Plus,
-  Timer,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -21,8 +21,8 @@ const features = [
     icon: ListTodo,
     title: "A plan for today.",
     description:
-      "Get your tasks out of your head. Set deadlines, start a focus timer, and see where your time went.",
-    detail: "Daily tasks · Focus timers · Work history",
+      "Get your tasks out of your head. Set deadlines, share proof of what you finish, and let your circle hold you to it.",
+    detail: "Daily tasks · Proof of progress · Circle reviews",
   },
   {
     icon: Flame,
@@ -50,7 +50,7 @@ const questions = [
   ],
   [
     "What do I need to get started?",
-    "A Discord account. Sign in with Discord, create a circle, and send your friends an invite. If someone already invited you, open their link to join their circle directly.",
+    "A Google or Discord account. Sign in, create a circle, and send your friends an invite. If someone already invited you, open their link to join their circle directly.",
   ],
   [
     "Who can join my circle?",
@@ -110,21 +110,25 @@ function DayPreview() {
               <strong>20</strong>
             </span>
           </div>
-          <div className="landing-focus">
+          <div className="landing-proof">
             <div className="flex items-center gap-2 text-xs font-medium">
-              <Timer className="size-4" aria-hidden="true" /> FOCUS TIME
+              <Paperclip className="size-4" aria-hidden="true" /> PROOF OF
+              PROGRESS
               <span className="ml-auto flex items-center gap-1.5">
-                <span className="landing-status-dot" /> In progress
+                <span className="landing-status-dot" /> Shared
               </span>
             </div>
             <div className="mt-5 flex items-end justify-between gap-3">
               <div>
                 <p className="text-sm">Physics problem set</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  One thing at a time.
+                  Finished the last problem. Here's the work.
                 </p>
               </div>
-              <span className="landing-timer">24:08</span>
+              <CheckCheck
+                className="size-7 shrink-0 text-primary"
+                aria-hidden="true"
+              />
             </div>
           </div>
           <div className="mt-6 flex items-center justify-between text-sm">
@@ -148,13 +152,15 @@ function DayPreview() {
                 <span />
               </span>
               <span>Physics problem set</span>
-              <Timer className="ml-auto size-4 text-primary" />
+              <span className="ml-auto text-xs text-muted-foreground">
+                In review
+              </span>
             </li>
             <li>
               <span className="landing-task-check landing-task-empty" />
               <span>Practice guitar</span>
               <span className="ml-auto text-xs text-muted-foreground">
-                20 min
+                Up next
               </span>
             </li>
           </ul>
@@ -274,7 +280,7 @@ export function LandingPage() {
               </Button>
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
-              Free to use. Sign in with Discord.
+              Free to use. Sign in with Google or Discord.
             </p>
           </div>
           <DayPreview />
@@ -389,7 +395,7 @@ export function LandingPage() {
               [
                 "01",
                 "Make it yours.",
-                "Continue with Discord and create your circle.",
+                "Sign in with Google or Discord and create your circle.",
               ],
               [
                 "02",
@@ -464,6 +470,7 @@ export function LandingPage() {
         </Link>
         <p>Made for the things you want to do.</p>
         <nav aria-label="Footer navigation">
+          <Link href="/privacy">Privacy</Link>
           <Link href="/sign-in">Sign in</Link>
         </nav>
       </footer>
