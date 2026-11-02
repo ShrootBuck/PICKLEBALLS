@@ -205,6 +205,22 @@ export const auth = betterAuth({
     }),
   },
   databaseHooks: {
+    account: {
+      create: {
+        before: async (account) => {
+          // Keep the existing issuer/accountId uniqueness contract while newer
+          // Better Auth releases identify accounts by providerId/accountId.
+          const issuer =
+            account.providerId === "discord"
+              ? "https://discord.com"
+              : account.providerId === "google"
+                ? "https://accounts.google.com"
+                : null;
+          if (!issuer) throw new APIError("BAD_REQUEST");
+          return { data: { ...account, issuer } };
+        },
+      },
+    },
     user: {
       update: {
         before: async (userData) => {
@@ -249,6 +265,9 @@ export const auth = betterAuth({
     cookieCache: { enabled: false },
   },
   account: {
+    additionalFields: {
+      issuer: { type: "string", required: true, input: false, returned: false },
+    },
     encryptOAuthTokens: true,
     storeStateStrategy: "database",
     accountLinking: {

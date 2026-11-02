@@ -1,6 +1,5 @@
 "use client";
 
-import { LogIn } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -65,15 +64,21 @@ export function SignInButtons({
       )}
       <Button
         size="lg"
-        variant={googleEnabled ? "outline" : "default"}
-        className="w-full"
+        variant="outline"
+        className="discord-sign-in w-full"
         disabled={pending !== null}
         onClick={() => signIn("discord")}
       >
         {pending === "discord" ? (
           <Spinner data-icon="inline-start" />
         ) : (
-          <LogIn data-icon="inline-start" />
+          <Image
+            src="/discord-mark-white.svg"
+            alt=""
+            width={24}
+            height={18}
+            unoptimized
+          />
         )}
         {pending === "discord"
           ? "Opening Discord..."

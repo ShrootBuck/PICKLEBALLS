@@ -49,6 +49,12 @@ Both providers support normal registration and the same reserved-invite flow.
 Matching emails link automatically only when the stored account and incoming
 provider have both verified that email. There are no trusted-provider bypasses.
 
+The existing `Account.issuer` field and its uniqueness constraint are retained.
+Newer Better Auth releases identify accounts by `providerId` and `accountId`,
+so the server fills the existing issuer from the supported provider when it
+creates an account. This preserves old records and rolling-release compatibility
+without an account or session migration.
+
 Settings and the Circles account dialog also let an authenticated user explicitly
 connect another provider, including one with a different email. This requires a
 session created less than ten minutes ago, verified incoming identity, and a

@@ -48,16 +48,47 @@ await context.addCookies([
 ]);
 const page = await context.newPage();
 const errors: string[] = [];
-page.on("pageerror", (error) => errors.push(error.message));
+const browserDiagnostics: string[] = [];
+let signingOut = false;
+page.on("pageerror", (error) => {
+  // WebKit reports the session re-fetch canceled by sign-out's hard navigation
+  // as a native access-control error. Keep this one known navigation diagnostic
+  // separate; verify the new page's real session response below.
+  if (
+    engine === "webkit" &&
+    signingOut &&
+    error.message ===
+      "/localhost:3317/api/auth/get-session due to access control checks."
+  ) {
+    browserDiagnostics.push(error.message);
+    return;
+  }
+  errors.push(error.message);
+  console.error(`Page error at ${page.url()}: ${error.stack}`);
+});
 async function render(name: string) {
+  await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready);
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
+    if (name.startsWith("settings")) {
+      const mainHeight = await page
+        .locator("#main")
+        .evaluate((node) => node.scrollHeight);
+      await page.setViewportSize({ width, height: mainHeight + 500 });
+      await page.locator("#main").evaluate((node) => node.scrollTo(0, 0));
+    }
     await page.screenshot({
       path: `${shots}/${name}-${width}.png`,
       animations: "disabled",
       fullPage: true,
     });
+    if (name.startsWith("settings")) {
+      await page.locator("#account").screenshot({
+        path: `${shots}/${name}-account-${width}.png`,
+        animations: "disabled",
+      });
+    }
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -112,6 +143,7 @@ try {
   );
   await render("settings-reauthenticate");
   await page.unroute("**/api/auth/link-social");
+  await page.waitForLoadState("networkidle");
   // Exercise the actual server endpoint with the authenticated browser cookies.
   const response = await context.request.post(`${app}/api/auth/link-social`, {
     headers: { origin: app },
@@ -147,7 +179,9 @@ try {
     'INSERT INTO "Account" (id,issuer,"accountId","providerId","userId","updatedAt") VALUES ($1,\'https://accounts.google.com\',$1,\'google\',$2,now())',
     [`${id}-google`, id],
   );
-  await page.goto(`${app}/settings#account`);
+  // Chromium treats goto with the current hash URL as a same-document move.
+  // Reload to read the fixture account added directly to the database.
+  await page.reload();
   await page
     .getByRole("button", { name: "Google connected", exact: true })
     .waitFor();
@@ -161,6 +195,7 @@ try {
     .getByRole("heading", { name: "Sign-in methods", exact: true })
     .scrollIntoViewIfNeeded();
   await render("settings-both-connected");
+  await page.waitForLoadState("networkidle");
   await page.goto(
     `${app}/circles?account=error&error=account_already_linked_to_different_user`,
   );
@@ -171,6 +206,8 @@ try {
     })
     .waitFor();
   await render("circles-connection-error");
+  await page.waitForLoadState("networkidle");
+  signingOut = true;
   await page
     .getByRole("button", { name: "Sign in again", exact: true })
     .click();
@@ -185,7 +222,13 @@ try {
     (await db.query('SELECT id FROM "Session" WHERE id=$1', [id])).rowCount,
     0,
   );
+  const signedOutSession = await context.request.get(
+    `${app}/api/auth/get-session`,
+  );
+  assert.equal(signedOutSession.status(), 200);
+  assert.equal(await signedOutSession.json(), null);
   assert.deepEqual(errors, []);
+  if (browserDiagnostics.length) console.log({ browserDiagnostics });
   console.log(
     `${engine}: connected-account settings, actual Google authorization initiation, stale-session/origin rejection, collision error, and provider-neutral reauthentication passed. Screenshots: ${shots}`,
   );

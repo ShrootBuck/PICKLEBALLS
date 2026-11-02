@@ -172,79 +172,94 @@ test("personal invites retain exclusive claims, single use and the original disp
   ).toBe("Personal Friend");
 });
 
-test("real Discord callback hooks register and join two users from one reusable link", async () => {
-  const { auth } = await import("@/lib/auth");
-  const context = await auth.$context;
-  const discord = (await context.socialProviders).find(
-    (provider) => provider.id === "discord",
-  );
-  assert.ok(discord);
-  const oldValidate = discord.validateAuthorizationCode;
-  const oldInfo = discord.getUserInfo;
-  discord.validateAuthorizationCode = async () => ({
-    accessToken: "test-token",
-  });
-  const { token } = await link();
-  const origin = process.env.BETTER_AUTH_URL || "http://localhost:3317";
-  try {
-    // Start both sign-ins before either callback returns.
-    const starts = await Promise.all(
-      [0, 1].map(async () => {
-        const response = await auth.handler(
-          new Request(`${origin}/api/auth/sign-in/social`, {
-            method: "POST",
-            headers: { "content-type": "application/json", origin },
-            body: JSON.stringify({
-              provider: "discord",
-              callbackURL: "/?joined=1",
-              requestSignUp: true,
-              additionalData: { inviteToken: token },
-            }),
-          }),
-        );
-        expect(response.status).toBe(200);
-        return {
-          state: new URL((await response.json()).url).searchParams.get("state"),
-          cookies: response.headers
-            .getSetCookie()
-            .map((cookie) => cookie.split(";")[0])
-            .join("; "),
-        };
-      }),
+for (const providerId of ["discord", "google"] as const) {
+  test(`real ${providerId} callback hooks register and join two users from one reusable link`, async () => {
+    const { auth } = await import("@/lib/auth");
+    const context = await auth.$context;
+    const provider = (await context.socialProviders).find(
+      (candidate) => candidate.id === providerId,
     );
-    for (const [index, start] of starts.entries()) {
-      const email = `${prefix}-oauth-${index}@example.invalid`;
-      discord.getUserInfo = async () => ({
-        user: {
-          name: `OAuth Friend ${index}`,
-          email,
-          emailVerified: true,
-        },
-        data: { id: `${prefix}-discord-${index}` },
-      });
-      const callback = await auth.handler(
-        new Request(
-          `${origin}/api/auth/callback/discord?code=test-code&state=${encodeURIComponent(start.state || "")}`,
-          { headers: { cookie: start.cookies } },
-        ),
-      );
-      expect(callback.status).toBe(302);
-      expect(callback.headers.get("location")).toContain("joined=1");
-      expect(
-        callback.headers
-          .getSetCookie()
-          .some((cookie) => cookie.includes(`pb_active_circle=${circleId}`)),
-      ).toBe(true);
-      const user = await db.user.findUniqueOrThrow({ where: { email } });
-      oauthUsers.push(user.id);
-      expect(
-        await db.membership.findUnique({
-          where: { userId_circleId: { userId: user.id, circleId } },
+    assert.ok(provider);
+    const oldValidate = provider.validateAuthorizationCode;
+    const oldInfo = provider.getUserInfo;
+    provider.validateAuthorizationCode = async () => ({
+      accessToken: "test-token",
+    });
+    const { token } = await link();
+    const origin = process.env.BETTER_AUTH_URL || "http://localhost:3317";
+    try {
+      // Start both sign-ins before either callback returns.
+      const starts = await Promise.all(
+        [0, 1].map(async () => {
+          const response = await auth.handler(
+            new Request(`${origin}/api/auth/sign-in/social`, {
+              method: "POST",
+              headers: { "content-type": "application/json", origin },
+              body: JSON.stringify({
+                provider: providerId,
+                callbackURL: "/?joined=1",
+                requestSignUp: true,
+                additionalData: { inviteToken: token },
+              }),
+            }),
+          );
+          expect(response.status).toBe(200);
+          return {
+            state: new URL((await response.json()).url).searchParams.get(
+              "state",
+            ),
+            cookies: response.headers
+              .getSetCookie()
+              .map((cookie) => cookie.split(";")[0])
+              .join("; "),
+          };
         }),
-      ).not.toBeNull();
+      );
+      for (const [index, start] of starts.entries()) {
+        const email = `${prefix}-${providerId}-oauth-${index}@example.invalid`;
+        provider.getUserInfo = async () => ({
+          user: {
+            name: `OAuth Friend ${index}`,
+            email,
+            emailVerified: true,
+          },
+          data: {
+            id: `${prefix}-${providerId}-${index}`,
+            sub: `${prefix}-${providerId}-${index}`,
+          },
+        });
+        const callback = await auth.handler(
+          new Request(
+            `${origin}/api/auth/callback/${providerId}?code=test-code&state=${encodeURIComponent(start.state || "")}`,
+            { headers: { cookie: start.cookies } },
+          ),
+        );
+        expect(callback.status).toBe(302);
+        expect(callback.headers.get("location")).toContain("joined=1");
+        expect(
+          callback.headers
+            .getSetCookie()
+            .some((cookie) => cookie.includes(`pb_active_circle=${circleId}`)),
+        ).toBe(true);
+        const user = await db.user.findUniqueOrThrow({ where: { email } });
+        oauthUsers.push(user.id);
+        const account = await db.account.findFirstOrThrow({
+          where: { userId: user.id, providerId },
+        });
+        expect(account.issuer).toBe(
+          providerId === "discord"
+            ? "https://discord.com"
+            : "https://accounts.google.com",
+        );
+        expect(
+          await db.membership.findUnique({
+            where: { userId_circleId: { userId: user.id, circleId } },
+          }),
+        ).not.toBeNull();
+      }
+    } finally {
+      provider.validateAuthorizationCode = oldValidate;
+      provider.getUserInfo = oldInfo;
     }
-  } finally {
-    discord.validateAuthorizationCode = oldValidate;
-    discord.getUserInfo = oldInfo;
-  }
-});
+  });
+}

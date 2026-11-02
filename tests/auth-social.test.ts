@@ -138,6 +138,11 @@ for (const provider of ["google", "discord"] as const) {
     expect(second?.user.id).toBe(original?.user.id);
     expect(database.user).toHaveLength(1);
     expect(database.account).toHaveLength(1);
+    expect(database.account[0].issuer).toBe(
+      provider === "discord"
+        ? "https://discord.com"
+        : "https://accounts.google.com",
+    );
     expect(bootstrap).toEqual([null]);
   });
 }

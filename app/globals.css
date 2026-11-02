@@ -2642,6 +2642,21 @@ li:last-child > .attention-row {
   width: 20px;
   height: auto;
 }
+.discord-sign-in {
+  background: #5865f2;
+  border-color: #5865f2;
+  color: #fff;
+  gap: 10px;
+}
+.discord-sign-in:hover {
+  background: #4752c4;
+  border-color: #4752c4;
+  color: #fff;
+}
+.discord-sign-in img {
+  width: 24px;
+  height: auto;
+}
 
 .auth-layout {
   min-height: 100dvh;
