@@ -472,6 +472,35 @@
   }
 }
 
+/* Base UI keeps closing surfaces mounted until their transitions finish.
+   Keep the closed state hidden throughout that lifetime, including interruptions. */
+:where(.popup-motion, .dialog-motion, .overlay-motion) {
+  transition-property: opacity, scale;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:where(.dialog-motion, .overlay-motion) {
+  transition-duration: 200ms;
+}
+:where(.popup-motion, .dialog-motion, .overlay-motion):where(
+    [data-ending-style],
+    [data-closed]
+  ) {
+  transition-duration: 120ms;
+  transition-timing-function: ease-in;
+  opacity: 0;
+}
+:where(.popup-motion, .dialog-motion, .overlay-motion)[data-starting-style] {
+  opacity: 0;
+}
+:where(.popup-motion, .dialog-motion):where(
+    [data-starting-style],
+    [data-ending-style],
+    [data-closed]
+  ) {
+  scale: 0.98;
+}
+
 /* Outside the base layer so component animation utilities cannot override it. */
 @media (prefers-reduced-motion: reduce) {
   *,
