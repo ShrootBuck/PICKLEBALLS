@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds a ZedReply outbox/lease table and a GROUP_CHAT AI log value. Existing messages, users, memberships, sessions, and jobs remain unchanged. Zed responses use the existing message and sender shape, so older clients can display them; new response-status fields are optional. Old workers ignore the new queues, and the new worker recovers committed requests after rolling overlap. Application rollback leaves the additive table and enum value intact and preserves all chat history."
+}

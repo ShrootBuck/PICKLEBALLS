@@ -65,6 +65,8 @@ async function register<N extends JobName>(name: N, concurrency = 1) {
 }
 await register("process-media");
 await register("read-screen-time");
+await register("reply-as-zed", 2);
+await register("recover-zed-replies");
 await register("publish-media-proof", 5);
 await register("notification", 3);
 await register("message-notification", 3);
@@ -85,6 +87,17 @@ await boss.work<JobPayloads["publish-media-proof"]>(
   async ([job]) => markProofFailed(job.data),
 );
 if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
+  await boss.schedule(
+    "recover-zed-replies",
+    "* * * * *",
+    {},
+    {
+      tz: "UTC",
+      singletonKey: "schedule",
+      group: { id: "recover-zed-replies" },
+      missed: "once",
+    },
+  );
   await boss.schedule(
     "auto-approve-posts",
     "0 * * * *",
@@ -159,6 +172,7 @@ if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
     "recover-media-posts",
     "streak-reminders",
     "recover-message-pushes",
+    "recover-zed-replies",
   ])
     await boss.unschedule(name);
 }

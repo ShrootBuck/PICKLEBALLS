@@ -5,6 +5,20 @@ import { getPrisma } from "@/lib/prisma";
 import { pruneExpiredData } from "@/lib/retention";
 import { readScreenTime } from "@/lib/screen-time-server";
 import { reconcileMissedTasks } from "@/lib/tasks";
+import { dispatchZedReplies } from "@/lib/zed-dispatch";
+import { replyAsZed } from "@/lib/zed-replies";
+
+export const zedReply = task({
+  id: "reply-as-zed",
+  queue: { concurrencyLimit: 2 },
+  run: async ({ messageId }: { messageId: string }) => replyAsZed(messageId),
+});
+
+export const recoverZedReplies = schedules.task({
+  id: "recover-zed-replies",
+  cron: { pattern: "* * * * *", timezone: "UTC", environments: ["PRODUCTION"] },
+  run: async () => dispatchZedReplies(),
+});
 
 export const screenTimeRead = task({
   id: "read-screen-time",

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { readMentions } from "@/lib/mentions";
+import { zedUserId } from "@/lib/zed";
 
 export function MentionText({ children }: { children: string }) {
   const mentions = readMentions(children);
@@ -13,13 +14,19 @@ export function MentionText({ children }: { children: string }) {
         return (
           <Fragment key={mention.start}>
             {before}
-            <Link
-              className="mention-link"
-              href={`/members/${mention.userId}?circle=${mention.circleId}`}
-              prefetch={false}
-            >
-              {mention.label}
-            </Link>
+            {mention.userId === zedUserId ? (
+              <span className="mention-link" title="Zed, the group AI">
+                {mention.label}
+              </span>
+            ) : (
+              <Link
+                className="mention-link"
+                href={`/members/${mention.userId}?circle=${mention.circleId}`}
+                prefetch={false}
+              >
+                {mention.label}
+              </Link>
+            )}
           </Fragment>
         );
       })}

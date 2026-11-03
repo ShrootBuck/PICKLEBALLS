@@ -14,7 +14,7 @@ reopens it. Proof is due within 24 hours of creating a task.
 - Next.js 16 and React 19
 - Prisma ORM 7 with PostgreSQL
 - Better Auth 1.7.2 with Discord OAuth and private, invite-only circles
-- AI SDK 7 with `meta/muse-spark-1.3-contributor` through OpenRouter
+- AI SDK 7 with `deepseek/deepseek-v4.1-flash-1017` through OpenRouter
 - shadcn/ui Base Nova with Base UI primitives
 - Biome, TypeScript, Bun tests, Sharp image sanitization
 
@@ -127,11 +127,29 @@ placeholder email because the auth user table requires a unique email.
 ## AI behavior
 
 The app uses AI SDK 7 `generateText` with a bounded `Output.object` schema for
-weekly screen-time extraction in a Trigger.dev task. Proof-photo descriptions have been removed.
+weekly screen-time extraction and Zed group-chat replies. Proof-photo descriptions have been removed.
 
-Every request uses `meta/muse-spark-1.3-contributor`, disables fallbacks, requires supported parameters, times out after 60 seconds, and retries
+Every request uses `deepseek/deepseek-v4.1-flash-1017`, disables fallbacks, requires supported parameters, times out after 60 seconds, and retries
 once. AI never resolves proof. A friend does. Metadata-only run logs are stored;
 prompts and images are not logged.
+
+In circle group chats, select Zed from the mention picker or type `@Zed` to request
+one public reply. Replies to Zed without a mention do not trigger it. Zed is a
+service identity with no login credentials or circle membership, not a human
+account. It receives up to 40 recent messages (24,000 serialized characters) from
+that conversation through the triggering message, plus a squad snapshot capped
+at 16,000 characters: task counts, up to 40 current members with their task counts,
+up to 40 recent tasks, and check-in counts from the last seven days. No DMs,
+private notes, private streaks, or attachment contents are sent. Zed cannot take
+actions. Replies use the existing 20 AI calls per user per hour limit.
+
+`ZedReply` is a durable outbox and three-minute generation lease. The
+`reply-as-zed` worker publishes a normal message and marks the request complete
+atomically. `recover-zed-replies` runs every minute to recover missed dispatches
+and expired leases, with at most three claims per request. Deleted requests and
+removed members cannot publish replies. Provider errors display a retry hint on
+the original message. Enable the existing OpenRouter key and background worker;
+no new credentials are needed.
 
 ## Storage
 

@@ -164,6 +164,7 @@ export async function reviewPost(
           authorId: reviewerId,
           [field]: id,
           body: challenged ? `Challenged: ${note}` : note,
+          reviewDecision: decision,
         },
       });
       await notifyReplyReceived(

@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds a nullable review decision to comments and backfills existing review comments using their shared transaction timestamp, author, and post. No content, likes, sessions, or jobs are removed or changed. A trigger covers older writers during rolling overlap and application rollback. Older clients ignore the additional field; new clients retain reply IDs and reply-like endpoints. Application rollback leaves the additive column and trigger intact."
+}

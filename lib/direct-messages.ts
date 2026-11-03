@@ -22,6 +22,8 @@ import {
 import { dispatchMessagePushes } from "@/lib/message-push-dispatch";
 import { getPrisma } from "@/lib/prisma";
 import { serializable } from "@/lib/transaction";
+import { mentionsZed } from "@/lib/zed";
+import { dispatchZedReplies, zedAvailable } from "@/lib/zed-dispatch";
 
 const personSelect = {
   id: true,
@@ -40,6 +42,7 @@ const messageSelect = {
   mediaIds: true,
   createdAt: true,
   deletedAt: true,
+  zedReply: { select: { status: true, errorCode: true } },
   poll: {
     select: {
       question: true,
@@ -498,6 +501,21 @@ async function saveDirectMessage(
       },
       select: messageSelect,
     });
+    if (
+      !poll &&
+      conversation.circleId &&
+      mentionsZed(row.body, conversation.circleId)
+    ) {
+      const available = zedAvailable();
+      row.zedReply = await tx.zedReply.create({
+        data: {
+          messageId: row.id,
+          status: available ? "PENDING" : "FAILED",
+          errorCode: available ? null : "UNAVAILABLE",
+        },
+        select: { status: true, errorCode: true },
+      });
+    }
     const recipients = conversation.circleId
       ? await tx.membership.findMany({
           where: { circleId: conversation.circleId, userId: { not: userId } },
@@ -523,6 +541,10 @@ async function saveDirectMessage(
   await dispatchMessagePushes(message.id).catch(() => {
     console.warn("Message saved; push dispatch will retry");
   });
+  if (message.zedReply?.status === "PENDING")
+    await dispatchZedReplies(message.id).catch(() => {
+      console.warn("Zed request saved; dispatch will retry");
+    });
   return message;
 }
 
@@ -617,6 +639,10 @@ export async function deleteDirectMessage(
       });
       await tx.directReaction.deleteMany({ where: { messageId } });
       await tx.messagePoll.deleteMany({ where: { messageId } });
+      await tx.zedReply.updateMany({
+        where: { messageId, status: { in: ["PENDING", "RUNNING"] } },
+        data: { status: "CANCELLED" },
+      });
       const next = await tx.directConversation.update({
         where: { id },
         data: { revision: { increment: 1 } },

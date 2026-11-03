@@ -9,6 +9,7 @@ import { MessagePoll } from "@/components/messages/message-poll";
 import { MessageSenderAvatar } from "@/components/messages/message-sender-avatar";
 import { DeleteAction } from "@/components/settings/delete-action";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +31,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { messageRequest, messagesChanged } from "@/lib/direct-message-client";
 import {
@@ -41,6 +43,7 @@ import {
   type ThreadPlacement,
 } from "@/lib/direct-message-types";
 import { formatMessageClock, formatMessageTimestamp } from "@/lib/message-time";
+import { zedReplyStatus, zedUserId } from "@/lib/zed";
 
 const nameList = new Intl.ListFormat("en", { type: "conjunction" });
 const ReactionPicker = dynamic(() => import("./reaction-picker"), {
@@ -131,6 +134,7 @@ export function DirectMessage({
   onJump: (messageId: string) => void;
 }) {
   const mine = message.senderId === viewerId;
+  const zedStatus = zedReplyStatus(message.zedReply);
   const align = mine ? "end" : "start";
   const deleted = Boolean(message.deletedAt);
   const bubble = useRef<HTMLDivElement>(null);
@@ -208,6 +212,11 @@ export function DirectMessage({
           }
         >
           {senderName}
+          {message.senderId === zedUserId && (
+            <Badge variant="secondary" className="ml-1.5">
+              AI
+            </Badge>
+          )}
         </MessageHeader>
         <div className="dm-bubble-row">
           <Bubble
@@ -462,6 +471,15 @@ export function DirectMessage({
               );
             })}
           </div>
+        )}
+        {zedStatus && !deleted && (
+          <MessageFooter className="dm-receipt" role="status">
+            {(message.zedReply?.status === "PENDING" ||
+              message.zedReply?.status === "RUNNING") && (
+              <Spinner className="size-3" />
+            )}
+            {zedStatus}
+          </MessageFooter>
         )}
         {receipt && !deleted && (
           <MessageFooter

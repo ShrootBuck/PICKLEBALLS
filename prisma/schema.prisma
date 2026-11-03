@@ -126,6 +126,15 @@ enum AIFeature {
   PROOF_ASSESSMENT
   BLOCKER_COACH
   SCREEN_TIME_EXTRACTION
+  GROUP_CHAT
+}
+
+enum ZedReplyStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
 }
 
 enum AIRunStatus {
@@ -620,6 +629,7 @@ model CheckInUpdate {
 }
 
 model SocialReply {
+  reviewDecision ProofReviewDecision?
   mediaIds String[] @default([])
   id           String   @id @default(cuid())
   authorId     String
@@ -950,12 +960,26 @@ model DirectMessage {
   reactions DirectReaction[]
   poll MessagePoll?
   pushDeliveries MessagePushDelivery[]
+  zedReply ZedReply?
   @@unique([conversationId, sequence])
   @@unique([conversationId, senderId, clientId])
   @@index([conversationId, revision])
   @@index([recipientId, readAt])
   @@index([senderId])
   @@index([replyToId])
+}
+
+// Durable outbox and generation lease, one response per explicit group mention.
+model ZedReply {
+  messageId String @id
+  status ZedReplyStatus @default(PENDING)
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  errorCode String?
+  createdAt DateTime @default(now())
+  message DirectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
 }
 
 // Saved with the message so dispatch can recover after a process/queue failure.

@@ -85,8 +85,47 @@ try {
       .count(),
     0,
   );
+  const approvalReply = await db.socialReply.findFirstOrThrow({
+    where: { checkInUpdateId: post.id, reviewDecision: "APPROVED" },
+  });
+  const approvalComment = page.locator(`#reply-${approvalReply.id}`);
+  await approvalComment.getByText("Approved", { exact: true }).waitFor();
+  const [likeResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/likes") &&
+        response.request().method() === "PUT",
+    ),
+    approvalComment.getByRole("button", { name: /^Like comment by/ }).click(),
+  ]);
+  assert.equal(likeResponse.status(), 200);
+  await approvalComment
+    .getByRole("button", { name: /^Unlike comment by/ })
+    .waitFor();
+  assert.equal(
+    await db.postLike.count({ where: { replyId: approvalReply.id } }),
+    1,
+  );
   await page.reload();
   await page.getByText("1/2 approvals", { exact: true }).waitFor();
+  await approvalComment.getByText("Approved", { exact: true }).waitFor();
+  for (const [name, width, height] of [
+    ["desktop", 1440, 1000],
+    ["mobile", 390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await approvalComment.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${output}/approved-check-in-${name}.png` });
+  }
+  const repliesResponse = await page.request.get(
+    `http://localhost:3317/api/replies?targetType=CHECK_IN_UPDATE&targetId=${post.id}`,
+  );
+  assert.equal(
+    (await repliesResponse.json()).replies.find(
+      (r: { id: string }) => r.id === approvalReply.id,
+    ).reviewDecision,
+    "APPROVED",
+  );
   await page.goto("http://localhost:3318/login?user=sam");
   await page.goto(`http://localhost:3317/posts/check-in/${post.id}`);
   await page.getByRole("button", { name: "Review post", exact: true }).click();
@@ -137,13 +176,52 @@ try {
     .click();
   await dialog.waitFor({ state: "hidden" });
   await page.reload();
-  await page.getByText("Challenged", { exact: true }).waitFor();
+  await page
+    .locator("#comments")
+    .getByText("Challenged", { exact: true })
+    .waitFor();
   assert.equal(
     await page
       .getByRole("button", { name: "Review post", exact: true })
       .count(),
     0,
   );
+  const screenTime = await db.screenTimeSubmission.findFirstOrThrow({
+    where: { userId: "demo-eddie", circleId: "demo-circle" },
+  });
+  await page.goto(`http://localhost:3317/posts/screen-time/${screenTime.id}`);
+  await page.getByRole("button", { name: "Review post", exact: true }).click();
+  await dialog
+    .getByRole("textbox")
+    .fill("The dates and screen time average match.");
+  await dialog.locator("button[type=submit]").click();
+  await dialog.waitFor({ state: "hidden" });
+  const screenReply = await db.socialReply.findFirstOrThrow({
+    where: {
+      screenTimeSubmissionId: screenTime.id,
+      reviewDecision: "APPROVED",
+    },
+  });
+  const screenComment = page.locator(`#reply-${screenReply.id}`);
+  await screenComment.getByText("Approved", { exact: true }).waitFor();
+  await page.reload();
+  await screenComment.getByText("Approved", { exact: true }).waitFor();
+  for (const [name, width, height] of [
+    ["desktop", 1440, 1000],
+    ["mobile", 390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await screenComment.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: `${output}/approved-screen-time-${name}.png`,
+    });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    );
+  }
   assert.deepEqual(errors, []);
   console.log(
     `Approval queue, desktop/mobile layout, persistence, and verification passed. Screenshots: ${output}`,

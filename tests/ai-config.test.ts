@@ -27,8 +27,8 @@ test("the shared provider sends maximum working reasoning without a token cap", 
     model: provider(aiModelId, openRouterModelSettings("test-user")),
     prompt: "Hello",
   });
-  expect(requestBody?.model).toBe("meta/muse-spark-1.3-contributor");
-  expect(requestBody?.reasoning).toEqual({ effort: "xhigh", exclude: true });
+  expect(requestBody?.model).toBe("deepseek/deepseek-v4.1-flash-1017");
+  expect(requestBody?.reasoning).toEqual({ effort: "max", exclude: true });
   expect(requestBody?.max_tokens).toBeUndefined();
   expect(requestBody?.user).toBe("test-user");
 });

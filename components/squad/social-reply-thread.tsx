@@ -37,6 +37,7 @@ import { uploadMedia } from "@/lib/media-upload";
 import { formatReplyTime } from "@/lib/time";
 
 export type ThreadReply = {
+  reviewDecision?: "APPROVED" | "CHALLENGED" | null;
   likeCount?: number;
   likedByMe?: boolean;
   verdict?: "APPROVED" | "CHALLENGED";
@@ -94,6 +95,7 @@ function ReplyItem({
   onLiked: (state: { likeCount: number; likedByMe: boolean }) => void;
 }) {
   const timeZone = useTimeZone();
+  const decision = reply.verdict ?? reply.reviewDecision;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(reply.body);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -222,11 +224,11 @@ function ReplyItem({
           <span className="break-words text-[13px] font-medium">
             {reply.author.name}
           </span>
-          {reply.verdict && (
+          {decision && (
             <Badge
-              variant={reply.verdict === "APPROVED" ? "success" : "destructive"}
+              variant={decision === "APPROVED" ? "success" : "destructive"}
             >
-              {reply.verdict === "APPROVED" ? "Approved" : "Challenged"}
+              {decision === "APPROVED" ? "Approved" : "Challenged"}
             </Badge>
           )}
           <time

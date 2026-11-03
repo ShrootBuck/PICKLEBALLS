@@ -90,6 +90,9 @@ test("new check-ins start at zero; approvals are authorized, unique, commented, 
   expect(
     await db.socialReply.count({ where: { checkInUpdateId: f.post.id } }),
   ).toBe(1);
+  expect(
+    await db.socialReply.findFirst({ where: { checkInUpdateId: f.post.id } }),
+  ).toMatchObject({ reviewDecision: "APPROVED" });
   expect((await feed(f.users[1], { pendingOnly: true })).items).toHaveLength(0);
   expect(
     (await feed(f.users[1], { timelineOnly: true })).items[0],
@@ -175,6 +178,11 @@ test("screen-time replacement archives old votes and rejects stale evidence, inc
     note: "The dates and average match.",
   };
   await approvePost(f.users[1], f.circleId, input);
+  expect(
+    await db.socialReply.findFirst({
+      where: { screenTimeSubmissionId: post.id },
+    }),
+  ).toMatchObject({ reviewDecision: "APPROVED" });
   const b = await reading();
   await db.screenTimeSubmission.update({
     where: { id: post.id },

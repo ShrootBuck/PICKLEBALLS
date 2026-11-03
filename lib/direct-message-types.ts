@@ -4,6 +4,7 @@ import { messageMediaIdsSchema } from "@/lib/message-file-policy";
 import type { MessagePoll } from "@/lib/message-poll-types";
 import { calendarDay } from "@/lib/message-time";
 import { isReactionEmoji } from "@/lib/reaction-emoji";
+import type { ZedReplyState } from "@/lib/zed";
 
 export const directEmojis = ["❤️", "😂", "🔥", "👍", "😮", "😢"] as const;
 export const directMessageSchema = z
@@ -28,6 +29,8 @@ export type DirectPerson = {
   initials: string;
 };
 export type DirectMessageItem = {
+  // Older servers omit this additive generation status during rolling overlap.
+  zedReply?: ZedReplyState | null;
   // Optional during rolling deployments, when an older server omits polls.
   poll?: MessagePoll | null;
   id: string;

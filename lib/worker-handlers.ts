@@ -17,8 +17,13 @@ import { pruneExpiredData } from "@/lib/retention";
 import { readScreenTime } from "@/lib/screen-time-server";
 import { sendStreakReminders } from "@/lib/streaks";
 import { reconcileMissedTasks, submitProof } from "@/lib/tasks";
+import { dispatchZedReplies } from "@/lib/zed-dispatch";
+import { replyAsZed } from "@/lib/zed-replies";
 
 export const handlers = {
+  "reply-as-zed": async ({ messageId }: JobPayloads["reply-as-zed"]) =>
+    replyAsZed(messageId),
+  "recover-zed-replies": async () => dispatchZedReplies(),
   "auto-approve-posts": async () => autoApprovePendingPosts(),
   "banner-notification": async ({
     deliveryId,

@@ -4,6 +4,7 @@ import { type LikeRow, likeSummary } from "@/lib/like-summary";
 import { shouldMarkMissed } from "@/lib/task-policy";
 
 export type ReplyRow = LikeRow & {
+  reviewDecision?: "APPROVED" | "CHALLENGED" | null;
   mediaIds?: string[];
   id: string;
   body: string;
@@ -21,6 +22,7 @@ export function toThreadReply(reply: ReplyRow): ThreadReply {
   return {
     ...likeSummary(reply),
     id: reply.id,
+    reviewDecision: reply.reviewDecision,
     mediaIds: reply.mediaIds,
     body: reply.body,
     createdAt: reply.createdAt.toISOString(),

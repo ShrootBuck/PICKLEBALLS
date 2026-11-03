@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/lib/errors";
 import { type MentionPerson, mentionToken, readMentions } from "@/lib/mentions";
 import { getPrisma } from "@/lib/prisma";
+import { zedMentionPerson } from "@/lib/zed";
 
 const personSelect = {
   id: true,
@@ -71,7 +72,11 @@ export async function mentionCandidates(
     select: { user: { select: personSelect } },
     orderBy: [{ user: { name: "asc" } }, { userId: "asc" }],
   });
-  return members.map(({ user }) => ({ ...user, circleId }));
+  const people = members.map(({ user }) => ({ ...user, circleId }));
+  // Zed belongs in the group chat picker, never in posts, DMs or private notes.
+  return scope.conversationId
+    ? [zedMentionPerson(circleId), ...people]
+    : people;
 }
 
 export async function normalizeMentions(

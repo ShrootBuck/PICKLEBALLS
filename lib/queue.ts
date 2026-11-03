@@ -7,6 +7,8 @@ export const workerAvailable = () =>
   usesLocalWorker() || Boolean(process.env.TRIGGER_SECRET_KEY);
 
 export type JobPayloads = {
+  "reply-as-zed": { messageId: string };
+  "recover-zed-replies": Record<string, never>;
   "read-screen-time": {
     userId: string;
     circleId: string;
@@ -27,6 +29,8 @@ export type JobPayloads = {
 };
 export type JobName = keyof JobPayloads;
 export const queues: Record<JobName, Omit<Queue, "name">> = {
+  "reply-as-zed": { policy: "exclusive", expireInSeconds: 180 },
+  "recover-zed-replies": { policy: "exclusive", expireInSeconds: 120 },
   "read-screen-time": { policy: "exclusive", expireInSeconds: 300 },
   "process-media": {
     policy: "exclusive",

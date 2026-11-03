@@ -244,7 +244,9 @@ export function MessageComposer({
               placeholder={
                 self
                   ? "Write a note"
-                  : `Message ${group ? name : name.split(" ")[0]}`
+                  : group
+                    ? "Message or ask @Zed"
+                    : `Message ${name.split(" ")[0]}`
               }
               onValueChange={(body) => {
                 change({ body });
