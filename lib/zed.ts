@@ -5,8 +5,8 @@ export const zedUserId = "system-zed";
 export const zedPerson = {
   id: zedUserId,
   name: "Zed",
-  initials: "Z",
-  image: null,
+  initials: "🤖",
+  image: "/zed-avatar.png",
 } as const;
 export const zedMentionPerson = (circleId: string): MentionPerson => ({
   ...zedPerson,

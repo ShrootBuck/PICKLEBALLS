@@ -11,7 +11,7 @@ export const changelogEntries: ChangelogEntry[] = [
     timestamp: 1793743462848,
     title: "Meet Zed in group chat",
     description:
-      "Mention @Zed to ask the group AI a question. Zed uses recent chat, squad tasks, and stats to reply where everyone can see it. It only speaks when mentioned and cannot change your tasks.",
+      "Mention @Zed to ask the group AI a question. Zed can look back through your group's chat history, follow the timeline, and use squad tasks and stats to answer. It only speaks when mentioned and cannot change your tasks.",
   },
   {
     timestamp: 1793594939621,

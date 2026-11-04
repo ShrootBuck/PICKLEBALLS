@@ -180,7 +180,7 @@ test("one public reply per request, with scoped bounded context and normal deliv
     "FUTURE MESSAGE MUST NOT BE IN THIS REQUEST",
   ])
     expect(call.context).not.toContain(secret);
-  expect(call.context.length).toBeLessThan(40_200);
+  expect(call.context.length).toBeLessThan(65_000);
   const replies = await prisma.directMessage.findMany({
     where: { replyToId: request.id, senderId: zedUserId },
   });
@@ -378,4 +378,152 @@ test("AI replies cannot forge profile mentions and follow the app's copy convent
   } finally {
     generate = success;
   }
+});
+
+test("history tools find old context, keep timing and quotes, and cannot cross scope", async () => {
+  const { createZedHistoryTools } = await import("@/lib/zed-history");
+  const { loadZedContext } = await import("@/lib/zed-replies");
+  const historyCircle = await prisma.circle.create({
+    data: {
+      name: "History fixtures",
+      slug: randomUUID(),
+      timeZone: "America/Phoenix",
+      memberships: { create: { userId: actor } },
+    },
+  });
+  const conversation = await prisma.directConversation.create({
+    data: { circleId: historyCircle.id, sequence: 104 },
+  });
+  const requestedAt = new Date("2026-11-04T02:36:00Z");
+  const rows = Array.from({ length: 104 }, (_, index) => ({
+    id: `zed-history-${index + 1}`,
+    conversationId: conversation.id,
+    clientId: randomUUID(),
+    senderId: actor,
+    sequence: index + 1,
+    revision: index + 1,
+    body:
+      index === 0
+        ? "Meet at the observatory Saturday at 8 PM."
+        : `Ordinary conversation ${index + 1}`,
+    createdAt: new Date(requestedAt.getTime() - (101 - index) * 3600_000),
+  }));
+  rows[99].body = "@Zed when did we agree to meet at the observatory?";
+  rows[99].createdAt = requestedAt;
+  rows[100].body = "FUTURE HISTORY SECRET";
+  await prisma.directMessage.createMany({ data: rows });
+  await prisma.directMessage.update({
+    where: { id: rows[2].id },
+    data: { body: "DELETED HISTORY SECRET", deletedAt: new Date() },
+  });
+  await prisma.directMessage.update({
+    where: { id: rows[98].id },
+    data: { replyToId: rows[0].id },
+  });
+  await prisma.directMessage.update({
+    where: { id: rows[97].id },
+    data: { replyToId: rows[2].id },
+  });
+  await prisma.directMessage.update({
+    where: { id: rows[96].id },
+    data: { replyToId: rows[100].id },
+  });
+  const privateRow = await prisma.directMessage.findFirstOrThrow({
+    where: { conversationId: dm },
+  });
+  await prisma.directMessage.update({
+    where: { id: rows[95].id },
+    data: { replyToId: privateRow.id },
+  });
+  await prisma.directReaction.create({
+    data: { messageId: rows[98].id, userId: actor, emoji: "👍" },
+  });
+  const scope = {
+    conversationId: conversation.id,
+    circleId: historyCircle.id,
+    userId: actor,
+    sequence: 100,
+  };
+  const clock = {
+    requestId: rows[99].id,
+    requestedAt,
+    now: requestedAt,
+    timeZone: "America/Phoenix",
+  };
+  const { context } = await loadZedContext({
+    ...scope,
+    id: clock.requestId,
+    createdAt: requestedAt,
+  });
+  expect(context).toContain("Meet at the observatory Saturday at 8 PM."); // Quoted outside the window.
+  expect(context).toContain('"emoji":"👍"');
+  expect(context).toContain("Nov 3, 2026");
+  expect(context).toContain('"hasMore":true');
+  for (const secret of [
+    "DELETED HISTORY SECRET",
+    "FUTURE HISTORY SECRET",
+    "PRIVATE DM SECRET",
+  ])
+    expect(context).not.toContain(secret);
+  const tools = createZedHistoryTools(scope, clock);
+  const options = { toolCallId: "test", messages: [], context: {} };
+  const bySpeaker = await tools.search_chat_history.execute?.(
+    { query: actor },
+    options,
+  );
+  if (!bySpeaker || !("messages" in bySpeaker))
+    throw new Error("Expected speaker search results");
+  expect(bySpeaker.messages).toHaveLength(20);
+  expect(bySpeaker.hasMore).toBe(true);
+  const search = await tools.search_chat_history.execute?.(
+    { query: "OBSERVATORY" },
+    options,
+  );
+  if (!search || !("messages" in search))
+    throw new Error("Expected history results");
+  expect(search.messages.map((row) => row.id)).toContain(rows[0].id);
+  expect(
+    search.messages.every((row) => row.gapSincePreviousMessage === null),
+  ).toBe(true);
+  const around = await tools.read_chat_history.execute?.(
+    { aroundMessageId: rows[0].id },
+    options,
+  );
+  if (!around || !("messages" in around))
+    throw new Error("Expected context around match");
+  expect(around.messages[0].text).toContain("observatory");
+  expect(around.messages[1].gapSincePreviousMessage).toBe("1 hour");
+  const latest = await tools.read_chat_history.execute?.({}, options);
+  if (!latest || !("messages" in latest))
+    throw new Error("Expected recent page");
+  expect(latest.hasMore).toBe(true);
+  const earlier = await tools.read_chat_history.execute?.(
+    { beforeMessageId: latest.oldestMessageId ?? undefined },
+    options,
+  );
+  if (!earlier || !("messages" in earlier))
+    throw new Error("Expected earlier page");
+  expect(earlier.messages.at(-1)?.sequence).toBeLessThan(
+    latest.messages[0].sequence,
+  );
+  for (const id of [privateRow.id, rows[100].id, rows[2].id]) {
+    expect(
+      await tools.read_chat_history.execute?.({ aroundMessageId: id }, options),
+    ).toHaveProperty("error");
+  }
+  const denied = createZedHistoryTools({ ...scope, userId: outsider }, clock);
+  const privateSearch = await denied.search_chat_history.execute?.(
+    { query: "observatory" },
+    options,
+  );
+  expect(privateSearch).toHaveProperty("messages", []);
+  await prisma.membership.delete({
+    where: { userId_circleId: { userId: actor, circleId: historyCircle.id } },
+  });
+  const revoked = createZedHistoryTools(scope, clock);
+  expect(await revoked.read_chat_history.execute?.({}, options)).toHaveProperty(
+    "messages",
+    [],
+  );
+  await prisma.circle.delete({ where: { id: historyCircle.id } });
 });

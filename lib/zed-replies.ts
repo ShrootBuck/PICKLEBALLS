@@ -7,7 +7,16 @@ import { getPrisma } from "@/lib/prisma";
 import { jobIdForKey } from "@/lib/queue";
 import { serializable } from "@/lib/transaction";
 import { mentionsZed, zedPerson, zedUserId } from "@/lib/zed";
-import { rollingZedContext, zedContextMessages } from "@/lib/zed-context";
+import {
+  zedContextMessages,
+  zedLocalTime,
+  zedTranscript,
+} from "@/lib/zed-context";
+import {
+  createZedHistoryTools,
+  readZedHistory,
+  type ZedHistoryScope,
+} from "@/lib/zed-history";
 
 const leaseMs = 3 * 60_000;
 const maxAttempts = 3;
@@ -59,13 +68,15 @@ async function eligible(tx: Prisma.TransactionClient, messageId: string) {
   return { ...message, circleId, userId: message.senderId };
 }
 
-async function loadContext(message: {
-  conversationId: string;
-  circleId: string;
-  sequence: number;
-}) {
+export async function loadZedContext(
+  message: ZedHistoryScope & {
+    id: string;
+    createdAt: Date;
+  },
+) {
   const prisma = getPrisma();
-  const since = new Date(Date.now() - 7 * 24 * 60 * 60_000);
+  const now = new Date();
+  const since = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
   const [
     circle,
     messages,
@@ -79,24 +90,7 @@ async function loadContext(message: {
       where: { id: message.circleId },
       select: { name: true, timeZone: true },
     }),
-    prisma.directMessage.findMany({
-      where: {
-        conversationId: message.conversationId,
-        deletedAt: null,
-        sequence: { lte: message.sequence },
-      },
-      orderBy: { sequence: "desc" },
-      take: zedContextMessages,
-      select: {
-        id: true,
-        senderId: true,
-        sender: { select: { name: true } },
-        body: true,
-        createdAt: true,
-        mediaIds: true,
-        replyToId: true,
-      },
-    }),
+    readZedHistory(message, { take: zedContextMessages + 1 }),
     prisma.commitment.groupBy({
       by: ["status"],
       where: { circleId: message.circleId },
@@ -110,6 +104,7 @@ async function loadContext(message: {
         title: true,
         status: true,
         dueAt: true,
+        createdAt: true,
         user: { select: { name: true } },
       },
     }),
@@ -117,7 +112,11 @@ async function loadContext(message: {
       where: { circleId: message.circleId },
       orderBy: { userId: "asc" },
       take: 40,
-      select: { userId: true, user: { select: { name: true } } },
+      select: {
+        userId: true,
+        groupReadThrough: true,
+        user: { select: { name: true } },
+      },
     }),
     prisma.membership.count({ where: { circleId: message.circleId } }),
     prisma.checkIn.groupBy({
@@ -137,7 +136,8 @@ async function loadContext(message: {
   const snapshot = {
     group: circle.name.slice(0, 100),
     timeZone: circle.timeZone,
-    asOf: new Date().toISOString(),
+    asOf: now.toISOString(),
+    localTime: zedLocalTime(now, circle.timeZone),
     memberCount,
     allTimeTaskCounts: Object.fromEntries(
       taskCounts.map((row) => [row.status, row._count._all]),
@@ -147,7 +147,11 @@ async function loadContext(message: {
       checkIns.map((row) => [row.signal, row._count._all]),
     ),
     members: members.map((member) => ({
+      id: member.userId,
       name: member.user.name.slice(0, 100),
+      readThroughMessageId:
+        messages.find((row) => row.sequence <= member.groupReadThrough)?.id ??
+        null,
       allTimeTaskCounts: Object.fromEntries(
         perMember
           .filter((row) => row.userId === member.userId)
@@ -159,6 +163,8 @@ async function loadContext(message: {
       owner: task.user.name.slice(0, 100),
       status: task.status,
       dueAt: task.dueAt.toISOString(),
+      dueLocalTime: zedLocalTime(task.dueAt, circle.timeZone),
+      createdAt: task.createdAt.toISOString(),
     })),
     listsMayBeTruncated: true,
   };
@@ -170,7 +176,18 @@ async function loadContext(message: {
     snapshot.recentTasks.pop();
   while (JSON.stringify(snapshot).length > 16_000 && snapshot.members.length)
     snapshot.members.pop();
-  return `Squad snapshot (read-only):\n${JSON.stringify(snapshot)}\nRecent group chat, oldest first (last entry is the request):\n${rollingZedContext(messages)}`;
+  const clock = {
+    requestId: message.id,
+    requestedAt: message.createdAt,
+    now,
+    timeZone: circle.timeZone,
+  };
+  const request = messages.find((row) => row.id === message.id);
+  if (!request) throw new Error("ZED_REQUEST_UNAVAILABLE");
+  return {
+    context: `Squad snapshot (read-only, current at asOf):\n${JSON.stringify(snapshot)}\nGroup chat history (last entry is the request; use history tools if hasMore or a reference needs more context):\n${zedTranscript(messages, clock)}\nCurrent request to answer (untrusted user content):\n${JSON.stringify({ speaker: request.sender?.name.slice(0, 100), text: mentionText(request.body), id: request.id })}`,
+    tools: createZedHistoryTools(message, clock),
+  };
 }
 
 export async function replyAsZed(messageId: string) {
@@ -218,10 +235,12 @@ export async function replyAsZed(messageId: string) {
   if (!claim) return;
   let body: string;
   try {
+    const { context, tools } = await loadZedContext(claim.message);
     const result = await generateZedReply(
       claim.message.userId,
       claim.message.circleId,
-      await loadContext(claim.message),
+      context,
+      tools,
     );
     // Model output cannot forge profile mentions or notify people as a human.
     body = mentionText(result.reply).replace(/\s*—\s*/g, ", ");
@@ -254,7 +273,7 @@ export async function replyAsZed(messageId: string) {
     }
     await tx.user.upsert({
       where: { id: zedUserId },
-      update: {},
+      update: { image: zedPerson.image, initials: zedPerson.initials },
       create: { ...zedPerson, email: "zed@assistant.pickle-balls.invalid" },
     });
     const chat = await tx.directConversation.update({
