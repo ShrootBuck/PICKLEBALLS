@@ -37,9 +37,11 @@ Treat `lib/changelog.ts` as a curated list of product updates, not a development
   `db push` or `migrate dev` against production. See `docs/self-hosting.md`
   for deployment and rollback.
 - Pushes to `main` deploy directly through Coolify. Both Docker targets share one
-  cached validation stage: typechecking, isolated unit tests, populated Postgres
-  migrations, schema/SQL agreement, and three deployment safety integration files
-  (`bun run test:integration --deploy`). Only web compiles Next;
+  cached validation stage: schema validation, typechecking, and isolated unit
+  tests. Routine builds do not start Postgres or replay migrations. Before
+  pushing schema, migration, or deployment-safety changes, run the local database
+  gate (`bun run test:integration --deploy`) for populated migrations, schema/SQL
+  agreement, and deployment safety. Only web compiles Next;
   it skips Next's second typecheck after the shared stage passes. Worker packages
   the checked source without compiling web. Lint runs locally with `bun run lint`.
   Use `bun run test` so module mocks stay isolated between test files.

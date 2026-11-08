@@ -120,12 +120,15 @@ Playback tickets, errors, and unversioned video responses remain uncached.
 Push to GitHub `main` to deploy directly through Coolify. No GitHub Actions,
 release branches, API token, or manual migration command is required.
 
-Both Docker targets depend on one shared validation stage: generated Next types,
-typechecking, isolated unit tests, and `bun run test:integration --deploy` against
-disposable Postgres 18.6. The database gate migrates populated legacy data, checks
-SQL/schema agreement, then runs three integration files covering migration locking
-and history integrity, readiness and rolling compatibility, and the pending schema
-cleanup. These checks protect the release without replaying every feature test.
+Both Docker targets depend on one shared validation stage: Prisma schema
+validation, generated Next types, typechecking, and isolated unit tests. Routine
+builds do not install or start Postgres and do not replay database history.
+
+Before pushing schema, migration, or deployment-safety changes, run
+`bun run test:integration --deploy` locally against disposable Postgres. This
+migrates populated legacy data, checks SQL/schema agreement, and runs the three
+deployment-safety integration files. Startup migration locking, history integrity,
+and rolling compatibility checks still run in production.
 
 Full feature integration, historical migration and FFmpeg encoding suites run
 locally when their behavior changes. Destructive schema changes still require
@@ -157,9 +160,9 @@ typechecking. Worker packages the checked source directly, without a web compile
 Web compilation failure does not gate an independent worker deployment; this is
 not an atomic two-service release. Keep the existing forward-fix policy.
 
-Tests run with a clean environment, test-only credentials, and isolated loopback
-networking. Their temporary database never enters runtime images. The release
-stamp uses a separate read-only bind of the build context so Coolify's generated
+Build checks run with a clean environment, test-only placeholders, and no network
+access. Database suites create their disposable database only when run locally.
+The release stamp uses a separate read-only bind of the build context so Coolify's generated
 release configuration invalidates that cheap step even for docs-only commits,
 without invalidating the shared checks or copying generated config into images.
 
@@ -183,8 +186,8 @@ changes. All three are managed in Coolify.
 
 Web deployments overlap old and new containers. Each new web container applies
 its release's Prisma migrations, publishes its immutable build assets, starts
-Next.js, and passes `/api/health` (including generated queries for tasks, users,
-messages, timers, uploads, notifications and planning) before Coolify
+Next.js, and passes `/api/health` (including generated queries for users, tasks,
+messages, uploads and notifications) before Coolify
 stops the old container. Failed health checks keep the previous release serving.
 No host port mappings or fixed container names are configured for web.
 Next.js receives SIGTERM and has up to 300 seconds to finish active requests.
@@ -205,7 +208,10 @@ hashed assets into that shared directory, retaining prior releases for existing
 tabs. It contains only public build output, never environment files or uploads.
 Older assets are deliberately retained; monitor its disk use before any cleanup.
 
-`/api/health` checks the database and reports the web's baked commit.
+`/api/health` checks the database and reports the web's baked commit. Web and
+worker each share successful database-check results for 30 seconds and combine
+concurrent probes into one check. Failed checks are retried on the next request.
+The proxy still detects the drain file immediately, outside this cache.
 `/api/health?release=1` also returns the worker's readiness and baked commit,
 using web's server-only `WORKER_HEALTH_URL`. It returns no internal URL, secrets,
 or detailed errors. Ordinary container readiness does not depend on the worker,
@@ -215,6 +221,13 @@ so one service can become ready while the other is still deploying.
 
 - Server **Advanced > Concurrent builds**: `1`; serialize builds to avoid swapping on the 7.1 GiB laptop while allowing each build to use all CPU cores.
 - Web and worker source branch: `main`, commit: `HEAD`, auto-deploy enabled.
+- Container health probes: 30-second interval, 5-second timeout, 3 retries, with
+  a 30-second web / 60-second worker start period. New images use `curl`, avoiding
+  a Node process startup for every probe. The static service also probes every
+  30 seconds. Keep these timings in Coolify aligned if it overrides the image
+  check. The legacy `node /app/deploy/healthcheck.mjs` command remains compatible
+  with older images; use the image check or a direct curl command for new images.
+  Saved Coolify health settings take effect when the container is recreated.
 - Keep **Advanced > Source commit availability > Available during build** enabled
   on both. The Dockerfile stamps the commit in a RUN step, supporting either
   BuildKit secret injection or regular build arguments.

@@ -18,3 +18,19 @@ export async function checkReadiness() {
     db.notification.findFirst({ where: missing }),
   ]);
 }
+
+// Docker, Traefik and release verification share one database check. Keep drain
+// detection outside this cache so shutdown still withdraws routing immediately.
+let healthyUntil = 0;
+let pending: Promise<void> | undefined;
+export async function checkHealth() {
+  if (performance.now() < healthyUntil) return;
+  pending ??= checkReadiness()
+    .then(() => {
+      healthyUntil = performance.now() + 30_000;
+    })
+    .finally(() => {
+      pending = undefined;
+    });
+  await pending;
+}

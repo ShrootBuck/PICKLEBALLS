@@ -5,7 +5,7 @@ WORKDIR /app
 # Explicit optional SHA mounts keep Coolify from injecting per-app secret lists
 # into shared steps. These steps do not consume the SHA or any app secrets.
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-RUN --mount=type=secret,id=SOURCE_COMMIT apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=secret,id=SOURCE_COMMIT apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl curl && rm -rf /var/lib/apt/lists/*
 COPY package.json bun.lock ./
 RUN --mount=type=secret,id=SOURCE_COMMIT bun install --frozen-lockfile --ignore-scripts
 COPY prisma ./prisma
@@ -15,14 +15,10 @@ RUN --mount=type=secret,id=SOURCE_COMMIT node node_modules/prisma/build/index.js
 FROM dependencies AS source
 COPY --exclude=docker-compose.yaml --exclude=docker-compose.yml --chown=node:node . .
 
-# Disposable Postgres exists only in this build stage, never in runtime images.
-FROM postgres:18.6-bookworm AS checks
-WORKDIR /app
-RUN --mount=type=secret,id=SOURCE_COMMIT apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl && rm -rf /var/lib/apt/lists/*
-COPY --from=dependencies /usr/local/bin/node /usr/local/bin/node
-COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-COPY --from=source /app ./
-# Override Coolify's host-network build default: test databases must be isolated.
+# Routine builds only need types and unit tests. Database suites run locally
+# when database behavior changes, rather than replaying history on every push.
+FROM source AS checks
+# Checks must not contact production services.
 # Coolify's changing --add-host entries can invalidate even identical RUN layers.
 # The locked cache stores only successful checks for exact source/toolchain hashes.
 ARG PB_CHECK_CACHE_EPOCH=1
@@ -76,7 +72,7 @@ RUN mkdir -p /app/.next/static && chown node:node /app/.next/static
 COPY --from=build --chown=node:node /app/public ./public
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=10s --start-period=30s CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["curl", "--fail", "--silent", "--show-error", "--max-time", "4", "--output", "/dev/null", "http://127.0.0.1:3000/api/health"]
 CMD ["sh", "start-web.sh"]
 
 FROM release AS migrate
@@ -97,11 +93,11 @@ COPY --from=release --chown=node:node /app/.release-commit ./
 ENV NODE_ENV=production PB_SELF_HOSTED=true BACKGROUND_BACKEND=postgres
 USER node
 EXPOSE 3001
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s CMD node -e "fetch('http://127.0.0.1:3001').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD ["curl", "--fail", "--silent", "--show-error", "--max-time", "4", "--output", "/dev/null", "http://127.0.0.1:3001/"]
 CMD ["sh", "-c", "node deploy/migrate.mjs && exec node deploy/run.mjs --conditions=react-server --import tsx scripts/worker.ts"]
 
 # Shared immutable assets avoid chunk 404s while old and new web containers overlap.
 FROM nginx:1.28-alpine AS assets
 COPY deploy/assets.conf /etc/nginx/conf.d/default.conf
 EXPOSE 8080
-HEALTHCHECK --interval=10s --timeout=3s --start-period=5s CMD wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s CMD wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1

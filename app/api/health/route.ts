@@ -1,4 +1,4 @@
-import { checkReadiness, isDraining } from "@/lib/readiness";
+import { checkHealth, isDraining } from "@/lib/readiness";
 import { releaseCommit } from "@/lib/release-id";
 import { workerRelease } from "@/lib/release-status";
 
@@ -10,7 +10,7 @@ export async function GET(request: Request) {
         { status: "draining" },
         { status: 503, headers: { "Cache-Control": "no-store" } },
       );
-    await checkReadiness();
+    await checkHealth();
     return Response.json(
       {
         status: "ok",

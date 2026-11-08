@@ -21,8 +21,8 @@ if (
     "Usage: bun scripts/test-integration.ts [--deploy | --media-only | --serve [--video]]",
   );
 
-// Keep every automatic deployment gated on real Postgres migration integrity,
-// readiness and rolling compatibility. Feature suites remain opt-in locally.
+// Local pre-push gate for schema, migration and deployment-safety changes.
+// Routine Docker builds run types and unit tests without starting Postgres.
 const deploymentFiles = [
   "tests/deployment-compatibility.integration.ts",
   "tests/migration-runner.integration.ts",
@@ -193,7 +193,7 @@ try {
     "Migrated a populated disposable database, including legacy check-ins.",
   );
   if (!serve) {
-    // The full local command discovers all feature coverage. Deployment uses an
+    // The full local command discovers all feature coverage. The safety gate uses an
     // explicit list, so a missing safety test fails instead of silently skipping.
     // Keep processes isolated and sequential: suites share a disposable database.
     const files = deploy
