@@ -1,8 +1,7 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Search, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
   Empty,
   EmptyDescription,
@@ -16,7 +15,12 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import { Toggle } from "@/components/ui/toggle";
 import {
   expandFeeling,
@@ -81,8 +85,11 @@ export function FeelingPicker({
         <FieldLabel htmlFor={searchId} className="sr-only">
           Search feelings
         </FieldLabel>
-        <div className="flex items-center gap-2">
-          <Input
+        <InputGroup className="mood-feeling-search">
+          <InputGroupAddon>
+            <Search aria-hidden="true" />
+          </InputGroupAddon>
+          <InputGroupInput
             ref={inputRef}
             id={searchId}
             type="search"
@@ -95,21 +102,24 @@ export function FeelingPicker({
             autoComplete="off"
           />
           {state.query && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                onStateChange({ ...state, query: "" });
-                inputRef.current?.focus();
-              }}
-            >
-              Clear search
-            </Button>
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-sm"
+                aria-label="Clear search"
+                onClick={() => {
+                  onStateChange({ ...state, query: "" });
+                  inputRef.current?.focus();
+                }}
+              >
+                <X aria-hidden="true" />
+              </InputGroupButton>
+            </InputGroupAddon>
           )}
-        </div>
+        </InputGroup>
         <FieldDescription id={`${searchId}-description`}>
-          Search across all feelings, no matter where you set the slider.
+          {searching
+            ? "Search includes every mood, not just your slider setting."
+            : "Tap a feeling to see related words, or search for your own."}
         </FieldDescription>
       </Field>
       {searching && (

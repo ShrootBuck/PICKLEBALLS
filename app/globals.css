@@ -3165,10 +3165,15 @@ li:last-child > .attention-row {
   transition-duration: 250ms, 250ms, 250ms, 350ms;
   transition-timing-function: ease-in, ease-in, ease-in, ease;
 }
+.mood-step-label {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
 .mood-progress {
   display: flex;
   gap: 6px;
-  margin-bottom: 14px;
+  margin-block: 3px 8px;
 }
 .mood-progress span {
   flex: 1;
@@ -3179,6 +3184,15 @@ li:last-child > .attention-row {
 }
 .mood-progress span[data-done] {
   background: var(--mood);
+}
+.mood-progress span[data-current] {
+  box-shadow: 0 0 10px color-mix(in oklch, var(--mood) 30%, transparent);
+}
+.mood-feeling-search[data-slot="input-group"] {
+  height: 44px;
+}
+.mood-feeling-search input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
 }
 .mood-sheet-body {
   flex: 1;
@@ -3315,6 +3329,14 @@ li:last-child > .attention-row {
   border-color: color-mix(in oklch, var(--mood) 75%, transparent);
   background: color-mix(in oklch, var(--mood) 26%, transparent);
   color: color-mix(in oklch, var(--mood), white 72%);
+}
+.mood-impact-chip .mood-impact-check {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+}
+.mood-impact-chip[aria-pressed="true"] .mood-impact-check {
+  opacity: 1;
 }
 /* Balance the 16px check, 6px label gap, and 10px edge inset on both sides
    so labels stay centered and selecting a word never changes its width. */

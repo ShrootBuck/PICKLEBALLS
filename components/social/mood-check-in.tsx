@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, ImagePlus, Shuffle, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ImagePlus,
+  Shuffle,
+  X,
+} from "lucide-react";
 import {
   type CSSProperties,
   useEffect,
@@ -67,6 +74,7 @@ let savedDraft: Draft | null = null;
 
 const steps: Step[] = [0, 1, 2, 3];
 const stepCount = steps.length;
+const stepLabels = ["Mood", "Feelings", "Impacts", "Reflection"];
 
 export function MoodCheckInSheet({ onClose }: { onClose: () => void }) {
   const [initial] = useState(() => savedDraft);
@@ -191,13 +199,18 @@ export function MoodCheckInSheet({ onClose }: { onClose: () => void }) {
   }
 
   const header = [
-    { title: "How are you feeling?", description: null },
+    {
+      title: "How are you feeling?",
+      description: "Move the slider to match how you feel right now.",
+    },
     {
       title: "What describes this feeling?",
-      description:
-        "Pick any that fit, even mixed feelings. Tap a word to discover more.",
+      description: "Pick any that fit. Mixed feelings are welcome.",
     },
-    { title: "What’s having the biggest impact?", description: null },
+    {
+      title: "What’s having the biggest impact?",
+      description: "Pick any that fit, or skip this step.",
+    },
     { title: prompt, description: "Optional. Your circle will see it." },
   ][step];
 
@@ -220,14 +233,18 @@ export function MoodCheckInSheet({ onClose }: { onClose: () => void }) {
         style={moodStyle(valence)}
       >
         <SheetHeader>
+          <p className="mood-step-label" aria-live="polite" aria-atomic="true">
+            Step {step + 1} of {stepCount} · {stepLabels[step]}
+          </p>
           <div className="mood-progress" aria-hidden="true">
             {steps.map((index) => (
-              <span key={index} data-done={index <= step || undefined} />
+              <span
+                key={index}
+                data-done={index <= step || undefined}
+                data-current={index === step || undefined}
+              />
             ))}
           </div>
-          <p className="sr-only" aria-live="polite">
-            Step {step + 1} of {stepCount}
-          </p>
           <div className="flex items-start gap-2">
             <SheetTitle className="flex-1">{header.title}</SheetTitle>
             {step === 3 && prompts.length > 1 && (
@@ -440,7 +457,7 @@ export function MoodCheckInSheet({ onClose }: { onClose: () => void }) {
                 : "Share check-in"
               : (step === 1 && !chosen.length) ||
                   (step === 2 && !chosenImpacts.length)
-                ? "Skip"
+                ? "Skip for now"
                 : "Next"}
             {step < 3 && <ArrowRight data-icon="inline-end" />}
           </Button>
@@ -467,12 +484,13 @@ function ImpactChips({
         return (
           <Toggle
             key={id}
-            className="mood-chip"
+            className="mood-chip mood-impact-chip"
             pressed={chosen.includes(id)}
             onPressedChange={() => onToggle(id)}
           >
             <ImpactIcon id={id} />
             {impact.label}
+            <Check className="mood-impact-check" aria-hidden="true" />
           </Toggle>
         );
       })}
