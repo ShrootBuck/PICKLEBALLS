@@ -3,6 +3,8 @@ import "server-only";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/lib/errors";
+import { claimMedia } from "@/lib/media";
+import { mediaIdsSchema } from "@/lib/media-policy";
 import { normalizeMentions } from "@/lib/mention-access";
 import { notifyReplyReceived, withNotifications } from "@/lib/notifications";
 import { pendingRequiredApprovals } from "@/lib/task-policy";
@@ -13,6 +15,7 @@ const approvalSchema = z.object({
   revision: z.number().int().nonnegative(),
   note: z.string().trim().min(1).max(500),
   decision: z.enum(["APPROVED", "CHALLENGED"]),
+  mediaIds: mediaIdsSchema.default([]),
 });
 
 export const postApprovalInclude = {
@@ -158,6 +161,7 @@ export async function reviewPost(
         where: { id: state.id },
         data: { requiredApprovals, approved, challenged },
       });
+      await claimMedia(tx, parsed.data.mediaIds, reviewerId, circleId);
       const reply = await tx.socialReply.create({
         data: {
           circleId,
@@ -165,6 +169,7 @@ export async function reviewPost(
           [field]: id,
           body: challenged ? `Challenged: ${note}` : note,
           reviewDecision: decision,
+          mediaIds: parsed.data.mediaIds,
         },
       });
       await notifyReplyReceived(

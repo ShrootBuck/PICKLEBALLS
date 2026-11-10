@@ -2,7 +2,6 @@ import { MediaGallery } from "@/components/media/media-gallery";
 import { MentionText } from "@/components/mentions/mention-text";
 import { CommentMarkdown } from "@/components/social/comment-markdown";
 import { ProofImageViewer } from "@/components/squad/proof-image-viewer";
-import { ReviewProof } from "@/components/squad/review-proof";
 import {
   SocialReplyThread,
   type ThreadReply,
@@ -62,17 +61,20 @@ export function ProofCard({
   viewerId,
   timeZone,
   mode,
-  onReviewed,
   focusId,
 }: {
   proof: ProofCardData;
   viewerId: string;
   timeZone: string;
   mode: "review" | "history";
-  onReviewed?: (proofId: string) => void;
   focusId?: string;
 }) {
   const compact = mode === "history";
+  const canReview =
+    !proof.expired &&
+    proof.reviewStatus === "PENDING" &&
+    proof.ownerId !== viewerId &&
+    !proof.alreadyReviewed;
   // History groups proof under its owner, so the name would repeat there.
   const meta = [
     ...(compact ? [] : [proof.ownerName]),
@@ -146,12 +148,9 @@ export function ProofCard({
                   ) : null}
                 </div>
               ) : (
-                <ReviewProof
-                  proofId={proof.id}
-                  taskTitle={proof.title}
-                  requiredApprovals={proof.requiredApprovals}
-                  onReviewed={onReviewed}
-                />
+                <Badge variant="secondary" className="w-fit">
+                  Waiting for your review
+                </Badge>
               )
             ) : null}
             <Separator />
@@ -194,6 +193,8 @@ export function ProofCard({
               }))}
               focusId={focusId}
               currentUserId={viewerId}
+              review={canReview ? { kind: "proof", id: proof.id } : undefined}
+              replyLabel={canReview ? "Review or comment" : undefined}
               compact={compact}
               defaultExpanded={!compact}
               composerVisible={!compact}

@@ -107,6 +107,48 @@ test("new check-ins start at zero; approvals are authorized, unique, commented, 
   );
 });
 
+test("post review attachments are claimed with the verdict and roll back on invalid ownership", async () => {
+  for (const decision of ["APPROVED", "CHALLENGED"] as const) {
+    const f = await fixture();
+    const mediaId = `i_${randomUUID()}`;
+    await db.mediaUpload.create({
+      data: {
+        id: mediaId,
+        ownerId: f.users[1],
+        circleId: f.circleId,
+        objectKey: randomUUID(),
+        mimeType: "image/png",
+        sizeBytes: 10,
+        ready: true,
+      },
+    });
+    const input = { ...f.input, decision, mediaIds: [mediaId] };
+    await expect(reviewPost(f.users[2], f.circleId, input)).rejects.toThrow(
+      "Attachments are unavailable",
+    );
+    expect(
+      await db.postApproval.count({
+        where: { state: { checkInUpdateId: f.post.id } },
+      }),
+    ).toBe(0);
+    expect(
+      (await db.mediaUpload.findUniqueOrThrow({ where: { id: mediaId } }))
+        .claimed,
+    ).toBe(false);
+
+    await reviewPost(f.users[1], f.circleId, input);
+    expect(
+      await db.socialReply.findFirstOrThrow({
+        where: { checkInUpdateId: f.post.id },
+      }),
+    ).toMatchObject({ reviewDecision: decision, mediaIds: [mediaId] });
+    expect(
+      (await db.mediaUpload.findUniqueOrThrow({ where: { id: mediaId } }))
+        .claimed,
+    ).toBe(true);
+  }
+});
+
 test("departures lower targets and preserve earned approvals; growth never raises a pending target", async () => {
   const f = await fixture(6);
   await approvePost(f.users[1], f.circleId, f.input);

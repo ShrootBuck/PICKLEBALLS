@@ -3,6 +3,7 @@
 import {
   Copy,
   ExternalLink,
+  Gavel,
   Heart,
   MessageCircle,
   MoreHorizontal,
@@ -18,6 +19,7 @@ import { useSocial } from "@/components/social/social-provider";
 import {
   SocialReplyThread,
   type ThreadReply,
+  type ThreadReviewResult,
 } from "@/components/squad/social-reply-thread";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -263,6 +265,13 @@ export function PostInteractions({
           patchPost(post, { commentCount: count });
           onChange?.({ commentCount: count });
         }}
+        onReviewed={(result) => {
+          const count = commentCount + 1;
+          const patch = { ...result, commentCount: count };
+          setCommentCount(count);
+          patchPost(post, patch);
+          onChange?.(patch);
+        }}
       />
     </div>
   );
@@ -274,14 +283,20 @@ function PostComments({
   count,
   onOpenChange,
   onCountChange,
+  onReviewed,
 }: {
   post: InteractivePost;
   viewerId: string;
   count: number;
   onOpenChange?: (open: boolean) => void;
   onCountChange: (delta: number) => void;
+  onReviewed: (result: ThreadReviewResult) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Keep evidence and its revision together while the discussion is open.
+  const [snapshot, setSnapshot] = useState(post);
+  const [mobilePostOpen, setMobilePostOpen] = useState(false);
+  const [pending, setPending] = useState(false);
   const [discussion, setDiscussion] = useState<{
     replies: ThreadReply[];
     verdicts?: ThreadReply[];
@@ -331,6 +346,11 @@ function PostComments({
     <Dialog
       open={open}
       onOpenChange={(value) => {
+        if (pending) return;
+        if (value) {
+          setSnapshot(post);
+          setMobilePostOpen(false);
+        }
         setOpen(value);
         onOpenChange?.(value);
       }}
@@ -347,7 +367,16 @@ function PostComments({
         <MessageCircle data-icon="inline-start" />
         <span className="tabular-nums">{count || "Comment"}</span>
       </DialogTrigger>
-      <DialogContent className="post-comments-dialog">
+      {post.canReview && (
+        <DialogTrigger render={<Button size="sm" />}>
+          <Gavel data-icon="inline-start" />
+          {post.kind === "proof" ? "Review proof" : "Review post"}
+        </DialogTrigger>
+      )}
+      <DialogContent
+        className="post-comments-dialog"
+        showCloseButton={!pending}
+      >
         <DialogHeader>
           <DialogTitle>
             {post.kind === "proof"
@@ -367,11 +396,36 @@ function PostComments({
                 : post.kind === "screen-time"
                   ? screenTimeWeekLabel(post.weekStart)
                   : "Check-in"}
+            {snapshot.reviewStatus === "PENDING" &&
+              snapshot.requiredApprovals > 0 && (
+                <>
+                  {" · "}
+                  {snapshot.approvalCount}/{snapshot.requiredApprovals}{" "}
+                  approvals
+                </>
+              )}
           </DialogDescription>
         </DialogHeader>
         <div className="post-discussion-layout">
-          <div className="post-discussion-body">
-            <PostBody post={post} />
+          <div className="post-discussion-post">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="post-discussion-post-toggle"
+              aria-expanded={mobilePostOpen}
+              aria-controls={`discussion-post-${post.id}`}
+              onClick={() => setMobilePostOpen((value) => !value)}
+            >
+              {mobilePostOpen ? "Hide post" : "View post"}
+            </Button>
+            <div
+              id={`discussion-post-${post.id}`}
+              className="post-discussion-body"
+              data-mobile-collapsed={!mobilePostOpen || undefined}
+            >
+              <PostBody post={snapshot} />
+            </div>
           </div>
           <section className="post-discussion-comments" aria-label="Comments">
             {error && (
@@ -402,6 +456,23 @@ function PostComments({
                 composerVisible
                 scrollOnExpand={false}
                 onReplyCountChange={onCountChange}
+                review={
+                  snapshot.canReview
+                    ? snapshot.kind === "proof"
+                      ? { kind: "proof", id: snapshot.id }
+                      : {
+                          kind: snapshot.kind,
+                          id: snapshot.id,
+                          approvalRevision: snapshot.approvalRevision,
+                        }
+                    : undefined
+                }
+                onReviewed={(result) => {
+                  setSnapshot((current) => ({ ...current, ...result }));
+                  onReviewed(result);
+                }}
+                onPendingChange={setPending}
+                contained
               />
             ) : !error ? (
               <output className="flex min-h-64 flex-col gap-5">

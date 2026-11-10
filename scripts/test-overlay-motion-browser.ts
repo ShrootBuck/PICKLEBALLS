@@ -67,7 +67,7 @@ try {
     false,
   );
   await card.getByRole("button", { name: "Review post", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Review this post" });
+  const dialog = page.getByRole("dialog", { name: "Check-in and comments" });
   async function closeAndCheck(selector: string) {
     await page.evaluate((selector) => {
       const samples: number[] = [];

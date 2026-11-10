@@ -99,6 +99,7 @@ export default async function PostPage({
             targetId={id}
             initialReplies={replies.map(toThreadReply)}
             currentUserId={session.user.id}
+            review={post.canReview ? post : undefined}
             contextLabel={`Commenting on ${post.author.name}’s screen time`}
             replyLabel="Add a comment"
             defaultExpanded
@@ -127,6 +128,7 @@ export default async function PostPage({
             targetId={id}
             initialReplies={replies.map(toThreadReply)}
             currentUserId={session.user.id}
+            review={post.canReview ? post : undefined}
             contextLabel={`Commenting on ${post.author.name}’s streak`}
             replyLabel="Add a comment"
             defaultExpanded
@@ -159,6 +161,7 @@ export default async function PostPage({
             targetId={id}
             initialReplies={update.replies.map(toThreadReply)}
             currentUserId={session.user.id}
+            review={post.canReview ? post : undefined}
             contextLabel={`Commenting on ${post.author.name}’s check-in`}
             replyLabel="Add a comment"
             defaultExpanded
@@ -233,6 +236,7 @@ export default async function PostPage({
           initialHasMore={discussion.hasMore}
           focusId={typeof query.focus === "string" ? query.focus : undefined}
           currentUserId={session.user.id}
+          review={post.canReview ? post : undefined}
           contextLabel={`Commenting on ${post.title}`}
           replyLabel="Add a comment"
           defaultExpanded

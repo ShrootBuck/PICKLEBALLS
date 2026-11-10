@@ -30,7 +30,7 @@ try {
   await context.request.get("http://localhost:3318/login");
   await page.goto(`http://localhost:3317/posts/proof/${proofId}`);
   await page.getByRole("button", { name: "Review proof", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Call it like it is" });
+  const dialog = page.getByRole("dialog", { name: "Proof and comments" });
   const note =
     'eddie you clicked the wrong one! it\'s supposed to say "arizona state university"\n\n~~bear down~~ **forks up**';
   await dialog.getByRole("textbox").fill(note);
@@ -56,9 +56,10 @@ try {
     false,
   );
   await dialog
-    .getByRole("button", { name: "Approve proof", exact: true })
+    .getByRole("button", { name: "Approve & comment", exact: true })
     .click();
-  await dialog.waitFor({ state: "hidden" });
+  await dialog.locator('[id^="verdict-"] del').waitFor();
+  await page.keyboard.press("Escape");
   await page.reload();
   await page.locator('[id^="verdict-"] del').waitFor();
   assert.equal(

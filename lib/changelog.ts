@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1794279422382,
+    title: "Review in the conversation",
+    description:
+      "See your circle's comments while approving or challenging a post, or choose to comment without a verdict. You can also attach photos and videos to post reviews.",
+  },
+  {
     timestamp: 1793743462848,
     title: "Meet Zed in group chat",
     description:

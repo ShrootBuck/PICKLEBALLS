@@ -2,8 +2,6 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import { MediaGallery } from "@/components/media/media-gallery";
-import { ApprovePost } from "@/components/social/approve-post";
 import { PostAvatar } from "@/components/social/post-avatar";
 import { PostBody } from "@/components/social/post-body";
 import {
@@ -12,7 +10,6 @@ import {
 } from "@/components/social/post-interactions";
 import { PostTimestamp } from "@/components/social/post-timestamp";
 import { useSocial } from "@/components/social/social-provider";
-import { ReviewProof } from "@/components/squad/review-proof";
 import { memberHref, postHref } from "@/lib/navigation";
 import type { FeedPost } from "@/lib/social-types";
 
@@ -74,41 +71,6 @@ export function PostCard({
       <PostBody post={post} />
       <footer className="social-post-actions">
         <PostInteractions post={post} onChange={onChange} />
-        {post.kind !== "proof" && post.canReview && (
-          <ApprovePost
-            post={post}
-            onApproved={(result) => {
-              const patch = { ...result, commentCount: post.commentCount + 1 };
-              patchPost(post, patch);
-              onChange?.(patch);
-            }}
-          />
-        )}
-        {post.kind === "proof" && post.canReview && (
-          <ReviewProof
-            proofId={post.id}
-            taskTitle={post.title}
-            requiredApprovals={post.requiredApprovals}
-            evidence={
-              <MediaGallery
-                ids={post.mediaIds}
-                legacyProofId={post.id}
-                compact
-              />
-            }
-            onReviewed={(_, _decision, result) => {
-              const patch = {
-                canReview: false,
-                reviewStatus: result.proofStatus,
-                approvalCount: result.approvalCount,
-                requiredApprovals: result.requiredApprovals,
-                commentCount: post.commentCount + 1,
-              };
-              patchPost(post, patch);
-              onChange?.(patch);
-            }}
-          />
-        )}
       </footer>
     </article>
   );

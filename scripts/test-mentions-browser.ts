@@ -105,6 +105,7 @@ try {
   const { update } = await checkIn.json();
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(`${app}/posts/check-in/${update.id}`);
+  await page.getByRole("button", { name: "Comment only", exact: true }).click();
   const comment = page.getByRole("textbox");
   await comment.fill("**Nice work**, @Ed");
   await page.getByRole("option", { name: "Eddie", exact: true }).click();
@@ -113,7 +114,7 @@ try {
       response.url().endsWith("/api/replies") &&
       response.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Reply", exact: true }).click();
+  await page.getByRole("button", { name: "Comment", exact: true }).click();
   const { reply } = await (await saved).json();
   const row = page.locator(`#reply-${reply.id}`);
   await row.locator(".mention-link").waitFor();
@@ -164,13 +165,17 @@ try {
   await comment.press("Escape");
   await comment.fill("");
   await page.getByRole("button", { name: "Review post", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Review this post" });
+  const dialog = page.getByRole("dialog", { name: "Check-in and comments" });
   const review = dialog.getByRole("textbox");
   await review.fill("Looks good, @Ed");
   await page.getByRole("option", { name: "Eddie", exact: true }).tap();
   assert.equal(await review.inputValue(), "Looks good, @Eddie ");
-  await dialog.locator('button[type="submit"]').click();
-  await dialog.waitFor({ state: "hidden" });
+  await dialog.getByRole("button", { name: "Approve & comment" }).click();
+  await dialog
+    .locator('div[id^="reply-"]:not([id^="reply-thread-"])')
+    .filter({ hasText: "Looks good, @Eddie" })
+    .waitFor();
+  await page.keyboard.press("Escape");
 
   await page.goto(`${app}/messages`);
   await page

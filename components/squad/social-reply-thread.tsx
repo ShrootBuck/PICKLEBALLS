@@ -1,9 +1,11 @@
 "use client";
 
 import {
+  Check,
   ChevronDown,
   Heart,
   MessageCircle,
+  MessageSquareWarning,
   Paperclip,
   Pencil,
   Send,
@@ -22,19 +24,25 @@ import { MentionTextarea } from "@/components/mentions/mention-textarea";
 import { CommentMarkdown } from "@/components/social/comment-markdown";
 import { LikedBy } from "@/components/social/liked-by";
 import { useTimeZone } from "@/components/time-zone-provider";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toast";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { appFetch } from "@/lib/app-refresh";
 import { uploadMedia } from "@/lib/media-upload";
+import type { InteractivePost } from "@/lib/social-types";
 import { formatReplyTime } from "@/lib/time";
+import { cn } from "@/lib/utils";
 
 export type ThreadReply = {
   reviewDecision?: "APPROVED" | "CHALLENGED" | null;
@@ -66,6 +74,19 @@ type ReplyTargetType =
   | "SCREEN_TIME";
 
 type SocialReply = ThreadReply;
+
+export type ThreadReview =
+  | { kind: "proof"; id: string }
+  | {
+      kind: "check-in" | "screen-time" | "streak";
+      id: string;
+      approvalRevision: number;
+    };
+
+export type ThreadReviewResult = Pick<
+  InteractivePost,
+  "canReview" | "reviewStatus" | "approvalCount" | "requiredApprovals"
+>;
 
 function chronological(replies: SocialReply[]) {
   return [...replies].sort(
@@ -381,6 +402,10 @@ export function SocialReplyThread({
   replyLabel = targetType === "PROOF" ? "Comment on proof" : "Reply",
   onReplyCountChange,
   onDiscussionChange,
+  review: reviewProp,
+  onReviewed,
+  onPendingChange,
+  contained = false,
 }: {
   targetType: ReplyTargetType;
   targetId: string;
@@ -401,12 +426,17 @@ export function SocialReplyThread({
     verdicts: SocialReply[];
     hasMore: boolean;
   }) => void;
+  review?: ThreadReview;
+  onReviewed?: (result: ThreadReviewResult) => void;
+  onPendingChange?: (pending: boolean) => void;
+  contained?: boolean;
 }) {
   const generatedId = useId();
   const threadId = `reply-thread-${generatedId.replaceAll(":", "")}`;
   const inputId = `${threadId}-input`;
   const commenting =
     targetType === "PROOF" ||
+    targetType === "CHECK_IN_UPDATE" ||
     targetType === "BUCKET_ITEM" ||
     targetType === "STREAK_EVENT" ||
     targetType === "SCREEN_TIME";
@@ -450,6 +480,25 @@ export function SocialReplyThread({
   const [uploadStatus, setUploadStatus, uploadPercent] = useUploadStatus();
   const uploadedIds = useRef<string[] | null>(null);
   const [pending, setPending] = useState(false);
+  const [review, setReview] = useState(reviewProp);
+  useEffect(() => {
+    onPendingChange?.(pending);
+  }, [onPendingChange, pending]);
+  const [reviewComplete, setReviewComplete] = useState(false);
+  const [responseMode, setResponseMode] = useState<
+    "APPROVED" | "COMMENT" | "CHALLENGED"
+  >("APPROVED");
+  const [confirmChallenge, setConfirmChallenge] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a different target needs a fresh verdict state
+  useEffect(() => {
+    setReviewComplete(false);
+    setResponseMode("APPROVED");
+    setConfirmChallenge(false);
+  }, [targetId, targetType]);
+  useEffect(() => {
+    // Preserve the revision being reviewed while a response is in progress.
+    if (!body.trim() && files.length === 0 && !pending) setReview(reviewProp);
+  }, [body, files, pending, reviewProp]);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -464,6 +513,9 @@ export function SocialReplyThread({
     ...replies.slice(-visibleCount),
     ...verdicts,
   ]);
+  const reviewing = Boolean(review && !reviewComplete);
+  const decision =
+    reviewing && responseMode !== "COMMENT" ? responseMode : null;
   useEffect(() => {
     if (focusId)
       document
@@ -542,7 +594,12 @@ export function SocialReplyThread({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedBody = body.trim();
-    if ((!trimmedBody && !files.length) || pending) return;
+    if (pending || (decision ? !trimmedBody : !trimmedBody && !files.length))
+      return;
+    if (decision === "CHALLENGED" && !confirmChallenge) {
+      setConfirmChallenge(true);
+      return;
+    }
 
     setPending(true);
     setError(null);
@@ -551,32 +608,118 @@ export function SocialReplyThread({
         uploadedIds.current ??
         (files.length ? await uploadMedia(files, setUploadStatus) : []);
       uploadedIds.current = mediaIds;
-      const response = await appFetch("/api/replies", {
+      const reviewUrl = review
+        ? review.kind === "proof"
+          ? `/api/proofs/${review.id}/review${mediaIds.length ? "/media" : ""}`
+          : `/api/post-reviews${mediaIds.length ? "/media" : ""}`
+        : "";
+      const response = await appFetch(decision ? reviewUrl : "/api/replies", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          targetType,
-          targetId,
-          body: trimmedBody,
-          mediaIds,
-        }),
+        body: JSON.stringify(
+          decision && review
+            ? {
+                decision,
+                note: trimmedBody,
+                mediaIds,
+                ...(review.kind === "proof"
+                  ? {}
+                  : {
+                      kind: review.kind,
+                      id: review.id,
+                      revision: review.approvalRevision,
+                    }),
+              }
+            : { targetType, targetId, body: trimmedBody, mediaIds },
+        ),
       });
       const result = (await response.json()) as {
         reply?: SocialReply;
         error?: string;
+        reviewStatus?: ThreadReviewResult["reviewStatus"];
+        approvalCount?: number;
+        requiredApprovals?: number;
+        review?: {
+          proofStatus: ThreadReviewResult["reviewStatus"];
+          approvalCount: number;
+          requiredApprovals: number;
+        };
       };
-      if (!response.ok || !result.reply) {
+      if (!response.ok || (!decision && !result.reply)) {
         setError(result.error ?? "Reply flopped. Try again.");
         return;
       }
 
-      setReplies((current) => [...current, result.reply as SocialReply]);
-      onReplyCountChange?.(1);
-      setVisibleCount((count) => count + 1);
+      if (decision && review) {
+        const progress = review.kind === "proof" ? result.review : result;
+        const reviewStatus = progress
+          ? "proofStatus" in progress
+            ? progress.proofStatus
+            : progress.reviewStatus
+          : undefined;
+        if (
+          !progress ||
+          !reviewStatus ||
+          progress.approvalCount == null ||
+          progress.requiredApprovals == null
+        ) {
+          // The write succeeded. Do not encourage a duplicate submission if a
+          // future server returns an unexpected response shape.
+          setReviewComplete(true);
+          setLoadError(
+            "Your review was saved. Refresh to see the latest discussion.",
+          );
+        } else {
+          setReviewComplete(true);
+          try {
+            const query = new URLSearchParams({ targetType, targetId });
+            const discussionResponse = await fetch(`/api/replies?${query}`, {
+              cache: "no-store",
+              signal: AbortSignal.timeout(20_000),
+            });
+            if (!discussionResponse.ok) throw new Error("Comments failed");
+            const discussion = (await discussionResponse.json()) as {
+              replies: SocialReply[];
+              verdicts?: SocialReply[];
+              hasMore: boolean;
+            };
+            setReplies(chronological(discussion.replies));
+            setVerdicts(discussion.verdicts ?? []);
+            setHasMore(discussion.hasMore);
+            setLoadError(null);
+          } catch {
+            setLoadError(
+              "Your review was saved. Refresh to see the latest discussion.",
+            );
+          }
+          toast.add({
+            title:
+              decision === "CHALLENGED"
+                ? review.kind === "proof"
+                  ? "Proof challenged."
+                  : "Post challenged."
+                : reviewStatus === "APPROVED"
+                  ? "Verified."
+                  : "Approval saved. Waiting for more approvals.",
+            type: decision === "CHALLENGED" ? "warning" : "success",
+          });
+          onReviewed?.({
+            canReview: false,
+            reviewStatus,
+            approvalCount: progress.approvalCount,
+            requiredApprovals: progress.requiredApprovals,
+          });
+        }
+      } else if (result.reply) {
+        setReplies((current) => [...current, result.reply as SocialReply]);
+        onReplyCountChange?.(1);
+        setVisibleCount((count) => count + 1);
+      }
       setBody("");
       setFiles([]);
       setShowAttachments(false);
       uploadedIds.current = null;
+      setConfirmChallenge(false);
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "Could not post. Try again.",
@@ -590,7 +733,10 @@ export function SocialReplyThread({
     <div
       ref={anchorRef}
       id={`thread-${targetId}`}
-      className="flex w-full min-w-0 scroll-mt-20 flex-col"
+      className={cn(
+        "flex w-full min-w-0 scroll-mt-20 flex-col",
+        contained && "min-h-0 flex-1",
+      )}
     >
       {!composerVisible && (
         <div className="-ml-2 flex flex-wrap items-center gap-x-1 text-muted-foreground">
@@ -642,76 +788,154 @@ export function SocialReplyThread({
         </div>
       )}
 
-      <div id={threadId} hidden={!expanded}>
+      <div
+        id={threadId}
+        hidden={!expanded}
+        className={cn(contained && "min-h-0 flex-1")}
+      >
         {expanded ? (
-          <div className="my-2 ml-1 flex min-w-0 flex-col gap-4 border-l-2 border-border pl-3 sm:pl-4">
-            {!composing && !composerVisible ? (
-              <p className="text-xs text-muted-foreground">{contextLabel}</p>
-            ) : null}
-            {hiddenCount > 0 || hasMore ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="-ml-2 w-fit"
-                disabled={loadingEarlier}
-                onClick={loadEarlier}
-              >
-                {loadingEarlier ? "Loading…" : "Load earlier replies"}
-              </Button>
-            ) : null}
-            {loadError ? (
-              <p role="alert" className="text-xs text-destructive">
-                {loadError}
-              </p>
-            ) : null}
-            {visibleReplies.length > 0 ? (
-              <div className="flex flex-col gap-4" aria-live="polite">
-                {visibleReplies.map((reply) => (
-                  <ReplyItem
-                    key={`${reply.verdict ? "verdict" : "reply"}-${reply.id}`}
-                    reply={reply}
-                    mine={
-                      currentUserId != null && reply.author.id === currentUserId
-                    }
-                    onLiked={(state) => {
-                      const update = (current: SocialReply[]) =>
-                        current.map((item) =>
-                          item.id === reply.id ? { ...item, ...state } : item,
+          <div
+            className={cn(
+              "my-2 ml-1 flex min-w-0 flex-col gap-4 border-l-2 border-border pl-3 sm:pl-4",
+              contained && "my-0 h-full min-h-0",
+            )}
+          >
+            <div
+              className={cn(
+                "flex min-w-0 flex-col gap-4",
+                contained && "min-h-0 flex-1 overflow-y-auto",
+              )}
+            >
+              {!composing && !composerVisible ? (
+                <p className="text-xs text-muted-foreground">{contextLabel}</p>
+              ) : null}
+              {hiddenCount > 0 || hasMore ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2 w-fit"
+                  disabled={loadingEarlier}
+                  onClick={loadEarlier}
+                >
+                  {loadingEarlier ? "Loading…" : "Load earlier replies"}
+                </Button>
+              ) : null}
+              {loadError ? (
+                <p role="alert" className="text-xs text-destructive">
+                  {loadError}
+                </p>
+              ) : null}
+              {visibleReplies.length > 0 ? (
+                <div className="flex flex-col gap-4" aria-live="polite">
+                  {visibleReplies.map((reply) => (
+                    <ReplyItem
+                      key={`${reply.verdict ? "verdict" : "reply"}-${reply.id}`}
+                      reply={reply}
+                      mine={
+                        currentUserId != null &&
+                        reply.author.id === currentUserId
+                      }
+                      onLiked={(state) => {
+                        const update = (current: SocialReply[]) =>
+                          current.map((item) =>
+                            item.id === reply.id ? { ...item, ...state } : item,
+                          );
+                        if (reply.verdict) setVerdicts(update);
+                        else setReplies(update);
+                      }}
+                      onEdited={(updated) =>
+                        setReplies((current) =>
+                          current.map((item) =>
+                            item.id === updated.id
+                              ? { ...item, ...updated }
+                              : item,
+                          ),
+                        )
+                      }
+                      onDeleted={(id) => {
+                        setReplies((current) =>
+                          current.filter((item) => item.id !== id),
                         );
-                      if (reply.verdict) setVerdicts(update);
-                      else setReplies(update);
-                    }}
-                    onEdited={(updated) =>
-                      setReplies((current) =>
-                        current.map((item) =>
-                          item.id === updated.id
-                            ? { ...item, ...updated }
-                            : item,
-                        ),
-                      )
-                    }
-                    onDeleted={(id) => {
-                      setReplies((current) =>
-                        current.filter((item) => item.id !== id),
-                      );
-                      onReplyCountChange?.(-1);
-                    }}
-                  />
-                ))}
-              </div>
-            ) : null}
+                        onReplyCountChange?.(-1);
+                      }}
+                    />
+                  ))}
+                </div>
+              ) : contained ? (
+                <p className="text-sm text-muted-foreground">
+                  No comments yet. Start the conversation.
+                </p>
+              ) : null}
+            </div>
 
             {composing || composerVisible ? (
-              <form onSubmit={submit} className="w-full">
+              <form onSubmit={submit} className="w-full shrink-0">
                 <FieldGroup className="gap-2">
+                  {reviewing && (
+                    <Field>
+                      <FieldLabel id={`${threadId}-response`}>
+                        Your response
+                      </FieldLabel>
+                      <ToggleGroup
+                        aria-labelledby={`${threadId}-response`}
+                        disabled={pending}
+                        value={[responseMode]}
+                        onValueChange={(value) => {
+                          if (!value[0]) return;
+                          setResponseMode(value[0] as typeof responseMode);
+                          setConfirmChallenge(false);
+                          setError(null);
+                        }}
+                        variant="outline"
+                        spacing={1}
+                        className="discussion-response-modes w-full"
+                      >
+                        <ToggleGroupItem
+                          value="APPROVED"
+                          data-tone="success"
+                          className="flex-1"
+                        >
+                          <Check /> Approve
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="COMMENT" className="flex-1">
+                          <MessageCircle /> Comment only
+                        </ToggleGroupItem>
+                        <ToggleGroupItem
+                          value="CHALLENGED"
+                          data-tone="destructive"
+                          className="flex-1"
+                        >
+                          <MessageSquareWarning /> Challenge
+                        </ToggleGroupItem>
+                      </ToggleGroup>
+                      {decision === "CHALLENGED" && (
+                        <FieldDescription>
+                          {review?.kind === "proof"
+                            ? "A challenge sends the task back to open."
+                            : "A challenge stops verification for this post."}
+                        </FieldDescription>
+                      )}
+                    </Field>
+                  )}
                   <Field data-invalid={Boolean(error)}>
-                    <FieldLabel htmlFor={inputId}>{contextLabel}</FieldLabel>
+                    <FieldLabel htmlFor={inputId}>
+                      {contextLabel}
+                      {decision === "CHALLENGED"
+                        ? " · Reason required"
+                        : decision === "APPROVED"
+                          ? " · Comment required"
+                          : ""}
+                    </FieldLabel>
                     <MentionTextarea
                       id={inputId}
                       ref={inputRef}
                       value={body}
-                      onValueChange={setBody}
+                      onValueChange={(value) => {
+                        setBody(value);
+                        setConfirmChallenge(false);
+                        setError(null);
+                      }}
                       onKeyDown={(event) => {
                         if (
                           !event.nativeEvent.isComposing &&
@@ -723,7 +947,13 @@ export function SocialReplyThread({
                       }}
                       maxLength={500}
                       placeholder={
-                        commenting ? "Write a comment…" : "Write a reply…"
+                        decision === "CHALLENGED"
+                          ? "What is missing or incorrect?"
+                          : decision === "APPROVED"
+                            ? "Add a comment with your approval…"
+                            : commenting
+                              ? "Write a comment…"
+                              : "Write a reply…"
                       }
                       aria-invalid={Boolean(error)}
                       disabled={pending}
@@ -738,6 +968,7 @@ export function SocialReplyThread({
                       onChange={(next) => {
                         setFiles(next);
                         uploadedIds.current = null;
+                        setConfirmChallenge(false);
                       }}
                       disabled={pending}
                     />
@@ -748,7 +979,22 @@ export function SocialReplyThread({
                       percent={uploadPercent}
                     />
                   ) : null}
-                  <div className="flex flex-wrap items-center gap-2">
+                  {confirmChallenge && decision === "CHALLENGED" && (
+                    <Alert>
+                      <MessageSquareWarning />
+                      <AlertDescription>
+                        {review?.kind === "proof"
+                          ? "This sends the task back to open. Confirm your challenge below."
+                          : "This stops verification for the post. Confirm your challenge below."}
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                  <div
+                    className={cn(
+                      "flex flex-wrap items-center gap-2",
+                      contained && "sticky bottom-0 bg-popover pt-2",
+                    )}
+                  >
                     <Button
                       type="button"
                       variant="ghost"
@@ -783,15 +1029,34 @@ export function SocialReplyThread({
                       size="sm"
                       disabled={
                         pending ||
-                        (body.trim().length === 0 && files.length === 0)
+                        (decision
+                          ? body.trim().length === 0
+                          : body.trim().length === 0 && files.length === 0)
+                      }
+                      variant={
+                        decision === "CHALLENGED" ? "destructive" : "default"
                       }
                     >
                       {pending ? (
                         <Spinner data-icon="inline-start" />
+                      ) : decision === "APPROVED" ? (
+                        <Check data-icon="inline-start" />
+                      ) : decision === "CHALLENGED" ? (
+                        <MessageSquareWarning data-icon="inline-start" />
                       ) : (
                         <Send data-icon="inline-start" />
                       )}
-                      {commenting ? "Comment" : "Reply"}
+                      {pending
+                        ? "Sending…"
+                        : decision === "APPROVED"
+                          ? "Approve & comment"
+                          : decision === "CHALLENGED"
+                            ? confirmChallenge
+                              ? "Confirm challenge"
+                              : "Challenge post"
+                            : commenting
+                              ? "Comment"
+                              : "Reply"}
                     </Button>
                   </div>
                 </FieldGroup>

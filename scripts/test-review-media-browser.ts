@@ -61,7 +61,7 @@ try {
     await page
       .getByRole("button", { name: "Review proof", exact: true })
       .click();
-    const dialog = page.getByRole("dialog", { name: "Call it like it is" });
+    const dialog = page.getByRole("dialog", { name: "Proof and comments" });
     if (index)
       await dialog
         .getByRole("button", { name: "Challenge", exact: true })
@@ -77,21 +77,36 @@ try {
     await dialog.locator('input[type="file"][multiple]').setInputFiles(file);
     await dialog.getByText("1 of 6 attachments selected").waitFor();
     await dialog
-      .getByText("Verdict", { exact: true })
+      .getByText("Your response", { exact: true })
       .evaluate((el) => el.scrollIntoView({ block: "start" }));
     await page.screenshot({
       path: `/private/tmp/review-media-${index ? "challenge" : "approval"}-desktop.png`,
     });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => {
-      const footer = document.querySelector(
-        '[data-slot="dialog-content"] [data-slot="dialog-footer"]',
+      const composer = document.querySelector(
+        '[data-slot="dialog-content"] form',
       );
-      return footer && footer.getBoundingClientRect().bottom <= innerHeight;
+      return composer && composer.getBoundingClientRect().bottom <= innerHeight;
     });
     await dialog
       .getByText("Attach photos or videos", { exact: true })
       .scrollIntoViewIfNeeded();
+    const action = await dialog
+      .getByRole("button", {
+        name: index ? "Challenge post" : "Approve & comment",
+        exact: true,
+      })
+      .boundingBox();
+    const composer = await dialog.locator("form").boundingBox();
+    assert.ok(
+      action &&
+        composer &&
+        action.y >= composer.y &&
+        action.y + action.height <= composer.y + composer.height &&
+        action.y + action.height <= 844,
+      "The review action should stay visible with attachments open.",
+    );
     await page.screenshot({
       path: `/private/tmp/review-media-${index ? "challenge" : "approval"}-mobile.png`,
     });
@@ -123,7 +138,7 @@ try {
       }
     });
     const submit = dialog.getByRole("button", {
-      name: index ? "Challenge it" : "Approve proof",
+      name: index ? "Challenge post" : "Approve & comment",
       exact: true,
     });
     await submit.click();
@@ -138,11 +153,19 @@ try {
       .waitFor();
     await dialog
       .getByRole("button", {
-        name: index ? "Confirm challenge" : "Approve proof",
+        name: index ? "Confirm challenge" : "Approve & comment",
         exact: true,
       })
       .click();
-    await dialog.waitFor({ state: "hidden" });
+    await dialog
+      .locator('[id^="verdict-"]')
+      .filter({
+        hasText: index
+          ? "The last step needs the correct units. See the attached correction."
+          : "The derivation and units check out. Here is my comparison.",
+      })
+      .waitFor();
+    await page.keyboard.press("Escape");
     assert.equal(attempts, 2);
     await page.unroute(endpoint);
     await page.reload();
