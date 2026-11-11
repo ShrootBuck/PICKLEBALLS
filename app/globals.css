@@ -3361,9 +3361,12 @@ li:last-child > .attention-row {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  position: relative;
+  justify-content: center;
   height: auto;
   min-height: 40px;
-  padding: 0 15px;
+  padding: 0 26px;
+  line-height: 1.4;
   box-shadow: none;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -3389,31 +3392,32 @@ li:last-child > .attention-row {
   background: color-mix(in oklch, var(--mood) 26%, transparent);
   color: color-mix(in oklch, var(--mood), white 72%);
 }
-.mood-impact-chip .mood-impact-check {
-  width: 14px;
-  height: 14px;
-  opacity: 0;
+/* The check is out of flow, so selecting never changes a chip's width. The
+   label sits centered on its own, then slides left by half the check's
+   footprint (6px gap + 16px icon) so label and check are centered together. */
+.mood-chip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: translate 0.2s var(--ease-out, ease-out);
 }
-.mood-impact-chip[aria-pressed="true"] .mood-impact-check {
-  opacity: 1;
+.mood-chip[aria-pressed="true"] .mood-chip-label {
+  translate: -11px 0;
 }
-/* Balance the 16px check, 6px label gap, and 10px edge inset on both sides
-   so labels stay centered and selecting a word never changes its width. */
-.mood-word-chip {
-  position: relative;
-  justify-content: center;
-  padding: 0 32px;
-  line-height: 1.4;
-}
-.mood-word-chip svg {
+.mood-chip .mood-chip-check {
   position: absolute;
   top: 50%;
-  right: 10px;
+  right: 15px;
   translate: 0 -50%;
   opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity 0.15s,
+    scale 0.2s var(--ease-out, ease-out);
 }
-.mood-word-chip[aria-pressed="true"] svg {
+.mood-chip[aria-pressed="true"] .mood-chip-check {
   opacity: 1;
+  scale: 1;
 }
 .mood-word-chip[data-suggested] {
   border-style: dashed;

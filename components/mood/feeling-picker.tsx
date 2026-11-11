@@ -144,8 +144,8 @@ export function FeelingPicker({
             pressed={chosen.includes(word)}
             onPressedChange={() => toggle(word)}
           >
-            {word}
-            <Check aria-hidden="true" />
+            <span className="mood-chip-label">{word}</span>
+            <Check className="mood-chip-check" aria-hidden="true" />
           </Toggle>
         ))}
       </div>

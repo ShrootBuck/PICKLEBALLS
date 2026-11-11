@@ -488,9 +488,11 @@ function ImpactChips({
             pressed={chosen.includes(id)}
             onPressedChange={() => onToggle(id)}
           >
-            <ImpactIcon id={id} />
-            {impact.label}
-            <Check className="mood-impact-check" aria-hidden="true" />
+            <span className="mood-chip-label">
+              <ImpactIcon id={id} />
+              {impact.label}
+            </span>
+            <Check className="mood-chip-check" aria-hidden="true" />
           </Toggle>
         );
       })}
