@@ -160,6 +160,7 @@ model User {
 
   memberships         Membership[]
   commitments         Commitment[]
+  recurringTasks      RecurringTask[]
   workSessions        WorkSession[] @ignore
   proofs              TaskProof[]
   proofReviews        TaskProofReview[]
@@ -270,6 +271,7 @@ model Circle {
 
   memberships   Membership[]
   commitments   Commitment[]
+  recurringTasks RecurringTask[]
   workSessions  WorkSession[] @ignore
   proofs        TaskProof[]
   proofReviews  TaskProofReview[]
@@ -358,18 +360,47 @@ model Commitment {
   requiredApprovals Int?
   proofSubmittedAt DateTime?
   status           CommitmentStatus @default(OPEN)
+  // Set when a repeating task created this day's task. Deleting the repeat
+  // keeps every task it already created.
+  recurringTaskId  String?
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
   user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   circle    Circle               @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  recurringTask RecurringTask?   @relation(fields: [recurringTaskId], references: [id], onDelete: SetNull)
   proofs    TaskProof[]
   workSessions WorkSession[] @ignore
   replies   SocialReply[]
 
+  // One task per repeat per day keeps concurrent scheduling idempotent.
+  @@unique([recurringTaskId, day])
   @@index([circleId, day])
   @@index([userId, day])
   @@index([dueAt, status])
+}
+
+// A repeating promise. Each scheduled circle day gets an ordinary Commitment
+// at the start of that day, so proof, review and miss rules stay the same.
+model RecurringTask {
+  id        String   @id @default(cuid())
+  userId    String
+  circleId  String
+  title     String   @db.VarChar(100)
+  // 0 is Sunday, matching StreakSchedule.
+  weekdays  Int[]
+  // Last circle day already considered. Earlier days are never backfilled.
+  scheduledThrough DateTime @db.Date
+  pausedAt  DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  circle      Circle       @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  commitments Commitment[]
+
+  @@index([circleId, scheduledThrough])
+  @@index([userId, circleId])
 }
 
 // Retired storage, ignored by generation 2. Remove with the staged contract.

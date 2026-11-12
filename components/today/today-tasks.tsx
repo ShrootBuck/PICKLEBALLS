@@ -1,6 +1,7 @@
 "use client";
 
 import { CurrentTaskList } from "@/components/social/current-task-list";
+import { RecurringTaskList } from "@/components/social/recurring-task-list";
 import { useSocial } from "@/components/social/social-provider";
 import { AddTaskButton } from "@/components/social/task-list";
 
@@ -21,6 +22,7 @@ export function TodayTasks({ focusId }: { focusId?: string }) {
       </div>
       <div className="today-task-list">
         <CurrentTaskList tasks={tasks} day={day} mine focusId={focusId} />
+        <RecurringTaskList />
       </div>
     </section>
   );

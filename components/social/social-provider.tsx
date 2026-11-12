@@ -26,6 +26,7 @@ import type {
   FeedPage,
   FeedPost,
   SocialAuthor,
+  SocialRecurringTask,
   SocialTask,
 } from "@/lib/social-types";
 import { postKey } from "@/lib/social-types";
@@ -62,6 +63,7 @@ type SocialContext = {
   circleId: string;
   day: string;
   tasks: SocialTask[];
+  recurringTasks: SocialRecurringTask[];
   postRevision: number;
   openComposer: (request?: ComposerRequest) => void;
   feeds: Map<string, FeedPage & { serverSignature: string }>;
@@ -79,12 +81,14 @@ export function SocialProvider({
   circleId,
   day,
   tasks,
+  recurringTasks,
   children,
 }: {
   viewer: SocialAuthor;
   circleId: string;
   day: string;
   tasks: SocialTask[];
+  recurringTasks: SocialRecurringTask[];
   children: ReactNode;
 }) {
   const [composer, setComposer] = useState<ComposerRequest | null>(null);
@@ -95,7 +99,7 @@ export function SocialProvider({
   const [hasUnsavedDrafts, setHasUnsavedDrafts] = useState(false);
   useDeploymentBlocker(hasUnsavedDrafts);
   // Midnight updates the dashboard without remounting an unfinished form.
-  const draftKey = `${composerDay}:${composer?.mode}:${composer?.task?.id ?? "new"}`;
+  const draftKey = `${composerDay}:${composer?.mode}:${composer?.task?.id ?? composer?.repeat?.id ?? "new"}`;
   const feeds = useRef(
     new Map<string, FeedPage & { serverSignature: string }>(),
   );
@@ -146,6 +150,7 @@ export function SocialProvider({
         circleId,
         day,
         tasks,
+        recurringTasks,
         postRevision,
         feeds: feeds.current,
         scrolls: scrolls.current,
@@ -171,7 +176,10 @@ export function SocialProvider({
               drafts.current.set(draftKey, draft);
               const unsaved =
                 composer.mode === "task"
-                  ? draft.title !== (composer.task?.title ?? "")
+                  ? draft.title !==
+                      (composer.repeat?.title ?? composer.task?.title ?? "") ||
+                    draft.weekdays.join() !==
+                      (composer.repeat?.weekdays ?? []).join()
                   : !!(draft.files.length || draft.note);
               if (unsaved) unsavedDrafts.current.add(draftKey);
               else unsavedDrafts.current.delete(draftKey);

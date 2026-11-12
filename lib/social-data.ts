@@ -71,6 +71,7 @@ export const socialTaskInclude = {
     take: 1,
     select: { id: true, reviewStatus: true },
   },
+  recurringTask: { select: { id: true, weekdays: true } },
 } as const;
 
 export async function assertCircleMember(userId: string, circleId: string) {
@@ -89,6 +90,7 @@ export function toSocialTask(task: {
   proofSubmittedAt?: Date | null;
   status: SocialTask["status"];
   proofs: NonNullable<SocialTask["proof"]>[];
+  recurringTask?: { id: string; weekdays: number[] } | null;
 }): SocialTask {
   return {
     id: task.id,
@@ -105,6 +107,7 @@ export function toSocialTask(task: {
       ? "MISSED"
       : task.status,
     proof: task.proofs[0] ?? null,
+    repeat: task.recurringTask ?? null,
   };
 }
 

@@ -218,6 +218,8 @@ export async function changeCircleLifecycle(
         await tx.membership.delete({
           where: { userId_circleId: { userId, circleId } },
         });
+        // Rejoining later must not quietly restart old repeating tasks.
+        await tx.recurringTask.deleteMany({ where: { userId, circleId } });
         await tx.notification.deleteMany({
           where: { recipientId: userId, circleId },
         });

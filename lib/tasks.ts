@@ -19,6 +19,7 @@ import {
 import { getPrisma } from "@/lib/prisma";
 import { reconcileProofApprovals } from "@/lib/proof-approvals";
 import { putMedia } from "@/lib/r2";
+import { scheduleRecurringTasks } from "@/lib/recurring-tasks";
 import { commitmentInputSchema, proofReviewSchema } from "@/lib/schemas";
 import {
   canEditTask,
@@ -36,6 +37,9 @@ import { serializable } from "@/lib/transaction";
 export { DomainError };
 
 export async function reconcileMissedTasks(circleId: string, now = new Date()) {
+  // The hourly pass also adds today's repeating tasks for members who have
+  // not opened the app, so a skipped day still counts.
+  await scheduleRecurringTasks(circleId, now);
   // Also repairs pending requirements left behind by older app versions.
   await reconcileProofApprovals(circleId);
   const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);

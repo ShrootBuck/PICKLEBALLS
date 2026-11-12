@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1794509001759,
+    title: "Repeating tasks",
+    description:
+      "Pick the days a task repeats, like a workout every Monday, Wednesday, and Friday. It shows up on your list each of those days with proof due by the end of the day. Pause, edit, or stop a repeat from Your tasks.",
+  },
+  {
     timestamp: 1794279422382,
     title: "Review in the conversation",
     description:

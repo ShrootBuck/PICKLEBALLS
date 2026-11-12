@@ -111,6 +111,7 @@ export async function removeCircleMember(
       where: { userId, circleId, role: "MEMBER" },
     });
     if (result.count) {
+      await tx.recurringTask.deleteMany({ where: { userId, circleId } });
       await tx.notification.deleteMany({
         where: { circleId, recipientId: userId },
       });

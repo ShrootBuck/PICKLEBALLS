@@ -24,15 +24,23 @@ import {
 } from "@/components/media/upload-status";
 import { MentionTextarea } from "@/components/mentions/mention-textarea";
 import { MoodCheckInSheet } from "@/components/social/mood-check-in";
+import { TaskRepeatPicker } from "@/components/social/task-repeat-picker";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Empty,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
@@ -47,15 +55,21 @@ import { toast } from "@/components/ui/toast";
 import { appFetch, holdAppRefresh } from "@/lib/app-refresh";
 import { uploadMedia } from "@/lib/media-upload";
 import { newStreakEvent, newStreakHref } from "@/lib/navigation";
-import type { SocialTask } from "@/lib/social-types";
+import { isScheduledDay, nextScheduledDay } from "@/lib/recurring-task-policy";
+import type { SocialRecurringTask, SocialTask } from "@/lib/social-types";
+import { formatDayShort } from "@/lib/time";
 
 type Mode = "choose" | "task" | "proof" | "check-in";
 export type ComposerRequest = {
   mode: Mode;
   task?: SocialTask;
+  // Edits the repeat itself, not one day's task.
+  repeat?: SocialRecurringTask;
 };
 export type ComposerDraft = {
   title: string;
+  weekdays: number[];
+  startToday: boolean;
   files: File[];
   note: string;
   step: "media" | "details";
@@ -84,7 +98,11 @@ export function SocialComposer(props: ComposerProps) {
   if (mode === "check-in") return <MoodCheckInSheet onClose={props.onClose} />;
   const heading = {
     choose: "What’s happening?",
-    task: task ? "Edit your task" : "Make a commitment",
+    task: props.request.repeat
+      ? "Edit repeating task"
+      : task
+        ? "Edit your task"
+        : "Make a commitment",
     proof: task?.proof ? "Another look. Better proof." : "Show the work",
   }[mode];
   return (
@@ -110,7 +128,9 @@ export function SocialComposer(props: ComposerProps) {
           {(mode === "task" || mode === "proof") && (
             <SheetDescription>
               {mode === "task"
-                ? "Submit proof within 24 hours of creating a task. Reviews have no deadline."
+                ? props.request.repeat
+                  ? "Changes start tomorrow. Today’s task stays as it is."
+                  : "Submit proof within 24 hours of creating a task. Reviews have no deadline."
                 : (task?.title ?? "Pick the task you finished.")}
             </SheetDescription>
           )}
@@ -135,6 +155,7 @@ function ComposerForm({
   request,
   tasks,
   circleId,
+  day,
   onClose,
   draft,
   onSaveDraft,
@@ -154,10 +175,20 @@ function ComposerForm({
   const onRequestChange = (next: ComposerRequest) => changeRequest(next);
   const mode = request.mode;
   const task = request.task ?? null;
+  const repeat = request.mode === "task" ? (request.repeat ?? null) : null;
   const [title, setTitle] = useState(
     draft?.title ??
-      (request.mode === "task" ? (request.task?.title ?? "") : ""),
+      (request.mode === "task"
+        ? (repeat?.title ?? request.task?.title ?? "")
+        : ""),
   );
+  const [weekdays, setWeekdays] = useState<number[]>(
+    draft?.weekdays ?? repeat?.weekdays ?? [],
+  );
+  const [startToday, setStartToday] = useState(draft?.startToday ?? true);
+  // Only a new repeat can add today's task. Edits always start tomorrow.
+  const repeating = mode === "task" && !task && weekdays.length > 0;
+  const canStartToday = repeating && !repeat && isScheduledDay(weekdays, day);
   const [files, setFiles] = useState<File[]>(draft?.files ?? []);
   const [note, setNote] = useState(draft?.note ?? "");
   const [step, setStep] = useState<"media" | "details">(draft?.step ?? "media");
@@ -182,13 +213,15 @@ function ComposerForm({
       if (!submitted.current)
         onSaveDraft({
           title,
+          weekdays,
+          startToday,
           files,
           note,
           step,
           uploadedIds: uploadedIds.current,
         });
     };
-  }, [title, files, note, step, onSaveDraft]);
+  }, [title, weekdays, startToday, files, note, step, onSaveDraft]);
   const eligible = tasks.filter(
     (item) =>
       item.status !== "MISSED" &&
@@ -205,6 +238,7 @@ function ComposerForm({
     const createAnother =
       mode === "task" &&
       !task &&
+      !repeat &&
       submitter instanceof HTMLButtonElement &&
       submitter.value === "create-another";
     if (mode === "task" && !title.trim()) {
@@ -216,7 +250,23 @@ function ComposerForm({
     const release = holdAppRefresh();
     try {
       let response: Response;
-      if (mode === "task") {
+      if (repeating) {
+        response = await appFetch(
+          repeat
+            ? `/api/commitments/recurring/${repeat.id}`
+            : "/api/commitments/recurring",
+          {
+            method: repeat ? "PATCH" : "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              title,
+              weekdays,
+              circleId,
+              ...(repeat ? {} : { startToday: canStartToday && startToday }),
+            }),
+          },
+        );
+      } else if (mode === "task") {
         response = await appFetch(
           task ? `/api/commitments/${task.id}` : "/api/commitments",
           {
@@ -266,13 +316,27 @@ function ComposerForm({
       onDiscardDraft();
       if (createAnother) onCreateAnother();
       else onClose();
+      const firstDay =
+        repeating && !repeat && !data.startedToday
+          ? nextScheduledDay(weekdays, day)
+          : null;
       toast.add({
-        title:
-          mode === "task"
+        title: repeating
+          ? "Repeating task saved."
+          : mode === "task"
             ? "Task saved."
             : mode === "proof"
               ? "Proof posted. Your friends can review it."
               : "Check-in posted.",
+        ...(repeating && !repeat
+          ? {
+              description: data.startedToday
+                ? "Today’s task is on your list."
+                : firstDay
+                  ? `The first one arrives ${formatDayShort(firstDay)}.`
+                  : undefined,
+            }
+          : {}),
         type: "success",
       });
       if (!createAnother) router.push("/");
@@ -376,6 +440,32 @@ function ComposerForm({
                 autoFocus
               />
             </Field>
+            {!task && (
+              <TaskRepeatPicker
+                value={weekdays}
+                onChange={setWeekdays}
+                disabled={pending}
+                required={!!repeat}
+              />
+            )}
+            {canStartToday && (
+              <Field orientation="horizontal" data-disabled={pending}>
+                <Checkbox
+                  id="social-task-start-today"
+                  checked={startToday}
+                  onCheckedChange={setStartToday}
+                  disabled={pending}
+                />
+                <FieldContent>
+                  <FieldLabel htmlFor="social-task-start-today">
+                    Start today
+                  </FieldLabel>
+                  <FieldDescription>
+                    Adds today’s task now, with proof due by the end of today.
+                  </FieldDescription>
+                </FieldContent>
+              </Field>
+            )}
           </FieldGroup>
         )}
         {mode === "proof" && !task && (
@@ -466,7 +556,7 @@ function ComposerForm({
               if (mode === "proof" && task) {
                 if (step === "details") setStep("media");
                 else onRequestChange({ mode: "proof" });
-              } else if (mode === "task" && task) {
+              } else if (mode === "task" && (task || repeat)) {
                 onClose();
               } else {
                 onRequestChange({
@@ -476,7 +566,7 @@ function ComposerForm({
             }}
           >
             <ArrowLeft data-icon="inline-start" />{" "}
-            {mode === "task" && task ? "Cancel" : "Back"}
+            {mode === "task" && (task || repeat) ? "Cancel" : "Back"}
           </Button>
           {mode === "proof" && task && step === "media" && (
             <Button
@@ -509,7 +599,7 @@ function ComposerForm({
                     : "Post check-in"}
             </Button>
           )}
-          {mode === "task" && !task && (
+          {mode === "task" && !task && !repeat && (
             <Button
               variant="outline"
               className="w-full sm:w-auto"

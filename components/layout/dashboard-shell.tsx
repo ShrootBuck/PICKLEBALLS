@@ -12,6 +12,10 @@ import { countBucketVotesAwaiting } from "@/lib/bucket-list-data";
 import { listMyCircles } from "@/lib/circles";
 import { getPrisma } from "@/lib/prisma";
 import {
+  listRecurringTasks,
+  scheduleRecurringTasks,
+} from "@/lib/recurring-tasks";
+import {
   getPageSession,
   getRequestMembership,
   requirePageMembership,
@@ -62,9 +66,17 @@ export async function DashboardShell({
   const now = new Date();
   const screenTimeWeek = latestScreenTimeWeek(membership.circle.timeZone, now);
   const day = dateKey(membership.circle.timeZone);
+  // Today's repeating tasks appear the moment anyone in the circle looks.
+  // The hourly job covers everyone else, so a failure here only delays them.
+  await scheduleRecurringTasks(
+    membership.circleId,
+    now,
+    membership.circle.timeZone,
+  ).catch((error) => console.warn("Repeating tasks were not scheduled", error));
   const [
     memberships,
     tasks,
+    recurringTasks,
     pendingVerdicts,
     bucketVotes,
     superAdmin,
@@ -80,6 +92,7 @@ export async function DashboardShell({
       orderBy: { createdAt: "asc" },
       include: socialTaskInclude,
     }),
+    listRecurringTasks(session.user.id, membership.circleId),
     countProofsAwaitingVerdict(membership.circleId, session.user.id),
     countBucketVotesAwaiting(membership.circleId, session.user.id),
     isSuperAdmin(session.user.id),
@@ -104,6 +117,7 @@ export async function DashboardShell({
           circleId={membership.circleId}
           day={day}
           tasks={tasks.map(toSocialTask)}
+          recurringTasks={recurringTasks}
         >
           <AppShell
             circles={memberships.map(({ circle, role }) => ({

@@ -105,6 +105,15 @@ export type SocialTask = {
   proofSubmittedAt?: string | null;
   status: TaskStatus;
   proof: { id: string; reviewStatus: ProofStatus } | null;
+  // Set when a repeating task created this one. Weekdays use 0 for Sunday.
+  repeat?: { id: string; weekdays: number[] } | null;
+};
+
+export type SocialRecurringTask = {
+  id: string;
+  title: string;
+  weekdays: number[];
+  paused: boolean;
 };
 
 export type SocialMember = SocialAuthor & {

@@ -7,6 +7,7 @@ import {
   Ellipsis,
   Pencil,
   Plus,
+  Repeat,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
@@ -35,6 +36,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { postHref } from "@/lib/navigation";
+import { repeatLabel } from "@/lib/recurring-task-policy";
 import type { SocialTask } from "@/lib/social-types";
 import { canSubmitProof } from "@/lib/task-policy";
 import { formatReplyTime } from "@/lib/time";
@@ -70,8 +72,9 @@ export function TaskProofButton({ task }: { task: SocialTask }) {
 }
 
 function TaskMenu({ task, editable }: { task: SocialTask; editable: boolean }) {
-  const { circleId, openComposer } = useSocial();
+  const { circleId, openComposer, recurringTasks } = useSocial();
   const [cancelOpen, setCancelOpen] = useState(false);
+  const repeat = recurringTasks.find((item) => item.id === task.repeat?.id);
   return (
     <>
       <DropdownMenu>
@@ -93,6 +96,13 @@ function TaskMenu({ task, editable }: { task: SocialTask; editable: boolean }) {
                 onClick={() => openComposer({ mode: "task", task })}
               >
                 <Pencil /> Edit task
+              </DropdownMenuItem>
+            )}
+            {repeat && (
+              <DropdownMenuItem
+                onClick={() => openComposer({ mode: "task", repeat })}
+              >
+                <Repeat /> Edit repeat
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
@@ -193,6 +203,12 @@ export function TaskList({
                   Proof due {formatReplyTime(task.dueAt, timeZone)} ·{" "}
                   {timeZone.replaceAll("_", " ")}
                 </p>
+                {task.repeat && (
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Repeat className="size-3.5 shrink-0" />
+                    {repeatLabel(task.repeat.weekdays)}
+                  </p>
+                )}
                 <Badge
                   variant={
                     task.proof?.reviewStatus === "CHALLENGED"

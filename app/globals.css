@@ -1403,6 +1403,10 @@
 .today-finished:first-child {
   border-top: 0;
 }
+.today-repeating {
+  padding-block: 8px 12px;
+  border-top: 1px solid var(--border);
+}
 .today-finished .page-eyebrow {
   display: flex;
   align-items: center;

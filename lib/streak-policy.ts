@@ -549,7 +549,7 @@ const dayKey = z
   .string()
   .refine((value) => Boolean(parseDateKey(value)), "Choose a valid day.");
 
-const weekdaysSchema = z
+export const weekdaysSchema = z
   .array(z.number().int().min(0).max(6))
   .min(1, "Choose at least one day.")
   .max(7)

@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds the RecurringTask table and an optional Commitment.recurringTaskId with a unique (recurringTaskId, day) index. Existing commitments keep a NULL repeat, which never collides, so no existing row is changed or rejected. Older web and worker processes neither read nor write the new column or table: tasks they create stay one-off, and their reconcile job simply does not schedule repeats until the new worker runs. Repeat-created tasks are ordinary Commitment rows with the existing shape, statuses and 24 hour deadline, so old clients, proof uploads, reviews and missed-task reconciliation handle them unchanged. Existing task APIs keep their request and response shapes; the repeat endpoints are new. Application rollback leaves the additive table, column and index in place and preserves every task and repeat; repeats pause until roll forward."
+}
