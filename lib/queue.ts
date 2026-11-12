@@ -15,9 +15,10 @@ export type JobPayloads = {
     mediaId: string;
     week: string;
   };
-  "process-media": { id: string; attempt: number };
+  // One queue, served one job at a time in the order queued. `copies` jobs make
+  // the smaller copies of an already published upload; the rest encode a new video.
+  "process-media": { id: string; attempt: number; copies?: boolean };
   "process-image": { id: string };
-  "media-variants": { id: string };
   "publish-media-proof": { id: string; attempt: number };
   notification: { notificationId: string };
   "message-notification": { deliveryId: string };
@@ -41,12 +42,6 @@ export const queues: Record<JobName, Omit<Queue, "name">> = {
   },
   // A member is waiting on this request, so do not retry behind their back.
   "process-image": { policy: "exclusive", expireInSeconds: 600, retryLimit: 0 },
-  // The recovery sweep re-queues unfinished copies, with its own attempt cap.
-  "media-variants": {
-    policy: "exclusive",
-    expireInSeconds: 86400,
-    retryLimit: 0,
-  },
   "publish-media-proof": {
     policy: "exclusive",
     expireInSeconds: 86400,

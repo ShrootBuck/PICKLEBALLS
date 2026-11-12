@@ -2,7 +2,6 @@ import { setTimeout } from "node:timers/promises";
 import { autoApprovePendingPosts } from "@/lib/auto-approvals";
 import { deliverBannerPush, recoverBannerPushes } from "@/lib/banner-push";
 import { drainObjectDeletions } from "@/lib/deletion-storage";
-import { createEncodeLane } from "@/lib/encode-lane";
 import { DomainError } from "@/lib/errors";
 import { startMediaProcessing, startPendingProof } from "@/lib/media-dispatch";
 import {
@@ -24,9 +23,13 @@ import { reconcileMissedTasks, submitProof } from "@/lib/tasks";
 import { dispatchZedReplies } from "@/lib/zed-dispatch";
 import { replyAsZed } from "@/lib/zed-replies";
 
-const encodeLane = createEncodeLane();
 const queueVariants = (id: string) =>
-  enqueueJob("media-variants", { id }, `variants:${id}`, true);
+  enqueueJob(
+    "process-media",
+    { id, attempt: -1, copies: true },
+    `variants:${id}`,
+    true,
+  );
 
 export const handlers = {
   "reply-as-zed": async ({ messageId }: JobPayloads["reply-as-zed"]) =>
@@ -59,13 +62,14 @@ export const handlers = {
     }
   },
   "process-media": async (
-    { id, attempt }: JobPayloads["process-media"],
+    { id, attempt, copies }: JobPayloads["process-media"],
     signal: AbortSignal,
   ) => {
+    if (copies) return processMediaVariants(id, signal);
     const media = await getPrisma().mediaUpload.findUnique({ where: { id } });
     if (!media || media.encodeAttempt !== attempt) return;
-    await encodeLane("upload", () => processVideoMedia(id, signal));
-    // The post is live at full quality. Smaller copies follow in the background.
+    await processVideoMedia(id, signal);
+    // The post is live at full quality. Its smaller copies join the queue.
     await queueVariants(id).catch(() => {});
     return { id };
   },
@@ -81,13 +85,6 @@ export const handlers = {
       });
     }
   },
-  "media-variants": async (
-    { id }: JobPayloads["media-variants"],
-    signal: AbortSignal,
-  ) =>
-    encodeLane("background", (yieldSignal) =>
-      processMediaVariants(id, AbortSignal.any([signal, yieldSignal])),
-    ),
   "publish-media-proof": async (
     { id, attempt }: JobPayloads["publish-media-proof"],
     signal: AbortSignal,
@@ -181,7 +178,8 @@ export const handlers = {
       take: 100,
     });
     for (const media of cleanup) await archiveVideoOriginal(media.id);
-    // Uploads still missing their smaller copies, newest first.
+    // Queue every upload still missing its smaller copies. Already queued
+    // ones are skipped, so this only adds what is new or was interrupted.
     const unfinished = await prisma.mediaUpload.findMany({
       where: {
         ready: true,
@@ -191,8 +189,9 @@ export const handlers = {
       },
       select: { id: true },
       orderBy: { createdAt: "desc" },
-      take: 25,
     });
+    if (unfinished.length)
+      console.log(`${unfinished.length} uploads still need smaller copies`);
     for (const media of unfinished) await queueVariants(media.id);
   },
 };
@@ -200,7 +199,10 @@ export const handlers = {
 export async function markMediaFailed({
   id,
   attempt,
+  copies,
 }: JobPayloads["process-media"]) {
+  // A failed background copy leaves the published upload as it is.
+  if (copies) return;
   await getPrisma().mediaUpload.updateMany({
     where: { id, encodeAttempt: attempt, ready: false },
     data: {

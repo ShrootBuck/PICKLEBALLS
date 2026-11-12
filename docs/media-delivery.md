@@ -37,7 +37,7 @@ The browser uploads in 8 MiB parts and finalizes; the worker's `process-media` j
 
 The post is published when this full-quality file is ready. There is no quick preview encode.
 
-Afterwards the `media-variants` job makes 1080p and 720p renditions for videos large enough to benefit (short side at least 1.2 times the rendition's). Renditions are capped at 60 fps and 6 or 3 Mbps so phones can decode them, which the source-quality file cannot promise (4K at 120 fps needs H.264 level 6.x). They are encoded from the original.
+Afterwards a background `process-media` job makes 1080p and 720p renditions for videos large enough to benefit (short side at least 1.2 times the rendition's). Renditions are capped at 60 fps and 6 or 3 Mbps so phones can decode them, which the source-quality file cannot promise (4K at 120 fps needs H.264 level 6.x). They are encoded from the original.
 
 The player fetches a ticket from `/api/media/<id>?playback=1` listing every playable file with its size, and loads the smallest one that fills the player on that screen (the smallest of all with Data Saver or a very slow connection). Entering fullscreen switches up to a sharper file if one is needed. Until renditions exist, or for a video too small to need them, it plays the full-quality file.
 
@@ -45,13 +45,12 @@ The player fetches a ticket from `/api/media/<id>?playback=1` listing every play
 
 FFmpeg has no CPU or thread cap: an encode may use every core. To keep the rest of the app responsive:
 
-- Video work is serialized. `process-media` and `media-variants` share one lane in the worker (`lib/encode-lane.ts`), so only one FFmpeg encode runs at any time.
-- Uploads go first. When a new video arrives while background renditions are being made, that background job stops, keeps the renditions it finished, and is queued again later.
-- FFmpeg runs at a lower process priority than the worker itself, and the worker container should carry a low CPU weight (see `docs/self-hosting.md`), so web and Postgres win when cores are contended.
+- Video work shares one queue. New video encodes and background copies are both `process-media` jobs, and the worker runs one at a time in the order they were queued. A new video upload joins the back of that queue; it does not jump ahead of or interrupt copies already waiting.
+- FFmpeg runs at a lower process priority than the worker itself, and the worker container carries a low CPU weight (see `docs/self-hosting.md`), so web and Postgres win when cores are contended.
 
-Photos use their own `process-image` queue, one at a time, so a photo post never waits behind a long video encode.
+Photos use their own `process-image` queue, one at a time, so a photo post never waits behind video work.
 
-Every five minutes `recover-media-posts` re-queues pending posts, archives any original still in staging, and queues `media-variants` for published uploads that lack smaller copies (newest first, 25 per run). A background job that fails three times is left alone; `variantAttempts` on the row records that. Interruptions do not count as failures.
+Every five minutes `recover-media-posts` re-queues pending posts, archives any original still in staging, and queues a background job for every published upload that still lacks smaller copies. Uploads already queued are skipped, so the first sweep after a deploy queues the whole backlog at once and later sweeps only add what was interrupted. The worker logs how many uploads remain. A background job that fails three times is left alone; `variantAttempts` on the row records that. A worker restart does not count as a failure.
 
 ## Delivery
 
@@ -63,7 +62,7 @@ Photos work with no worker: the web server processes them itself. Videos need th
 
 ## Verification
 
-- `bun run test` covers size selection, the encode lane and playback tickets.
+- `bun run test` covers size selection and playback tickets.
 - `bun run test:media` encodes landscape, 240 fps, portrait and rotated sources and the 720p renditions, and checks resolution, frame count, duration, faststart layout, seeking, posters and cancellation.
 - `bun scripts/test-integration.ts --media-only` runs multipart upload, video publication, kept originals, renditions, photo processing and cleanup-failure regressions against disposable Postgres and storage.
 - `bun run test:fixture --video` serves a browser fixture at `http://localhost:3318/login`; `bun run test:browser media` (add `--webkit` for Safari's engine) asserts playback, looping, seeking, authorization and recovery.

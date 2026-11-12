@@ -276,8 +276,8 @@ export async function processImageMedia(id: string) {
 
 // Background work for an already published upload: smaller photo copies for
 // uploads that predate them, and lower-resolution copies of a video. Aborting
-// (a new upload needs the encoder, or the worker is stopping) keeps finished
-// copies and leaves the rest for the next sweep.
+// (the worker is stopping) keeps finished copies and leaves the rest for the
+// next sweep.
 export async function processMediaVariants(id: string, signal: AbortSignal) {
   const prisma = getPrisma();
   const media = await prisma.mediaUpload.findUnique({ where: { id } });
@@ -387,7 +387,7 @@ export async function processMediaVariants(id: string, signal: AbortSignal) {
     }
   } catch (error) {
     if (!signal.aborted) throw error;
-    // Interrupted, not failed: do not spend one of the attempts.
+    // Interrupted by a restart, not failed: do not spend one of the attempts.
     await prisma.mediaUpload.updateMany({
       where: { id, variantAttempts: { gt: 0 } },
       data: { variantAttempts: { decrement: 1 } },

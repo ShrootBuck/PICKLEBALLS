@@ -67,9 +67,11 @@ async function register<N extends JobName>(
     },
   );
 }
-// Videos encode one at a time, and background copies share that single lane.
+// Video encodes and background copies share this queue: one job at a time, in
+// the order queued.
 await register("process-media");
-await register("media-variants");
+// Jobs an earlier release queued separately are re-queued by the sweep.
+await boss.deleteQueue("media-variants").catch(() => {});
 // A member's request is waiting on each photo, so pick them up quickly.
 await register("process-image", 1, 0.5);
 await register("read-screen-time");

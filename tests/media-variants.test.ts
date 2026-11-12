@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { createEncodeLane } from "@/lib/encode-lane";
 import {
   mediaVariants,
   photoVariantFor,
@@ -71,45 +70,4 @@ test("the player loads the smallest video that fills its box", () => {
   ).toBe("720");
   expect(pickVideoSource(sources, { width: 0, height: 0 }, 2)?.url).toBe("720");
   expect(pickVideoSource([], { width: 100, height: 100 }, 1)).toBeUndefined();
-});
-
-test("the encode lane runs one job at a time and uploads interrupt background work", async () => {
-  const lane = createEncodeLane();
-  const events: string[] = [];
-  let running = 0;
-  const job = (name: string, kind: "upload" | "background") =>
-    lane(kind, async (yieldSignal) => {
-      expect(++running).toBe(1);
-      events.push(`start ${name}`);
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 30);
-        yieldSignal.addEventListener("abort", () => {
-          clearTimeout(timer);
-          events.push(`yield ${name}`);
-          resolve();
-        });
-      });
-      running--;
-      events.push(`end ${name}`);
-    });
-  const background = job("copies", "background");
-  await new Promise((resolve) => setTimeout(resolve, 5));
-  await Promise.all([background, job("a", "upload"), job("b", "upload")]);
-  expect(events).toEqual([
-    "start copies",
-    "yield copies",
-    "end copies",
-    "start a",
-    "end a",
-    "start b",
-    "end b",
-  ]);
-  // A failed job must not block the lane.
-  await expect(
-    lane("upload", async () => {
-      throw new Error("encode failed");
-    }),
-  ).rejects.toThrow("encode failed");
-  await lane("background", async () => events.push("after failure"));
-  expect(events.at(-1)).toBe("after failure");
 });
