@@ -157,6 +157,53 @@ for (const fixture of [
     ).rejects.toThrow();
   }, 120_000);
 
+for (const fixture of [
+  { name: "landscape", size: "2560x1440", rate: 120, output: [1280, 720] },
+  { name: "portrait", size: "1080x1920", rate: 30, output: [720, 1280] },
+])
+  test(`makes a 720p ${fixture.name} rendition a phone can decode`, async () => {
+    const input = join(directory, `rendition-${fixture.name}.mp4`);
+    expect(
+      spawnSync("ffmpeg", [
+        "-y",
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        `testsrc2=size=${fixture.size}:rate=${fixture.rate}`,
+        "-t",
+        "2",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-pix_fmt",
+        "yuv420p",
+        input,
+      ]).status,
+    ).toBe(0);
+    const info = await probeVideo(input);
+    const output = join(directory, `rendition-${fixture.name}-720.mp4`);
+    await encodeVideo(
+      input,
+      output,
+      info,
+      new AbortController().signal,
+      () => {},
+      { short: 720, maxrate: "3M", bufsize: "6M" },
+    );
+    const result = await probeVideo(output);
+    expect([result.width, result.height]).toEqual(fixture.output);
+    expect(Math.abs(result.duration - info.duration)).toBeLessThan(0.3);
+    // High frame rates are capped; ordinary ones pass through.
+    expect(Math.round(result.fps)).toBe(Math.min(60, fixture.rate));
+    const bytes = await readFile(output);
+    expect(bytes.indexOf(Buffer.from("moov"))).toBeLessThan(
+      bytes.indexOf(Buffer.from("mdat")),
+    );
+  }, 120_000);
+
 test("rejects invalid video data without exposing input URLs", async () => {
   const invalid = join(directory, "invalid.mp4");
   await writeFile(invalid, "not a video");

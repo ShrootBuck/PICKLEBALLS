@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { pickVideoSource, type VideoSource } from "@/lib/media-variants";
 
-type Playback = { url: string; expiresAt: number };
+type Playback = { url: string; sources?: VideoSource[] };
 
 export function VideoPlayer({
   src,
@@ -32,7 +33,7 @@ export function VideoPlayer({
     let loading = false;
     let near = eager || attempt > 0;
     let refreshed = false;
-    let expiresTimer: ReturnType<typeof setTimeout> | undefined;
+    let loaded: VideoSource | undefined;
     const connection = (
       navigator as Navigator & {
         connection?: { saveData?: boolean; effectiveType?: string };
@@ -49,6 +50,28 @@ export function VideoPlayer({
           Math.max(0, video.duration - 0.1),
         );
     };
+    // The smallest file that still fills the player, or the whole screen once
+    // the video is fullscreen.
+    const choose = (ticket: Playback) => {
+      const fullscreen = document.fullscreenElement === video;
+      return pickVideoSource(
+        ticket.sources ?? [],
+        fullscreen
+          ? { width: window.screen.width, height: window.screen.height }
+          : { width: video.clientWidth, height: video.clientHeight },
+        window.devicePixelRatio || 1,
+        conserve,
+      );
+    };
+    const load = (ticket: Playback, source: VideoSource | undefined) => {
+      const resume = !video.paused;
+      position.current = video.currentTime || position.current;
+      loaded = source;
+      video.preload = conserve ? "none" : "metadata";
+      video.src = source?.url ?? ticket.url;
+      video.load();
+      if (resume) void video.play().catch(() => {});
+    };
     const start = async (force = false) => {
       if (loading || !alive() || (!force && playback)) return;
       loading = true;
@@ -60,22 +83,8 @@ export function VideoPlayer({
         if (!response.ok) throw new Error("Video unavailable.");
         const ticket: Playback = await response.json();
         if (!alive()) return;
-        const resume = !video.paused;
-        position.current = video.currentTime || position.current;
         playback = ticket;
-        clearTimeout(expiresTimer);
-        // Refresh authorization before an hours-long viewing session expires.
-        expiresTimer = setTimeout(
-          () => {
-            playback = undefined;
-            if (near || !video.paused) void start(true);
-          },
-          Math.max(1000, ticket.expiresAt - Date.now() - 60_000),
-        );
-        video.preload = conserve ? "none" : "metadata";
-        video.src = ticket.url;
-        video.load();
-        if (resume) void video.play().catch(() => {});
+        load(ticket, choose(ticket));
       } catch {
         if (alive()) setFailed(true);
       } finally {
@@ -92,11 +101,18 @@ export function VideoPlayer({
     };
     const error = () => {
       if (!alive()) return;
-      // A signed URL can be rejected after sleep or a long pause. Renew it once.
+      // A load can fail after sleep or a dropped connection. Reload it once.
       if (!refreshed) {
         refreshed = true;
         void start(true);
       } else setFailed(true);
+    };
+    // Going fullscreen may need a sharper file than the feed did. Never step
+    // down afterwards: that would rebuffer for no visible gain.
+    const fullscreen = () => {
+      if (!playback || !loaded) return;
+      const next = choose(playback);
+      if (next && next.width > loaded.width) load(playback, next);
     };
     const visibility = () => {
       if (document.visibilityState === "hidden") video.pause();
@@ -117,12 +133,13 @@ export function VideoPlayer({
     video.addEventListener("seeking", seek);
     video.addEventListener("error", error);
     document.addEventListener("visibilitychange", visibility);
+    document.addEventListener("fullscreenchange", fullscreen);
     if (eager || attempt > 0) void start();
     return () => {
       position.current = video.currentTime || position.current;
       controller.abort();
-      clearTimeout(expiresTimer);
       observer.disconnect();
+      document.removeEventListener("fullscreenchange", fullscreen);
       document.removeEventListener("visibilitychange", visibility);
       video.removeEventListener("loadedmetadata", restore);
       video.removeEventListener("play", play);

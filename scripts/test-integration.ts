@@ -124,7 +124,6 @@ try {
     GOOGLE_CLIENT_ID: "test-google",
     GOOGLE_CLIENT_SECRET: "test-google-secret",
     OPENROUTER_API_KEY: "",
-    TRIGGER_SECRET_KEY: "",
     BOOTSTRAP_DISCORD_USER_ID: "",
     VAPID_PRIVATE_KEY: "",
     NEXT_PUBLIC_VAPID_PUBLIC_KEY: "",

@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
+import {
+  mediaVariants,
+  shortSide,
+  type VideoSource,
+} from "@/lib/media-variants";
 
 export function mediaVersion(key: string) {
   return createHash("sha256").update(key).digest("hex").slice(0, 24);
 }
-
-const playbackLifetimeSeconds = 6 * 3600;
 
 export async function playbackTicket(media: {
   id: string;
@@ -12,11 +15,29 @@ export async function playbackTicket(media: {
   mimeType: string;
   duration: number | null;
   posterKey: string | null;
+  width: number | null;
+  height: number | null;
+  variants: unknown;
 }) {
-  const expiresAt = Date.now() + playbackLifetimeSeconds * 1000;
+  const url = `/api/media/${media.id}?v=${mediaVersion(media.objectKey)}`;
+  // Every file this video can play from. The player picks the smallest one
+  // that fills its box; `url` stays the full-quality file.
+  const sources: VideoSource[] =
+    media.width && media.height
+      ? [
+          { url, width: media.width, height: media.height },
+          ...mediaVariants(media.variants).map((item) => ({
+            url: `/api/media/${media.id}?r=${shortSide(item)}&v=${mediaVersion(item.key)}`,
+            width: item.width,
+            height: item.height,
+          })),
+        ]
+      : [];
   return {
-    url: `/api/media/${media.id}?v=${mediaVersion(media.objectKey)}`,
-    expiresAt,
+    url,
+    sources,
+    // Sessions opened before this release schedule a refresh from this time.
+    expiresAt: Date.now() + 6 * 3600 * 1000,
     duration: media.duration,
     poster: media.posterKey ? `/api/media/${media.id}?poster=1` : null,
   };

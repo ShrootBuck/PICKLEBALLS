@@ -11,7 +11,6 @@ const originalQueue = await import("@/lib/queue");
 const enqueued: { name: string; data: unknown }[] = [];
 mock.module("@/lib/queue", () => ({
   ...originalQueue,
-  workerAvailable: () => true,
   usesLocalWorker: () => true,
   enqueueJob: async (name: string, data: unknown) => {
     enqueued.push({ name, data });

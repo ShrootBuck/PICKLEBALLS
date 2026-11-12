@@ -16,7 +16,7 @@ All content mutations check the active circle, current membership, and ownership
 
 ## Files and workers
 
-`ObjectDeletion` is a durable outbox committed with deletion. API access disappears with the source rows. Storage removal starts after the response and resumes from the existing media-recovery/pruning jobs (or the fallback cron route). Deletion is idempotent. Failed jobs never expire and retry with bounded backoff. Multipart uploads are aborted, staging objects are deleted, and media prefixes include late encoder outputs. Successful jobs repeat for three days to cover already-issued upload URLs and running encoders. This is eventual physical deletion, not a promise that every storage byte disappears before the HTTP response.
+`ObjectDeletion` is a durable outbox committed with deletion. API access disappears with the source rows. Storage removal starts after the response and resumes from the existing media-recovery/pruning jobs. Deletion is idempotent. Failed jobs never expire and retry with bounded backoff. Multipart uploads are aborted, staging objects are deleted, and media prefixes include late encoder outputs, smaller copies and the kept original under `originals/`. Successful jobs repeat for three days to cover already-issued upload URLs and running encoders. This is eventual physical deletion, not a promise that every storage byte disappears before the HTTP response.
 
 Check cleanup backlog using counts of `ObjectDeletion` rows and overdue `nextAttemptAt` values. Investigate repeated `attempts` if storage permissions or connectivity fail. Do not manually drop outbox rows to silence failures. Existing external backups and files already downloaded by users are outside this live-data deletion path.
 

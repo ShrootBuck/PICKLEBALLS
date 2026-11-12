@@ -1,4 +1,8 @@
+import { createWriteStream } from "node:fs";
+import type { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import {
+  CopyObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -114,6 +118,30 @@ export async function getMediaBytes(key: string) {
   if (!result.Body) throw new Error("Media object is missing.");
   return result.Body.transformToByteArray();
 }
+// A server-side copy: the bytes never pass through this process.
+export async function copyMedia(from: string, to: string) {
+  const { client, bucket } = r2();
+  await client.send(
+    new CopyObjectCommand({
+      Bucket: bucket,
+      Key: to,
+      CopySource: encodeURI(`${bucket}/${from}`),
+    }),
+  );
+}
+export async function downloadMedia(
+  key: string,
+  path: string,
+  signal?: AbortSignal,
+) {
+  const { client, bucket } = r2();
+  const object = await client.send(
+    new GetObjectCommand({ Bucket: bucket, Key: key }),
+    { abortSignal: signal },
+  );
+  if (!object.Body) throw new Error("Media object is missing.");
+  await pipeline(object.Body as Readable, createWriteStream(path), { signal });
+}
 export async function mediaDownloadUrl(
   key: string,
   mimeType: string,
@@ -134,7 +162,12 @@ export async function mediaDownloadUrl(
 }
 
 // Call only after checking access. Finalized uploads have immutable object keys.
-export async function immutableImageResponse(key: string, mimeType: string) {
+// Pass settled=false while a URL may later resolve to a smaller copy.
+export async function immutableImageResponse(
+  key: string,
+  mimeType: string,
+  settled = true,
+) {
   const { client, bucket } = r2();
   const object = await client.send(
     new GetObjectCommand({ Bucket: bucket, Key: key }),
@@ -142,7 +175,9 @@ export async function immutableImageResponse(key: string, mimeType: string) {
   if (!object.Body) throw new Error("Media object is missing.");
   const headers = new Headers({
     "content-type": mimeType,
-    "cache-control": "private, max-age=31536000, immutable",
+    "cache-control": settled
+      ? "private, max-age=31536000, immutable"
+      : "private, max-age=300",
     "x-content-type-options": "nosniff",
   });
   if (object.ContentLength !== undefined)

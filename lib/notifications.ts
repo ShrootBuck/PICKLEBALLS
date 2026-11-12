@@ -1,6 +1,5 @@
 import "server-only";
 
-import { idempotencyKeys, tasks } from "@trigger.dev/sdk";
 import type { ActivityKind, Prisma } from "@/generated/prisma/client";
 import { mentionText, readMentions } from "@/lib/mentions";
 import {
@@ -19,7 +18,6 @@ import { getPrisma } from "@/lib/prisma";
 import { sendPushToUser } from "@/lib/push";
 import { enqueueJob, usesLocalWorker } from "@/lib/queue";
 import { serializable } from "@/lib/transaction";
-import type { notification as notificationTask } from "@/src/trigger/notification";
 
 type NotificationContext = {
   prisma: Prisma.TransactionClient;
@@ -157,20 +155,7 @@ export async function createNotificationAndPush(
       );
       return;
     }
-    if (process.env.TRIGGER_SECRET_KEY) {
-      await tasks.trigger<typeof notificationTask>(
-        "notification",
-        { kind: "push", notificationId: notification.id },
-        {
-          idempotencyKey: await idempotencyKeys.create(
-            `push:${notification.id}`,
-            { scope: "global" },
-          ),
-        },
-      );
-      return;
-    }
-
+    // No worker (local development): send from this process.
     try {
       await sendPushToUser(input.recipientId, {
         title: input.title,
@@ -752,5 +737,40 @@ export async function notifyBucketItem(
         context,
       ),
     ),
+  );
+}
+
+// Runs on the worker for a queued push. The inbox row may have been read, or
+// the recipient may have left or changed preferences, since it was queued.
+export async function deliverQueuedNotification(notificationId: string) {
+  const prisma = getPrisma();
+  const notification = await prisma.notification.findUnique({
+    where: { id: notificationId },
+  });
+  if (!notification || notification.readAt) return { skipped: true };
+  const membership = await prisma.membership.findUnique({
+    where: {
+      userId_circleId: {
+        userId: notification.recipientId,
+        circleId: notification.circleId,
+      },
+    },
+    select: { userId: true },
+  });
+  if (!membership) return { skipped: true };
+  const prefs = await getNotificationPrefs(notification.recipientId);
+  if (!shouldPushNotification(notification.kind, prefs))
+    return { skipped: true };
+  const data = notification.data as Record<string, unknown> | null;
+  return sendPushToUser(
+    notification.recipientId,
+    {
+      title: notification.title,
+      body: notification.body,
+      url: safeAppPath(data?.url, "/"),
+      tag: notification.id,
+      notificationId: notification.id,
+    },
+    true,
   );
 }

@@ -37,8 +37,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // api/auth is Better Auth's own flow; api/cron uses a bearer secret,
-    // not a session cookie — neither goes through the cookie gate.
-    "/((?!sign-in|sign-up|join|check-email|forgot-password|reset-password|api/auth|api/cron|_next|icon|apple-icon|favicon.ico|.*\\..*).*)",
+    // api/auth is Better Auth's own flow and does not go through the cookie gate.
+    "/((?!sign-in|sign-up|join|check-email|forgot-password|reset-password|api/auth|_next|icon|apple-icon|favicon.ico|.*\\..*).*)",
   ],
 };

@@ -34,7 +34,11 @@ const health = createServer(async (_req, res) => {
   }
 }).listen(3001, "0.0.0.0");
 
-async function register<N extends JobName>(name: N, concurrency = 1) {
+async function register<N extends JobName>(
+  name: N,
+  concurrency = 1,
+  pollingIntervalSeconds = 2,
+) {
   await boss.work<JobPayloads[N]>(
     name,
     {
@@ -42,7 +46,7 @@ async function register<N extends JobName>(name: N, concurrency = 1) {
       includeMetadata: true,
       localConcurrency: concurrency,
       localGroupConcurrency: concurrency,
-      pollingIntervalSeconds: 2,
+      pollingIntervalSeconds,
     },
     async ([job]) => {
       const signal = AbortSignal.any([job.signal, shutdown.signal]);
@@ -63,7 +67,11 @@ async function register<N extends JobName>(name: N, concurrency = 1) {
     },
   );
 }
+// Videos encode one at a time, and background copies share that single lane.
 await register("process-media");
+await register("media-variants");
+// A member's request is waiting on each photo, so pick them up quickly.
+await register("process-image", 1, 0.5);
 await register("read-screen-time");
 await register("reply-as-zed", 2);
 await register("recover-zed-replies");

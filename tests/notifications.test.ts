@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, mock, test } from "bun:test";
+import { beforeEach, expect, mock, test } from "bun:test";
 
 mock.module("server-only", () => ({}));
 let storedPrefs: Record<string, boolean> | null = null;
@@ -21,8 +21,8 @@ const upsert = mock(async () => ({ id: "notification-1" }));
 const findMany = mock(async () => []);
 const count = mock(async () => 0);
 const updateMany = mock(async () => ({ count: 2 }));
-const originalTriggerKey = process.env.TRIGGER_SECRET_KEY;
-const triggerPush = mock(async () => ({ id: "run-push" }));
+let workerConfigured = false;
+const enqueuePush = mock(async () => ({ id: "job-push" }));
 const existingNotification = mock(
   async (): Promise<Record<string, unknown> | null> => ({
     id: "notification-1",
@@ -31,18 +31,9 @@ const existingNotification = mock(
 const membershipFind = mock(
   async (): Promise<{ userId: string } | null> => ({ userId: "recipient" }),
 );
-let runNotification: (payload: {
-  kind: string;
-  notificationId: string;
-}) => Promise<unknown>;
-
-mock.module("@trigger.dev/sdk", () => ({
-  tasks: { trigger: triggerPush },
-  schemaTask: (definition: { run: typeof runNotification }) => {
-    runNotification = definition.run;
-    return definition;
-  },
-  idempotencyKeys: { create: async (key: string) => key },
+mock.module("@/lib/queue", () => ({
+  usesLocalWorker: () => workerConfigured,
+  enqueueJob: enqueuePush,
 }));
 const sendPush = mock(async () => {});
 mock.module("@/lib/prisma", () => ({
@@ -78,10 +69,13 @@ mock.module("@/lib/request", () => ({
     membership: { circleId: "circle" },
   }),
 }));
-const { createNotificationAndPush, notifyReplyReceived } = await import(
-  "@/lib/notifications"
-);
-await import("@/src/trigger/notification");
+const {
+  createNotificationAndPush,
+  deliverQueuedNotification,
+  notifyReplyReceived,
+} = await import("@/lib/notifications");
+const runNotification = ({ notificationId }: { notificationId: string }) =>
+  deliverQueuedNotification(notificationId);
 const { GET } = await import("@/app/api/notifications/route");
 const { POST } = await import("@/app/api/notifications/mark-all-read/route");
 const { inboxKinds, notificationInboxWindowMs } = await import(
@@ -96,7 +90,7 @@ const input = {
 };
 
 beforeEach(() => {
-  delete process.env.TRIGGER_SECRET_KEY;
+  workerConfigured = false;
   storedPrefs = null;
   replyRow = null;
   for (const fn of [
@@ -110,7 +104,7 @@ beforeEach(() => {
     count,
     updateMany,
     sendPush,
-    triggerPush,
+    enqueuePush,
     existingNotification,
   ])
     fn.mockClear();
@@ -233,25 +227,20 @@ test("inbox, unread count, and mark-all-read share the recipient, circle and kin
   );
 });
 
-afterEach(() => {
-  if (originalTriggerKey === undefined) delete process.env.TRIGGER_SECRET_KEY;
-  else process.env.TRIGGER_SECRET_KEY = originalTriggerKey;
-});
-
-test("configured notifications queue push without sending inside the web request", async () => {
-  process.env.TRIGGER_SECRET_KEY = "test-key";
+test("with a worker, notifications queue the push without sending inside the web request", async () => {
+  workerConfigured = true;
   await createNotificationAndPush({ ...input, kind: "REPLY_POSTED" });
   expect(sendPush).not.toHaveBeenCalled();
-  expect(triggerPush).toHaveBeenCalledWith(
+  expect(enqueuePush).toHaveBeenCalledWith(
     "notification",
-    { kind: "push", notificationId: "notification-1" },
-    { idempotencyKey: "push:notification-1" },
+    { notificationId: "notification-1" },
+    "push:notification-1",
   );
 });
 
 test("retry after enqueue failure reuses the inbox row and the same push key", async () => {
-  process.env.TRIGGER_SECRET_KEY = "test-key";
-  triggerPush.mockRejectedValueOnce(new Error("Unavailable"));
+  workerConfigured = true;
+  enqueuePush.mockRejectedValueOnce(new Error("Unavailable"));
   const notification = {
     ...input,
     kind: "REPLY_POSTED" as const,
@@ -265,8 +254,8 @@ test("retry after enqueue failure reuses the inbox row and the same push key", a
   });
   expect(upsert).toHaveBeenCalledTimes(2);
   expect(upsert.mock.calls[0]).toEqual(upsert.mock.calls[1]);
-  expect(triggerPush).toHaveBeenCalledTimes(2);
-  expect(triggerPush.mock.calls[0]).toEqual(triggerPush.mock.calls[1]);
+  expect(enqueuePush).toHaveBeenCalledTimes(2);
+  expect(enqueuePush.mock.calls[0]).toEqual(enqueuePush.mock.calls[1]);
 });
 
 for (const [relation, field, target] of [
@@ -395,9 +384,9 @@ const queuedNotification = {
 test("queued pushes skip deleted or already-read notifications", async () => {
   for (const row of [null, { ...queuedNotification, readAt: new Date() }]) {
     existingNotification.mockResolvedValueOnce(row);
-    expect(
-      await runNotification({ kind: "push", notificationId: "notification-1" }),
-    ).toEqual({ skipped: true });
+    expect(await runNotification({ notificationId: "notification-1" })).toEqual(
+      { skipped: true },
+    );
   }
   expect(sendPush).not.toHaveBeenCalled();
 });
@@ -405,15 +394,15 @@ test("queued pushes skip deleted or already-read notifications", async () => {
 test("queued pushes skip recipients who left the circle", async () => {
   existingNotification.mockResolvedValueOnce(queuedNotification);
   membershipFind.mockResolvedValueOnce(null);
-  expect(
-    await runNotification({ kind: "push", notificationId: "notification-1" }),
-  ).toEqual({ skipped: true });
+  expect(await runNotification({ notificationId: "notification-1" })).toEqual({
+    skipped: true,
+  });
   expect(sendPush).not.toHaveBeenCalled();
 });
 
 test("unread queued pushes still reach current members", async () => {
   existingNotification.mockResolvedValueOnce(queuedNotification);
-  await runNotification({ kind: "push", notificationId: "notification-1" });
+  await runNotification({ notificationId: "notification-1" });
   expect(membershipFind).toHaveBeenCalledWith({
     where: { userId_circleId: { userId: "recipient", circleId: "circle" } },
     select: { userId: true },

@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { PgBoss, type Queue } from "pg-boss";
 
+// The worker container (or `bun run dev:worker`) consumes these queues. Without
+// it, pushes are sent inline and features that need a worker report unavailable.
 export const usesLocalWorker = () =>
   process.env.BACKGROUND_BACKEND === "postgres";
-export const workerAvailable = () =>
-  usesLocalWorker() || Boolean(process.env.TRIGGER_SECRET_KEY);
 
 export type JobPayloads = {
   "reply-as-zed": { messageId: string };
@@ -16,6 +16,8 @@ export type JobPayloads = {
     week: string;
   };
   "process-media": { id: string; attempt: number };
+  "process-image": { id: string };
+  "media-variants": { id: string };
   "publish-media-proof": { id: string; attempt: number };
   notification: { notificationId: string };
   "message-notification": { deliveryId: string };
@@ -36,6 +38,14 @@ export const queues: Record<JobName, Omit<Queue, "name">> = {
     policy: "exclusive",
     expireInSeconds: 86400,
     deadLetter: "media-failures",
+  },
+  // A member is waiting on this request, so do not retry behind their back.
+  "process-image": { policy: "exclusive", expireInSeconds: 600, retryLimit: 0 },
+  // The recovery sweep re-queues unfinished copies, with its own attempt cap.
+  "media-variants": {
+    policy: "exclusive",
+    expireInSeconds: 86400,
+    retryLimit: 0,
   },
   "publish-media-proof": {
     policy: "exclusive",
@@ -129,13 +139,16 @@ export function getQueue() {
   return producer;
 }
 
+// A key makes the job run once ever. With `repeatable`, the key only prevents a
+// second copy while one is queued or running, so finished work can be re-queued.
 export async function enqueueJob<N extends JobName>(
   name: N,
   data: JobPayloads[N],
   key?: string,
+  repeatable = false,
 ) {
   const boss = await getQueue();
-  const id = key ? jobIdForKey(name, key) : randomUUID();
+  const id = key && !repeatable ? jobIdForKey(name, key) : randomUUID();
   await boss.send(name, data, {
     id,
     singletonKey: key ?? id,

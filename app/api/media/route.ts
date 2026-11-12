@@ -19,7 +19,7 @@ import {
   safeFileName,
 } from "@/lib/message-file-policy";
 import { getPrisma } from "@/lib/prisma";
-import { workerAvailable } from "@/lib/queue";
+import { usesLocalWorker } from "@/lib/queue";
 import { r2 } from "@/lib/r2";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
@@ -119,7 +119,7 @@ async function handlePOST(request: Request) {
     const { client, publicClient, bucket } = r2();
     const key = video ? `staging/${id}` : `staging/${id}/${randomUUID()}`;
     const chunked = video || Boolean(directConversationId);
-    if (video && !workerAvailable())
+    if (video && !usesLocalWorker())
       throw new DomainError(
         "Video processing is unavailable. Try again shortly.",
         503,

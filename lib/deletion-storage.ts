@@ -45,6 +45,7 @@ export async function deleteMediaRows(
       : []),
     { key: `staging/${item.id}`, prefix: false, uploadId: item.uploadId },
     { key: `media/${item.id}/`, prefix: true, uploadId: null },
+    { key: `originals/${item.id}/`, prefix: true, uploadId: null },
     { key: `staging/${item.id}/`, prefix: true, uploadId: null },
   ]);
   const unique = [

@@ -39,6 +39,7 @@ const controller = new AbortController();
 const output = "/private/tmp/pb-video-fixture.mp4";
 await encodeVideo(input, output, info, controller.signal, () => {});
 const { size } = await stat(output);
+const encoded = await probeVideo(output);
 await writeFile(
   "/private/tmp/pb-video-fixture.webp",
   await videoPoster(input, info, controller.signal),
@@ -57,6 +58,9 @@ for (let i = 0; i < 2; i++) {
       objectKey: `fixture-video-${i}`,
       posterKey: "fixture-video-poster",
       duration: info.duration,
+      width: encoded.width,
+      height: encoded.height,
+      variantsAt: new Date(),
       ready: true,
       claimed: true,
       progress: 100,

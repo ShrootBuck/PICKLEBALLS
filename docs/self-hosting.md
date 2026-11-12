@@ -109,6 +109,7 @@ this file if Garage is recreated with a different resource ID.
 
 Finalized videos use stable `/api/media/<id>?v=<object-version>` URLs. Next.js
 checks membership and streams Garage byte ranges without buffering the file.
+See `docs/media-delivery.md` for originals, photo sizes and video renditions.
 Successful versioned responses use `private, max-age=31536000, immutable,
 no-transform`, allowing browser caching while bypassing shared CDN caches.
 Images and posters already use private year-long caching. Browsers may evict
@@ -219,6 +220,10 @@ so one service can become ready while the other is still deploying.
 
 ### Coolify setup
 
+- Web and worker **Resource Limits > Number of CPUs**: `0` (no cap). Video
+  encodes may use every core; only one runs at a time. Give the worker a low
+  **CPU Weight** (`256` against the default `1024`) so web and Postgres go first
+  when cores are contended. A weight is a share under contention, not a limit.
 - Server **Advanced > Concurrent builds**: `1`; serialize builds to avoid swapping on the 7.1 GiB laptop while allowing each build to use all CPU cores.
 - Web and worker source branch: `main`, commit: `HEAD`, auto-deploy enabled.
 - Container health probes: 30-second interval, 5-second timeout, 3 retries, with
@@ -453,7 +458,9 @@ then confirm both release stamps and the signed-in WebSocket connection.
 - Tunnel: `895f9e5c-e4cc-4761-84c3-861b4cda945d`
 
 Garage has one node with a 150 GB placement capacity, not a disk quota or a
-replicated second copy. The app key can read/write only the media bucket.
+replicated second copy. Every upload now also keeps its original and smaller
+copies, so media grows faster than before; raise the capacity in Garage's
+layout before it fills. The app key can read/write only the media bucket.
 Server credentials and migration artifacts are under root-only
 `/data/pickleballs/`. Never commit secrets or print them in logs.
 
@@ -476,12 +483,21 @@ stays disabled; retained application images are preserved. Resource status-chang
 and restart-limit alerts are enabled in the existing Discord channel. Maintenance
 times are staggered, not transactionally gated on the previous task's success.
 
-Automatic data backups are disabled, including Coolify's instance database backup.
-The former Proton Drive backup integration has been retired. Its hourly backup
-and weekly restore-test schedules, host scripts, Proton client, and credentials
-have been removed. Existing files in Proton Drive are retained but receive no
-new backups or updates. Application code does not include database records,
-uploaded media, or server configuration.
+## Backups
+
+Backups are manual by choice: the owner images the whole server disk with
+Clonezilla about once a month. That image covers Postgres, Garage (uploaded
+media, including kept originals), Coolify and server configuration together.
+Anything created since the last image exists only on the server's disk, so a
+disk failure can lose up to a month of posts and uploads. This is an accepted
+trade-off for a small private group.
+
+There are no automatic backups, including Coolify's instance database backup,
+and none should be added without the owner asking. The former Proton Drive
+integration has been retired: its schedules, host scripts, client and
+credentials are removed, and the files it left in Proton Drive receive no
+updates. The Git repository holds application code only, not database records,
+uploaded media or server configuration.
 
 
 ## Circle time zones

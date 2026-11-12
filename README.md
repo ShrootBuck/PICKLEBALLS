@@ -27,7 +27,12 @@ bun run db:dev        # start isolated dev + test Prisma Postgres instances
 bun run db:generate
 bun run db:migrate    # apply all migrations to the local database
 bun run dev
+bun run dev:worker    # optional: background jobs (videos, screen-time reads, Zed)
 ```
+
+The worker needs `BACKGROUND_BACKEND=postgres` in `.env` and, for videos,
+`ffmpeg` and `ffprobe` on `PATH`. Without it, pushes are sent inline and photos
+are processed by the web server.
 
 The `Pickle Balls` circle is created automatically on first owner sign-in.
 
@@ -35,14 +40,9 @@ The `Pickle Balls` circle is created automatically on first owner sign-in.
 
 - **Local dev** uses Prisma Postgres instance `pickleballs`: database port
   `51218`, dedicated migration shadow port `51219`. `.env` points there.
-- **Prod** is the hosted Prisma Postgres database. Its URL lives **only** in
-  Vercel's environment variables and in `.env.production.local` (gitignored
-  backup, never committed). Never put the prod URL in `.env`.
-- **Migrations need the direct URL.** Vercel must also have
-  `DIRECT_DATABASE_URL` set to the direct (non-pooled) Postgres URL. `prisma
-  migrate deploy` takes a Postgres advisory lock that the pooled
-  `DATABASE_URL` cannot grant, so the build fails with a P1002 timeout
-  without it. Runtime traffic keeps using the pooled `DATABASE_URL`.
+- **Prod** is PostgreSQL on the home server (see `docs/self-hosting.md`). Its
+  URL lives **only** in Coolify. `.env.production.local` is a gitignored legacy
+  cloud credential file. Never put a prod URL in `.env`.
 - **Social regression tests** start a disposable Docker Postgres container on a random loopback port. The optional UI fixture uses app port `3317` and local media port `3318`. It never resets a Prisma dev instance or accepts an existing database URL.
 
 Prisma dev's TCP endpoint always routes to its one internal `template1`
@@ -51,8 +51,8 @@ not isolation. Separate ports provide the isolation; `SHADOW_DATABASE_URL`
 also prevents `migrate dev` from replaying migrations against the dev data.
 
 Local Prisma CLI commands read database settings directly from `.env`, even if
-Bun injects the production backup into the process environment. Outside Vercel,
-remote database and shadow targets are rejected. The disposable test runner passes
+Bun injects the production backup into the process environment. Remote database
+and shadow targets are rejected. The disposable test runner passes
 its own loopback target explicitly.
 
 Rule of thumb: if `.env` ever contains `pooled.db.prisma.io`, stop and fix
@@ -67,9 +67,9 @@ bunx prisma migrate dev --name describe_the_change  # local, applies + creates S
 bun run db:migrate                                   # local: applies committed pending SQL
 ```
 
-`bun run vercel-build` runs Prisma's standard `migrate deploy` before building
-the app. Vercel therefore stops a deployment if its database migration fails,
-while the previous release remains live.
+In production both Coolify containers run `deploy/migrate.mjs` before startup,
+so a failed migration stops the new release while the previous one keeps
+serving. See `docs/self-hosting.md`.
 
 `bun run db:reset` destroys all current database data and re-applies
 migrations. Run it only when a reset is intentional.
@@ -153,19 +153,17 @@ no new credentials are needed.
 
 ## Storage
 
-Proof images are decoded, auto-rotated, stripped of metadata,
-bounded to 2048 pixels, and re-encoded as WebP before Postgres storage. Image
-routes require circle membership on every revalidation and send private caching
-plus `nosniff`. Browsers resize large photos before upload to stay within the
-host’s request limit; server-side decoding and metadata removal remain mandatory.
+Photos are decoded, auto-rotated, stripped of metadata, bounded to 4096 pixels
+and re-encoded as WebP, with smaller copies for feeds and the original kept
+privately. Media routes require circle membership on every request and send
+private caching plus `nosniff`. See `docs/media-delivery.md`.
 
 App history is kept indefinitely. This includes tasks, proofs,
 check-ins, replies, activity, images, and AI run metadata.
 The app does not run an age-based purge.
 
-Vercel calls `/api/cron/reconcile` daily with the configured `CRON_SECRET`
-bearer token. That job only marks overdue tasks as missed; it does not delete
-data.
+The worker's hourly reconcile job marks overdue tasks as missed; it does not
+delete data.
 
 ## Checks
 

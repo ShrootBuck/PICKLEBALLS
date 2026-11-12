@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { setPriority } from "node:os";
 import sharp from "sharp";
 
 export type VideoInfo = {
@@ -16,6 +17,17 @@ export const networkArgs = [
   "-rw_timeout",
   "60000000",
 ];
+
+// Encoding may use every core, so it runs below the rest of the worker and yields
+// to notifications and other jobs whenever they need CPU.
+function background<T extends { pid?: number }>(child: T) {
+  try {
+    if (child.pid) setPriority(child.pid, 10);
+  } catch {
+    // The process already exited or the platform refuses; priority is optional.
+  }
+  return child;
+}
 
 // Keep subprocess diagnostics out of task logs: input URLs carry storage credentials.
 export function processExit(child: ReturnType<typeof spawn>, label: string) {
@@ -104,63 +116,74 @@ export function videoFilters(info: VideoInfo) {
   return filters.join(",");
 }
 
+export type Rendition = { short: number; maxrate: string; bufsize: string };
+
 // Resolution, frame rate and frame timing pass through. x264 chooses quality,
-// profile, level and keyframes itself within a 10 Mbps video ceiling.
+// profile, level and keyframes itself within a 10 Mbps video ceiling. A
+// rendition instead scales the short side down and caps playback at 60 fps so
+// phones can decode it.
 export function encodeVideo(
   input: string,
   output: string,
   info: VideoInfo,
   signal: AbortSignal,
   onProgress: (percent: number) => void,
+  rendition?: Rendition,
 ) {
-  const child = spawn(
-    process.env.FFMPEG_PATH || "ffmpeg",
-    [
-      "-hide_banner",
-      "-loglevel",
-      "error",
-      "-nostdin",
-      ...networkArgs,
-      "-i",
-      input,
-      "-map",
-      "0:V:0",
-      "-map",
-      "0:a:0?",
-      "-map_metadata",
-      "-1",
-      "-map_chapters",
-      "-1",
-      "-vf",
-      videoFilters(info),
-      "-fps_mode",
-      "passthrough",
-      "-c:v",
-      "libx264",
-      "-maxrate",
-      "10M",
-      "-bufsize",
-      "20M",
-      // Matches the worker's vCPUs; x264 would otherwise size threads from the host.
-      "-threads",
-      "4",
-      "-c:a",
-      "aac",
-      "-b:a",
-      "128k",
-      "-ac",
-      "2",
-      // A front-loaded index lets browsers start and seek before downloading the file.
-      "-movflags",
-      "+faststart",
-      "-f",
-      "mp4",
-      "-progress",
-      "pipe:2",
-      "-y",
-      output,
-    ],
-    { stdio: ["ignore", "ignore", "pipe"], signal },
+  const filters = [videoFilters(info)];
+  if (rendition) {
+    const { short } = rendition;
+    filters.push(
+      `scale=w='if(gt(iw,ih),-2,${short})':h='if(gt(iw,ih),${short},-2)'`,
+    );
+    if (info.fps > 61) filters.push("fps=60");
+  }
+  const child = background(
+    spawn(
+      process.env.FFMPEG_PATH || "ffmpeg",
+      [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-nostdin",
+        ...networkArgs,
+        "-i",
+        input,
+        "-map",
+        "0:V:0",
+        "-map",
+        "0:a:0?",
+        "-map_metadata",
+        "-1",
+        "-map_chapters",
+        "-1",
+        "-vf",
+        filters.join(","),
+        ...(rendition && info.fps > 61 ? [] : ["-fps_mode", "passthrough"]),
+        "-c:v",
+        "libx264",
+        "-maxrate",
+        rendition?.maxrate ?? "10M",
+        "-bufsize",
+        rendition?.bufsize ?? "20M",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-ac",
+        "2",
+        // A front-loaded index lets browsers start and seek before downloading the file.
+        "-movflags",
+        "+faststart",
+        "-f",
+        "mp4",
+        "-progress",
+        "pipe:2",
+        "-y",
+        output,
+      ],
+      { stdio: ["ignore", "ignore", "pipe"], signal },
+    ),
   );
   let pending = "";
   child.stderr.on("data", (chunk: Buffer) => {
@@ -182,6 +205,8 @@ export function encodeVideo(
   return processExit(child, "Video encoding");
 }
 
+const posterEdge = 1280;
+
 export async function videoPoster(
   input: string,
   info: VideoInfo,
@@ -195,6 +220,9 @@ export async function videoPoster(
       "error",
       "-nostdin",
       ...networkArgs,
+      // The first frame is often black or mid-fade. Look a moment in instead.
+      "-ss",
+      String(Math.min(1, info.duration / 2)),
       "-i",
       input,
       "-map",
@@ -202,7 +230,7 @@ export async function videoPoster(
       "-frames:v",
       "1",
       "-vf",
-      `${videoFilters(info)},scale=640:640:force_original_aspect_ratio=decrease`,
+      `${videoFilters(info)},scale='min(${posterEdge},iw)':'min(${posterEdge},ih)':force_original_aspect_ratio=decrease`,
       "-c:v",
       "png",
       "-f",
@@ -216,7 +244,7 @@ export async function videoPoster(
   let size = 0;
   child.stdout.on("data", (chunk: Buffer) => {
     size += chunk.length;
-    if (size > 5 * 1024 * 1024) child.kill("SIGKILL");
+    if (size > 32 * 1024 * 1024) child.kill("SIGKILL");
     else chunks.push(chunk);
   });
   await done;

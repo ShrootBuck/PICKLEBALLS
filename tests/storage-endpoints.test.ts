@@ -87,8 +87,21 @@ test("video playback URLs are stable until the stored object changes", async () 
     mimeType: "video/mp4",
     duration: 10,
     posterKey: null,
+    width: 3840 as number | null,
+    height: 2160 as number | null,
+    variants: [
+      { key: "media/r1080.mp4", width: 1920, height: 1080, sizeBytes: 10 },
+      { key: 7, width: 1280, height: 720, sizeBytes: 10 },
+    ] as unknown,
   };
   const first = await playbackTicket(media);
+  // The full-quality file first, then each well-formed smaller copy.
+  expect(first.sources.map((source) => source.width)).toEqual([3840, 1920]);
+  expect(first.sources[0].url).toBe(first.url);
+  expect(first.sources[1].url).toStartWith("/api/media/v_test?r=1080&v=");
+  expect(first.expiresAt).toBeGreaterThan(Date.now());
+  // Without a known size the player cannot choose, so only `url` is offered.
+  expect((await playbackTicket({ ...media, width: null })).sources).toEqual([]);
   expect(first.url).toBe((await playbackTicket(media)).url);
   expect(first.url).not.toBe(
     (await playbackTicket({ ...media, objectKey: "media/version2.mp4" })).url,

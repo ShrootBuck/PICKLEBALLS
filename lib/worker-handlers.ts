@@ -2,23 +2,31 @@ import { setTimeout } from "node:timers/promises";
 import { autoApprovePendingPosts } from "@/lib/auto-approvals";
 import { deliverBannerPush, recoverBannerPushes } from "@/lib/banner-push";
 import { drainObjectDeletions } from "@/lib/deletion-storage";
+import { createEncodeLane } from "@/lib/encode-lane";
 import { DomainError } from "@/lib/errors";
 import { startMediaProcessing, startPendingProof } from "@/lib/media-dispatch";
-import { deleteVideoOriginal, processVideoMedia } from "@/lib/media-processing";
+import {
+  archiveVideoOriginal,
+  processImageMedia,
+  processMediaVariants,
+  processVideoMedia,
+} from "@/lib/media-processing";
+import { maxVariantAttempts } from "@/lib/media-variants";
 import { deliverMessagePush } from "@/lib/message-push";
 import { recoverMessagePushes } from "@/lib/message-push-dispatch";
-import { safeAppPath } from "@/lib/navigation";
-import { shouldPushNotification } from "@/lib/notification-policy";
-import { getNotificationPrefs } from "@/lib/notifications";
+import { deliverQueuedNotification } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
-import { sendPushToUser } from "@/lib/push";
-import type { JobPayloads } from "@/lib/queue";
+import { enqueueJob, type JobPayloads } from "@/lib/queue";
 import { pruneExpiredData } from "@/lib/retention";
 import { readScreenTime } from "@/lib/screen-time-server";
 import { sendStreakReminders } from "@/lib/streaks";
 import { reconcileMissedTasks, submitProof } from "@/lib/tasks";
 import { dispatchZedReplies } from "@/lib/zed-dispatch";
 import { replyAsZed } from "@/lib/zed-replies";
+
+const encodeLane = createEncodeLane();
+const queueVariants = (id: string) =>
+  enqueueJob("media-variants", { id }, `variants:${id}`, true);
 
 export const handlers = {
   "reply-as-zed": async ({ messageId }: JobPayloads["reply-as-zed"]) =>
@@ -56,9 +64,30 @@ export const handlers = {
   ) => {
     const media = await getPrisma().mediaUpload.findUnique({ where: { id } });
     if (!media || media.encodeAttempt !== attempt) return;
-    await processVideoMedia(id, signal);
+    await encodeLane("upload", () => processVideoMedia(id, signal));
+    // The post is live at full quality. Smaller copies follow in the background.
+    await queueVariants(id).catch(() => {});
     return { id };
   },
+  "process-image": async ({ id }: JobPayloads["process-image"]) => {
+    try {
+      await processImageMedia(id);
+    } catch (error) {
+      // The web request waiting on this photo relays the reason to the member.
+      if (!(error instanceof DomainError)) throw error;
+      await getPrisma().mediaUpload.updateMany({
+        where: { id, ready: false },
+        data: { processingError: error.message },
+      });
+    }
+  },
+  "media-variants": async (
+    { id }: JobPayloads["media-variants"],
+    signal: AbortSignal,
+  ) =>
+    encodeLane("background", (yieldSignal) =>
+      processMediaVariants(id, AbortSignal.any([signal, yieldSignal])),
+    ),
   "publish-media-proof": async (
     { id, attempt }: JobPayloads["publish-media-proof"],
     signal: AbortSignal,
@@ -114,41 +143,8 @@ export const handlers = {
       await setTimeout(5000, undefined, { signal });
     }
   },
-  notification: async ({ notificationId }: JobPayloads["notification"]) => {
-    const prisma = getPrisma();
-    const notification = await prisma.notification.findUnique({
-      where: { id: notificationId },
-    });
-    if (!notification || notification.readAt) return { skipped: true };
-    const member = await prisma.membership.findUnique({
-      where: {
-        userId_circleId: {
-          userId: notification.recipientId,
-          circleId: notification.circleId,
-        },
-      },
-    });
-    if (
-      !member ||
-      !shouldPushNotification(
-        notification.kind,
-        await getNotificationPrefs(notification.recipientId),
-      )
-    )
-      return { skipped: true };
-    const data = notification.data as Record<string, unknown> | null;
-    return sendPushToUser(
-      notification.recipientId,
-      {
-        title: notification.title,
-        body: notification.body,
-        url: safeAppPath(data?.url, "/"),
-        tag: notification.id,
-        notificationId: notification.id,
-      },
-      true,
-    );
-  },
+  notification: async ({ notificationId }: JobPayloads["notification"]) =>
+    deliverQueuedNotification(notificationId),
   "reconcile-missed-tasks": async () => {
     const now = new Date();
     const circles = await getPrisma().circle.findMany({ select: { id: true } });
@@ -184,7 +180,20 @@ export const handlers = {
       select: { id: true },
       take: 100,
     });
-    for (const media of cleanup) await deleteVideoOriginal(media.id);
+    for (const media of cleanup) await archiveVideoOriginal(media.id);
+    // Uploads still missing their smaller copies, newest first.
+    const unfinished = await prisma.mediaUpload.findMany({
+      where: {
+        ready: true,
+        variantsAt: null,
+        variantAttempts: { lt: maxVariantAttempts },
+        NOT: { id: { startsWith: "f_" } },
+      },
+      select: { id: true },
+      orderBy: { createdAt: "desc" },
+      take: 25,
+    });
+    for (const media of unfinished) await queueVariants(media.id);
   },
 };
 

@@ -1,11 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { DeleteObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
-
 import { jsonError, readJson } from "@/lib/api";
 import { DomainError } from "@/lib/errors";
-import { sanitizeImage } from "@/lib/image";
 import { authorizedMedia, ownedMediaScope } from "@/lib/media-access";
-import { startMediaProcessing } from "@/lib/media-dispatch";
+import { finalizeImage, startMediaProcessing } from "@/lib/media-dispatch";
 import {
   completeMediaUpload,
   mediaUploadProgress,
@@ -13,12 +9,16 @@ import {
 } from "@/lib/media-multipart";
 import { mediaVersion, playbackTicket } from "@/lib/media-playback";
 import { uploadLifetimeMs } from "@/lib/media-policy";
+import {
+  mediaVariants,
+  photoVariantFor,
+  shortSide,
+} from "@/lib/media-variants";
 import { safeFileName } from "@/lib/message-file-policy";
 import { getPrisma } from "@/lib/prisma";
-import { immutableImageResponse, putMedia, r2, videoResponse } from "@/lib/r2";
+import { immutableImageResponse, videoResponse } from "@/lib/r2";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
-import { readBoundedBody } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -71,48 +71,10 @@ async function handlePOST(request: Request, context: Context) {
       await startMediaProcessing(id);
       return Response.json({ id, ready: false }, { status: 202 });
     }
+    if (!ticket.mimeType.startsWith("image/"))
+      throw new DomainError("Choose a supported attachment.");
     if (ticket.uploadId) await completeMediaUpload(ticket);
-    const { client, bucket } = r2();
-    const object = await client.send(
-      new GetObjectCommand({ Bucket: bucket, Key: ticket.objectKey }),
-    );
-    if (!object.Body || BigInt(object.ContentLength ?? -1) !== ticket.sizeBytes)
-      throw new DomainError("Incomplete upload. Choose the file again.");
-    const bytes = await readBoundedBody(
-      new Request("http://media.local", {
-        method: "POST",
-        body: object.Body.transformToWebStream(),
-        duplex: "half",
-      } as RequestInit),
-      Number(ticket.sizeBytes),
-    );
-    if (BigInt(bytes.length) !== ticket.sizeBytes)
-      throw new DomainError("Incomplete upload.");
-    let data = bytes;
-    let mimeType = ticket.mimeType;
-    if (mimeType.startsWith("image/")) {
-      const image = await sanitizeImage(
-        new File([bytes], "upload", { type: mimeType }),
-      );
-      data = image.data;
-      mimeType = image.mimeType;
-    }
-    // Never serve the writable staging key. A fresh immutable key also makes concurrent finalization safe.
-    const key = `media/${id}/${randomUUID()}`;
-    await putMedia(key, data, mimeType);
-    await getPrisma().mediaUpload.updateMany({
-      where: { id, ready: false },
-      data: {
-        ready: true,
-        objectKey: key,
-        mimeType,
-        sizeBytes: data.length,
-        uploadId: null,
-      },
-    });
-    await client.send(
-      new DeleteObjectCommand({ Bucket: bucket, Key: ticket.objectKey }),
-    );
+    await finalizeImage(id);
     return Response.json({ id, ready: true });
   } catch (error) {
     return jsonError(error);
@@ -174,17 +136,33 @@ async function handleGET(request: Request, context: Context) {
         await immutableImageResponse(media.posterKey, "image/webp"),
       );
     }
-    if (media.mimeType.startsWith("image/"))
+    const query = new URL(request.url).searchParams;
+    const variants = mediaVariants(media.variants);
+    if (media.mimeType.startsWith("image/")) {
+      // ?w= asks for the smallest copy at least that wide. Until the copies
+      // exist the full photo answers, cached briefly so the URL can improve.
+      const width = Number(query.get("w"));
+      const copy = width > 0 ? photoVariantFor(variants, width) : undefined;
       return protectPrivateMedia(
-        await immutableImageResponse(media.objectKey, media.mimeType),
+        await immutableImageResponse(
+          copy?.key ?? media.objectKey,
+          media.mimeType,
+          !(width > 0) || Boolean(media.variantsAt),
+        ),
       );
+    }
+    // ?r= names a smaller rendition by its short side, as listed in the ticket.
+    const rendition = Number(query.get("r"));
+    const key =
+      (rendition > 0 &&
+        variants.find((item) => shortSide(item) === rendition)?.key) ||
+      media.objectKey;
     return protectPrivateMedia(
       await videoResponse(
-        media.objectKey,
+        key,
         media.mimeType,
         request,
-        new URL(request.url).searchParams.get("v") ===
-          mediaVersion(media.objectKey),
+        query.get("v") === mediaVersion(key),
       ),
     );
   } catch (error) {

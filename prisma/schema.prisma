@@ -944,6 +944,16 @@ model MediaUpload {
   posterKey String?
   duration Float?
   pendingProofId String?
+  // Pixel size of objectKey after rotation.
+  width Int?
+  height Int?
+  // The private upload as received. Never served; kept for future reprocessing.
+  originalKey String?
+  // Smaller copies of objectKey: [{ key, width, height, sizeBytes }].
+  variants Json @default("[]")
+  // Set once every smaller copy exists. NULL rows are picked up by the worker.
+  variantsAt DateTime?
+  variantAttempts Int @default(0)
   @@index([ownerId, circleId])
   @@index([directConversationId])
 }

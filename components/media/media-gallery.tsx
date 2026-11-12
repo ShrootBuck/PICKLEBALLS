@@ -142,6 +142,15 @@ export function MediaGallery({
                   {/* biome-ignore lint/performance/noImgElement: private authenticated media */}
                   <img
                     src={item.src}
+                    // Feeds load a copy sized for the slide; the viewer opens the full photo.
+                    srcSet={
+                      ids.length
+                        ? `${item.src}?w=480 480w, ${item.src}?w=1280 1280w, ${item.src} 4096w`
+                        : undefined
+                    }
+                    sizes={
+                      compact ? "240px" : "(min-width: 640px) 640px, 100vw"
+                    }
                     loading="lazy"
                     decoding="async"
                     alt={`Proof attachment ${i + 1}`}

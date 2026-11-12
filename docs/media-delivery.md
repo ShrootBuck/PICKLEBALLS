@@ -1,25 +1,69 @@
-# Video encoding and delivery
+# Photo and video pipeline
 
-Each upload produces one H.264/AAC MP4. Resolution, frame rate and frame timing pass through unchanged (`-fps_mode passthrough`), so 4K, 120/240 fps and variable-frame-rate time-lapses keep every frame. The only rate control is a 10 Mbps peak video ceiling (`-maxrate 10M -bufsize 20M`). x264 chooses its default quality (CRF 23), preset, profile, level and keyframe placement within that ceiling. Audio is 128 kbps stereo AAC. Rotation is applied, pixels are made square, dimensions are rounded down to even numbers and HDR is tone-mapped to SDR. Metadata such as location is stripped.
+Everything runs on the home server: the browser uploads to Garage (S3-compatible storage), the worker container processes files with sharp and FFmpeg, and the web container checks access and streams bytes. No cloud services are involved.
 
-Very demanding sources are playable only where the device can decode them. For example, 4K at 120 fps or more needs H.264 level 6.x, which many phone hardware decoders do not support.
+## What is stored for each upload
 
-FFmpeg writes a regular MP4 with the index at the front (`+faststart`) to worker disk, then the file is uploaded to R2 with a multipart upload. Browsers can start playback and seek with range requests before the download finishes. The uploaded file is probed and its duration checked before the database pointer changes. Failed attempts retain the source and clean their unpublished outputs. The task runs on `large-1x` (4 vCPUs/8 GiB), with at most two concurrent jobs, and x264 is limited to four threads.
+| Object | Key | Served? |
+| --- | --- | --- |
+| Original, exactly as uploaded | `originals/<id>/…` | Never |
+| Photo, full size (WebP, up to 4096 px, quality 90) | `media/<id>/<run>/photo.webp` | Viewer |
+| Photo copies (480 and 1280 px wide) | `media/<id>/<run>/w480.webp` … | Feeds |
+| Video, source quality (H.264/AAC MP4) | `media/<id>/<run>/video.mp4` | Player |
+| Video renditions (1080p and 720p) | `media/<id>/<uuid>/1080p.mp4` … | Player |
+| Video poster (WebP, up to 1280 px) | `media/<id>/<run>/poster.webp` | Player |
 
-The player is a native `<video>` that loops. A playback ticket from `/api/media/<id>?playback=1` supplies a signed R2 URL valid for six hours; it refreshes before expiry, and a failed load renews it once before showing Retry. Nearby, active slides load metadata; Data Saver and very slow connections skip that preload. Leaving the viewport or hiding the document pauses playback. Only one player plays at a time.
+`MediaUpload` records `objectKey` (the full-size file), `width` and `height`, `originalKey`, and `variants` (the smaller copies with their sizes). `variantsAt` is set once every smaller copy exists.
+
+Originals are kept so a future change to quality, codecs or sizes can be re-run over old uploads. They are private, are never sent to a browser, and are deleted with their upload. Uploads from before this pipeline have no original (it was discarded at the time); they keep their existing files and gain smaller copies made from those. HEIC photos are converted to JPEG in the browser before upload (the server cannot decode HEIC), at up to 4096 px, so their kept original is that JPEG.
+
+## Photos
+
+The browser uploads to a staging key and calls `POST /api/media/<id>`. The web server queues a `process-image` job and holds the request until the worker has published the photo, so clients see the same synchronous answer as before. The worker decodes the upload once, writes the original, the full-size WebP and the smaller copies, then switches the database row and removes the staging object.
+
+If the worker does not pick the job up within 20 seconds (it is restarting, mid-deploy, or not configured locally), the web server processes the photo itself. Both paths run the same code and only one can publish.
+
+The gallery asks for `/api/media/<id>?w=480` or `?w=1280` through `srcset`; the route returns the smallest copy at least that wide, or the full photo. The full-screen viewer loads `/api/media/<id>`.
+
+## Videos
+
+The browser uploads in 8 MiB parts and finalizes; the worker's `process-media` job then:
+
+1. Downloads the upload to local disk once.
+2. Takes a poster about one second in.
+3. Encodes one H.264/AAC MP4 at source resolution, frame rate and frame timing (`-fps_mode passthrough`), so 4K, 120/240 fps and variable-frame-rate time-lapses keep every frame. The only rate control is a 10 Mbps peak (`-maxrate 10M -bufsize 20M`) around x264's default quality (CRF 23). Rotation is applied, pixels are made square, HDR is tone-mapped to SDR and metadata such as location is stripped. The index is at the front (`+faststart`).
+4. Uploads the result, probes it, and only then switches the database row. A failed attempt keeps the upload for retry and removes its own outputs.
+5. Copies the upload to `originals/` and deletes the staging object.
+
+The post is published when this full-quality file is ready. There is no quick preview encode.
+
+Afterwards the `media-variants` job makes 1080p and 720p renditions for videos large enough to benefit (short side at least 1.2 times the rendition's). Renditions are capped at 60 fps and 6 or 3 Mbps so phones can decode them, which the source-quality file cannot promise (4K at 120 fps needs H.264 level 6.x). They are encoded from the original.
+
+The player fetches a ticket from `/api/media/<id>?playback=1` listing every playable file with its size, and loads the smallest one that fills the player on that screen (the smallest of all with Data Saver or a very slow connection). Entering fullscreen switches up to a sharper file if one is needed. Until renditions exist, or for a video too small to need them, it plays the full-quality file.
+
+## One encode at a time
+
+FFmpeg has no CPU or thread cap: an encode may use every core. To keep the rest of the app responsive:
+
+- Video work is serialized. `process-media` and `media-variants` share one lane in the worker (`lib/encode-lane.ts`), so only one FFmpeg encode runs at any time.
+- Uploads go first. When a new video arrives while background renditions are being made, that background job stops, keeps the renditions it finished, and is queued again later.
+- FFmpeg runs at a lower process priority than the worker itself, and the worker container should carry a low CPU weight (see `docs/self-hosting.md`), so web and Postgres win when cores are contended.
+
+Photos use their own `process-image` queue, one at a time, so a photo post never waits behind a long video encode.
+
+Every five minutes `recover-media-posts` re-queues pending posts, archives any original still in staging, and queues `media-variants` for published uploads that lack smaller copies (newest first, 25 per run). A background job that fails three times is left alone; `variantAttempts` on the row records that. Interruptions do not count as failures.
 
 ## Delivery
 
-Video bytes go directly from private R2 to the browser using signed URLs and bypass Vercel. R2 browser CORS must permit the application origin, `GET`, `HEAD`, `PUT`, and the `Range` request header. Expose `Content-Length`, `Content-Range`, `Accept-Ranges`, and `ETag`. Incomplete multipart uploads expire after one day.
+`/api/media/<id>` checks membership on every request and streams from Garage without buffering. Videos are served with byte ranges. Versioned video URLs (`?v=<hash of the object key>`), photos and posters are cached privately for a year; a `?w=` photo URL is cached for five minutes until its smaller copies exist. Direct-message attachments are never cached.
 
-Push to `main` deploys both Vercel and Trigger.dev through their existing Git integrations. Trigger's pre-build command is `bun run db:generate && bun scripts/wait-for-database-migrations.ts`. Its secret `TRIGGER_BUILD_MIGRATION_CHECK_DATABASE_URL` supplies the migration check connection. The check only reads migration status and waits up to ten minutes for Vercel's migrations.
+## Local development
 
-## Operations
-
-- Configure R2 to abort incomplete multipart uploads after one day. Do not apply a blanket expiry rule to published `media/` objects.
-- Normal failures clean their outputs. Hard-killed workers can leave unreferenced objects, and earlier encodes left HLS playlists and segments under `hls/` that are no longer read. `bun scripts/cleanup-media-encodes.ts --production` reports known encoder assets older than seven days that are unreferenced or HLS. Review the count, then add `--apply` to remove them. It never scans staging/legacy layouts for deletion.
-- Watch Trigger.dev failures, encode runtime, queue delay and R2 error rates. Do not log signed URLs or request query strings in custom analytics.
+Photos work with no worker: the web server processes them itself. Videos need the queue: set `BACKGROUND_BACKEND=postgres` in `.env` and run `bun run dev:worker` beside `bun run dev`, with `ffmpeg` and `ffprobe` on `PATH`.
 
 ## Verification
 
-`bun run test:media` encodes landscape, 1080p 240 fps, portrait and rotated sources, and checks preserved resolution, frame count, duration, faststart layout, seeking, posters and cancellation. `bun scripts/test-integration.ts --media-only` runs multipart, database publication and cleanup-failure regressions against disposable Postgres and storage. Use `bun run test:fixture --video` for a browser fixture at `http://localhost:3318/login`. With the fixture running, use `bun run test:browser media` and `bun run test:browser media --webkit` (install browsers with `bunx playwright install chromium webkit`). These assert MP4 playback, looping, seeking, authorization, viewer transitions and recovery from a rejected video URL. The WebKit check reports the existing unrelated `PostTimestamp` hydration mismatch separately. `bun run typecheck`, `bun run lint`, `bun run build` and Trigger.dev's deploy dry-run check the deployable bundles.
+- `bun run test` covers size selection, the encode lane and playback tickets.
+- `bun run test:media` encodes landscape, 240 fps, portrait and rotated sources and the 720p renditions, and checks resolution, frame count, duration, faststart layout, seeking, posters and cancellation.
+- `bun scripts/test-integration.ts --media-only` runs multipart upload, video publication, kept originals, renditions, photo processing and cleanup-failure regressions against disposable Postgres and storage.
+- `bun run test:fixture --video` serves a browser fixture at `http://localhost:3318/login`; `bun run test:browser media` (add `--webkit` for Safari's engine) asserts playback, looping, seeking, authorization and recovery.
