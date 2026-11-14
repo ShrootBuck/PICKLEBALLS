@@ -1,6 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { rewriteExpoSource } from "./expo-output.mjs";
 
 // This directory contains only generated Expo output.
 rmSync("public/expo", { recursive: true, force: true });
@@ -22,6 +29,9 @@ const result = spawnSync(
 );
 if (result.status !== 0) process.exit(result.status ?? 1);
 // Keep Expo's hashed files in the existing shared immutable asset store.
+const release = existsSync(".release-commit")
+  ? readFileSync(".release-commit", "utf8").trim()
+  : process.env.SOURCE_COMMIT;
 function rewrite(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
@@ -30,9 +40,7 @@ function rewrite(directory) {
       const source = readFileSync(path, "utf8");
       writeFileSync(
         path,
-        source
-          .replaceAll("/_expo/", "/_next/static/expo/_expo/")
-          .replaceAll("/assets/", "/_next/static/expo/assets/"),
+        rewriteExpoSource(source, path.endsWith(".html"), release),
       );
     }
   }
