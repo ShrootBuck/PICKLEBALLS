@@ -4,11 +4,9 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { BellSlot } from "@/components/layout/bell-slot";
 import { ScreenTimeReminder } from "@/components/layout/screen-time-reminder";
-import { MessageProvider } from "@/components/messages/message-provider";
 import { SocialProvider } from "@/components/social/social-provider";
 import { StreakCelebrationHost } from "@/components/streaks/streak-celebration";
 import { TimeZoneProvider } from "@/components/time-zone-provider";
-import { countBucketVotesAwaiting } from "@/lib/bucket-list-data";
 import { listMyCircles } from "@/lib/circles";
 import { getPrisma } from "@/lib/prisma";
 import {
@@ -78,7 +76,6 @@ export async function DashboardShell({
     tasks,
     recurringTasks,
     pendingVerdicts,
-    bucketVotes,
     superAdmin,
     screenTimeSubmission,
   ] = await Promise.all([
@@ -94,7 +91,6 @@ export async function DashboardShell({
     }),
     listRecurringTasks(session.user.id, membership.circleId),
     countProofsAwaitingVerdict(membership.circleId, session.user.id),
-    countBucketVotesAwaiting(membership.circleId, session.user.id),
     isSuperAdmin(session.user.id),
     getPrisma().screenTimeSubmission.findUnique({
       where: {
@@ -110,47 +106,44 @@ export async function DashboardShell({
   const { id, name, image, initials } = membership.user;
   return (
     <TimeZoneProvider timeZone={membership.circle.timeZone}>
-      <MessageProvider key={id} userId={id}>
-        <SocialProvider
-          key={`${id}:${membership.circleId}`}
-          viewer={{ id, name, image, initials }}
-          circleId={membership.circleId}
-          day={day}
-          tasks={tasks.map(toSocialTask)}
-          recurringTasks={recurringTasks}
+      <SocialProvider
+        key={`${id}:${membership.circleId}`}
+        viewer={{ id, name, image, initials }}
+        circleId={membership.circleId}
+        day={day}
+        tasks={tasks.map(toSocialTask)}
+        recurringTasks={recurringTasks}
+      >
+        <AppShell
+          circles={memberships.map(({ circle, role }) => ({
+            id: circle.id,
+            name: circle.name,
+            role,
+          }))}
+          pendingVerdicts={pendingVerdicts}
+          superAdmin={superAdmin}
+          screenTimeReminder={
+            <ScreenTimeReminder
+              key={`${id}:${membership.circleId}`}
+              weekStart={screenTimeWeek}
+              submitted={Boolean(screenTimeSubmission)}
+              serverTime={now.getTime()}
+              nextWeekAt={dayStart(
+                shiftDateKey(screenTimeWeek, 14),
+                membership.circle.timeZone,
+              ).getTime()}
+            />
+          }
+          bell={
+            <Suspense fallback={null}>
+              <BellSlot circleId={membership.circleId} userId={id} />
+            </Suspense>
+          }
         >
-          <AppShell
-            circles={memberships.map(({ circle, role }) => ({
-              id: circle.id,
-              name: circle.name,
-              role,
-            }))}
-            pendingVerdicts={pendingVerdicts}
-            bucketVotes={bucketVotes}
-            superAdmin={superAdmin}
-            screenTimeReminder={
-              <ScreenTimeReminder
-                key={`${id}:${membership.circleId}`}
-                weekStart={screenTimeWeek}
-                submitted={Boolean(screenTimeSubmission)}
-                serverTime={now.getTime()}
-                nextWeekAt={dayStart(
-                  shiftDateKey(screenTimeWeek, 14),
-                  membership.circle.timeZone,
-                ).getTime()}
-              />
-            }
-            bell={
-              <Suspense fallback={null}>
-                <BellSlot circleId={membership.circleId} userId={id} />
-              </Suspense>
-            }
-          >
-            {children}
-          </AppShell>
-          <StreakCelebrationHost />
-        </SocialProvider>
-      </MessageProvider>
+          {children}
+        </AppShell>
+        <StreakCelebrationHost />
+      </SocialProvider>
     </TimeZoneProvider>
   );
 }

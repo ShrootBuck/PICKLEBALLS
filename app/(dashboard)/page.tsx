@@ -1,4 +1,4 @@
-import { CheckCheck, Mountain, Smartphone } from "lucide-react";
+import { CheckCheck, Smartphone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LandingPage } from "@/components/landing/landing-page";
@@ -12,7 +12,6 @@ import { TodaySummary } from "@/components/today/today-summary";
 import { TodayTasks } from "@/components/today/today-tasks";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { countBucketVotesAwaiting } from "@/lib/bucket-list-data";
 import { getPrisma } from "@/lib/prisma";
 import { getPageSession, requirePageMembership } from "@/lib/request";
 import { latestScreenTimeWeek, screenTimeWeekLabel } from "@/lib/screen-time";
@@ -62,7 +61,7 @@ export default async function TodayPage({
   const day = dateKey(membership.circle.timeZone);
   const screenWeek = latestScreenTimeWeek(membership.circle.timeZone);
   const prisma = getPrisma();
-  const [latest, streaks, verdicts, votes, screenTime] = await Promise.all([
+  const [latest, streaks, verdicts, screenTime] = await Promise.all([
     prisma.checkInUpdate.findFirst({
       where: {
         userId,
@@ -75,7 +74,6 @@ export default async function TodayPage({
     }),
     getStreaksNeedingLog(circleId, userId),
     countProofsAwaitingVerdict(circleId, userId),
-    countBucketVotesAwaiting(circleId, userId),
     prisma.screenTimeSubmission.findUnique({
       where: {
         userId_circleId_weekStart: {
@@ -97,14 +95,6 @@ export default async function TodayPage({
       title: `${verdicts} ${verdicts === 1 ? "post needs" : "posts need"} your verdict`,
       description: "Review posts from your circle.",
     });
-  if (votes > 0)
-    attention.push({
-      key: "votes",
-      href: "/bucket-list",
-      icon: Mountain,
-      title: `${votes} bucket list ${votes === 1 ? "idea is" : "ideas are"} waiting on you`,
-      description: "Say whether you’re in, or RSVP to a plan with a date.",
-    });
   if (!screenTime)
     attention.push({
       key: "screen-time",
@@ -121,16 +111,16 @@ export default async function TodayPage({
           <AlertTitle>You're in {membership.circle.name}!</AlertTitle>
           <AlertDescription className="flex flex-col gap-3">
             <p>
-              Add your first task below, or say hello in the circle chat.
-              Explore tasks, habits, and shared progress at your own pace.
+              Add your first task below, or see what your circle is up to in the
+              feed. Explore tasks, habits, and shared progress at your own pace.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
-                render={<Link href="/messages" />}
+                render={<Link href="/feed" />}
                 nativeButton={false}
                 variant="outline"
               >
-                Say hello
+                Open the feed
               </Button>
               <Button
                 render={<Link href="/" replace />}

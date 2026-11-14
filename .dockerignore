@@ -3,9 +3,8 @@
 .env*
 .next*
 node_modules
-mobile/node_modules
-mobile/dist
-mobile/.expo
+# The iOS app builds through Expo, not this image.
+mobile
 artifacts
 generated
 .vercel

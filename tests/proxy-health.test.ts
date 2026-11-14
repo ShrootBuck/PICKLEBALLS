@@ -2,20 +2,19 @@ import { expect, test } from "bun:test";
 import { NextRequest } from "next/server";
 import { proxy } from "../proxy";
 
-test("Expo serves public pages and direct links while APIs enforce authentication", () => {
-  for (const path of [
-    "/",
-    "/privacy",
-    "/privacy/private",
-    "/sign-in",
-    "/join/invite",
-    "/posts/proof/example",
-  ]) {
+test("public pages are open while private pages and APIs require a session", () => {
+  for (const path of ["/", "/privacy"])
     expect(
       proxy(new NextRequest(`https://pickle-balls.com${path}`)).headers.get(
-        "x-middleware-rewrite",
+        "x-middleware-next",
       ),
-    ).toBe("https://pickle-balls.com/expo/index.html");
+    ).toBe("1");
+  for (const path of ["/privacy/private", "/posts/proof/example", "/feed"]) {
+    const response = proxy(new NextRequest(`https://pickle-balls.com${path}`));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "https://pickle-balls.com/sign-in",
+    );
   }
   for (const path of [
     "/api/media",
@@ -51,4 +50,18 @@ test("retired features reject requests from old sessions", () => {
         }),
       ).status,
     ).toBe(410);
+  for (const path of [
+    "/messages",
+    "/messages?chat=example",
+    "/bucket-list",
+    "/bucket-list/example",
+  ]) {
+    const response = proxy(
+      new NextRequest(`https://pickle-balls.com${path}`, {
+        headers: { cookie: "pickle-balls.session_token=old-session" },
+      }),
+    );
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("https://pickle-balls.com/");
+  }
 });

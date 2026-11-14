@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  ArrowRight,
-  Check,
-  LockKeyhole,
-  MessageCircle,
-  Settings2,
-  Users,
-} from "lucide-react";
+import { ArrowRight, Check, LockKeyhole, Settings2, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CircleLifecycle } from "@/components/circles/circle-lifecycle";
@@ -97,10 +90,7 @@ export function CirclesManager({
       ),
     );
   }
-  async function open(
-    circle: CircleListItem,
-    destination: "/" | "/messages" | "/admin",
-  ) {
+  async function open(circle: CircleListItem, destination: "/" | "/admin") {
     if (pending) return;
     setPending(destination);
     setError(null);
@@ -264,18 +254,6 @@ export function CirclesManager({
                       <ArrowRight data-icon="inline-start" />
                     )}
                     Open circle
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={pending !== null}
-                    onClick={() => open(selected, "/messages")}
-                  >
-                    {pending === "/messages" ? (
-                      <Spinner data-icon="inline-start" />
-                    ) : (
-                      <MessageCircle data-icon="inline-start" />
-                    )}
-                    Messages
                   </Button>
                 </div>
                 {error && (

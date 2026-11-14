@@ -6,7 +6,7 @@
   "scripts": {
     "expo": "bun run --cwd mobile start",
     "dev": "next dev",
-    "build": "node scripts/build-expo.mjs && next build && node scripts/copy-expo-assets.mjs",
+    "build": "next build",
     "start": "next start",
     "lint": "biome check",
     "format": "biome format --write",

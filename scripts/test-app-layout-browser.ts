@@ -80,7 +80,6 @@ try {
     "/feed",
     "/squad",
     "/squad?view=members",
-    "/bucket-list",
     "/screen-time",
     "/history",
     "/streaks",
@@ -197,7 +196,6 @@ try {
       "/squad?view=members",
       "/profile",
       "/streaks",
-      "/bucket-list",
       "/screen-time",
       "/settings",
       "/admin",
@@ -212,7 +210,6 @@ try {
           "/feed",
           "/profile",
           "/squad?view=members",
-          "/bucket-list",
           "/settings",
           "/screen-time",
         ].includes(path)

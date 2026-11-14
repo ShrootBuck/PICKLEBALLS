@@ -1,14 +1,14 @@
 # Pickle Balls
 
-Pickle Balls uses Expo and React Native for iOS, Android, and web. Private circles bring daily tasks, proof, peer reviews, mood check-ins, habit streaks, and weekly screen time together. Messaging and the bucket list are retired.
+Pickle Balls is a Next.js web app with an Expo and React Native app for iOS. Private circles bring daily tasks, proof, peer reviews, mood check-ins, habit streaks, and weekly screen time together. Messaging and the bucket list are retired.
 
-The Expo application lives in `mobile`. The root Next.js server owns authenticated HTTP APIs, OAuth, PostgreSQL, uploads, realtime connections, and background jobs. Web builds export the Expo app and serve it through that server. Hashed Expo assets use the existing shared asset volume so browser sessions can survive rolling deployments.
+The root Next.js app serves the web interface and owns authenticated HTTP APIs, OAuth, PostgreSQL, uploads, realtime connections, and background jobs. The iOS app lives in `mobile` and talks to the same server through `/api/mobile`. It is not part of the web build or the Docker images.
 
 ## Stack
 
-- Expo SDK 58, React Native, Expo Router and React Native Web
-- Native Liquid Glass on supported iOS versions, with accessible fallback surfaces
-- Next.js API server, Prisma ORM 7, PostgreSQL, Better Auth
+- Next.js 16 and React 19 for web, shadcn/ui Base Nova with Base UI primitives
+- Expo SDK 58, React Native and Expo Router for iOS, with native Liquid Glass on supported versions
+- Prisma ORM 7, PostgreSQL, Better Auth
 - Bun worker, AI screen-time reading, Sharp and FFmpeg media processing
 
 ## Local setup
@@ -19,9 +19,7 @@ cp .env.example .env
 bun run db:dev        # start isolated dev + test Prisma Postgres instances
 bun run db:generate
 bun run db:migrate    # apply all migrations to the local database
-npm --prefix mobile ci
-bun run dev          # API server on port 3000
-bun run expo -- --web # Expo development UI on port 8081
+bun run dev           # web app and API on port 3000
 bun run dev:worker    # optional: background jobs (videos and screen-time reads)
 ```
 
@@ -217,8 +215,8 @@ The original [social redesign check record](docs/social-redesign-2026-09-08.md)
 remains available as historical verification. Current deployment instructions are
 in [self-hosting](docs/self-hosting.md).
 
-## Expo builds
+## iOS app
 
-Run `bun run build` to export the Expo web app and build the API server, then `bun run start` to serve the release. Docker performs both builds automatically. Run `npm --prefix mobile run typecheck` to check the native client.
+Run `npm --prefix mobile ci` once, then `bun run typecheck:expo` to check the native client. Web deployments do not build or typecheck it.
 
 For simulator development, set `EXPO_PUBLIC_API_URL` to your local API origin and run `bun run expo`. Native distribution and native push setup require a later Expo project and signing configuration. Web push uses the existing server configuration.

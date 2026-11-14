@@ -25,16 +25,6 @@ import { watchRealtime } from "@/lib/watch-realtime";
 
 const PREF_META = [
   {
-    key: "directMessages",
-    label: "Direct messages",
-    hint: "Push alerts for new DMs.",
-  },
-  {
-    key: "groupMessages",
-    label: "Group messages",
-    hint: "Push alerts for new messages in your circles' group chats.",
-  },
-  {
     key: "proofsSubmitted",
     label: "Friends’ proof photos",
     hint: "Push alerts when a friend posts proof. Photos always appear in your inbox.",
@@ -132,10 +122,9 @@ export function NotificationPreferences() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Push alerts arrive when enabled on this device. Chats stay in Messages;
-        replies, proof verdicts, and streak nudges appear in your notification
-        inbox. New banner announcements always send a push alert when
-        notifications are enabled.
+        Push alerts arrive when enabled on this device. Replies, proof verdicts,
+        and streak nudges appear in your notification inbox. New banner
+        announcements always send a push alert when notifications are enabled.
       </p>
       {prefs ? (
         <FieldGroup className="gap-3">

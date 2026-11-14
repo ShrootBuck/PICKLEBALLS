@@ -56,8 +56,7 @@ export default async function AdminPage({
       {welcome ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
-            Next, share a link with your friends. Then add your first task or
-            say hello in the circle chat.
+            Next, share a link with your friends. Then add your first task.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -66,13 +65,6 @@ export default async function AdminPage({
               variant="outline"
             >
               Go to my circle
-            </Button>
-            <Button
-              render={<Link href="/messages" />}
-              nativeButton={false}
-              variant="ghost"
-            >
-              Open circle chat
             </Button>
           </div>
         </div>

@@ -7,7 +7,6 @@ import {
   ListTodo,
   LockKeyhole,
   MessageCircle,
-  Mountain,
   Paperclip,
   Plus,
   Users,
@@ -35,8 +34,8 @@ const features = [
     icon: Users,
     title: "Your people, in on it.",
     description:
-      "Share progress, cheer on a friend, and keep the conversation going. Turn your shared bucket list into actual plans.",
-    detail: "Circle feed · Group chat · Bucket list",
+      "Share progress, cheer on a friend, and weigh in on each other's proof. Everyone can see who showed up today.",
+    detail: "Circle feed · Comments · Peer reviews",
   },
 ];
 const questions = [
@@ -334,10 +333,10 @@ export function LandingPage() {
             <span className="landing-orbit-person landing-person-four">E</span>
             <span className="landing-circle-center">p.</span>
             <span className="landing-orbit-label">
-              <Mountain className="size-4" /> Weekend hike?
+              <Flame className="size-4" /> Day 12 of reading.
             </span>
             <span className="landing-orbit-label landing-orbit-label-bottom">
-              <MessageCircle className="size-4" /> See you after class.
+              <CheckCheck className="size-4" /> Proof approved.
             </span>
           </div>
           <div className="landing-circle-copy">
@@ -367,14 +366,14 @@ export function LandingPage() {
                   className="size-4 shrink-0 text-primary"
                   aria-hidden="true"
                 />{" "}
-                Catch up in your feed and group chat.
+                Catch up in your circle's feed.
               </li>
               <li className="flex items-center gap-3">
-                <Mountain
+                <Flame
                   className="size-4 shrink-0 text-primary"
                   aria-hidden="true"
                 />{" "}
-                Make plans worth closing your laptop for.
+                Keep each other's streaks alive.
               </li>
             </ul>
           </div>

@@ -31,20 +31,14 @@ FROM source AS release
 ARG SOURCE_COMMIT
 RUN --mount=type=bind,source=.,target=/release-context --mount=type=secret,id=SOURCE_COMMIT node scripts/write-release-commit.mjs
 
-FROM dependencies AS expo-dependencies
-COPY mobile/package.json mobile/package-lock.json ./mobile/
-RUN --mount=type=secret,id=SOURCE_COMMIT cd mobile && npm ci --ignore-scripts
-
 FROM release AS build
-COPY --from=expo-dependencies /app/mobile/node_modules ./mobile/node_modules
-RUN --mount=type=secret,id=SOURCE_COMMIT node mobile/node_modules/typescript/bin/tsc --project mobile/tsconfig.json --noEmit && node scripts/build-expo.mjs
 COPY --from=checks /app/.checks-passed /app/.checks-passed
 ARG S3_PUBLIC_ENDPOINT=https://s3.pickle-balls.com
 ARG NEXT_PUBLIC_APP_URL=https://pickle-balls.com
 ARG NEXT_PUBLIC_VAPID_PUBLIC_KEY
 ENV PB_SELF_HOSTED=true NEXT_TELEMETRY_DISABLED=1 PB_BUILD_TYPECHECKED=true
 # Build-only placeholders, never copied into runtime environment configuration.
-RUN NODE_OPTIONS=--max-old-space-size-percentage=100 DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build DISCORD_CLIENT_ID=build DISCORD_CLIENT_SECRET=build BETTER_AUTH_SECRET=build-only-not-a-runtime-secret-000000 node node_modules/next/dist/bin/next build && node scripts/copy-expo-assets.mjs
+RUN NODE_OPTIONS=--max-old-space-size-percentage=100 DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build DISCORD_CLIENT_ID=build DISCORD_CLIENT_SECRET=build BETTER_AUTH_SECRET=build-only-not-a-runtime-secret-000000 node node_modules/next/dist/bin/next build
 
 FROM dependencies AS web
 WORKDIR /app

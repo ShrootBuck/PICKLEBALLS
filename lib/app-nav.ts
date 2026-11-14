@@ -4,10 +4,8 @@ export type NavItemId =
   | "today"
   | "streaks"
   | "feed"
-  | "messages"
   | "review"
   | "members"
-  | "bucket-list"
   | "screen-time"
   | "history"
   | "profile"
@@ -21,7 +19,7 @@ export type NavItem = {
   label: string;
   href: string;
   section: NavSectionId;
-  badge?: "verdicts" | "votes" | "messages";
+  badge?: "verdicts";
   access?: "owner" | "superadmin";
 };
 
@@ -41,13 +39,6 @@ export const navItems: NavItem[] = [
   { id: "streaks", label: "Streaks", href: "/streaks", section: "today" },
   { id: "feed", label: "Feed", href: "/feed", section: "feed" },
   {
-    id: "messages",
-    label: "Messages",
-    href: "/messages",
-    section: "feed",
-    badge: "messages",
-  },
-  {
     id: "review",
     label: "Review",
     href: "/squad",
@@ -59,13 +50,6 @@ export const navItems: NavItem[] = [
     label: "Members",
     href: "/squad?view=members",
     section: "squad",
-  },
-  {
-    id: "bucket-list",
-    label: "Bucket list",
-    href: "/bucket-list",
-    section: "squad",
-    badge: "votes",
   },
   {
     id: "screen-time",
@@ -103,7 +87,6 @@ export function activeNavItem(
 ): NavItemId | null {
   if (pathname === "/") return "today";
   if (under(pathname, "/streaks")) return "streaks";
-  if (under(pathname, "/messages")) return "messages";
   if (under(pathname, "/feed") || under(pathname, "/posts")) return "feed";
   if (under(pathname, "/squad")) {
     const view = search.get("view");
@@ -114,7 +97,6 @@ export function activeNavItem(
         : "review";
   }
   if (under(pathname, "/members")) return "members";
-  if (under(pathname, "/bucket-list")) return "bucket-list";
   if (under(pathname, "/screen-time")) return "screen-time";
   if (under(pathname, "/history")) return "history";
   if (under(pathname, "/profile")) return "profile";
@@ -145,10 +127,8 @@ export function visibleNavItems(access: {
 // readable column and get the Today panel beside them on large screens.
 const widePages = new Set<NavItemId>([
   "today",
-  "messages",
   "streaks",
   "members",
-  "bucket-list",
   "screen-time",
   "history",
   "owner",
@@ -161,8 +141,6 @@ const panelPages = new Set<NavItemId>(["feed", "review", "profile"]);
 export function pageLayout(item: NavItemId | null, pathname = "") {
   if (item === "members" && pathname.startsWith("/members/"))
     return "panel" as const;
-  if (item === "bucket-list" && pathname.startsWith("/bucket-list/"))
-    return "narrow" as const;
   if (item && widePages.has(item)) return "wide" as const;
   if (item && panelPages.has(item)) return "panel" as const;
   return "narrow" as const;

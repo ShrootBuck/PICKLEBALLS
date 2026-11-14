@@ -9,8 +9,6 @@ import {
   History,
   type LucideIcon,
   Menu,
-  MessageCircle,
-  Mountain,
   Newspaper,
   Plus,
   ScrollText,
@@ -60,10 +58,8 @@ export const navIcons: Record<NavItemId, LucideIcon> = {
   today: SunMedium,
   streaks: Flame,
   feed: Newspaper,
-  messages: MessageCircle,
   review: CheckCheck,
   members: Users,
-  "bucket-list": Mountain,
   "screen-time": Smartphone,
   history: History,
   profile: UserRound,
@@ -75,8 +71,6 @@ export const navIcons: Record<NavItemId, LucideIcon> = {
 
 export type NavCounts = {
   verdicts: number;
-  votes: number;
-  messages: number;
 };
 type NavigationProps = {
   items: NavItem[];
@@ -89,17 +83,14 @@ const groups: { label: string; sections: NavSectionId[] }[] = [
   { label: "", sections: ["today", "feed", "squad"] },
 ];
 
-function countLabel(item: NavItem, count: number) {
-  if (item.badge === "messages") return `${count} unread messages`;
-  return item.badge === "verdicts"
-    ? `${count} ${count === 1 ? "post" : "posts"} to review`
-    : `${count} bucket list ${count === 1 ? "vote" : "votes"} waiting on you`;
+function countLabel(count: number) {
+  return `${count} ${count === 1 ? "post" : "posts"} to review`;
 }
 
 function ItemBadge({ item, counts }: { item: NavItem; counts: NavCounts }) {
   const count = item.badge ? counts[item.badge] : 0;
   return count > 0 ? (
-    <Badge className="app-nav-count" aria-label={countLabel(item, count)}>
+    <Badge className="app-nav-count" aria-label={countLabel(count)}>
       {count > 99 ? "99+" : count}
     </Badge>
   ) : null;
@@ -385,7 +376,7 @@ export function MobileTabBar({
     if (!entry) return null;
     const Icon = id === "you" ? null : tabIcons[id];
     const activeTab = section === id;
-    const squadCount = counts.verdicts + counts.votes;
+    const squadCount = counts.verdicts;
     return (
       <NavLink
         key={id}

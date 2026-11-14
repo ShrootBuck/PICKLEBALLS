@@ -197,8 +197,8 @@ export function NotificationBell({ circleId }: { circleId: string }) {
                 </EmptyMedia>
                 <EmptyTitle>No notifications yet</EmptyTitle>
                 <EmptyDescription>
-                  Replies, proof photos, verdicts, bucket list votes, and streak
-                  reminders will appear here.
+                  Replies, proof photos, verdicts, and streak reminders will
+                  appear here.
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>

@@ -1,7 +1,5 @@
 "use client";
 
-import { MessageCircle } from "lucide-react";
-import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   type ReactNode,
@@ -24,8 +22,6 @@ import {
 import { RealtimeNotice } from "@/components/layout/realtime-provider";
 import { TodayPanel } from "@/components/layout/today-panel";
 import { useSocial } from "@/components/social/social-provider";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import {
   activeNavItem,
   navItems,
@@ -34,13 +30,11 @@ import {
   pageLayout,
   visibleNavItems,
 } from "@/lib/app-nav";
-import { useDirectUnread } from "@/lib/direct-message-client";
 import { cn } from "@/lib/utils";
 
 export function AppShell({
   circles,
   pendingVerdicts,
-  bucketVotes,
   superAdmin,
   bell,
   screenTimeReminder,
@@ -48,7 +42,6 @@ export function AppShell({
 }: {
   circles: ShellCircle[];
   pendingVerdicts: number;
-  bucketVotes: number;
   superAdmin: boolean;
   bell: ReactNode;
   screenTimeReminder: ReactNode;
@@ -69,12 +62,7 @@ export function AppShell({
   const active = activeNavItem(pathname, searchParams);
   const section = navSectionOf(active);
   const layout = pageLayout(active, pathname);
-  const unreadMessages = useDirectUnread();
-  const counts: NavCounts = {
-    verdicts: pendingVerdicts,
-    votes: bucketVotes,
-    messages: unreadMessages,
-  };
+  const counts: NavCounts = { verdicts: pendingVerdicts };
   const activeItem = navItems.find((item) => item.id === active);
   const sectionLabel = navSections.find((item) => item.id === section)?.label;
 
@@ -201,28 +189,7 @@ export function AppShell({
               <span>{activeItem?.label ?? sectionLabel ?? ""}</span>
             )}
           </p>
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-            <Link
-              href="/messages"
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "icon" }),
-                "relative",
-              )}
-              aria-label={
-                unreadMessages
-                  ? `Messages, ${unreadMessages} unread`
-                  : "Open messages"
-              }
-            >
-              <MessageCircle />
-              {unreadMessages > 0 && (
-                <Badge className="nav-count">
-                  {unreadMessages > 99 ? "99+" : unreadMessages}
-                </Badge>
-              )}
-            </Link>
-            {bell}
-          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-1">{bell}</div>
         </header>
         <RealtimeNotice />
         <SectionTabs

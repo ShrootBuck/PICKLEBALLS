@@ -21,15 +21,17 @@ export function proxy(request: NextRequest) {
       { error: "This feature has been retired." },
       { status: 410 },
     );
+  // Old links and installed shortcuts to retired pages land on Today.
   if (
-    !path.startsWith("/api/") &&
-    !path.startsWith("/_next/") &&
-    !path.startsWith("/expo/") &&
-    !path.includes(".")
+    path === "/messages" ||
+    path.startsWith("/messages/") ||
+    path === "/bucket-list" ||
+    path.startsWith("/bucket-list/")
   ) {
     const url = request.nextUrl.clone();
-    url.pathname = "/expo/index.html";
-    return NextResponse.rewrite(url);
+    url.pathname = "/";
+    url.search = "";
+    return NextResponse.redirect(url);
   }
   // `/` is the public landing page for logged-out visitors; the dashboard
   // layout and Today page branch on the session themselves.
