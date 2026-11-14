@@ -55,6 +55,11 @@ async function handlePOST(request: Request) {
         "Choose a supported attachment within the size limit (1 GB per message file).",
       );
     const { directConversationId } = parsed.data;
+    if (directConversationId)
+      return Response.json(
+        { error: "Messaging has been retired." },
+        { status: 410 },
+      );
     if (directConversationId && parsed.data.sizeBytes > maxMessageFileBytes)
       throw new DomainError("Message files must be at most 1 GB.");
     await limitAction(

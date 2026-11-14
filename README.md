@@ -1,22 +1,15 @@
 # Pickle Balls
 
-Pickle Balls is a productivity app for student groups. Private, invite-only
-circles bring daily tasks, habit streaks,
-and group chat into one place. Classmates and friends can share progress,
-compare weekly screen time, and organize plans on a shared bucket list.
+Pickle Balls uses Expo and React Native for iOS, Android, and web. Private circles bring daily tasks, proof, peer reviews, mood check-ins, habit streaks, and weekly screen time together. Messaging and the bucket list are retired.
 
-Task proof and peer review help members keep each other accountable. Half the
-circle, rounded down, must approve proof to verify a task, and one challenge
-reopens it. Proof is due within 24 hours of creating a task.
+The Expo application lives in `mobile`. The root Next.js server owns authenticated HTTP APIs, OAuth, PostgreSQL, uploads, realtime connections, and background jobs. Web builds export the Expo app and serve it through that server. Hashed Expo assets use the existing shared asset volume so browser sessions can survive rolling deployments.
 
 ## Stack
 
-- Next.js 16 and React 19
-- Prisma ORM 7 with PostgreSQL
-- Better Auth 1.7.2 with Discord OAuth and private, invite-only circles
-- AI SDK 7 with `deepseek/deepseek-v4.1-flash-1017` through OpenRouter
-- shadcn/ui Base Nova with Base UI primitives
-- Biome, TypeScript, Bun tests, Sharp image sanitization
+- Expo SDK 58, React Native, Expo Router and React Native Web
+- Native Liquid Glass on supported iOS versions, with accessible fallback surfaces
+- Next.js API server, Prisma ORM 7, PostgreSQL, Better Auth
+- Bun worker, AI screen-time reading, Sharp and FFmpeg media processing
 
 ## Local setup
 
@@ -26,8 +19,10 @@ cp .env.example .env
 bun run db:dev        # start isolated dev + test Prisma Postgres instances
 bun run db:generate
 bun run db:migrate    # apply all migrations to the local database
-bun run dev
-bun run dev:worker    # optional: background jobs (videos, screen-time reads, Zed)
+npm --prefix mobile ci
+bun run dev          # API server on port 3000
+bun run expo -- --web # Expo development UI on port 8081
+bun run dev:worker    # optional: background jobs (videos and screen-time reads)
 ```
 
 The worker needs `BACKGROUND_BACKEND=postgres` in `.env` and, for videos,
@@ -127,29 +122,11 @@ placeholder email because the auth user table requires a unique email.
 ## AI behavior
 
 The app uses AI SDK 7 `generateText` with a bounded `Output.object` schema for
-weekly screen-time extraction and Zed group-chat replies. Proof-photo descriptions have been removed.
+weekly screen-time extraction.
 
 Every request uses `deepseek/deepseek-v4.1-flash-1017`, disables fallbacks, requires supported parameters, times out after 60 seconds, and retries
 once. AI never resolves proof. A friend does. Metadata-only run logs are stored;
 prompts and images are not logged.
-
-In circle group chats, select Zed from the mention picker or type `@Zed` to request
-one public reply. Replies to Zed without a mention do not trigger it. Zed is a
-service identity with no login credentials or circle membership, not a human
-account. It receives up to 40 recent messages (24,000 serialized characters) from
-that conversation through the triggering message, plus a squad snapshot capped
-at 16,000 characters: task counts, up to 40 current members with their task counts,
-up to 40 recent tasks, and check-in counts from the last seven days. No DMs,
-private notes, private streaks, or attachment contents are sent. Zed cannot take
-actions. Replies use the existing 20 AI calls per user per hour limit.
-
-`ZedReply` is a durable outbox and three-minute generation lease. The
-`reply-as-zed` worker publishes a normal message and marks the request complete
-atomically. `recover-zed-replies` runs every minute to recover missed dispatches
-and expired leases, with at most three claims per request. Deleted requests and
-removed members cannot publish replies. Provider errors display a retry hint on
-the original message. Enable the existing OpenRouter key and background worker;
-no new credentials are needed.
 
 ## Storage
 
@@ -239,3 +216,9 @@ polling avoid interfering with the regular dev server.
 The original [social redesign check record](docs/social-redesign-2026-09-08.md)
 remains available as historical verification. Current deployment instructions are
 in [self-hosting](docs/self-hosting.md).
+
+## Expo builds
+
+Run `bun run build` to export the Expo web app and build the API server, then `bun run start` to serve the release. Docker performs both builds automatically. Run `npm --prefix mobile run typecheck` to check the native client.
+
+For simulator development, set `EXPO_PUBLIC_API_URL` to your local API origin and run `bun run expo`. Native distribution and native push setup require a later Expo project and signing configuration. Web push uses the existing server configuration.

@@ -108,7 +108,9 @@ function unavailable() {
 
 function joined(circleId: string, alreadyMember: boolean) {
   const response = NextResponse.json(
-    alreadyMember ? { ok: true, alreadyMember } : { ok: true },
+    alreadyMember
+      ? { ok: true, alreadyMember, circleId }
+      : { ok: true, circleId },
   );
   response.cookies.set(ACTIVE_CIRCLE_COOKIE, circleId, {
     path: "/",

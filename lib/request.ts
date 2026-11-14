@@ -33,6 +33,19 @@ export async function getRequestMembership(requestHeaders: Headers) {
   const session = await auth.api.getSession({ headers: requestHeaders });
 
   if (!session) return null;
+  // A native device can select a circle without a browser cookie jar.
+  // An explicit selection must still be a current membership on this account.
+  const selected = requestHeaders.get("x-pb-circle");
+  if (selected !== null) {
+    if (!selected || selected.length > 64) return null;
+    const membership = await getPrisma().membership.findUnique({
+      where: {
+        userId_circleId: { userId: session.user.id, circleId: selected },
+      },
+      include: { circle: true, user: true },
+    });
+    return membership ? { session, membership } : null;
+  }
   const preferred = parseActiveCircleId(requestHeaders.get("cookie"));
   const membership = await getMembership(session.user.id, preferred);
 

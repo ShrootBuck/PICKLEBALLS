@@ -1,0 +1,101 @@
+import { expoClient } from "@better-auth/expo/client";
+import { createAuthClient } from "better-auth/react";
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+
+const web = Platform.OS === "web";
+export const apiOrigin =
+  web && typeof window !== "undefined"
+    ? window.location.origin
+    : (
+        process.env.EXPO_PUBLIC_API_URL ??
+        (__DEV__
+          ? Platform.OS === "android"
+            ? "http://10.0.2.2:3000"
+            : "http://localhost:3000"
+          : "https://pickle-balls.com")
+      ).replace(/\/$/, "");
+export const auth = createAuthClient({
+  baseURL: apiOrigin,
+  plugins: [
+    expoClient({
+      storage: SecureStore,
+      scheme: "pickleballs",
+      storagePrefix: "pickleballs",
+      cookiePrefix: ["pickle-balls", "pb_active_circle"],
+      disableCache: true,
+    }),
+  ],
+  fetchOptions: {
+    onRequest(ctx) {
+      if (
+        ctx.method === "POST" &&
+        new URL(ctx.url, apiOrigin).pathname === "/api/auth/get-session" &&
+        !ctx.body
+      ) {
+        ctx.headers.set("content-type", "application/json");
+        ctx.body = "{}";
+      }
+    },
+  },
+  sessionOptions: { refetchInterval: 3600, refetchOnWindowFocus: true },
+});
+export async function credentials(
+  circle?: string | null,
+): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  if (!web) {
+    const cookie = await auth.getCookie();
+    if (cookie) headers.Cookie = cookie;
+    headers.Origin = apiOrigin;
+  }
+  if (circle) headers["x-pb-circle"] = circle;
+  return headers;
+}
+export async function request<T>(
+  path: string,
+  options: {
+    method?: string;
+    body?: unknown;
+    circle?: string | null;
+    signal?: AbortSignal;
+  } = {},
+): Promise<T> {
+  if (!path.startsWith("/api/")) throw new Error("Invalid API path.");
+  const headers = await credentials(options.circle);
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const response = await fetch(apiOrigin + path, {
+    method: options.method ?? "GET",
+    headers,
+    credentials: web ? "same-origin" : "omit",
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal,
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload === null)
+    throw new Error(
+      typeof payload?.error === "string"
+        ? payload.error
+        : `Pickle Balls could not load this request (${response.status}).`,
+    );
+  return payload as T;
+}
+export function localPath(value: unknown) {
+  return typeof value === "string" &&
+    value.startsWith("/") &&
+    !value.startsWith("//") &&
+    !/[\\\s]/.test(value)
+    ? value
+    : "/";
+}
+export const savedCircle = {
+  async read(user: string) {
+    const key = `pb.circle.${user}`;
+    return web ? localStorage.getItem(key) : SecureStore.getItemAsync(key);
+  },
+  async write(user: string, id: string) {
+    const key = `pb.circle.${user}`;
+    if (web) localStorage.setItem(key, id);
+    else await SecureStore.setItemAsync(key, id);
+  },
+};

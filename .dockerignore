@@ -3,6 +3,10 @@
 .env*
 .next*
 node_modules
+mobile/node_modules
+mobile/dist
+mobile/.expo
+artifacts
 generated
 .vercel
 .trigger

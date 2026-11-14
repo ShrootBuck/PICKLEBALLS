@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1794641564265,
+    title: "Back to the essentials",
+    description:
+      "Pickle Balls has a rebuilt app focused on tasks, proof, peer reviews, check-ins, and streaks. Messaging and the bucket list have been retired.",
+  },
+  {
     timestamp: 1794509001759,
     title: "Repeating tasks",
     description:

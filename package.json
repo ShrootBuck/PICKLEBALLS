@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "expo": "bun run --cwd mobile start",
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/build-expo.mjs && next build && node scripts/copy-expo-assets.mjs",
     "start": "next start",
     "lint": "biome check",
     "format": "biome format --write",
@@ -24,13 +25,15 @@
     "db:reset": "prisma migrate reset --force && prisma generate",
     "audit:ui": "tsx scripts/audit-ui.ts",
     "postinstall": "prisma generate",
-    "dev:worker": "BACKGROUND_BACKEND=postgres bun --conditions=react-server scripts/worker.ts"
+    "dev:worker": "BACKGROUND_BACKEND=postgres bun --conditions=react-server scripts/worker.ts",
+    "typecheck:expo": "npm --prefix mobile run typecheck"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1127.0",
     "@aws-sdk/lib-storage": "3.1127.0",
     "@aws-sdk/s3-request-presigner": "^3.1127.0",
     "@base-ui/react": "^1.7.0",
+    "@better-auth/expo": "1.7.15",
     "@better-auth/prisma-adapter": "1.7.15",
     "@comark/react": "^0.6.2",
     "@js-temporal/polyfill": "^0.5.1",

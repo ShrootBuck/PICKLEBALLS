@@ -10,6 +10,27 @@ const SESSION_COOKIES = [
 ];
 
 export function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (
+    path === "/api/messages" ||
+    path.startsWith("/api/messages/") ||
+    path === "/api/bucket-list" ||
+    path.startsWith("/api/bucket-list/")
+  )
+    return NextResponse.json(
+      { error: "This feature has been retired." },
+      { status: 410 },
+    );
+  if (
+    !path.startsWith("/api/") &&
+    !path.startsWith("/_next/") &&
+    !path.startsWith("/expo/") &&
+    !path.includes(".")
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/expo/index.html";
+    return NextResponse.rewrite(url);
+  }
   // `/` is the public landing page for logged-out visitors; the dashboard
   // layout and Today page branch on the session themselves.
   if (
@@ -19,6 +40,7 @@ export function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/ingest/") ||
     request.nextUrl.pathname === "/help" ||
     request.nextUrl.pathname === "/api/health" ||
+    request.nextUrl.pathname === "/api/mobile/bootstrap" ||
     request.nextUrl.pathname === "/api/banners" ||
     request.nextUrl.pathname === "/api/release"
   )
@@ -38,6 +60,6 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // api/auth is Better Auth's own flow and does not go through the cookie gate.
-    "/((?!sign-in|sign-up|join|check-email|forgot-password|reset-password|api/auth|_next|icon|apple-icon|favicon.ico|.*\\..*).*)",
+    "/((?!api/auth|_next|icon|apple-icon|favicon.ico|.*\\..*).*)",
   ],
 };

@@ -1,3 +1,4 @@
+import { expo } from "@better-auth/expo";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { betterAuth } from "better-auth";
 import {
@@ -31,6 +32,7 @@ function oauthClaim(state: Awaited<ReturnType<typeof getOAuthState>>) {
 }
 
 const configuredOrigins = [
+  "pickleballs://",
   ...(process.env.NODE_ENV === "production" ? [] : ["http://localhost:3000"]),
   process.env.BETTER_AUTH_URL,
   process.env.NEXT_PUBLIC_APP_URL,
@@ -304,7 +306,7 @@ export const auth = betterAuth({
       disableIpTracking: false,
     },
   },
-  plugins: [nextCookies()],
+  plugins: [expo(), nextCookies()],
 });
 
 export type AuthSession = typeof auth.$Infer.Session;

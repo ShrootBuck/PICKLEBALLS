@@ -1,13 +1,10 @@
-import { legacyMessageFiles } from "@/lib/message-file-compatibility";
 import "server-only";
 
 import { createServer, type IncomingMessage } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import { type AuthSession, auth } from "@/lib/auth";
-import { directThread, readDirectMessages } from "@/lib/direct-messages";
 import { DomainError } from "@/lib/errors";
-import { LiveRefresh } from "@/lib/live-refresh";
-import { publishTyping } from "@/lib/message-typing";
+import type { LiveRefresh } from "@/lib/live-refresh";
 import { getPrisma } from "@/lib/prisma";
 import { limitAction } from "@/lib/rate-limit";
 import {
@@ -110,70 +107,12 @@ function connectClient(socket: WebSocket, session: AuthSession) {
     watches.delete(id);
   };
   const handle = async (command: RealtimeCommand) => {
+    if (command.type !== "presence") return;
+
     if (!(await checkSession())) return;
-    switch (command.type) {
-      case "presence":
-        presence?.setStatus(command.status);
-        break;
-      case "typing":
-        await publishTyping(session.user.id, command.conversationId, command);
-        break;
-      case "read":
-        await readDirectMessages(
-          session.user.id,
-          command.conversationId,
-          command.through,
-        );
-        send({ type: "result", requestId: command.requestId });
-        break;
-      case "unwatch-thread":
-        unwatch(command.subscriptionId);
-        break;
-      case "watch-thread": {
-        if (!watches.has(command.subscriptionId) && watches.size >= 4)
-          throw new DomainError("Too many open conversations.", 429);
-        unwatch(command.subscriptionId);
-        let revision = command.sinceRevision;
-        const watch = {
-          conversationId: command.conversationId,
-          queue: new LiveRefresh(async () => {
-            try {
-              if (!(await checkSession())) return;
-              const thread = await directThread(
-                session.user.id,
-                command.conversationId,
-                { sinceRevision: revision },
-              );
-              if (!alive || watches.get(command.subscriptionId) !== watch)
-                return;
-              // Re-check after the read too: a revoked session must not receive
-              // a snapshot that was still in flight when it signed out.
-              if (!(await checkSession())) return;
-              revision = thread.revision;
-              send({
-                type: "thread",
-                subscriptionId: command.subscriptionId,
-                thread: command.messageFiles
-                  ? thread
-                  : legacyMessageFiles(thread),
-              });
-              if (thread.moreChanges) watch.queue.request();
-            } catch (error) {
-              if (!alive || watches.get(command.subscriptionId) !== watch)
-                return;
-              errorFrame(error, { subscriptionId: command.subscriptionId });
-              if (error instanceof DomainError && error.status < 500)
-                unwatch(command.subscriptionId);
-              else throw error; // LiveRefresh retries transient DB failures.
-            }
-          }),
-        };
-        watches.set(command.subscriptionId, watch);
-        watch.queue.request();
-        break;
-      }
-    }
+    presence?.setStatus(command.status);
   };
+
   const heartbeat = setInterval(() => {
     if (Date.now() - lastPong > 45_000) return socket.terminate();
     if (socket.readyState !== WebSocket.OPEN) return;

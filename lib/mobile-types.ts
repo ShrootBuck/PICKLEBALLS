@@ -1,0 +1,29 @@
+import type {
+  SocialAuthor,
+  SocialRecurringTask,
+  SocialTask,
+} from "@/lib/social-types";
+import type { StreakView } from "@/lib/streak-policy";
+
+export type MobileCircle = {
+  id: string;
+  name: string;
+  role: "OWNER" | "MEMBER";
+  timeZone: string;
+};
+export type MobileBootstrap = {
+  viewer: (SocialAuthor & { primaryColor: string }) | null;
+  circles: MobileCircle[];
+  activeId: string | null;
+  providers: { google: boolean; discord: boolean };
+  superAdmin: boolean;
+};
+export type MobileToday = {
+  day: string;
+  tasks: SocialTask[];
+  recurring: SocialRecurringTask[];
+  streaks: StreakView[];
+  verdicts: number;
+  screenTimeDue: boolean;
+  mood: number | null;
+};

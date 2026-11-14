@@ -59,7 +59,10 @@ beforeEach(() => {
 });
 
 test("an open invite is claimed and redeemed with the same nonce", async () => {
-  expect(await join()).toEqual({ status: 200, body: { ok: true } });
+  expect(await join()).toEqual({
+    status: 200,
+    body: { ok: true, circleId: "circle-1" },
+  });
   const [[claimArgs]] = claim.mock.calls as unknown as [
     [{ data: { claimNonce: string } }],
   ];
@@ -76,7 +79,7 @@ test("retrying after a successful join succeeds even though the invite is used",
   membershipFind.mockResolvedValueOnce({ circleId: "circle-1" });
   expect(await join()).toEqual({
     status: 200,
-    body: { ok: true, alreadyMember: true },
+    body: { ok: true, alreadyMember: true, circleId: "circle-1" },
   });
   expect(claim).not.toHaveBeenCalled();
 });
@@ -103,7 +106,7 @@ test("losing the claim to a concurrent request from the same user still succeeds
     .mockResolvedValueOnce({ circleId: "circle-1" });
   expect(await join()).toEqual({
     status: 200,
-    body: { ok: true, alreadyMember: true },
+    body: { ok: true, alreadyMember: true, circleId: "circle-1" },
   });
   expect(redeem).not.toHaveBeenCalled();
 });

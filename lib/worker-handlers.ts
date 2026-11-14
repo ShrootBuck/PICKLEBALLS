@@ -11,8 +11,7 @@ import {
   processVideoMedia,
 } from "@/lib/media-processing";
 import { maxVariantAttempts } from "@/lib/media-variants";
-import { deliverMessagePush } from "@/lib/message-push";
-import { recoverMessagePushes } from "@/lib/message-push-dispatch";
+
 import { deliverQueuedNotification } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { enqueueJob, type JobPayloads } from "@/lib/queue";
@@ -20,8 +19,6 @@ import { pruneExpiredData } from "@/lib/retention";
 import { readScreenTime } from "@/lib/screen-time-server";
 import { sendStreakReminders } from "@/lib/streaks";
 import { reconcileMissedTasks, submitProof } from "@/lib/tasks";
-import { dispatchZedReplies } from "@/lib/zed-dispatch";
-import { replyAsZed } from "@/lib/zed-replies";
 
 const queueVariants = (id: string) =>
   enqueueJob(
@@ -32,18 +29,17 @@ const queueVariants = (id: string) =>
   );
 
 export const handlers = {
-  "reply-as-zed": async ({ messageId }: JobPayloads["reply-as-zed"]) =>
-    replyAsZed(messageId),
-  "recover-zed-replies": async () => dispatchZedReplies(),
+  // Drain jobs created before messaging was retired.
+  "reply-as-zed": async (_data: JobPayloads["reply-as-zed"]) => {},
+  "recover-zed-replies": async () => {},
   "auto-approve-posts": async () => autoApprovePendingPosts(),
   "banner-notification": async ({
     deliveryId,
   }: JobPayloads["banner-notification"]) => deliverBannerPush(deliveryId),
   "message-notification": async ({
     deliveryId,
-  }: JobPayloads["message-notification"]) => deliverMessagePush(deliveryId),
-  "recover-message-pushes": async () =>
-    Promise.all([recoverMessagePushes(), recoverBannerPushes()]),
+  }: JobPayloads["message-notification"]) => ({ retired: true, deliveryId }),
+  "recover-message-pushes": async () => recoverBannerPushes(),
   "read-screen-time": async (data: JobPayloads["read-screen-time"]) => {
     try {
       return {
