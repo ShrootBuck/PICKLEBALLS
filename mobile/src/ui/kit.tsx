@@ -1,17 +1,14 @@
-import {
-  GlassView,
-  isGlassEffectAPIAvailable,
-  isLiquidGlassAvailable,
-} from "expo-glass-effect";
 import { router } from "expo-router";
 import {
   AlertCircle,
   Check,
+  ChevronLeft,
   ChevronRight,
   type LucideIcon,
   X,
 } from "lucide-react-native";
 import {
+  Children,
   createContext,
   type ReactNode,
   useContext,
@@ -29,6 +26,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   type TextInputProps,
@@ -39,21 +37,29 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../data/state";
+
+// Neutral surfaces with a single accent, matching the original web palette.
 export const c = {
-  bg: "#101114",
-  card: "#191b20",
-  raised: "#24262d",
-  edge: "#30323b",
-  line: "#35313a",
-  text: "#fbf7f9",
-  muted: "#b3b3bf",
-  quiet: "#9696a5",
-  pink: "#f5b5cd",
-  berry: "#572e40",
-  mint: "#97d2b4",
-  amber: "#eac18f",
-  danger: "#ff9eac",
+  bg: "#111113",
+  sidebar: "#141416",
+  card: "#19191c",
+  popover: "#202023",
+  subtle: "#232326",
+  raised: "#27272a",
+  hover: "#2f2f33",
+  edge: "#303034",
+  line: "#303034",
+  input: "#3f3f45",
+  text: "#ededee",
+  muted: "#a1a1aa",
+  quiet: "#85858f",
+  onAccent: "#171719",
+  pink: "#f5a0ce",
+  mint: "#6ed6a0",
+  amber: "#edc27c",
+  danger: "#f08080",
 };
+export const radius = { control: 8, chip: 6, card: 14, sheet: 18 };
 export const swatches: Record<string, string> = {
   neutral: c.text,
   pink: c.pink,
@@ -73,11 +79,34 @@ export const swatches: Record<string, string> = {
   red: "#f58e8e",
   rainbow: "#e99af5",
 };
-const Appearance = createContext({ accent: c.pink, reduceMotion: true });
+const rainbow = Object.entries(swatches)
+  .filter(([name]) => name !== "neutral" && name !== "rainbow")
+  .map(([, color]) => color);
+const channels = (hex: string) =>
+  [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
+/** Blends `amount` of one hex color over another. */
+export function mix(color: string, base: string, amount: number) {
+  const from = channels(base);
+  return `#${channels(color)
+    .map((value, index) =>
+      Math.round(from[index] + (value - from[index]) * amount)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+export const alpha = (hex: string, opacity: number) =>
+  `rgba(${channels(hex).join(",")},${opacity})`;
+
+const Appearance = createContext({
+  accent: c.pink,
+  soft: mix(c.pink, c.card, 0.15),
+  reduceMotion: true,
+});
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const { boot } = useApp();
   const name = boot?.viewer?.primaryColor;
-  const [hue, setHue] = useState(0);
+  const [phase, setPhase] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(true);
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
@@ -89,23 +118,40 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     if (name !== "rainbow" || reduceMotion) return;
-    const timer = setInterval(() => setHue((value) => (value + 3) % 360), 100);
+    // Six seconds between neighboring hues, as on the web.
+    const timer = setInterval(
+      () => setPhase((Date.now() / 6000) % rainbow.length),
+      250,
+    );
     return () => clearInterval(timer);
   }, [name, reduceMotion]);
   const accent =
     name === "rainbow"
-      ? `hsl(${hue}, 70%, 76%)`
+      ? mix(
+          rainbow[(Math.floor(phase) + 1) % rainbow.length],
+          rainbow[Math.floor(phase)],
+          phase % 1,
+        )
       : name
         ? (swatches[name] ?? c.pink)
         : c.pink;
+  const soft = name === "neutral" ? "#2a2a2e" : mix(accent, c.card, 0.15);
   return (
-    <Appearance.Provider value={{ accent, reduceMotion }}>
+    <Appearance.Provider value={{ accent, soft, reduceMotion }}>
       {children}
     </Appearance.Provider>
   );
 }
 export function useAccent() {
   return useContext(Appearance).accent;
+}
+export function useTheme() {
+  return useContext(Appearance);
+}
+/** Touch layouts get 44pt targets; pointer layouts use the denser web sizes. */
+export function useTouch() {
+  const { width } = useWindowDimensions();
+  return Platform.OS !== "web" || width < 768;
 }
 export const layout = {
   row: { flexDirection: "row", alignItems: "center", gap: 10 } as ViewStyle,
@@ -132,9 +178,18 @@ function fontFamily(weight: TextStyle["fontWeight"] = "400") {
     ? `${face}, -apple-system, BlinkMacSystemFont, sans-serif`
     : face;
 }
+const focusRing = (focused: boolean, color: string) =>
+  Platform.OS === "web" && focused
+    ? ({
+        outlineStyle: "solid",
+        outlineWidth: 2,
+        outlineOffset: 2,
+        outlineColor: color,
+      } as ViewStyle)
+    : null;
 export function T({
   children,
-  size = 15,
+  size = 14,
   color = c.text,
   weight = "400",
   style,
@@ -153,11 +208,12 @@ export function T({
       style={[
         {
           fontSize: size,
-          lineHeight: Math.round(size * 1.35),
+          lineHeight: Math.round(size * (size >= 24 ? 1.15 : 1.45)),
           color,
           fontWeight: weight,
           fontFamily: fontFamily(weight),
-          letterSpacing: size > 28 ? -1.3 : size > 20 ? -0.65 : -0.15,
+          letterSpacing:
+            size * (size >= 24 ? -0.035 : size >= 16 ? -0.02 : -0.011),
         },
         style,
       ]}
@@ -177,10 +233,11 @@ export function Kicker({
     <Text
       style={{
         fontSize: 11,
-        fontWeight: "700",
+        lineHeight: 16,
+        fontWeight: "600",
         fontFamily: fontFamily("600"),
         flexShrink: 1,
-        letterSpacing: 1.6,
+        letterSpacing: 0.9,
         color,
         textTransform: "uppercase",
       }}
@@ -189,81 +246,74 @@ export function Kicker({
     </Text>
   );
 }
-export function Brand() {
+export function Brand({ compact = false }: { compact?: boolean }) {
+  const accent = useAccent();
   return (
-    <View style={layout.row}>
+    <View style={layout.row} accessibilityLabel="Pickle Balls">
       <View
         style={{
-          width: 31,
-          height: 31,
-          borderRadius: 10,
-          backgroundColor: c.pink,
+          width: 30,
+          height: 30,
+          borderRadius: 9,
+          backgroundColor: accent,
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        <Image
-          source={require("../../assets/icon.png")}
-          accessibilityIgnoresInvertColors
-          style={{ width: 31, height: 31, borderRadius: 10 }}
-        />
+        <Text
+          style={{
+            fontSize: 22,
+            lineHeight: 26,
+            fontWeight: "800",
+            fontFamily: fontFamily("700"),
+            color: c.onAccent,
+            marginTop: -3,
+          }}
+        >
+          p.
+        </Text>
       </View>
-      <T weight="700" size={19}>
-        Pickle Balls
-      </T>
+      {!compact && (
+        <T weight="600" size={17} style={{ letterSpacing: -0.7 }}>
+          pickle balls
+        </T>
+      )}
     </View>
   );
 }
-export function Glass({
-  children,
-  style,
-  interactive = false,
+export function Avatar({
+  person,
+  size = 36,
 }: {
-  children: ReactNode;
-  style?: ViewStyle;
-  interactive?: boolean;
+  person: { image: string | null; initials: string };
+  size?: number;
 }) {
-  const [reduce, setReduce] = useState(true);
-  useEffect(() => {
-    if (Platform.OS !== "ios") return;
-    void AccessibilityInfo.isReduceTransparencyEnabled().then(setReduce);
-    const sub = AccessibilityInfo.addEventListener(
-      "reduceTransparencyChanged",
-      setReduce,
-    );
-    return () => sub.remove();
-  }, []);
-  return Platform.OS === "ios" &&
-    !reduce &&
-    isGlassEffectAPIAvailable() &&
-    isLiquidGlassAvailable() ? (
-    <GlassView
-      colorScheme="dark"
-      glassEffectStyle="regular"
-      isInteractive={interactive}
-      style={style}
-    >
-      {children}
-    </GlassView>
+  const [failed, setFailed] = useState(false);
+  return person.image && !failed ? (
+    <Image
+      source={{ uri: person.image }}
+      onError={() => setFailed(true)}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: c.raised,
+      }}
+    />
   ) : (
     <View
-      style={[
-        {
-          backgroundColor:
-            Platform.OS === "web" ? "rgba(35,37,45,0.78)" : "#262830",
-          borderColor: "rgba(255,255,255,0.16)",
-          borderWidth: 1,
-        },
-        Platform.OS === "web"
-          ? ({
-              backdropFilter: "blur(28px) saturate(1.5)",
-              boxShadow: "0 12px 48px #0005, inset 0 1px 0 #ffffff10",
-            } as ViewStyle)
-          : null,
-        style,
-      ]}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: c.raised,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
     >
-      {children}
+      <T color={c.muted} weight="500" size={Math.max(10, size / 2.8)}>
+        {person.initials}
+      </T>
     </View>
   );
 }
@@ -275,26 +325,44 @@ export function Button({
   disabled = false,
   compact = false,
   selected,
+  full = false,
 }: {
   label: string;
   onPress: () => void;
   icon?: LucideIcon;
-  kind?: "primary" | "secondary" | "plain" | "danger";
+  kind?: "primary" | "secondary" | "outline" | "plain" | "danger";
   disabled?: boolean;
   compact?: boolean;
   selected?: boolean;
+  full?: boolean;
 }) {
-  const accent = useAccent();
+  const { accent, soft } = useTheme();
+  const touch = useTouch();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const primary = kind === "primary";
   const fg = primary
-    ? "#25131d"
-    : kind === "danger"
-      ? c.danger
-      : kind === "plain"
-        ? accent
+    ? c.onAccent
+    : selected
+      ? accent
+      : kind === "danger"
+        ? c.danger
         : c.text;
+  const background = primary
+    ? hovered
+      ? mix(accent, c.bg, 0.9)
+      : accent
+    : selected
+      ? soft
+      : kind === "danger"
+        ? alpha(c.danger, hovered ? 0.24 : 0.16)
+        : kind === "secondary"
+          ? hovered
+            ? c.hover
+            : c.raised
+          : hovered
+            ? c.subtle
+            : "transparent";
   return (
     <Pressable
       accessibilityRole="button"
@@ -305,48 +373,35 @@ export function Button({
       onHoverOut={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      style={({ pressed }) => ({
-        alignSelf: "flex-start",
-        minHeight: compact ? 40 : 48,
-        opacity: disabled ? 0.45 : pressed ? 0.72 : 1,
-        borderRadius: 24,
-        paddingHorizontal: compact ? 14 : 20,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 7,
-        backgroundColor: primary
-          ? accent
-          : kind === "plain"
-            ? "transparent"
-            : hovered || selected
-              ? "#36343f"
-              : c.raised,
-        borderWidth: 1,
-        borderColor:
-          focused || selected
-            ? accent
-            : primary
-              ? "transparent"
-              : kind === "plain"
-                ? "transparent"
-                : c.edge,
-        transform: [{ scale: pressed ? 0.98 : 1 }],
-        ...(Platform.OS === "web" && focused
-          ? {
-              outlineStyle: "solid",
-              outlineWidth: 2,
-              outlineOffset: 4,
-              outlineColor: accent,
-            }
-          : {}),
-      })}
+      hitSlop={compact && touch ? 4 : undefined}
+      style={({ pressed }) => [
+        {
+          alignSelf: full ? "stretch" : "flex-start",
+          maxWidth: "100%",
+          minHeight: compact ? (touch ? 36 : 32) : touch ? 44 : 36,
+          opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
+          borderRadius: radius.control,
+          paddingHorizontal: compact ? 10 : touch ? 16 : 12,
+          paddingVertical: 6,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 6,
+          backgroundColor: background,
+          borderWidth: 1,
+          borderColor:
+            kind === "outline" && !selected ? c.input : "transparent",
+          transform: [{ scale: pressed ? 0.97 : 1 }],
+        },
+        focusRing(focused, accent),
+      ]}
     >
-      {Icon && <Icon size={compact ? 15 : 18} color={fg} />}
+      {Icon && <Icon size={compact ? 14 : 16} color={fg} />}
       <T
         size={compact ? 13 : 14}
-        weight="600"
-        color={selected && !primary ? accent : fg}
+        weight="500"
+        color={fg}
+        style={{ flexShrink: 1 }}
       >
         {label}
       </T>
@@ -357,56 +412,162 @@ export function IconButton({
   icon: Icon,
   label,
   onPress,
+  color = c.text,
 }: {
   icon: LucideIcon;
   label: string;
   onPress: () => void;
+  color?: string;
 }) {
+  const accent = useAccent();
+  const touch = useTouch();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const size = touch ? 44 : 36;
   return (
-    <Glass
-      interactive
-      style={{ width: 44, height: 44, borderRadius: 22, overflow: "hidden" }}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={onPress}
-        style={({ pressed }) => ({
-          width: 44,
-          height: 44,
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={({ pressed }) => [
+        {
+          width: size,
+          height: size,
           justifyContent: "center",
           alignItems: "center",
-          borderRadius: 24,
-          opacity: pressed ? 0.65 : 1,
-        })}
-      >
-        <Icon color={c.text} size={19} />
-      </Pressable>
-    </Glass>
+          borderRadius: radius.control,
+          backgroundColor: hovered || pressed ? c.subtle : "transparent",
+        },
+        focusRing(focused, accent),
+      ]}
+    >
+      <Icon color={color} size={18} />
+    </Pressable>
   );
 }
+export function Badge({
+  label,
+  tone = "neutral",
+}: {
+  label: string;
+  tone?: "neutral" | "accent" | "success" | "warning" | "danger" | "outline";
+}) {
+  const { accent, soft } = useTheme();
+  const colors = {
+    neutral: [c.raised, c.text],
+    accent: [soft, accent],
+    success: [alpha(c.mint, 0.14), c.mint],
+    warning: [alpha(c.amber, 0.14), c.amber],
+    danger: [alpha(c.danger, 0.16), c.danger],
+    outline: ["transparent", c.text],
+  }[tone];
+  return (
+    <View
+      style={{
+        alignSelf: "flex-start",
+        minHeight: 22,
+        justifyContent: "center",
+        paddingHorizontal: 7,
+        borderRadius: radius.chip,
+        borderWidth: 1,
+        borderColor: tone === "outline" ? c.input : "transparent",
+        backgroundColor: colors[0],
+      }}
+    >
+      <T size={12} weight="500" color={colors[1]}>
+        {label}
+      </T>
+    </View>
+  );
+}
+export function Divider() {
+  return <View style={{ height: 1, backgroundColor: c.edge }} />;
+}
+/**
+ * A bordered surface. `title` adds a header row, and `list` lays children out
+ * as full-width rows separated by hairlines.
+ */
 export function Card({
   children,
   style,
+  title,
+  detail,
+  action,
+  list = false,
+  prominent = false,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
   style?: ViewStyle;
+  title?: string;
+  detail?: string;
+  action?: ReactNode;
+  list?: boolean;
+  prominent?: boolean;
 }) {
+  const touch = useTouch();
+  const pad = touch ? 16 : 18;
+  const rows = list ? Children.toArray(children) : [];
   return (
     <View
       style={[
         {
-          padding: 20,
-          gap: 16,
           backgroundColor: c.card,
           borderColor: c.edge,
           borderWidth: 1,
-          borderRadius: 24,
+          borderRadius: radius.card,
+          overflow: "hidden",
         },
         style,
       ]}
     >
-      {children}
+      {title && (
+        <View
+          style={[
+            layout.row,
+            {
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              paddingHorizontal: pad,
+              paddingVertical: prominent ? pad : 14,
+              borderBottomWidth: 1,
+              borderBottomColor: c.edge,
+            },
+          ]}
+        >
+          <View style={[layout.flex, { flexBasis: 150, gap: 2 }]}>
+            <T size={prominent ? 17 : 14} weight="600">
+              {title}
+            </T>
+            {!!detail && (
+              <T size={13} color={c.muted}>
+                {detail}
+              </T>
+            )}
+          </View>
+          {action}
+        </View>
+      )}
+      {list ? (
+        rows.map((row, index) => (
+          <View
+            // biome-ignore lint/suspicious/noArrayIndexKey: rows are static per render
+            key={index}
+            style={{
+              paddingHorizontal: pad,
+              borderTopWidth: index ? 1 : 0,
+              borderTopColor: c.edge,
+            }}
+          >
+            {row}
+          </View>
+        ))
+      ) : (
+        <View style={{ padding: pad, gap: 14 }}>{children}</View>
+      )}
     </View>
   );
 }
@@ -415,8 +576,10 @@ export function Row({
   detail,
   onPress,
   icon: Icon,
-  color = c.muted,
+  color,
   right,
+  left,
+  danger = false,
 }: {
   title: string;
   detail?: string | null;
@@ -424,25 +587,32 @@ export function Row({
   icon?: LucideIcon;
   color?: string;
   right?: ReactNode;
+  left?: ReactNode;
+  danger?: boolean;
 }) {
+  const { accent, soft } = useTheme();
+  const tone = danger ? c.danger : (color ?? accent);
   const body = (
     <>
+      {left}
       {Icon && (
         <View
           style={{
-            width: 37,
-            height: 37,
-            borderRadius: 12,
+            width: 30,
+            height: 30,
+            borderRadius: 9,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: c.raised,
+            backgroundColor: tone === accent ? soft : alpha(tone, 0.14),
           }}
         >
-          <Icon size={19} color={color} />
+          <Icon size={16} color={tone} />
         </View>
       )}
       <View style={layout.flex}>
-        <T weight="600">{title}</T>
+        <T weight="500" color={danger ? c.danger : c.text}>
+          {title}
+        </T>
         {!!detail && (
           <T size={13} color={c.muted}>
             {detail}
@@ -453,7 +623,7 @@ export function Row({
       {onPress && <ChevronRight color={c.quiet} size={16} />}
     </>
   );
-  const style = { ...layout.row, minHeight: 52, paddingVertical: 5 };
+  const style = { ...layout.row, gap: 12, minHeight: 52, paddingVertical: 10 };
   return onPress ? (
     <Pressable
       accessibilityRole="button"
@@ -469,36 +639,39 @@ export function Row({
 export function Heading({
   title,
   detail,
+  eyebrow,
   action,
 }: {
   title: string;
   detail?: string;
+  eyebrow?: string;
   action?: ReactNode;
 }) {
-  const { fontScale } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   return (
     <View
       style={[
         layout.row,
         {
+          gap: 16,
           justifyContent: "space-between",
           flexWrap: "wrap",
-          flexDirection: fontScale > 1.35 ? "column" : "row",
-          alignItems: fontScale > 1.35 ? "flex-start" : "center",
+          paddingBottom: 20,
+          borderBottomWidth: 1,
+          borderBottomColor: c.edge,
         },
       ]}
     >
-      <View
-        style={
-          fontScale > 1.35
-            ? { width: "100%" }
-            : [layout.flex, { flexBasis: 180, minWidth: 180 }]
-        }
-      >
-        <T size={32} weight="600">
+      <View style={[layout.flex, { flexBasis: 140, gap: 6 }]}>
+        {eyebrow && <Kicker>{eyebrow}</Kicker>}
+        <T size={width >= 768 ? 34 : 28} weight="600">
           {title}
         </T>
-        {detail && <T color={c.muted}>{detail}</T>}
+        {detail && (
+          <T color={c.muted} style={{ maxWidth: 560 }}>
+            {detail}
+          </T>
+        )}
       </View>
       {action}
     </View>
@@ -506,36 +679,102 @@ export function Heading({
 }
 export function Section({
   title,
+  detail,
   children,
   action,
 }: {
   title: string;
+  detail?: string;
   children: ReactNode;
   action?: ReactNode;
 }) {
   return (
-    <View style={{ gap: 11 }}>
-      <View style={[layout.row, { justifyContent: "space-between" }]}>
-        <T size={18} weight="600">
-          {title}
-        </T>
+    <View style={{ gap: 12 }}>
+      <View
+        style={[
+          layout.row,
+          { justifyContent: "space-between", alignItems: "flex-end" },
+        ]}
+      >
+        <View style={[layout.flex, { gap: 2 }]}>
+          <T size={16} weight="600">
+            {title}
+          </T>
+          {detail && (
+            <T size={13} color={c.muted}>
+              {detail}
+            </T>
+          )}
+        </View>
         {action}
       </View>
       {children}
     </View>
   );
 }
+export function Empty({
+  icon: Icon,
+  title,
+  detail,
+  action,
+}: {
+  icon?: LucideIcon;
+  title: string;
+  detail?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        gap: 10,
+        paddingVertical: 36,
+        paddingHorizontal: 20,
+        borderRadius: radius.card,
+        borderWidth: 1,
+        borderStyle: "dashed",
+        borderColor: c.edge,
+      }}
+    >
+      {Icon && (
+        <View
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 10,
+            backgroundColor: c.raised,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon size={18} color={c.text} />
+        </View>
+      )}
+      <T size={15} weight="500" style={{ textAlign: "center" }}>
+        {title}
+      </T>
+      {detail && (
+        <T size={13} color={c.muted} style={{ textAlign: "center" }}>
+          {detail}
+        </T>
+      )}
+      {action && <View style={{ marginTop: 4 }}>{action}</View>}
+    </View>
+  );
+}
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
+  const accent = useAccent();
+  const touch = useTouch();
   const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
-      <T size={13} color={c.muted} weight="600">
+      <T size={13} weight="500">
         {label}
       </T>
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={c.quiet}
-        selectionColor={c.pink}
+        selectionColor={accent}
         {...props}
         onFocus={(event) => {
           setFocused(true);
@@ -547,22 +786,57 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
         }}
         style={[
           {
-            borderRadius: 14,
+            borderRadius: radius.control,
             borderWidth: 1,
-            borderColor: focused ? c.pink : c.edge,
-            backgroundColor: "#121418",
+            borderColor: focused ? accent : c.input,
+            backgroundColor: c.bg,
             color: c.text,
-            paddingHorizontal: 13,
-            paddingVertical: 11,
-            minHeight: props.multiline ? 112 : 50,
-            fontSize: 16,
+            paddingHorizontal: 12,
+            paddingVertical: props.multiline ? 10 : 8,
+            minHeight: props.multiline ? 96 : touch ? 44 : 38,
+            // Sixteen points keeps iOS from zooming the page on focus.
+            fontSize: touch ? 16 : 14,
             fontFamily: fontFamily(),
             textAlignVertical: props.multiline ? "top" : "center",
           },
+          Platform.OS === "web"
+            ? ({
+                outlineStyle: "solid",
+                outlineWidth: focused ? 3 : 0,
+                outlineColor: alpha(accent, 0.3),
+              } as TextStyle)
+            : null,
           props.style,
         ]}
       />
     </View>
+  );
+}
+export function Toggle({
+  value,
+  onValueChange,
+  disabled,
+  label,
+}: {
+  value?: boolean;
+  onValueChange: (value: boolean) => void;
+  disabled?: boolean;
+  label?: string;
+}) {
+  const accent = useAccent();
+  return (
+    <Switch
+      accessibilityLabel={label}
+      value={value}
+      disabled={disabled}
+      onValueChange={onValueChange}
+      trackColor={{ true: accent, false: c.input }}
+      thumbColor={Platform.OS === "android" ? c.text : undefined}
+      ios_backgroundColor={c.input}
+      {...(Platform.OS === "web"
+        ? ({ thumbColor: c.text, activeThumbColor: "#ffffff" } as object)
+        : {})}
+    />
   );
 }
 export function Notice({ message }: { message?: string }) {
@@ -571,11 +845,19 @@ export function Notice({ message }: { message?: string }) {
       accessibilityRole="alert"
       style={[
         layout.row,
-        { padding: 12, backgroundColor: "#39232c", borderRadius: 12 },
+        {
+          alignItems: "flex-start",
+          paddingHorizontal: 12,
+          paddingVertical: 10,
+          backgroundColor: alpha(c.danger, 0.1),
+          borderWidth: 1,
+          borderColor: alpha(c.danger, 0.35),
+          borderRadius: radius.control,
+        },
       ]}
     >
-      <AlertCircle size={18} color={c.danger} />
-      <T style={layout.flex} size={14} color={c.danger}>
+      <AlertCircle size={16} color={c.danger} style={{ marginTop: 2 }} />
+      <T style={layout.flex} size={13} color={c.danger}>
         {message}
       </T>
     </View>
@@ -583,6 +865,7 @@ export function Notice({ message }: { message?: string }) {
 }
 export function Loading({ error }: { error?: string }) {
   const { refresh, reload } = useApp();
+  const accent = useAccent();
   return error ? (
     <Card>
       <Notice message={error} />
@@ -597,7 +880,7 @@ export function Loading({ error }: { error?: string }) {
   ) : (
     <ActivityIndicator
       accessibilityLabel="Loading"
-      color={c.pink}
+      color={accent}
       style={{ padding: 32 }}
     />
   );
@@ -614,6 +897,7 @@ export function Sheet({
   const { width } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const { reduceMotion } = useContext(Appearance);
+  const dialog = width >= 700;
   const previousFocus = useRef(
     Platform.OS === "web"
       ? (document.activeElement as HTMLElement | null)
@@ -638,7 +922,7 @@ export function Sheet({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{
           flex: 1,
-          justifyContent: width >= 700 ? "center" : "flex-end",
+          justifyContent: dialog ? "center" : "flex-end",
           alignItems: "center",
         }}
       >
@@ -648,7 +932,7 @@ export function Sheet({
           onPress={close}
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: "rgba(0,0,0,.65)" },
+            { backgroundColor: "rgba(0,0,0,.6)" },
           ]}
         />
         <View
@@ -658,35 +942,40 @@ export function Sheet({
             backgroundColor: c.card,
             borderWidth: 1,
             borderColor: c.edge,
-            borderRadius: 28,
-            borderBottomLeftRadius: width >= 700 ? 28 : 0,
-            borderBottomRightRadius: width >= 700 ? 28 : 0,
-            width: width >= 700 ? "90%" : "100%",
-            maxWidth: 560,
+            borderRadius: dialog ? radius.card : radius.sheet,
+            borderBottomLeftRadius: dialog ? radius.card : 0,
+            borderBottomRightRadius: dialog ? radius.card : 0,
+            borderBottomWidth: dialog ? 1 : 0,
+            width: dialog ? "90%" : "100%",
+            maxWidth: 520,
             maxHeight: "90%",
-            padding: 24,
-            paddingBottom: Math.max(22, inset.bottom),
           }}
         >
-          {width < 700 && (
+          {!dialog && (
             <View
               style={{
                 alignSelf: "center",
                 width: 36,
                 height: 4,
                 borderRadius: 2,
-                backgroundColor: "#636471",
-                marginBottom: 20,
+                backgroundColor: c.input,
+                marginTop: 8,
               }}
             />
           )}
           <View
             style={[
               layout.row,
-              { justifyContent: "space-between", marginBottom: 16 },
+              {
+                justifyContent: "space-between",
+                paddingLeft: 20,
+                paddingRight: 10,
+                paddingTop: dialog ? 12 : 6,
+                paddingBottom: 6,
+              },
             ]}
           >
-            <T size={22} weight="700" style={layout.flex}>
+            <T size={18} weight="600" style={layout.flex}>
               {title}
             </T>
             <IconButton icon={X} label="Close" onPress={close} />
@@ -694,7 +983,12 @@ export function Sheet({
           <ScrollView
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
-            contentContainerStyle={{ gap: 15 }}
+            contentContainerStyle={{
+              gap: 16,
+              paddingHorizontal: 20,
+              paddingTop: 8,
+              paddingBottom: Math.max(20, inset.bottom),
+            }}
           >
             {children}
           </ScrollView>
@@ -703,6 +997,119 @@ export function Sheet({
     </Modal>
   );
 }
+type Option<V> = { value: V; label: string; icon?: LucideIcon };
+/** A compact either-or control for forms. */
+export function Segmented<V extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: Option<V>[];
+  value: V;
+  onChange: (value: V) => void;
+}) {
+  const touch = useTouch();
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      style={{
+        flexDirection: "row",
+        gap: 3,
+        padding: 3,
+        borderRadius: radius.control + 2,
+        backgroundColor: c.subtle,
+      }}
+    >
+      {options.map(({ value: item, label, icon: Icon }) => {
+        const on = item === value;
+        return (
+          <Pressable
+            key={item}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            onPress={() => onChange(item)}
+            style={({ pressed }) => ({
+              flex: 1,
+              flexDirection: "row",
+              gap: 6,
+              minHeight: touch ? 38 : 30,
+              paddingHorizontal: 8,
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: radius.control - 1,
+              backgroundColor: on ? c.bg : "transparent",
+              borderWidth: 1,
+              borderColor: on ? c.edge : "transparent",
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            {Icon && <Icon size={14} color={on ? c.text : c.muted} />}
+            <T
+              size={13}
+              weight="500"
+              lines={1}
+              color={on ? c.text : c.muted}
+              style={{ flexShrink: 1 }}
+            >
+              {label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+/** Underlined view tabs, used for sections of a page. */
+export function Tabs<V extends string>({
+  options,
+  value,
+  onChange,
+  fill = false,
+}: {
+  options: Option<V>[];
+  value: V | null;
+  onChange: (value: V) => void;
+  fill?: boolean;
+}) {
+  const accent = useAccent();
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={{
+        flexDirection: "row",
+        borderBottomWidth: 1,
+        borderBottomColor: c.edge,
+      }}
+    >
+      {options.map(({ value: item, label }) => {
+        const on = item === value;
+        return (
+          <Pressable
+            key={item}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(item)}
+            style={{
+              flex: fill ? 1 : undefined,
+              minHeight: 44,
+              paddingHorizontal: fill ? 4 : 14,
+              alignItems: "center",
+              justifyContent: "center",
+              borderBottomWidth: 2,
+              borderBottomColor: on ? accent : "transparent",
+              marginBottom: -1,
+            }}
+          >
+            <T size={13} weight="500" lines={1} color={on ? accent : c.muted}>
+              {label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export function Days({
   value,
   onChange,
@@ -710,21 +1117,37 @@ export function Days({
   value: number[];
   onChange: (days: number[]) => void;
 }) {
+  const accent = useAccent();
+  const touch = useTouch();
   return (
-    <View style={layout.wrap}>
+    <View style={{ flexDirection: "row", gap: 6 }}>
       {[1, 2, 3, 4, 5, 6, 0].map((day) => {
         const on = value.includes(day);
         return (
-          <Button
+          <Pressable
             key={day}
-            compact
-            label={["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day]}
-            kind={on ? "primary" : "secondary"}
-            selected={on}
+            accessibilityRole="checkbox"
+            accessibilityLabel={dayNames[day]}
+            accessibilityState={{ checked: on }}
             onPress={() =>
               onChange(on ? value.filter((v) => v !== day) : [...value, day])
             }
-          />
+            style={({ pressed }) => ({
+              flex: 1,
+              minHeight: touch ? 44 : 36,
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: radius.control,
+              borderWidth: 1,
+              borderColor: on ? accent : c.input,
+              backgroundColor: on ? accent : "transparent",
+              opacity: pressed ? 0.75 : 1,
+            })}
+          >
+            <T size={12} weight="500" color={on ? c.onAccent : c.muted}>
+              {dayNames[day]}
+            </T>
+          </Pressable>
         );
       })}
     </View>
@@ -732,6 +1155,66 @@ export function Days({
 }
 export const go = (path: string) => router.push(path as never);
 export const replace = (path: string) => router.replace(path as never);
+export function Stepper({
+  label,
+  previous,
+  next,
+  previousLabel = "Previous",
+  nextLabel = "Next",
+  nextDisabled = false,
+  disabled = false,
+}: {
+  label: string;
+  previous: () => void;
+  next: () => void;
+  previousLabel?: string;
+  nextLabel?: string;
+  nextDisabled?: boolean;
+  disabled?: boolean;
+}) {
+  const arrow = (
+    Icon: LucideIcon,
+    name: string,
+    press: () => void,
+    off: boolean,
+  ) => (
+    <View
+      style={{ opacity: off ? 0.4 : 1 }}
+      pointerEvents={off ? "none" : "auto"}
+    >
+      <IconButton icon={Icon} label={name} onPress={press} />
+    </View>
+  );
+  return (
+    <View
+      style={[
+        layout.row,
+        {
+          alignSelf: "flex-start",
+          gap: 2,
+          borderWidth: 1,
+          borderColor: c.edge,
+          borderRadius: radius.control + 2,
+          backgroundColor: c.card,
+        },
+      ]}
+    >
+      {arrow(ChevronLeft, previousLabel, previous, disabled)}
+      <T
+        weight="500"
+        style={{
+          minWidth: 56,
+          paddingHorizontal: 6,
+          textAlign: "center",
+          fontVariant: ["tabular-nums"],
+        }}
+      >
+        {label}
+      </T>
+      {arrow(ChevronRight, nextLabel, next, disabled || nextDisabled)}
+    </View>
+  );
+}
 export function DateStepper({
   value,
   change,
@@ -749,16 +1232,17 @@ export function DateStepper({
     change(d.toISOString().slice(0, 10));
   };
   return (
-    <View style={layout.wrap}>
-      <Button compact label="Previous" onPress={() => shift(-step)} />
-      <T>{value}</T>
-      <Button
-        compact
-        label="Next"
-        disabled={value >= latest}
-        onPress={() => shift(step)}
-      />
-    </View>
+    <Stepper
+      label={new Date(`${value}T12:00:00Z`).toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      })}
+      previous={() => shift(-step)}
+      next={() => shift(step)}
+      nextDisabled={value >= latest}
+    />
   );
 }
 export function Tick({ done }: { done: boolean }) {
@@ -775,7 +1259,7 @@ export function Tick({ done }: { done: boolean }) {
         backgroundColor: done ? c.mint : "transparent",
       }}
     >
-      {done && <Check size={13} color={c.bg} />}
+      {done && <Check size={13} color={c.bg} strokeWidth={3} />}
     </View>
   );
 }

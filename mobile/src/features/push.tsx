@@ -36,6 +36,7 @@ export function PushSettings() {
   return (
     <>
       <Button
+        kind="outline"
         label={
           enabled
             ? "Disable notifications on this device"

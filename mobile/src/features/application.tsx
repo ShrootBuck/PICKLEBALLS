@@ -6,7 +6,6 @@ import {
   Button,
   Card,
   c,
-  go,
   Heading,
   Loading,
   Notice,
@@ -124,7 +123,7 @@ export default function Application() {
       <>
         <Heading title="Back to the essentials" />
         <Card>
-          <T>
+          <T color={c.muted}>
             Messaging and the bucket list have been retired. Your tasks, habits,
             and circle are ready for you.
           </T>
@@ -143,23 +142,7 @@ export default function Application() {
         <Button label="Go to Today" onPress={() => replace("/")} />
       </>
     );
-  return (
-    <Shell>
-      {path === "/squad" && (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {[
-            ["Reviews", "/squad"],
-            ["Members", "/squad?view=members"],
-            ["History", "/history"],
-            ["Screen time", "/screen-time"],
-          ].map(([label, route]) => (
-            <Button key={label} label={label} onPress={() => go(route)} />
-          ))}
-        </View>
-      )}
-      {screen}
-    </Shell>
-  );
+  return <Shell>{screen}</Shell>;
 }
 
 function LegacyFocus({ id }: { id: string }) {

@@ -1,12 +1,16 @@
 import * as Linking from "expo-linking";
 import {
+  ArrowRightLeft,
   Bell,
   Check,
+  FileText,
   History,
   LogOut,
+  ScrollText,
   Settings as SettingsIcon,
   Shield,
   Smartphone,
+  Trash2,
   Users,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -15,7 +19,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Switch,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -23,10 +26,13 @@ import type { SocialMember } from "../../../lib/social-types";
 import { auth, localPath } from "../data/api";
 import { useAction, useApp, useResource } from "../data/state";
 import {
+  Avatar,
+  Badge,
   Brand,
   Button,
   Card,
   c,
+  Empty,
   Field,
   go,
   Heading,
@@ -34,12 +40,17 @@ import {
   layout,
   Notice,
   Row,
+  radius,
   Section,
   Sheet,
+  Stepper,
   swatches,
   T,
+  Tabs,
+  Toggle,
+  useAccent,
 } from "../ui/kit";
-import { Avatar, Feed } from "./feed";
+import { Feed } from "./feed";
 import { disconnectPush, PushSettings } from "./push";
 import { Streaks } from "./streaks";
 import { TaskRow } from "./tasks";
@@ -48,6 +59,8 @@ export function SignIn({ inviteToken }: { inviteToken?: string }) {
   const { boot, reload } = useApp();
   const a = useAction();
   const { width } = useWindowDimensions();
+  const accent = useAccent();
+  const split = width > 800;
   return (
     <View
       style={{
@@ -55,62 +68,71 @@ export function SignIn({ inviteToken }: { inviteToken?: string }) {
         backgroundColor: c.bg,
         alignItems: "center",
         justifyContent: "center",
-        padding: 24,
+        padding: split ? 32 : 16,
       }}
     >
-      <View style={{ maxWidth: 1000, width: "100%", gap: 30 }}>
+      <View style={{ maxWidth: 920, width: "100%", gap: 24 }}>
         <Brand />
         <View
           style={{
-            flexDirection: width > 800 ? "row" : "column",
-            gap: 30,
+            flexDirection: split ? "row" : "column",
             alignItems: "stretch",
+            borderWidth: 1,
+            borderColor: c.edge,
+            borderRadius: radius.card,
+            overflow: "hidden",
+            backgroundColor: c.card,
           }}
         >
           <View
             style={{
-              flex: width > 800 ? 1.5 : undefined,
-              minHeight: 230,
-              borderRadius: 25,
-              overflow: "hidden",
+              flex: split ? 1.2 : undefined,
+              minHeight: split ? 380 : 180,
               justifyContent: "flex-end",
-              padding: 22,
+              padding: split ? 28 : 20,
             }}
           >
             <View pointerEvents="none" style={StyleSheet.absoluteFill}>
               <Image
                 source={require("../../assets/rose-glass.jpg")}
                 resizeMode="cover"
-                style={{ width: "100%", height: "100%" }}
+                style={{ width: "100%", height: "100%", opacity: 0.85 }}
               />
             </View>
-            <T size={36} weight="700">
+            <T size={split ? 34 : 28} weight="600">
               Make progress.
             </T>
-            <T size={36} weight="700" color={c.pink}>
+            <T size={split ? 34 : 28} weight="600" color={accent}>
               Together.
             </T>
           </View>
-          <Card
+          <View
             style={{
-              flex: width > 800 ? 1 : undefined,
+              flex: split ? 1 : undefined,
               justifyContent: "center",
-              gap: 17,
+              gap: 14,
+              padding: split ? 32 : 20,
+              borderLeftWidth: split ? 1 : 0,
+              borderTopWidth: split ? 0 : 1,
+              borderColor: c.edge,
             }}
           >
-            <T size={26} weight="700">
-              {inviteToken ? "Join your circle" : "Welcome to Pickle Balls"}
-            </T>
-            <T color={c.muted}>Your tasks. Your habits. Your people.</T>
+            <View style={{ gap: 4, marginBottom: 6 }}>
+              <T size={22} weight="600">
+                {inviteToken ? "Join your circle" : "Welcome to Pickle Balls"}
+              </T>
+              <T color={c.muted}>Your tasks. Your habits. Your people.</T>
+            </View>
             {(["google", "discord"] as const)
               .filter(
                 (provider) => provider !== "google" || boot?.providers.google,
               )
               .map((provider) => (
                 <Button
+                  full
                   key={provider}
                   label={`Continue with ${provider === "google" ? "Google" : "Discord"}`}
-                  kind={provider === "google" ? "primary" : "secondary"}
+                  kind={provider === "google" ? "primary" : "outline"}
                   disabled={a.busy}
                   onPress={() =>
                     a.run(async () => {
@@ -152,7 +174,7 @@ export function SignIn({ inviteToken }: { inviteToken?: string }) {
               label="Privacy"
               onPress={() => go("/privacy")}
             />
-          </Card>
+          </View>
         </View>
       </View>
     </View>
@@ -172,25 +194,30 @@ export function Circles({ inviteToken }: { inviteToken?: string }) {
         title="Your circles"
         detail="Choose your people. Make progress together."
       />
-      {boot?.circles.map((circle) => (
-        <Card key={circle.id}>
-          <Row
-            title={circle.name}
-            detail={`${circle.role === "OWNER" ? "Owner" : "Member"} · ${circle.timeZone}`}
-            icon={Users}
-            onPress={() =>
-              a.run(async () => {
-                await select(circle.id);
-                go("/");
-              })
-            }
-          />
+      {!!boot?.circles.length && (
+        <Card list>
+          {boot.circles.map((circle) => (
+            <Row
+              key={circle.id}
+              title={circle.name}
+              detail={`${circle.role === "OWNER" ? "Owner" : "Member"} · ${circle.timeZone}`}
+              icon={Users}
+              right={
+                circle.id === boot.activeId ? (
+                  <Badge tone="accent" label="Current" />
+                ) : undefined
+              }
+              onPress={() =>
+                a.run(async () => {
+                  await select(circle.id);
+                  go("/");
+                })
+              }
+            />
+          ))}
         </Card>
-      ))}
-      <Card>
-        <T size={20} weight="600">
-          Create a circle
-        </T>
+      )}
+      <Card title="Create a circle">
         <Field
           label="Circle name"
           value={name}
@@ -221,10 +248,7 @@ export function Circles({ inviteToken }: { inviteToken?: string }) {
           }
         />
       </Card>
-      <Card>
-        <T size={20} weight="600">
-          Have an invitation?
-        </T>
+      <Card title="Have an invitation?">
         <Field
           label="Invite link"
           placeholder="Paste your invitation"
@@ -233,6 +257,7 @@ export function Circles({ inviteToken }: { inviteToken?: string }) {
           autoCapitalize="none"
         />
         <Button
+          kind="outline"
           label="Join circle"
           disabled={a.busy || !link.trim()}
           onPress={() =>
@@ -273,10 +298,10 @@ export function Profile({ id }: { id?: string }) {
     );
   return (
     <>
-      <View style={layout.row}>
+      <View style={[layout.row, { gap: 16 }]}>
         <Avatar person={member} size={64} />
-        <View style={layout.flex}>
-          <T size={29} weight="700">
+        <View style={[layout.flex, { gap: 2 }]}>
+          <T size={24} weight="600">
             {member.name}
           </T>
           <T color={c.muted}>
@@ -285,7 +310,7 @@ export function Profile({ id }: { id?: string }) {
         </View>
       </View>
       {mine && (
-        <Card>
+        <Card list>
           <Row
             icon={SettingsIcon}
             title="Settings"
@@ -316,25 +341,28 @@ export function Profile({ id }: { id?: string }) {
               onPress={() => go("/superadmin/banners")}
             />
           )}
-          <Row title="What's new" onPress={() => go("/changelog")} />
+          <Row
+            icon={ScrollText}
+            title="What's new"
+            onPress={() => go("/changelog")}
+          />
         </Card>
       )}
-      <View style={layout.wrap}>
-        {["posts", "tasks", "streaks"].map((value) => (
-          <Button
-            key={value}
-            label={value[0].toUpperCase() + value.slice(1)}
-            kind={tab === value ? "primary" : "secondary"}
-            onPress={() => setTab(value)}
-          />
-        ))}
-      </View>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "posts", label: "Posts" },
+          { value: "tasks", label: "Tasks" },
+          { value: "streaks", label: "Streaks" },
+        ]}
+      />
       {tab === "posts" ? (
         <Feed memberId={member.id} />
       ) : tab === "streaks" ? (
         <Streaks memberId={member.id} />
       ) : (
-        <Card>
+        <Card list>
           {member.tasks.map((task) => (
             <TaskRow
               key={task.id}
@@ -348,7 +376,11 @@ export function Profile({ id }: { id?: string }) {
               }
             />
           ))}
-          {!member.tasks.length && <T color={c.muted}>No current tasks.</T>}
+          {!member.tasks.length && (
+            <View style={{ paddingVertical: 16 }}>
+              <T color={c.muted}>No current tasks.</T>
+            </View>
+          )}
         </Card>
       )}
     </>
@@ -397,161 +429,137 @@ export function Settings() {
       <Heading title="Settings" />
       <Section title="Appearance">
         <Card>
-          <T color={c.muted} size={14}>
-            Accent color
-          </T>
-          <View style={layout.wrap}>
-            {Object.entries(swatches).map(([name, color]) => (
-              <Pressable
-                key={name}
-                accessibilityRole="button"
-                accessibilityLabel={`${name} accent color`}
-                accessibilityState={{
-                  selected: boot?.viewer?.primaryColor === name,
-                  disabled: a.busy,
-                }}
-                disabled={a.busy}
-                style={({ pressed }) => ({
-                  width: 44,
-                  height: 44,
-                  borderRadius: 22,
-                  borderWidth: 2,
-                  borderColor:
-                    boot?.viewer?.primaryColor === name ? color : "transparent",
-                  padding: 4,
-                  opacity: pressed || a.busy ? 0.6 : 1,
-                })}
-                onPress={() =>
-                  a.run(async () => {
-                    await a.mutate("/api/settings/appearance", "PUT", {
-                      primaryColor: name,
-                    });
-                    await reload();
-                  })
-                }
-              >
-                <View
-                  style={{
-                    flex: 1,
-                    backgroundColor: color,
-                    borderRadius: 18,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  {boot?.viewer?.primaryColor === name && (
-                    <Check size={16} color={c.bg} />
-                  )}
-                </View>
-              </Pressable>
-            ))}
+          <View style={[layout.row, { justifyContent: "space-between" }]}>
+            <T weight="500">Accent color</T>
+            <T size={13} color={c.muted}>
+              {(boot?.viewer?.primaryColor ?? "pink").replace(/^./, (value) =>
+                value.toUpperCase(),
+              )}
+            </T>
           </View>
-          <T size={13} color={c.muted}>
-            {boot?.viewer?.primaryColor === "rainbow"
-              ? "Rainbow"
-              : `${(boot?.viewer?.primaryColor ?? "pink").replace(/^./, (value) => value.toUpperCase())}`}{" "}
-            selected
-          </T>
+          <View style={[layout.wrap, { gap: 4 }]}>
+            {Object.entries(swatches).map(([name, color]) => {
+              const on = (boot?.viewer?.primaryColor ?? "pink") === name;
+              return (
+                <Pressable
+                  key={name}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${name} accent color`}
+                  accessibilityState={{ selected: on, disabled: a.busy }}
+                  disabled={a.busy}
+                  style={({ pressed }) => ({
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
+                    borderWidth: 2,
+                    borderColor: on ? color : "transparent",
+                    padding: 4,
+                    opacity: pressed || a.busy ? 0.6 : 1,
+                  })}
+                  onPress={() =>
+                    a.run(async () => {
+                      await a.mutate("/api/settings/appearance", "PUT", {
+                        primaryColor: name,
+                      });
+                      await reload();
+                    })
+                  }
+                >
+                  <View
+                    style={{
+                      flex: 1,
+                      backgroundColor: color,
+                      borderRadius: 14,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {on && (
+                      <Check size={14} color={c.onAccent} strokeWidth={3} />
+                    )}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
         </Card>
       </Section>
       <Section title="Notifications">
-        <Card>
-          <PushSettings />
+        <Card list>
+          <View style={{ paddingVertical: 12, gap: 8 }}>
+            <PushSettings />
+          </View>
           {prefs.data ? (
             (
               ["proofsSubmitted", "streakReminders", "streakWarnings"] as const
-            ).map((key) => (
-              <Row
-                key={key}
-                title={
-                  {
-                    proofsSubmitted: "New proof to review",
-                    streakReminders: "Streak reminders",
-                    streakWarnings: "Streak warnings",
-                  }[key]
-                }
-                right={
-                  <Switch
-                    value={prefs.data?.preferences[key]}
-                    onValueChange={(value) =>
-                      a.run(async () => {
-                        await a.mutate(
-                          "/api/notifications/preferences",
-                          "PUT",
-                          { ...prefs.data?.preferences, [key]: value },
-                        );
-                      })
-                    }
-                    trackColor={{ true: c.berry, false: c.edge }}
-                    thumbColor={c.pink}
-                  />
-                }
-              />
-            ))
+            ).map((key) => {
+              const title = {
+                proofsSubmitted: "New proof to review",
+                streakReminders: "Streak reminders",
+                streakWarnings: "Streak warnings",
+              }[key];
+              return (
+                <Row
+                  key={key}
+                  title={title}
+                  right={
+                    <Toggle
+                      label={title}
+                      value={prefs.data?.preferences[key]}
+                      disabled={a.busy}
+                      onValueChange={(value) =>
+                        a.run(async () => {
+                          await a.mutate(
+                            "/api/notifications/preferences",
+                            "PUT",
+                            { ...prefs.data?.preferences, [key]: value },
+                          );
+                        })
+                      }
+                    />
+                  }
+                />
+              );
+            })
           ) : (
             <Loading error={prefs.error} />
           )}
-          {prefs.data && (
-            <View style={layout.wrap}>
-              {(["streakMorningHour", "streakEveningHour"] as const).map(
-                (key) => (
-                  <View key={key} style={{ flex: 1, minWidth: 135, gap: 5 }}>
-                    <T size={12} color={c.muted}>
-                      {key === "streakMorningHour"
-                        ? "Morning hour"
-                        : "Evening hour"}{" "}
-                      ({circle?.timeZone})
-                    </T>
-                    <View style={layout.row}>
-                      <Button
-                        compact
-                        label="−"
-                        disabled={a.busy}
-                        onPress={() =>
-                          a.run(async () => {
-                            await a.mutate(
-                              "/api/notifications/preferences",
-                              "PUT",
-                              {
-                                ...prefs.data?.preferences,
-                                [key]:
-                                  ((prefs.data?.preferences[key] ?? 9) + 23) %
-                                  24,
-                              },
-                            );
-                          })
-                        }
-                      />
-                      <T>{prefs.data?.preferences[key]}</T>
-                      <Button
-                        compact
-                        label="+"
-                        disabled={a.busy}
-                        onPress={() =>
-                          a.run(async () => {
-                            await a.mutate(
-                              "/api/notifications/preferences",
-                              "PUT",
-                              {
-                                ...prefs.data?.preferences,
-                                [key]:
-                                  ((prefs.data?.preferences[key] ?? 9) + 1) %
-                                  24,
-                              },
-                            );
-                          })
-                        }
-                      />
-                    </View>
-                  </View>
-                ),
-              )}
-            </View>
-          )}
+          {prefs.data &&
+            (["streakMorningHour", "streakEveningHour"] as const).map((key) => {
+              const hour = prefs.data?.preferences[key] ?? 9;
+              const set = (next: number) =>
+                a.run(async () => {
+                  await a.mutate("/api/notifications/preferences", "PUT", {
+                    ...prefs.data?.preferences,
+                    [key]: next,
+                  });
+                });
+              return (
+                <Row
+                  key={key}
+                  title={
+                    key === "streakMorningHour"
+                      ? "Morning reminder"
+                      : "Evening reminder"
+                  }
+                  detail={circle?.timeZone}
+                  right={
+                    <Stepper
+                      label={`${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`}
+                      previousLabel="Earlier"
+                      nextLabel="Later"
+                      disabled={a.busy}
+                      previous={() => set((hour + 23) % 24)}
+                      next={() => set((hour + 1) % 24)}
+                    />
+                  }
+                />
+              );
+            })}
         </Card>
       </Section>
       <Section title="Connected accounts">
-        <Card>
+        <Card list>
           {(["google", "discord"] as const)
             .filter(
               (provider) => provider !== "google" || boot?.providers.google,
@@ -570,6 +578,7 @@ export function Settings() {
                   right={
                     <Button
                       compact
+                      kind="outline"
                       label={connected ? "Disconnect" : "Connect"}
                       disabled={a.busy || (connected && accounts.length < 2)}
                       onPress={() =>
@@ -606,26 +615,37 @@ export function Settings() {
         </Card>
       </Section>
       <Section title="Account & circle">
-        <Card>
+        <Card list>
           <Row
             title="Switch circles"
             icon={Users}
             onPress={() => go("/circles")}
           />
-          {circle?.role === "OWNER" ? (
-            <>
-              <Row title="Circle settings" onPress={() => go("/admin")} />
-              <Button
-                label="Transfer ownership"
-                onPress={() => setForm("transfer")}
-              />
-            </>
-          ) : (
-            <Button label="Leave circle" onPress={() => setForm("leave")} />
+          {circle?.role === "OWNER" && (
+            <Row
+              title="Circle settings"
+              icon={Shield}
+              onPress={() => go("/admin")}
+            />
           )}
-          <Button
-            label="Sign out"
+          {circle?.role === "OWNER" ? (
+            <Row
+              title="Transfer ownership"
+              icon={ArrowRightLeft}
+              onPress={() => setForm("transfer")}
+            />
+          ) : (
+            <Row
+              title="Leave circle"
+              icon={LogOut}
+              onPress={() => setForm("leave")}
+            />
+          )}
+          <Row title="Privacy" icon={FileText} onPress={() => go("/privacy")} />
+          <Row
+            title="Sign out"
             icon={LogOut}
+            color={c.muted}
             onPress={() =>
               a.run(async () => {
                 await disconnectPush();
@@ -635,19 +655,14 @@ export function Settings() {
               })
             }
           />
-          <Button
-            kind="danger"
-            label="Delete my account"
+          <Row
+            danger
+            title="Delete my account"
+            icon={Trash2}
             onPress={() => {
               setConfirmation("");
               setForm("delete");
             }}
-          />
-          <Button
-            kind="plain"
-            compact
-            label="Privacy"
-            onPress={() => go("/privacy")}
           />
         </Card>
       </Section>
@@ -668,14 +683,16 @@ export function Settings() {
               ?.filter((person) => person.id !== boot?.viewer?.id)
               .map((person) => (
                 <Button
+                  full
                   key={person.id}
                   label={person.name}
-                  kind={successor === person.id ? "primary" : "secondary"}
+                  kind="outline"
+                  selected={successor === person.id}
                   onPress={() => setSuccessor(person.id)}
                 />
               ))
           ) : (
-            <T>
+            <T color={c.muted}>
               {form === "delete"
                 ? "This permanently removes your account and its content. Type DELETE to continue."
                 : "You will need a new invitation to rejoin."}
@@ -691,6 +708,7 @@ export function Settings() {
           )}
           <Notice message={a.error} />
           <Button
+            full
             kind="danger"
             label="Confirm"
             disabled={
@@ -733,12 +751,14 @@ export function Notifications() {
     unreadCount: number;
   }>("/api/notifications");
   const a = useAction();
+  const accent = useAccent();
   return (
     <>
       <Heading
         title="Notifications"
         action={
           <Button
+            kind="outline"
             label="Mark all read"
             disabled={a.busy}
             onPress={() =>
@@ -752,13 +772,27 @@ export function Notifications() {
       {!data ? (
         <Loading error={error} />
       ) : data.notifications.length ? (
-        data.notifications.map((item) => (
-          <Card key={item.id}>
+        <Card list>
+          {data.notifications.map((item) => (
             <Row
+              key={item.id}
               title={item.title}
               detail={item.body}
               icon={Bell}
-              color={item.readAt ? c.muted : c.pink}
+              color={item.readAt ? c.muted : accent}
+              right={
+                item.readAt ? undefined : (
+                  <View
+                    accessibilityLabel="Unread"
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: accent,
+                    }}
+                  />
+                )
+              }
               onPress={() =>
                 a.run(async () => {
                   await a.mutate(`/api/notifications/${item.id}`, "PATCH", {
@@ -768,13 +802,14 @@ export function Notifications() {
                 })
               }
             />
-          </Card>
-        ))
-      ) : (
-        <Card>
-          <T>All caught up.</T>
-          <T color={c.muted}>Recent notifications will appear here.</T>
+          ))}
         </Card>
+      ) : (
+        <Empty
+          icon={Bell}
+          title="All caught up."
+          detail="Recent notifications will appear here."
+        />
       )}
       <Notice message={a.error} />
     </>

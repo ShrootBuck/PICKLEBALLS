@@ -21,11 +21,11 @@ export default function Layout() {
       <View
         style={{
           flex: 1,
-          backgroundColor: "#101114",
+          backgroundColor: "#111113",
           justifyContent: "center",
         }}
       >
-        <ActivityIndicator color="#f5b5cd" />
+        <ActivityIndicator color="#f5a0ce" />
       </View>
     );
   return (
@@ -36,7 +36,7 @@ export default function Layout() {
           <Stack
             screenOptions={{
               headerShown: false,
-              contentStyle: { backgroundColor: "#101013" },
+              contentStyle: { backgroundColor: "#111113" },
               animation: "fade",
             }}
           />

@@ -1,24 +1,36 @@
-import { Check, Flame, Lock, Plus, RotateCcw } from "lucide-react-native";
+import {
+  ChevronRight,
+  Flame,
+  Lock,
+  Plus,
+  RotateCcw,
+} from "lucide-react-native";
 import { useState } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import type { SocialAuthor } from "../../../lib/social-types";
 import type { StreakHistoryDay, StreakView } from "../../../lib/streak-policy";
 import { useAction, useApp, useResource } from "../data/state";
 import {
+  Avatar,
+  alpha,
+  Badge,
   Button,
   Card,
   c,
   Days,
+  Empty,
   Field,
   go,
   Heading,
-  Kicker,
   Loading,
   layout,
   Notice,
+  Row,
   Section,
+  Segmented,
   Sheet,
   T,
+  useTheme,
 } from "../ui/kit";
 
 export function StreakForm({
@@ -50,31 +62,22 @@ export function StreakForm({
       />
       {!streak && (
         <>
-          <View style={layout.wrap}>
-            <Button
-              label="Build a habit"
-              kind={kind === "BUILD" ? "primary" : "secondary"}
-              onPress={() => setKind("BUILD")}
-            />
-            <Button
-              label="Quit a habit"
-              kind={kind === "QUIT" ? "primary" : "secondary"}
-              onPress={() => setKind("QUIT")}
-            />
-          </View>
-          <View style={layout.wrap}>
-            <Button
-              label="Share with circle"
-              kind={visibility === "CIRCLE" ? "primary" : "secondary"}
-              onPress={() => setVisibility("CIRCLE")}
-            />
-            <Button
-              label="Private"
-              icon={Lock}
-              kind={visibility === "PRIVATE" ? "primary" : "secondary"}
-              onPress={() => setVisibility("PRIVATE")}
-            />
-          </View>
+          <Segmented
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: "BUILD", label: "Build a habit" },
+              { value: "QUIT", label: "Quit a habit" },
+            ]}
+          />
+          <Segmented
+            value={visibility}
+            onChange={setVisibility}
+            options={[
+              { value: "CIRCLE", label: "Share with circle" },
+              { value: "PRIVATE", label: "Private", icon: Lock },
+            ]}
+          />
         </>
       )}
       {kind === "BUILD" && <Days value={days} onChange={setDays} />}
@@ -101,6 +104,7 @@ export function StreakForm({
       )}
       <Notice message={a.error} />
       <Button
+        full
         label={a.busy ? "Saving…" : streak ? "Save changes" : "Start streak"}
         kind="primary"
         disabled={a.busy || !title.trim() || !days.length}
@@ -131,80 +135,125 @@ export function StreakForm({
     </Sheet>
   );
 }
-export function StreakCard({ streak }: { streak: StreakView }) {
+function Dot({ state }: { state: string | null }) {
+  const { accent } = useTheme();
+  const look =
+    state === "done"
+      ? { backgroundColor: accent, borderColor: accent }
+      : state === "slipped"
+        ? { backgroundColor: c.danger, borderColor: c.danger }
+        : state === "missed"
+          ? {
+              backgroundColor: alpha(c.danger, 0.25),
+              borderColor: alpha(c.danger, 0.6),
+            }
+          : state === "pending"
+            ? { borderColor: c.muted, borderStyle: "dashed" as const }
+            : state === "off"
+              ? { backgroundColor: c.raised, borderColor: c.raised }
+              : { borderColor: c.edge, opacity: 0.5 };
   return (
-    <Card>
-      <View style={layout.row}>
-        <View style={layout.flex}>
-          <Kicker color={c.amber}>
-            {streak.kind === "BUILD" ? "Building" : "Quitting"}
-            {streak.visibility === "PRIVATE" ? " · Private" : ""}
-          </Kicker>
-          <T size={22} weight="600" style={{ marginTop: 7 }}>
-            {streak.title}
-          </T>
-        </View>
+    <View
+      style={[
+        { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5 },
+        look,
+      ]}
+    />
+  );
+}
+export function StreakCard({
+  streak,
+  link = true,
+}: {
+  streak: StreakView;
+  link?: boolean;
+}) {
+  const { accent, soft } = useTheme();
+  const today = streak.summary.week.at(-1)?.day;
+  const body = (
+    <>
+      <View style={[layout.row, { gap: 12 }]}>
         <View
           style={{
-            width: 44,
-            height: 44,
-            borderRadius: 16,
-            backgroundColor: "#382f24",
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            backgroundColor: soft,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Flame color={c.amber} size={22} />
+          <Flame color={accent} size={18} />
         </View>
+        <View style={layout.flex}>
+          <T size={16} weight="600">
+            {streak.title}
+          </T>
+          <T size={12} color={c.muted}>
+            {streak.kind === "BUILD" ? "Building" : "Quitting"}
+            {streak.mine ? "" : ` · ${streak.owner.name}`}
+          </T>
+        </View>
+        {streak.visibility === "PRIVATE" && <Badge label="Private" />}
+        {link && <ChevronRight size={16} color={c.quiet} />}
       </View>
-      <View style={[layout.row, { alignItems: "baseline" }]}>
-        <T size={42} weight="600">
-          {streak.summary.current}
-        </T>
-        <T color={c.muted}>day streak</T>
-        <View style={layout.flex} />
-        <T size={12} color={c.muted}>
-          Best {streak.summary.longest}
-        </T>
-      </View>
-      <View style={{ flexDirection: "row", gap: 7 }}>
-        {streak.summary.week.map((day) => (
-          <View key={day.day} style={{ flex: 1, gap: 5, alignItems: "center" }}>
-            <View
-              style={{
-                height: 30,
-                alignSelf: "stretch",
-                borderRadius: 8,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor:
-                  day.state === "done"
-                    ? c.amber
-                    : day.state === "slipped" || day.state === "missed"
-                      ? "#53303a"
-                      : c.raised,
-              }}
-            >
-              {day.state === "done" && <Check color="#342314" size={16} />}
-            </View>
-            <T size={10} color={c.muted}>
-              {new Date(`${day.day}T12:00:00Z`).toLocaleDateString("en-US", {
-                weekday: "narrow",
-                timeZone: "UTC",
-              })}
+      <View
+        style={[
+          layout.row,
+          { alignItems: "flex-end", justifyContent: "space-between" },
+        ]}
+      >
+        <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+          <T
+            size={40}
+            weight="600"
+            style={{ lineHeight: 42, fontVariant: ["tabular-nums"] }}
+          >
+            {streak.summary.current}
+          </T>
+          <View>
+            <T size={13} color={c.muted}>
+              {streak.summary.current === 1 ? "day" : "days"} in a row
+            </T>
+            <T size={12} color={c.quiet}>
+              Best {streak.summary.longest}
             </T>
           </View>
-        ))}
+        </View>
+        <View style={{ flexDirection: "row", gap: 7 }}>
+          {streak.summary.week.map((day) => (
+            <View key={day.day} style={{ gap: 4, alignItems: "center" }}>
+              <Dot state={day.state} />
+              <T
+                size={10}
+                weight={day.day === today ? "600" : "400"}
+                color={day.day === today ? c.text : c.muted}
+              >
+                {new Date(`${day.day}T12:00:00Z`).toLocaleDateString("en-US", {
+                  weekday: "narrow",
+                  timeZone: "UTC",
+                })}
+              </T>
+            </View>
+          ))}
+        </View>
       </View>
-      <Button
-        label={
-          streak.mine
-            ? "Open streak"
-            : `View ${streak.owner.name.split(" ")[0]}'s streak`
-        }
-        compact
-        onPress={() => go(`/streaks/${streak.id}`)}
-      />
+    </>
+  );
+  return (
+    <Card>
+      {link ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${streak.title}, ${streak.summary.current} day streak`}
+          onPress={() => go(`/streaks/${streak.id}`)}
+          style={({ pressed }) => ({ gap: 18, opacity: pressed ? 0.7 : 1 })}
+        >
+          {body}
+        </Pressable>
+      ) : (
+        <View style={{ gap: 18 }}>{body}</View>
+      )}
     </Card>
   );
 }
@@ -221,57 +270,86 @@ export function Streaks({ memberId }: { memberId?: string }) {
     retired?: StreakView[];
   }>(path);
   const [form, setForm] = useState(false);
+  const grid = (streaks: StreakView[]) => (
+    <View
+      style={{
+        flexDirection: columns ? "row" : "column",
+        flexWrap: columns ? "wrap" : "nowrap",
+        gap: 16,
+      }}
+    >
+      {streaks.map((streak) => (
+        <View
+          key={streak.id}
+          style={columns ? { flexBasis: "45%", flexGrow: 1 } : undefined}
+        >
+          <StreakCard streak={streak} />
+        </View>
+      ))}
+    </View>
+  );
   return (
     <>
-      <Heading
-        title="Streaks"
-        detail="Small promises. Kept daily."
-        action={
-          !memberId ? (
+      {!memberId && (
+        <Heading
+          title="Streaks"
+          action={
             <Button
               icon={Plus}
               label="New streak"
               kind="primary"
               onPress={() => setForm(true)}
             />
-          ) : undefined
-        }
-      />
+          }
+        />
+      )}
       {!data ? (
         <Loading error={error} />
       ) : (
         <>
-          <View
-            style={{
-              flexDirection: columns ? "row" : "column",
-              flexWrap: "wrap",
-              gap: 20,
-            }}
+          <Section
+            title={memberId ? "Streaks" : "Your streaks"}
+            detail={
+              memberId
+                ? undefined
+                : "Each day counts once it's logged. Miss a day and the count starts over."
+            }
           >
-            {(data.mine ?? data.active ?? []).map((streak) => (
-              <View key={streak.id} style={{ width: columns ? "48%" : "100%" }}>
-                <StreakCard streak={streak} />
-              </View>
-            ))}
-          </View>
-          {!data.mine?.length && !data.active?.length && (
-            <Card>
-              <T>No active streaks yet.</T>
-            </Card>
+            {grid(data.mine ?? data.active ?? [])}
+            {!data.mine?.length && !data.active?.length && (
+              <Empty
+                icon={Flame}
+                title="No streaks yet"
+                action={
+                  memberId ? undefined : (
+                    <Button
+                      kind="outline"
+                      icon={Plus}
+                      label="New streak"
+                      onPress={() => setForm(true)}
+                    />
+                  )
+                }
+              />
+            )}
+          </Section>
+          {!!data.circle?.length && (
+            <Section title="Your circle">
+              {data.circle.map((group) => (
+                <View key={group.member.id} style={{ gap: 10 }}>
+                  <View style={[layout.row, { gap: 8 }]}>
+                    <Avatar person={group.member} size={24} />
+                    <T size={13} weight="500">
+                      {group.member.name}
+                    </T>
+                  </View>
+                  {grid(group.streaks)}
+                </View>
+              ))}
+            </Section>
           )}
-          {data.circle?.map((group) => (
-            <Section key={group.member.id} title={group.member.name}>
-              {group.streaks.map((streak) => (
-                <StreakCard key={streak.id} streak={streak} />
-              ))}
-            </Section>
-          ))}
           {!!data.retired?.length && (
-            <Section title="Retired">
-              {data.retired.map((streak) => (
-                <StreakCard key={streak.id} streak={streak} />
-              ))}
-            </Section>
+            <Section title="Retired">{grid(data.retired)}</Section>
           )}
         </>
       )}
@@ -291,16 +369,14 @@ function LogForm({ streak, close }: { streak: StreakView; close: () => void }) {
     >
       {streak.kind === "BUILD" && (
         <>
-          <View style={layout.wrap}>
-            {[streak.summary.yesterday, streak.summary.today].map((value) => (
-              <Button
-                key={value}
-                label={value === streak.summary.today ? "Today" : "Yesterday"}
-                kind={day === value ? "primary" : "secondary"}
-                onPress={() => setDay(value)}
-              />
-            ))}
-          </View>
+          <Segmented
+            value={day}
+            onChange={setDay}
+            options={[
+              { value: streak.summary.yesterday, label: "Yesterday" },
+              { value: streak.summary.today, label: "Today" },
+            ]}
+          />
           {streak.unitLabel && (
             <Field
               label={streak.unitLabel}
@@ -320,6 +396,7 @@ function LogForm({ streak, close }: { streak: StreakView; close: () => void }) {
       />
       <Notice message={a.error} />
       <Button
+        full
         kind="primary"
         label="Save log"
         disabled={a.busy}
@@ -364,7 +441,7 @@ export function StreakDetail({ id }: { id: string }) {
   return (
     <>
       <Heading title={s.title} detail={s.mine ? "Your streak" : s.owner.name} />
-      <StreakCard streak={s} />
+      <StreakCard streak={s} link={false} />
       <Notice message={a.error} />
       {s.mine && s.status === "ACTIVE" && (
         <View style={layout.wrap}>
@@ -373,14 +450,19 @@ export function StreakDetail({ id }: { id: string }) {
             label={s.kind === "QUIT" ? "Log a slip" : "Log progress"}
             onPress={() => setForm("log")}
           />
-          <Button label="Edit" onPress={() => setForm("edit")} />
+          <Button kind="outline" label="Edit" onPress={() => setForm("edit")} />
           <Button
+            kind="outline"
             label={s.break ? "Resume" : "Take a break"}
             onPress={() =>
               s.break ? change({ action: "resume" }) : setForm("pause")
             }
           />
-          <Button label="Retire" onPress={() => setForm("retire")} />
+          <Button
+            kind="outline"
+            label="Retire"
+            onPress={() => setForm("retire")}
+          />
           <Button
             kind="danger"
             label="Delete"
@@ -400,51 +482,83 @@ export function StreakDetail({ id }: { id: string }) {
         />
       )}
       <Section title="History">
-        {data.history.map((day) => (
-          <Card key={day.day}>
-            <View style={layout.row}>
-              <T weight="600">{day.day}</T>
-              <T color={c.muted}>{day.state}</T>
-            </View>
-            {day.entries.map((entry) => (
-              <View key={entry.id} style={{ gap: 8 }}>
-                <T>
-                  {entry.note ||
-                    (entry.kind === "SLIP" ? "Slip logged" : "Progress logged")}
-                  {entry.units != null
-                    ? ` · ${entry.units} ${s.unitLabel ?? ""}`
-                    : ""}
+        <Card list>
+          {data.history.map((day) => (
+            <View key={day.day} style={{ paddingVertical: 12, gap: 6 }}>
+              <View style={[layout.row, { justifyContent: "space-between" }]}>
+                <T weight="500">
+                  {new Date(`${day.day}T12:00:00Z`).toLocaleDateString(
+                    "en-US",
+                    {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      timeZone: "UTC",
+                    },
+                  )}
                 </T>
-                {entry.canUndo && (
-                  <Button
-                    compact
-                    icon={RotateCcw}
-                    label="Undo log"
-                    disabled={a.busy}
-                    onPress={() =>
-                      a.run(async () => {
-                        await a.mutate(
-                          `/api/streaks/${id}/entries/${entry.id}`,
-                          "DELETE",
-                        );
-                      })
-                    }
-                  />
-                )}
+                <Badge
+                  tone={
+                    day.state === "done"
+                      ? "success"
+                      : day.state === "slipped" || day.state === "missed"
+                        ? "danger"
+                        : "neutral"
+                  }
+                  label={day.state.replace(/^./, (letter) =>
+                    letter.toUpperCase(),
+                  )}
+                />
               </View>
-            ))}
-          </Card>
-        ))}
+              {day.entries.map((entry) => (
+                <View key={entry.id} style={{ gap: 8 }}>
+                  <T size={13} color={c.muted}>
+                    {entry.note ||
+                      (entry.kind === "SLIP"
+                        ? "Slip logged"
+                        : "Progress logged")}
+                    {entry.units != null
+                      ? ` · ${entry.units} ${s.unitLabel ?? ""}`
+                      : ""}
+                  </T>
+                  {entry.canUndo && (
+                    <Button
+                      compact
+                      kind="outline"
+                      icon={RotateCcw}
+                      label="Undo log"
+                      disabled={a.busy}
+                      onPress={() =>
+                        a.run(async () => {
+                          await a.mutate(
+                            `/api/streaks/${id}/entries/${entry.id}`,
+                            "DELETE",
+                          );
+                        })
+                      }
+                    />
+                  )}
+                </View>
+              ))}
+            </View>
+          ))}
+        </Card>
       </Section>
       {!!data.events.length && (
         <Section title="Milestones">
-          {data.events.map((event) => (
-            <Button
-              key={event.id}
-              label={`${event.kind.toLowerCase()} · ${event.count} days`}
-              onPress={() => go(`/posts/streak/${event.id}`)}
-            />
-          ))}
+          <Card list>
+            {data.events.map((event) => (
+              <Row
+                key={event.id}
+                icon={Flame}
+                title={`${event.count} days`}
+                detail={event.kind
+                  .toLowerCase()
+                  .replace(/^./, (letter) => letter.toUpperCase())}
+                onPress={() => go(`/posts/streak/${event.id}`)}
+              />
+            ))}
+          </Card>
         </Section>
       )}
       {form === "edit" && <StreakForm streak={s} close={() => setForm(null)} />}
@@ -458,7 +572,9 @@ export function StreakDetail({ id }: { id: string }) {
             ["manual", "Until I resume"],
           ].map(([length, label]) => (
             <Button
+              full
               key={length}
+              kind="outline"
               label={label}
               disabled={a.busy}
               onPress={() => change({ action: "pause", length })}
@@ -474,13 +590,14 @@ export function StreakDetail({ id }: { id: string }) {
           }
           close={() => setForm(null)}
         >
-          <T>
+          <T color={c.muted}>
             {form === "delete"
               ? "The streak, logs, and milestones will be removed."
               : "Save the final count and stop tracking this habit."}
           </T>
           <Notice message={a.error} />
           <Button
+            full
             label={form === "delete" ? "Delete streak" : "Retire streak"}
             kind="danger"
             disabled={a.busy}

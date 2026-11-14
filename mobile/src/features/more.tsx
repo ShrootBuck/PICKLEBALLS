@@ -1,14 +1,17 @@
 import { Smartphone, Trophy } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Linking, Share, Switch, View } from "react-native";
+import { Linking, Share, View } from "react-native";
 import type { Banner, BannerSnapshot } from "../../../lib/banner-types";
 import type { SocialMember } from "../../../lib/social-types";
 import { useAction, useApp, useResource } from "../data/state";
 import {
+  Avatar,
+  Badge,
   Button,
   Card,
   c,
   DateStepper,
+  Empty,
   Field,
   go,
   Heading,
@@ -19,8 +22,8 @@ import {
   Section,
   Sheet,
   T,
+  Toggle,
 } from "../ui/kit";
-import { Avatar } from "./feed";
 import { MediaPicker, TaskRow } from "./tasks";
 
 type Invite = {
@@ -50,7 +53,7 @@ export function Admin() {
   return (
     <>
       <Heading title="Owner tools" detail={circle.name} />
-      <Card>
+      <Card title="Circle settings">
         <Field label="Circle name" value={name} onChangeText={setName} />
         <Field
           label="Time zone"
@@ -83,6 +86,7 @@ export function Admin() {
             {[1, 7, 30].map((days) => (
               <Button
                 key={days}
+                kind="outline"
                 label={`${days} day${days === 1 ? "" : "s"}`}
                 disabled={action.busy}
                 onPress={() =>
@@ -106,6 +110,7 @@ export function Admin() {
             <View style={layout.wrap}>
               {link.url && (
                 <Button
+                  kind="outline"
                   label="Share invite"
                   onPress={() => {
                     void Share.share({ message: link.url ?? "" });
@@ -136,6 +141,7 @@ export function Admin() {
             maxLength={80}
           />
           <Button
+            kind="outline"
             label="Create personal invite"
             disabled={action.busy || !personalName.trim()}
             onPress={() =>
@@ -155,6 +161,7 @@ export function Admin() {
               <T>{personal.url}</T>
               <View style={layout.wrap}>
                 <Button
+                  kind="outline"
                   label="Share personal invite"
                   onPress={() => {
                     void Share.share({ message: personal.url });
@@ -179,9 +186,11 @@ export function Admin() {
         </Card>
       </Section>
       <Section title="Members">
-        {members.data?.map((person) => (
-          <Card key={person.id}>
+        <Card list>
+          {members.data?.map((person) => (
             <Row
+              key={person.id}
+              left={<Avatar person={person} size={32} />}
               title={person.name}
               detail={person.role === "OWNER" ? "Owner" : "Member"}
               onPress={() => {
@@ -190,14 +199,19 @@ export function Admin() {
                 setRemoving(false);
               }}
             />
-          </Card>
-        ))}
+          ))}
+        </Card>
       </Section>
-      <Button
-        kind="danger"
-        label="Delete circle"
-        onPress={() => setDeleting(true)}
-      />
+      <Section
+        title="Danger zone"
+        detail="Deleting a circle removes all of its content."
+      >
+        <Button
+          kind="danger"
+          label="Delete circle"
+          onPress={() => setDeleting(true)}
+        />
+      </Section>
       <Notice message={action.error || members.error || invites.error} />
       {member && (
         <Sheet title="Manage member" close={() => setMember(undefined)}>
@@ -208,6 +222,8 @@ export function Admin() {
             maxLength={80}
           />
           <Button
+            full
+            kind="primary"
             label="Save name"
             disabled={action.busy}
             onPress={() =>
@@ -224,6 +240,7 @@ export function Admin() {
           />
           {member.role !== "OWNER" && (
             <Button
+              full
               kind="danger"
               label={removing ? "Confirm removal" : "Remove from circle"}
               disabled={action.busy}
@@ -248,7 +265,7 @@ export function Admin() {
       )}
       {deleting && (
         <Sheet title="Delete this circle?" close={() => setDeleting(false)}>
-          <T>
+          <T color={c.muted}>
             All circle content will be deleted. Enter the circle name to
             confirm.
           </T>
@@ -259,6 +276,7 @@ export function Admin() {
           />
           <Notice message={action.error} />
           <Button
+            full
             kind="danger"
             label="Delete circle"
             disabled={confirmation !== circle.name || action.busy}
@@ -328,7 +346,13 @@ export function Banners() {
     <>
       <Heading
         title="Announcements"
-        action={<Button label="New announcement" onPress={() => open("new")} />}
+        action={
+          <Button
+            kind="primary"
+            label="New announcement"
+            onPress={() => open("new")}
+          />
+        }
       />
       {!data ? (
         <Loading error={error} />
@@ -340,7 +364,12 @@ export function Banners() {
               {new Date(banner.startsAt).toLocaleString()} to{" "}
               {new Date(banner.endsAt).toLocaleString()}
             </T>
-            <Button label="Edit" onPress={() => open(banner)} />
+            <Button
+              compact
+              kind="outline"
+              label="Edit"
+              onPress={() => open(banner)}
+            />
           </Card>
         ))
       )}
@@ -372,11 +401,16 @@ export function Banners() {
           <Row
             title="Allow dismissal"
             right={
-              <Switch value={dismissible} onValueChange={setDismissible} />
+              <Toggle
+                label="Allow dismissal"
+                value={dismissible}
+                onValueChange={setDismissible}
+              />
             }
           />
           <Notice message={action.error} />
           <Button
+            full
             label="Save announcement"
             kind="primary"
             disabled={action.busy}
@@ -402,6 +436,7 @@ export function Banners() {
           />
           {editing !== "new" && (
             <Button
+              full
               kind="danger"
               label={deleting ? "Confirm delete" : "Delete announcement"}
               onPress={() => {
@@ -436,15 +471,27 @@ export function Changelog() {
         <Loading error={error} />
       ) : (
         data.map((entry) => (
-          <Card key={entry.timestamp}>
+          <View
+            key={entry.timestamp}
+            style={{
+              gap: 6,
+              paddingBottom: 24,
+              borderBottomWidth: 1,
+              borderBottomColor: c.edge,
+            }}
+          >
             <T size={12} color={c.muted}>
-              {new Date(entry.timestamp).toLocaleDateString()}
+              {new Date(entry.timestamp).toLocaleDateString(undefined, {
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              })}
             </T>
-            <T size={20} weight="600">
+            <T size={17} weight="600">
               {entry.title}
             </T>
-            <T>{entry.description}</T>
-          </Card>
+            <T color={c.muted}>{entry.description}</T>
+          </View>
         ))
       )}
     </>
@@ -486,6 +533,7 @@ export function History({ activity = false }: { activity?: boolean }) {
         title={activity ? "Activity log" : "History"}
         action={
           <Button
+            kind="outline"
             label={activity ? "Daily history" : "Activity log"}
             onPress={() => go(activity ? "/history" : "/squad?view=log")}
           />
@@ -495,16 +543,18 @@ export function History({ activity = false }: { activity?: boolean }) {
         !events.data ? (
           <Loading error={events.error} />
         ) : (
-          events.data.map((event) => (
-            <Card key={event.id}>
-              <T>
-                <T weight="600">{event.actor.name}</T> {event.summary}
-              </T>
-              <T size={12} color={c.muted}>
-                {new Date(event.createdAt).toLocaleString()}
-              </T>
-            </Card>
-          ))
+          <Card list>
+            {events.data.map((event) => (
+              <View key={event.id} style={{ paddingVertical: 12, gap: 2 }}>
+                <T color={c.muted}>
+                  <T weight="600">{event.actor.name}</T> {event.summary}
+                </T>
+                <T size={12} color={c.muted}>
+                  {new Date(event.createdAt).toLocaleString()}
+                </T>
+              </View>
+            ))}
+          </Card>
         )
       ) : (
         <>
@@ -513,10 +563,10 @@ export function History({ activity = false }: { activity?: boolean }) {
             <Loading error={error} />
           ) : (
             data.members.map((member) => (
-              <Card key={member.id}>
-                <View style={layout.row}>
-                  <Avatar person={member} />
-                  <T size={18} weight="600">
+              <Card list key={member.id}>
+                <View style={[layout.row, { paddingVertical: 12 }]}>
+                  <Avatar person={member} size={32} />
+                  <T size={15} weight="600">
                     {member.name}
                   </T>
                 </View>
@@ -544,7 +594,13 @@ export function History({ activity = false }: { activity?: boolean }) {
                 {!member.tasks.length &&
                   !data.updates.some(
                     (update) => update.userId === member.id,
-                  ) && <T color={c.muted}>No activity this day.</T>}
+                  ) && (
+                    <View style={{ paddingVertical: 14 }}>
+                      <T size={13} color={c.muted}>
+                        No activity this day.
+                      </T>
+                    </View>
+                  )}
               </Card>
             ))
           )}
@@ -620,10 +676,7 @@ export function ScreenTime() {
         step={7}
         change={setWeek}
       />
-      <Card>
-        <T size={20} weight="600">
-          This week's circle
-        </T>
+      <Card list title="This week's circle">
         {data.standings.map((person) => (
           <Row
             key={person.userId}
@@ -636,20 +689,19 @@ export function ScreenTime() {
             icon={person.rank === 1 ? Trophy : Smartphone}
             color={person.rank === 1 ? c.amber : c.muted}
             right={
-              <T weight="600">
-                {person.dailyAverageMinutes == null
-                  ? "Waiting"
-                  : minutesLabel(person.dailyAverageMinutes)}
-              </T>
+              person.dailyAverageMinutes == null ? (
+                <Badge label="Waiting" />
+              ) : (
+                <T weight="600" style={{ fontVariant: ["tabular-nums"] }}>
+                  {minutesLabel(person.dailyAverageMinutes)}
+                </T>
+              )
             }
           />
         ))}
       </Card>
-      <Card>
-        <T size={20} weight="600">
-          Upload last week's screenshot
-        </T>
-        <T color={c.muted}>
+      <Card title="Upload last week's screenshot">
+        <T size={13} color={c.muted}>
           Open Screen Time, choose Week, then go back one week. Your screenshot
           is sent through OpenRouter to read the daily average and shared with
           your circle.
@@ -698,6 +750,7 @@ export function ScreenTime() {
               Read as {minutesLabel(reading.dailyAverageMinutes)} per day
             </T>
             <Button
+              kind="outline"
               label="Confirm reading"
               disabled={action.busy}
               onPress={() =>
@@ -716,14 +769,23 @@ export function ScreenTime() {
         <Notice message={action.error || readError || read.error} />
       </Card>
       <Section title="Your recent weeks">
-        {data.history.map((item) => (
-          <Card key={item.week}>
-            <Row
-              title={item.week}
-              right={<T>{minutesLabel(item.minutes)}</T>}
-            />
+        {data.history.length ? (
+          <Card list>
+            {data.history.map((item) => (
+              <Row
+                key={item.week}
+                title={`Week of ${new Date(`${item.week}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`}
+                right={
+                  <T color={c.muted} style={{ fontVariant: ["tabular-nums"] }}>
+                    {minutesLabel(item.minutes)}
+                  </T>
+                }
+              />
+            ))}
           </Card>
-        ))}
+        ) : (
+          <Empty icon={Smartphone} title="No reports yet" />
+        )}
       </Section>
     </>
   );
@@ -733,13 +795,13 @@ export function Privacy() {
   return (
     <>
       <Heading title="Privacy policy" detail="Updated November 13, 2026" />
-      <T>
+      <T color={c.muted}>
         Pickle Balls is a project operated by Zayd Krunz. The app uses account
         information and the content you share to provide tasks, habits, and
         private circles.
       </T>
       <Section title="Signing in">
-        <T>
+        <T color={c.muted}>
           Google or Discord provides your account ID, name, email address,
           verification status, and profile photo. Discord may also provide a
           username. Provider access and refresh tokens are encrypted on the
@@ -748,7 +810,7 @@ export function Privacy() {
         </T>
       </Section>
       <Section title="What you share">
-        <T>
+        <T color={c.muted}>
           The app stores tasks, proof, posts, comments, habits, Screen Time
           reports, reactions, and uploads. Circle members can view circle
           content and your profile. Private streaks are visible to their owner.
@@ -757,7 +819,7 @@ export function Privacy() {
         </T>
       </Section>
       <Section title="Services and devices">
-        <T>
+        <T color={c.muted}>
           Hosting, storage, and network services process uploads, IP addresses,
           browser and device details, and operational logs. Screen Time
           screenshots are sent through OpenRouter to an AI model provider.
@@ -765,13 +827,13 @@ export function Privacy() {
           and Google delivery services. Native sign-in cookies are stored using
           the device's secure storage.
         </T>
-        <T>
+        <T color={c.muted}>
           Account information is used to operate the app. Personal information
           is never sold.
         </T>
       </Section>
       <Section title="Your controls">
-        <T>
+        <T color={c.muted}>
           Settings lets you disconnect a sign-in method while another remains
           connected, leave a circle, and permanently delete your account after
           transferring or deleting circles you own. Deletion removes the
@@ -779,7 +841,7 @@ export function Privacy() {
           uploaded files for deletion. Review decisions may remain attributed to
           Deleted member, with personal review text removed.
         </T>
-        <T>
+        <T color={c.muted}>
           Account and app content are retained while needed to provide the
           service or until deleted. Operational logs and backups may retain
           earlier copies until rotation. Historical records of retired messaging
@@ -787,7 +849,7 @@ export function Privacy() {
           account-deletion controls. Deletion cannot remove copies saved by
           other people.
         </T>
-        <T>
+        <T color={c.muted}>
           You can revoke access in Google or Discord account settings. Use
           Pickle Balls sign-out or deletion controls to end an existing app
           session or remove the account.
@@ -802,7 +864,7 @@ export function Privacy() {
           }}
         />
       </Section>
-      <Button label="Back to app" onPress={() => go("/")} />
+      <Button kind="outline" label="Back to app" onPress={() => go("/")} />
     </>
   );
 }

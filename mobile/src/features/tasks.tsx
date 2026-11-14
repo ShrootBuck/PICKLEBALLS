@@ -1,6 +1,4 @@
-import { LinearGradient } from "expo-linear-gradient";
 import {
-  CalendarDays,
   CheckCheck,
   ChevronRight,
   ClipboardList,
@@ -12,13 +10,7 @@ import {
   Smile,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import {
-  Image,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { searchFeelings } from "../../../lib/feelings";
 import type { MobileToday } from "../../../lib/mobile-types";
 import { impacts, journalPrompts } from "../../../lib/mood";
@@ -29,26 +21,42 @@ import type {
 import { pickMedia } from "../data/attachments";
 import { useAction, useApp, useResource } from "../data/state";
 import {
+  Badge,
   Button,
   Card,
   c,
   Days,
+  Empty,
   Field,
-  Glass,
   go,
-  Heading,
   Kicker,
   Loading,
   layout,
   Notice,
   Row,
-  Section,
+  Segmented,
   Sheet,
   T,
   Tick,
   useAccent,
 } from "../ui/kit";
 
+const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const tones = {
+  OPEN: "outline",
+  AWAITING_REVIEW: "accent",
+  VERIFIED: "success",
+  MISSED: "danger",
+  RENEGOTIATED: "outline",
+  CANCELLED: "neutral",
+} as const;
+const due = (task: SocialTask) =>
+  new Date(task.dueAt).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 const statuses: Record<SocialTask["status"], string> = {
   OPEN: "Open",
   AWAITING_REVIEW: "In review",
@@ -74,6 +82,7 @@ export function MediaPicker({
   return (
     <View style={{ gap: 8 }}>
       <Button
+        kind="outline"
         icon={ImagePlus}
         label={
           status ||
@@ -152,19 +161,14 @@ export function TaskForm({
         onChangeText={setTitle}
       />
       {!task && !repeat && (
-        <View style={layout.wrap}>
-          <Button
-            label="One time"
-            kind={!repeating ? "primary" : "secondary"}
-            onPress={() => setRepeating(false)}
-          />
-          <Button
-            icon={Repeat2}
-            label="Repeating"
-            kind={repeating ? "primary" : "secondary"}
-            onPress={() => setRepeating(true)}
-          />
-        </View>
+        <Segmented
+          value={repeating ? "repeat" : "once"}
+          onChange={(value) => setRepeating(value === "repeat")}
+          options={[
+            { value: "once", label: "One time" },
+            { value: "repeat", label: "Repeating", icon: Repeat2 },
+          ]}
+        />
       )}
       {repeating && <Days value={days} onChange={setDays} />}
       <Notice message={a.error} />
@@ -231,11 +235,15 @@ function TaskDetail({ task, close }: { task: SocialTask; close: () => void }) {
   if (edit) return <TaskForm task={task} close={close} />;
   return (
     <Sheet title={task.title} close={close}>
-      <T color={c.muted}>
-        {statuses[task.status]} · Due {new Date(task.dueAt).toLocaleString()}
-      </T>
+      <View style={layout.wrap}>
+        <Badge label={statuses[task.status]} tone={tones[task.status]} />
+        <T size={13} color={c.muted}>
+          Proof due {due(task)}
+        </T>
+      </View>
       {task.proof && (
         <Button
+          full
           label="Open proof and reviews"
           onPress={() => {
             close();
@@ -254,6 +262,7 @@ function TaskDetail({ task, close }: { task: SocialTask; close: () => void }) {
             onChangeText={setNote}
           />
           <Button
+            full
             kind="primary"
             label="Submit proof"
             disabled={!ids.length || a.busy}
@@ -302,13 +311,16 @@ export function MoodForm({ close }: { close: () => void }) {
           <Button
             key={v}
             compact
+            kind="outline"
             label={String(label)}
-            kind={v === level ? "primary" : "secondary"}
+            selected={v === level}
             onPress={() => setLevel(Number(v))}
           />
         ))}
       </View>
       <Button
+        kind="plain"
+        compact
         label={
           details
             ? "Hide feelings and influences"
@@ -330,6 +342,7 @@ export function MoodForm({ close }: { close: () => void }) {
                 <Button
                   key={word}
                   compact
+                  kind="outline"
                   label={word}
                   selected={selectedFeelings.includes(word)}
                   onPress={() =>
@@ -349,6 +362,7 @@ export function MoodForm({ close }: { close: () => void }) {
               <Button
                 key={id}
                 compact
+                kind="outline"
                 label={label}
                 selected={selectedImpacts.includes(id)}
                 onPress={() =>
@@ -383,6 +397,7 @@ export function MoodForm({ close }: { close: () => void }) {
       <MediaPicker value={ids} onChange={setIds} />
       <Notice message={a.error} />
       <Button
+        full
         kind="primary"
         label="Share check-in"
         disabled={a.busy}
@@ -409,30 +424,112 @@ export function TaskRow({
   task: SocialTask;
   onPress: () => void;
 }) {
+  const open = task.status === "OPEN" || task.status === "RENEGOTIATED";
+  const done = task.status === "VERIFIED";
+  const meta = [
+    open ? `Proof due ${due(task)}` : "",
+    task.repeat
+      ? `Repeats ${task.repeat.weekdays.map((d) => dayNames[d]).join(", ")}`
+      : "",
+  ].filter(Boolean);
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [
         layout.row,
-        { minHeight: 74, paddingVertical: 12, opacity: pressed ? 0.6 : 1 },
+        {
+          gap: 12,
+          alignItems: "flex-start",
+          paddingVertical: 16,
+          opacity: pressed ? 0.6 : 1,
+        },
       ]}
     >
-      <Tick done={task.status === "VERIFIED"} />
-      <View style={layout.flex}>
-        <T
-          weight="500"
-          style={task.status === "VERIFIED" ? { color: c.muted } : undefined}
-        >
+      <View style={{ marginTop: 1 }}>
+        <Tick done={done} />
+      </View>
+      <View style={[layout.flex, { gap: 3 }]}>
+        <T size={15} weight="500" color={done ? c.muted : c.text}>
           {task.title}
         </T>
-        <T size={12} color={task.status === "VERIFIED" ? c.mint : c.muted}>
-          {statuses[task.status]}
-          {task.repeat ? " · Repeats" : ""}
-        </T>
+        {meta.length > 0 && (
+          <T size={13} color={c.muted}>
+            {meta.join(" · ")}
+          </T>
+        )}
       </View>
-      <ChevronRight size={15} color={c.quiet} />
+      <Badge label={statuses[task.status]} tone={tones[task.status]} />
+      <ChevronRight size={16} color={c.quiet} style={{ marginTop: 3 }} />
     </Pressable>
+  );
+}
+function Stat({
+  value,
+  total,
+  label,
+  progress,
+  first = false,
+}: {
+  value: number;
+  total?: number;
+  label: string;
+  progress?: number;
+  first?: boolean;
+}) {
+  const accent = useAccent();
+  const { width } = useWindowDimensions();
+  const pad = width >= 768 ? 20 : 14;
+  return (
+    <View
+      style={{
+        flex: 1,
+        minWidth: 0,
+        paddingVertical: pad - 2,
+        paddingLeft: first ? 0 : pad,
+        paddingRight: pad,
+        borderLeftWidth: first ? 0 : 1,
+        borderLeftColor: c.edge,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "baseline" }}>
+        <T
+          size={26}
+          weight="600"
+          style={{ lineHeight: 28, fontVariant: ["tabular-nums"] }}
+        >
+          {value}
+        </T>
+        {total != null && (
+          <T size={15} color={c.muted}>
+            /{total}
+          </T>
+        )}
+      </View>
+      <T size={12} color={c.muted} lines={1} style={{ marginTop: 5 }}>
+        {label}
+      </T>
+      {progress != null && (
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            right: pad,
+            bottom: -1,
+            height: 2,
+            backgroundColor: c.edge,
+          }}
+        >
+          <View
+            style={{
+              width: `${Math.round(progress * 100)}%`,
+              height: 2,
+              backgroundColor: accent,
+            }}
+          />
+        </View>
+      )}
+    </View>
   );
 }
 export function Today({ initialTask }: { initialTask?: string }) {
@@ -444,7 +541,6 @@ export function Today({ initialTask }: { initialTask?: string }) {
   useEffect(() => setTask(initialTask), [initialTask]);
   const { width } = useWindowDimensions();
   const wide = width >= 980;
-  const accent = useAccent();
   if (!data || !circle) return <Loading error={error} />;
   const task = data.tasks.find((t) => t.id === taskId);
   const hour = Number(
@@ -468,207 +564,169 @@ export function Today({ initialTask }: { initialTask?: string }) {
     day: "numeric",
     timeZone: "UTC",
   });
-  const done = data.tasks.filter((t) => t.status === "VERIFIED").length;
+  const count = (...status: SocialTask["status"][]) =>
+    data.tasks.filter((t) => status.includes(t.status)).length;
+  const done = count("VERIFIED");
   return (
     <>
-      <Heading
-        title="Today"
-        action={
-          <Button
-            icon={Plus}
-            label="Add task"
-            kind="primary"
-            onPress={() => setForm("new")}
-          />
-        }
-      />
+      <View style={{ gap: 8 }}>
+        <Kicker>{date}</Kicker>
+        <T size={wide ? 34 : 28} weight="600">
+          {greeting}, {boot?.viewer?.name.split(" ")[0]}
+        </T>
+      </View>
       <View
         style={{
-          borderRadius: 28,
-          overflow: "hidden",
-          backgroundColor: "#200e1a",
-          minHeight: wide ? 280 : 250,
-          padding: wide ? 32 : 24,
-          justifyContent: "space-between",
-          borderWidth: 1,
-          borderColor: "#573047",
+          flexDirection: "row",
+          borderTopWidth: 1,
+          borderBottomWidth: 1,
+          borderColor: c.edge,
         }}
       >
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <Image
-            source={require("../../assets/rose-glass.jpg")}
-            resizeMode="cover"
-            style={{ width: "100%", height: "100%" }}
-          />
-        </View>
-        <LinearGradient
-          colors={["#190d1b44", "#190d1b00", "#190d1b99"]}
-          style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
+        <Stat
+          first
+          value={done}
+          total={data.tasks.length}
+          label="Verified"
+          progress={data.tasks.length ? done / data.tasks.length : 0}
         />
-        <View style={layout.row}>
-          <CalendarDays size={14} color="#f1c5d7" />
-          <Kicker color="#f1c5d7">{date}</Kicker>
-        </View>
-        <View style={{ maxWidth: "72%", marginTop: 28, marginBottom: 24 }}>
-          <T size={wide ? 42 : 29} weight="500" style={{ letterSpacing: -1.4 }}>
-            {greeting},
-          </T>
-          <T
-            size={wide ? 48 : 36}
-            weight="600"
-            color="#fac6dd"
-            style={{ letterSpacing: -1.8 }}
-          >
-            {boot?.viewer?.name.split(" ")[0]}.
-          </T>
-        </View>
-        <Glass
-          style={{
-            alignSelf: "flex-start",
-            borderRadius: 18,
-            paddingHorizontal: 13,
-            paddingVertical: 8,
-            maxWidth: "100%",
-          }}
-        >
-          <View style={[layout.row, { gap: 8 }]}>
-            <CheckCheck size={15} color="#fac6dd" />
-            <T size={12} weight="500" style={{ flexShrink: 1 }}>
-              {done} of {data.tasks.length} tasks verified
-            </T>
-          </View>
-        </Glass>
+        <Stat value={count("OPEN", "RENEGOTIATED")} label="Need proof" />
+        <Stat value={count("AWAITING_REVIEW")} label="In review" />
       </View>
       <Notice message={error} />
       <PendingProofs />
       <View
         style={{
           flexDirection: wide ? "row" : "column",
-          gap: 28,
-          alignItems: "stretch",
+          gap: wide ? 28 : 20,
+          alignItems: wide ? "flex-start" : "stretch",
         }}
       >
-        <View style={{ flex: wide ? 1.45 : undefined, gap: 28, minWidth: 0 }}>
-          <Section
+        <View style={{ flex: wide ? 1 : undefined, gap: 20, minWidth: 0 }}>
+          <Card
+            list
+            prominent
             title="Your tasks"
+            detail="Post proof within 24 hours of adding a task."
             action={
-              <T size={13} color={c.muted}>
-                {
-                  data.tasks.filter(
-                    (t) => t.status === "OPEN" || t.status === "RENEGOTIATED",
-                  ).length
-                }{" "}
-                to do
-              </T>
+              <Button
+                compact
+                icon={Plus}
+                label="Add task"
+                kind="primary"
+                onPress={() => setForm("new")}
+              />
             }
           >
-            <Card>
-              {data.tasks.length ? (
-                data.tasks.map((item, index) => (
-                  <View
-                    key={item.id}
-                    style={
-                      index
-                        ? { borderTopWidth: 1, borderTopColor: c.edge }
-                        : undefined
-                    }
-                  >
-                    <TaskRow task={item} onPress={() => setTask(item.id)} />
-                  </View>
-                ))
-              ) : (
-                <Row
+            {data.tasks.length ? (
+              data.tasks.map((item) => (
+                <TaskRow
+                  key={item.id}
+                  task={item}
+                  onPress={() => setTask(item.id)}
+                />
+              ))
+            ) : (
+              <View style={{ paddingVertical: 16 }}>
+                <Empty
                   icon={ClipboardList}
                   title="Your day is open"
                   detail="Add the first task you want to finish."
-                  onPress={() => setForm("new")}
+                  action={
+                    <Button
+                      icon={Plus}
+                      label="Add task"
+                      kind="outline"
+                      onPress={() => setForm("new")}
+                    />
+                  }
                 />
-              )}
-            </Card>
-          </Section>
+              </View>
+            )}
+          </Card>
           {data.recurring.length > 0 && (
-            <Section title="Repeating tasks">
-              <Card>
-                {data.recurring.map((item) => (
-                  <Row
-                    key={item.id}
-                    icon={Repeat2}
-                    title={item.title}
-                    detail={
-                      item.paused
-                        ? "Paused"
-                        : item.weekdays
-                            .map(
-                              (d) =>
-                                [
-                                  "Sun",
-                                  "Mon",
-                                  "Tue",
-                                  "Wed",
-                                  "Thu",
-                                  "Fri",
-                                  "Sat",
-                                ][d],
-                            )
-                            .join(" · ")
-                    }
-                    onPress={() => setRepeat(item)}
-                  />
-                ))}
-              </Card>
-            </Section>
+            <Card list title="Repeating tasks">
+              {data.recurring.map((item) => (
+                <Row
+                  key={item.id}
+                  icon={Repeat2}
+                  color={c.muted}
+                  title={item.title}
+                  detail={
+                    item.paused
+                      ? "Paused"
+                      : item.weekdays.map((d) => dayNames[d]).join(", ")
+                  }
+                  onPress={() => setRepeat(item)}
+                />
+              ))}
+            </Card>
           )}
         </View>
-        <View style={{ flex: wide ? 1 : undefined, gap: 28, minWidth: 0 }}>
-          <Section title="Check in">
-            <Card
-              style={{ backgroundColor: "#242029", borderColor: "#3c323e" }}
-            >
-              <Row
-                icon={Smile}
-                color={accent}
-                title="How are you feeling?"
-                detail={
-                  data.mood === null
-                    ? "Share a moment with your circle."
-                    : "Add another check-in for today."
-                }
-                onPress={() => setForm("mood")}
+        <View style={{ width: wide ? 320 : undefined, gap: 20, minWidth: 0 }}>
+          <Card list title="Needs your attention">
+            <Row
+              icon={CheckCheck}
+              title={
+                data.verdicts
+                  ? `${data.verdicts} ${data.verdicts === 1 ? "post needs" : "posts need"} your verdict`
+                  : "You're caught up"
+              }
+              detail="Review posts from your circle."
+              onPress={() => go("/squad")}
+            />
+            <Row
+              icon={Smartphone}
+              title="Weekly screen time"
+              detail={data.screenTimeDue ? "Screenshot due" : "Submitted"}
+              onPress={() => go("/screen-time")}
+            />
+          </Card>
+          <Card
+            list
+            title="Keep your streaks going"
+            action={
+              <Button
+                compact
+                kind="plain"
+                label="All streaks"
+                onPress={() => go("/streaks")}
               />
-            </Card>
-          </Section>
-          <Section title="Circle activity">
-            <Card>
-              <Row
-                icon={CheckCheck}
-                color={c.mint}
-                title="Review posts"
-                detail={
-                  data.verdicts
-                    ? `${data.verdicts} waiting for your verdict`
-                    : "You're caught up"
-                }
-                onPress={() => go("/squad")}
-              />
+            }
+          >
+            {data.streaks.length ? (
+              data.streaks.map((streak) => (
+                <Row
+                  key={streak.id}
+                  icon={Flame}
+                  color={c.amber}
+                  title={streak.title}
+                  detail={`${streak.summary.current} ${streak.summary.current === 1 ? "day" : "days"} in a row. Log today.`}
+                  onPress={() => go(`/streaks/${streak.id}`)}
+                />
+              ))
+            ) : (
               <Row
                 icon={Flame}
                 color={c.amber}
-                title="Streaks"
-                detail={
-                  data.streaks.length
-                    ? `${data.streaks.length} to log today`
-                    : "View your habits"
-                }
+                title="Nothing to log right now"
+                detail="Your habits are up to date."
                 onPress={() => go("/streaks")}
               />
-              <Row
-                icon={Smartphone}
-                title="Weekly screen time"
-                detail={data.screenTimeDue ? "Screenshot due" : "Submitted"}
-                onPress={() => go("/screen-time")}
-              />
-            </Card>
-          </Section>
+            )}
+          </Card>
+          <Card list>
+            <Row
+              icon={Smile}
+              title="How are you feeling?"
+              detail={
+                data.mood === null
+                  ? "Check in with your circle."
+                  : "Add another check-in for today."
+              }
+              onPress={() => setForm("mood")}
+            />
+          </Card>
         </View>
       </View>
       {form === "new" && <TaskForm close={() => setForm(null)} />}

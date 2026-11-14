@@ -1,15 +1,20 @@
 import { useNetworkState } from "expo-network";
-import { router, usePathname } from "expo-router";
+import { router, useGlobalSearchParams, usePathname } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import {
   ArrowLeft,
   Bell,
-  ChevronDown,
-  CircleUserRound,
+  CheckCheck,
+  ChevronsUpDown,
   Flame,
-  Home,
-  LayoutList,
-  Settings,
+  History,
+  ListTodo,
+  type LucideIcon,
+  Newspaper,
+  Plus,
+  Smartphone,
+  Smile,
+  SunMedium,
   Users,
 } from "lucide-react-native";
 import type { ReactNode } from "react";
@@ -26,39 +31,26 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BannerSnapshot } from "../../../lib/banner-types";
 import { useApp, useResource } from "../data/state";
+import { StreakForm } from "../features/streaks";
+import { MoodForm, TaskForm } from "../features/tasks";
 import {
+  Avatar,
   Brand,
   Button,
+  Card,
   c,
-  Glass,
   go,
   IconButton,
   layout,
   Notice,
   Row,
+  radius,
+  Sheet,
   T,
-  useAccent,
+  Tabs,
+  useTheme,
 } from "./kit";
 
-const tabs = [
-  { label: "Today", path: "/", icon: Home },
-  { label: "Feed", path: "/feed", icon: LayoutList },
-  { label: "Streaks", path: "/streaks", icon: Flame },
-  { label: "Circle", path: "/squad", icon: Users },
-  { label: "You", path: "/profile", icon: CircleUserRound },
-];
-function navFor(path: string) {
-  if (path.startsWith("/streaks")) return "/streaks";
-  if (path.startsWith("/feed") || path.startsWith("/posts")) return "/feed";
-  if (
-    ["/squad", "/members", "/history", "/screen-time"].some((p) =>
-      path.startsWith(p),
-    )
-  )
-    return "/squad";
-  if (path !== "/") return "/profile";
-  return "/";
-}
 function Announcements() {
   const { boot } = useApp();
   const viewer = boot?.viewer?.id;
@@ -105,10 +97,13 @@ function Announcements() {
           <View
             key={banner.id}
             style={{
-              padding: 13,
+              paddingVertical: 12,
+              paddingHorizontal: 14,
               gap: 6,
               backgroundColor: c.card,
-              borderRadius: 15,
+              borderRadius: radius.control,
+              borderWidth: 1,
+              borderColor: c.edge,
               borderLeftWidth: 3,
               borderLeftColor: banner.color,
             }}
@@ -127,165 +122,414 @@ function Announcements() {
     </>
   );
 }
+
+type Destination = {
+  id: string;
+  label: string;
+  path: string;
+  icon: LucideIcon;
+};
+const pages: Destination[] = [
+  { id: "today", label: "Today", path: "/", icon: SunMedium },
+  { id: "streaks", label: "Streaks", path: "/streaks", icon: Flame },
+  { id: "feed", label: "Feed", path: "/feed", icon: Newspaper },
+  { id: "review", label: "Review", path: "/squad", icon: CheckCheck },
+  {
+    id: "members",
+    label: "Members",
+    path: "/squad?view=members",
+    icon: Users,
+  },
+  {
+    id: "screen-time",
+    label: "Screen time",
+    path: "/screen-time",
+    icon: Smartphone,
+  },
+  { id: "history", label: "History", path: "/history", icon: History },
+];
+const sections: Record<string, string[]> = {
+  today: ["today", "streaks"],
+  feed: ["feed"],
+  circle: ["review", "members", "history", "screen-time"],
+};
+const tabs = [
+  { section: "today", label: "Today", path: "/", icon: SunMedium },
+  { section: "feed", label: "Feed", path: "/feed", icon: Newspaper },
+  { section: "circle", label: "Circle", path: "/squad", icon: Users },
+];
+/** Where a route sits in the navigation, and what the header calls it. */
+function locate(path: string, view?: string) {
+  const at = (page: string | null, title: string, parent?: string) => ({
+    page,
+    title,
+    parent,
+    section:
+      Object.keys(sections).find(
+        (key) => page && sections[key].includes(page),
+      ) ?? "you",
+  });
+  if (path === "/" || path === "/sign-in" || path === "/sign-up")
+    return at("today", "Today");
+  if (path.startsWith("/tasks")) return at("today", "Task", "Today");
+  if (path === "/streaks") return at("streaks", "Streaks");
+  if (path.startsWith("/streaks")) return at("streaks", "Streak", "Streaks");
+  if (path === "/feed") return at("feed", "Feed");
+  if (path.startsWith("/posts")) return at("feed", "Post", "Feed");
+  if (path === "/squad")
+    return view === "members"
+      ? at("members", "Members", "Circle")
+      : view === "log"
+        ? at("history", "Activity log", "Circle")
+        : at("review", "Review", "Circle");
+  if (path.startsWith("/members")) return at("members", "Member", "Circle");
+  if (path === "/history") return at("history", "History", "Circle");
+  if (path === "/screen-time")
+    return at("screen-time", "Screen time", "Circle");
+  const titles: Record<string, string> = {
+    "/profile": "You",
+    "/settings": "Settings",
+    "/notifications": "Notifications",
+    "/circles": "Your circles",
+    "/changelog": "What's new",
+    "/admin": "Owner tools",
+    "/privacy": "Privacy",
+  };
+  return at(
+    null,
+    titles[path] ??
+      (path.startsWith("/superadmin")
+        ? "Announcements"
+        : path.startsWith("/join")
+          ? "Your circles"
+          : "Pickle Balls"),
+  );
+}
+const roots = ["/", "/feed", "/streaks", "/squad", "/profile"];
+
+function NavLink({
+  item,
+  active,
+  expanded,
+}: {
+  item: Destination;
+  active: boolean;
+  expanded: boolean;
+}) {
+  const { accent, soft } = useTheme();
+  const [hovered, setHovered] = useState(false);
+  const color = active ? accent : hovered ? c.text : "#b4b4bd";
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={item.label}
+      accessibilityState={{ selected: active }}
+      onPress={() => go(item.path)}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        gap: 12,
+        alignItems: "center",
+        justifyContent: expanded ? "flex-start" : "center",
+        minHeight: expanded ? 42 : 44,
+        paddingHorizontal: expanded ? 12 : 0,
+        borderRadius: 10,
+        opacity: pressed ? 0.7 : 1,
+        backgroundColor: active ? soft : hovered ? c.subtle : "transparent",
+      })}
+    >
+      <item.icon size={expanded ? 18 : 21} color={color} />
+      {expanded && (
+        <T size={13} weight={active ? "600" : "500"} color={color} lines={1}>
+          {item.label}
+        </T>
+      )}
+    </Pressable>
+  );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const { width } = useWindowDimensions();
-  const wide = width >= 900;
+  const sidebar = width >= 768;
+  const expanded = width >= 1200;
   const inset = useSafeAreaInsets();
   const path = usePathname();
-  const selected = navFor(path);
-  const accent = useAccent();
+  const query = useGlobalSearchParams<{ view?: string }>();
+  const here = locate(path, typeof query.view === "string" ? query.view : "");
+  const { accent, soft } = useTheme();
   const { boot, circle, refresh, reload, error } = useApp();
   const network = useNetworkState();
   const [refreshing, setRefreshing] = useState(false);
-  const contentWidth =
-    path === "/feed" || path.startsWith("/posts/")
-      ? 780
-      : path === "/settings"
-        ? 840
-        : 1200;
+  const [create, setCreate] = useState<
+    "menu" | "task" | "mood" | "streak" | null
+  >(null);
+  const contentWidth = ["today", "streaks"].includes(here.page ?? "")
+    ? 1120
+    : 720;
+  const gutter = sidebar ? 32 : 16;
   const notifications = useResource<{ unreadCount: number }>(
     circle ? "/api/notifications" : null,
   );
-  return (
-    <View style={{ flex: 1, flexDirection: "row", backgroundColor: c.bg }}>
-      {wide && (
+  const viewer = boot?.viewer;
+  const sectionPages = sections[here.section] ?? [];
+  const circleSwitch = (boxed: boolean) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${circle?.name ?? "Your circles"}, switch circle`}
+      onPress={() => go("/circles")}
+      style={({ pressed }) => [
+        layout.row,
+        { minHeight: 44, flexShrink: 1, opacity: pressed ? 0.7 : 1 },
+        boxed && {
+          minHeight: 58,
+          padding: 8,
+          borderWidth: 1,
+          borderColor: c.edge,
+          borderRadius: 12,
+          backgroundColor: c.card,
+        },
+      ]}
+    >
+      {boxed && (
         <View
           style={{
-            width: 240,
-            padding: 24,
-            paddingTop: Math.max(inset.top, 36),
-            borderRightWidth: 1,
-            borderRightColor: "#25272f",
-            gap: 44,
-            backgroundColor: "#14161a",
+            width: 34,
+            height: 34,
+            borderRadius: 9,
+            backgroundColor: soft,
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
-          <Brand />
-          <View style={{ gap: 6 }}>
-            {tabs.map((tab) => {
-              const active = selected === tab.path;
-              return (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  key={tab.path}
-                  onPress={() => path !== tab.path && go(tab.path)}
-                  style={({ pressed }) => ({
-                    flexDirection: "row",
-                    gap: 13,
-                    alignItems: "center",
-                    paddingHorizontal: 14,
-                    paddingVertical: 14,
-                    borderRadius: 16,
+          <T size={13} weight="700" color={accent}>
+            {(circle?.name ?? "P").slice(0, 1).toUpperCase()}
+          </T>
+        </View>
+      )}
+      <View style={{ flexShrink: 1, flexGrow: boxed ? 1 : 0 }}>
+        {boxed && (
+          <T size={11} color={c.muted}>
+            Circle
+          </T>
+        )}
+        <T size={boxed ? 13 : 15} weight="600" lines={1}>
+          {circle?.name ?? "Your circles"}
+        </T>
+      </View>
+      <ChevronsUpDown size={14} color={c.muted} />
+    </Pressable>
+  );
+  return (
+    <View style={{ flex: 1, flexDirection: "row", backgroundColor: c.bg }}>
+      {sidebar && (
+        <View
+          style={{
+            width: expanded ? 232 : 80,
+            paddingTop: Math.max(inset.top, 18),
+            paddingHorizontal: expanded ? 16 : 12,
+            paddingBottom: Math.max(inset.bottom, 12),
+            borderRightWidth: 1,
+            borderRightColor: c.edge,
+            gap: 20,
+            backgroundColor: c.sidebar,
+          }}
+        >
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Pickle Balls, Today"
+            onPress={() => go("/")}
+            style={{
+              minHeight: 36,
+              paddingHorizontal: expanded ? 8 : 0,
+              justifyContent: "center",
+              alignItems: expanded ? "flex-start" : "center",
+            }}
+          >
+            <Brand compact={!expanded} />
+          </Pressable>
+          {expanded && circleSwitch(true)}
+          {circle &&
+            (expanded ? (
+              <Button
+                full
+                kind="primary"
+                icon={Plus}
+                label="Create"
+                onPress={() => setCreate("menu")}
+              />
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Create"
+                onPress={() => setCreate("menu")}
+                style={({ pressed }) => ({
+                  alignSelf: "center",
+                  width: 44,
+                  height: 42,
+                  borderRadius: radius.control,
+                  backgroundColor: accent,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: pressed ? 0.8 : 1,
+                })}
+              >
+                <Plus size={18} color={c.onAccent} />
+              </Pressable>
+            ))}
+          <View accessibilityRole="menu" style={{ flex: 1, gap: 3 }}>
+            {pages.map((item) => (
+              <NavLink
+                key={item.id}
+                item={item}
+                active={here.page === item.id}
+                expanded={expanded}
+              />
+            ))}
+          </View>
+          {viewer && (
+            <View
+              style={{
+                paddingTop: 12,
+                borderTopWidth: 1,
+                borderTopColor: c.edge,
+              }}
+            >
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="Your profile and settings"
+                onPress={() => go("/profile")}
+                style={({ pressed }) => [
+                  layout.row,
+                  {
+                    justifyContent: expanded ? "flex-start" : "center",
+                    padding: expanded ? 8 : 4,
+                    borderRadius: 12,
                     opacity: pressed ? 0.7 : 1,
-                    backgroundColor: active ? "#2a252f" : "transparent",
-                    borderWidth: 1,
-                    borderColor: active ? "#43343f" : "transparent",
-                  })}
-                >
-                  <tab.icon size={20} color={active ? accent : c.muted} />
-                  <T
-                    size={15}
-                    weight={active ? "600" : "400"}
-                    color={active ? accent : c.muted}
-                  >
-                    {tab.label}
-                  </T>
-                </Pressable>
-              );
-            })}
-          </View>
-          <View style={{ flex: 1 }} />
-          <View style={{ gap: 14 }}>
-            <Row
-              title="Settings"
-              icon={Settings}
-              onPress={() => go("/settings")}
-            />
-            <View style={{ height: 1, backgroundColor: c.edge }} />
-            <Row
-              title={boot?.viewer?.name ?? "Pickle Balls"}
-              detail={circle?.name ?? "Choose a circle"}
-              onPress={() => go("/profile")}
-            />
-          </View>
+                    backgroundColor:
+                      here.section === "you" && !here.parent
+                        ? soft
+                        : "transparent",
+                  },
+                ]}
+              >
+                <Avatar person={viewer} size={36} />
+                {expanded && (
+                  <View style={layout.flex}>
+                    <T weight="600" lines={1}>
+                      {viewer.name}
+                    </T>
+                    <T size={12} color={c.muted} lines={1}>
+                      Profile & settings
+                    </T>
+                  </View>
+                )}
+              </Pressable>
+            </View>
+          )}
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View
           style={{
-            paddingTop: Math.max(inset.top, wide ? 20 : 8),
-            paddingHorizontal: wide ? 40 : 22,
-            paddingBottom: 16,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            alignSelf: "center",
-            width: "100%",
-            maxWidth: contentWidth,
+            paddingTop: inset.top,
+            borderBottomWidth: 1,
+            borderBottomColor: c.edge,
           }}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${circle?.name ?? "Your circles"}, switch circle`}
-            onPress={() => go("/circles")}
-            style={[
-              layout.row,
-              { flexShrink: 1, minHeight: 44, paddingRight: 12 },
-            ]}
+          <View
+            style={{
+              minHeight: sidebar ? 60 : 56,
+              paddingLeft: sidebar ? 28 : 16,
+              paddingRight: sidebar ? 24 : 8,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+            }}
           >
-            <View
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 12,
-                backgroundColor: "#302630",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Users size={16} color={c.pink} />
-            </View>
-            <T size={14} weight="500" lines={1} style={{ flexShrink: 1 }}>
-              {circle?.name ?? "Your circles"}
-            </T>
-            <ChevronDown size={14} color={c.muted} />
-          </Pressable>
-          <View>
-            <IconButton
-              icon={Bell}
-              label="Notifications"
-              onPress={() => go("/notifications")}
-            />
-            {(notifications.data?.unreadCount ?? 0) > 0 && (
-              <View
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 4,
-                  backgroundColor: accent,
-                  position: "absolute",
-                  top: 4,
-                  right: 4,
-                }}
-              />
+            {!roots.includes(path) && (
+              <View style={{ marginLeft: -10 }}>
+                <IconButton
+                  icon={ArrowLeft}
+                  label="Back"
+                  onPress={() => (router.canGoBack() ? router.back() : go("/"))}
+                />
+              </View>
             )}
+            <View style={[layout.row, layout.flex]}>
+              {expanded ? (
+                <>
+                  {here.parent && (
+                    <>
+                      <T size={13} weight="500" color={c.muted}>
+                        {here.parent}
+                      </T>
+                      <T size={13} color={c.quiet}>
+                        /
+                      </T>
+                    </>
+                  )}
+                  <T size={13} weight="500" lines={1}>
+                    {here.title}
+                  </T>
+                </>
+              ) : (
+                circleSwitch(false)
+              )}
+            </View>
+            <View>
+              <IconButton
+                icon={Bell}
+                label="Notifications"
+                onPress={() => go("/notifications")}
+              />
+              {(notifications.data?.unreadCount ?? 0) > 0 && (
+                <View
+                  pointerEvents="none"
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 4,
+                    backgroundColor: accent,
+                    borderWidth: 1.5,
+                    borderColor: c.bg,
+                    position: "absolute",
+                    top: sidebar ? 7 : 11,
+                    right: sidebar ? 7 : 11,
+                  }}
+                />
+              )}
+            </View>
           </View>
         </View>
+        {!sidebar && roots.includes(path) && sectionPages.length > 1 && (
+          <View style={{ paddingHorizontal: 12 }}>
+            <Tabs
+              fill
+              value={here.page}
+              options={sectionPages.map((id) => ({
+                value: id,
+                label: pages.find((item) => item.id === id)?.label ?? "",
+              }))}
+              onChange={(id) =>
+                id !== here.page &&
+                go(pages.find((item) => item.id === id)?.path ?? "/")
+              }
+            />
+          </View>
+        )}
         <ScrollView
           key={path}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
-            paddingHorizontal: wide ? 40 : 22,
-            paddingTop: wide ? 24 : 12,
-            paddingBottom: wide ? 40 : 115 + inset.bottom,
-            gap: 28,
+            paddingHorizontal: gutter,
+            paddingTop: sidebar ? 36 : 24,
+            paddingBottom: sidebar ? 64 : 40,
+            gap: sidebar ? 28 : 24,
             alignSelf: "center",
             width: "100%",
-            maxWidth: contentWidth,
+            maxWidth: contentWidth + gutter * 2,
           }}
           refreshControl={
             <RefreshControl
@@ -303,14 +547,6 @@ export function Shell({ children }: { children: ReactNode }) {
             />
           }
         >
-          {!["/", "/feed", "/streaks", "/squad", "/profile"].includes(path) && (
-            <Button
-              label="Back"
-              icon={ArrowLeft}
-              kind="plain"
-              onPress={() => (router.canGoBack() ? router.back() : go("/"))}
-            />
-          )}
           <Announcements />
           <Notice
             message={
@@ -324,22 +560,51 @@ export function Shell({ children }: { children: ReactNode }) {
           )}
           {children}
         </ScrollView>
-        {!wide && (
-          <Glass
+        {!sidebar && (
+          <View
+            accessibilityRole="tablist"
             style={{
-              position: "absolute",
-              bottom: Math.max(inset.bottom, 14),
-              alignSelf: "center",
-              width: "92%",
-              maxWidth: 440,
-              borderRadius: 34,
               flexDirection: "row",
-              paddingVertical: 7,
-              paddingHorizontal: 7,
+              alignItems: "center",
+              paddingTop: 5,
+              paddingHorizontal: 6,
+              paddingBottom: Math.max(inset.bottom, 5),
+              borderTopWidth: 1,
+              borderTopColor: c.edge,
+              backgroundColor: c.bg,
             }}
           >
-            {tabs.map((tab) => {
-              const active = selected === tab.path;
+            {[
+              tabs[0],
+              tabs[1],
+              null,
+              tabs[2],
+              { section: "you", label: "You", path: "/profile", icon: null },
+            ].map((tab) => {
+              if (!tab)
+                return (
+                  <View key="create" style={{ flex: 1, alignItems: "center" }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Create a task, check-in, or streak"
+                      disabled={!circle}
+                      onPress={() => setCreate("menu")}
+                      style={({ pressed }) => ({
+                        width: 44,
+                        height: 44,
+                        borderRadius: 14,
+                        backgroundColor: accent,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        opacity: !circle ? 0.4 : 1,
+                        transform: [{ scale: pressed ? 0.92 : 1 }],
+                      })}
+                    >
+                      <Plus size={22} color={c.onAccent} strokeWidth={2.2} />
+                    </Pressable>
+                  </View>
+                );
+              const active = here.section === tab.section;
               return (
                 <Pressable
                   accessibilityRole="tab"
@@ -351,24 +616,46 @@ export function Shell({ children }: { children: ReactNode }) {
                     flex: 1,
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: 4,
-                    minHeight: 52,
-                    borderRadius: 28,
-                    backgroundColor: active
-                      ? "rgba(255,255,255,0.1)"
-                      : "transparent",
+                    gap: 3,
+                    minHeight: 50,
                   }}
                 >
-                  <tab.icon
-                    color={active ? accent : c.muted}
-                    size={21}
-                    strokeWidth={active ? 2.2 : 1.7}
-                  />
+                  <View
+                    style={{
+                      width: 44,
+                      height: 28,
+                      borderRadius: 10,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: active ? soft : "transparent",
+                    }}
+                  >
+                    {tab.icon ? (
+                      <tab.icon
+                        color={active ? accent : c.muted}
+                        size={22}
+                        strokeWidth={active ? 2.2 : 1.8}
+                      />
+                    ) : (
+                      <View
+                        style={{
+                          borderRadius: 14,
+                          padding: 2,
+                          borderWidth: 1,
+                          borderColor: active ? accent : "transparent",
+                        }}
+                      >
+                        <Avatar
+                          person={viewer ?? { image: null, initials: "?" }}
+                          size={22}
+                        />
+                      </View>
+                    )}
+                  </View>
                   <T
                     size={10}
                     lines={1}
-                    style={{ maxWidth: "100%" }}
-                    weight={active ? "700" : "500"}
+                    weight={active ? "600" : "500"}
                     color={active ? accent : c.muted}
                   >
                     {tab.label}
@@ -376,9 +663,36 @@ export function Shell({ children }: { children: ReactNode }) {
                 </Pressable>
               );
             })}
-          </Glass>
+          </View>
         )}
       </View>
+      {create === "menu" && (
+        <Sheet title="Create" close={() => setCreate(null)}>
+          <Card list>
+            <Row
+              icon={ListTodo}
+              title="Task"
+              detail="Commit to something and post proof."
+              onPress={() => setCreate("task")}
+            />
+            <Row
+              icon={Smile}
+              title="Check-in"
+              detail="Share how you're feeling with your circle."
+              onPress={() => setCreate("mood")}
+            />
+            <Row
+              icon={Flame}
+              title="Streak"
+              detail="Build a habit or quit one, a day at a time."
+              onPress={() => setCreate("streak")}
+            />
+          </Card>
+        </Sheet>
+      )}
+      {create === "task" && <TaskForm close={() => setCreate(null)} />}
+      {create === "mood" && <MoodForm close={() => setCreate(null)} />}
+      {create === "streak" && <StreakForm close={() => setCreate(null)} />}
     </View>
   );
 }

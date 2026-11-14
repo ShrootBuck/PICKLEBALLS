@@ -19,9 +19,12 @@ import type {
 import { apiOrigin, credentials } from "../data/api";
 import { useAction, useApp, useResource } from "../data/state";
 import {
+  Avatar,
+  Badge,
   Button,
   Card,
   c,
+  Empty,
   Field,
   go,
   Heading,
@@ -30,9 +33,12 @@ import {
   layout,
   Notice,
   Row,
+  radius,
   Section,
+  Segmented,
   Sheet,
   T,
+  useAccent,
 } from "../ui/kit";
 import { MediaPicker, MoodForm } from "./tasks";
 
@@ -43,37 +49,7 @@ export const targetOf = (kind: FeedPost["kind"]) =>
     streak: "STREAK_EVENT",
     "screen-time": "SCREEN_TIME",
   })[kind];
-export function Avatar({
-  person,
-  size = 37,
-}: {
-  person: SocialAuthor;
-  size?: number;
-}) {
-  const [failed, setFailed] = useState(false);
-  return person.image && !failed ? (
-    <Image
-      source={{ uri: person.image }}
-      onError={() => setFailed(true)}
-      style={{ width: size, height: size, borderRadius: size / 2 }}
-    />
-  ) : (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: c.berry,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <T color={c.pink} weight="700" size={size / 3}>
-        {person.initials}
-      </T>
-    </View>
-  );
-}
+export { Avatar };
 function Video({
   uri,
   headers,
@@ -86,7 +62,7 @@ function Video({
     <VideoView
       player={player}
       nativeControls
-      style={{ height: 235, borderRadius: 14 }}
+      style={{ height: 235, borderRadius: radius.control }}
       fullscreenOptions={{ enable: true }}
       allowsPictureInPicture
     />
@@ -145,17 +121,19 @@ function Attachment({ id }: { id: string }) {
             aspectRatio: ratio,
             maxHeight: 480,
             backgroundColor: c.bg,
-            borderRadius: 16,
+            borderRadius: radius.control,
+            borderWidth: 1,
+            borderColor: c.edge,
           }}
         />
         <View
           style={{
             position: "absolute",
-            bottom: 10,
-            right: 10,
-            padding: 8,
-            backgroundColor: "#101114bb",
-            borderRadius: 18,
+            bottom: 8,
+            right: 8,
+            padding: 7,
+            backgroundColor: "#111113cc",
+            borderRadius: radius.control,
           }}
         >
           <Expand size={15} color={c.text} />
@@ -205,32 +183,46 @@ function relative(date: string) {
             day: "numeric",
           });
 }
+function weekRange(start: string) {
+  const day = (offset: number) => {
+    const date = new Date(`${start}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date.toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  };
+  return `${day(0)} to ${day(6)}`;
+}
 function PostContent({ post }: { post: FeedPost }) {
+  const accent = useAccent();
   return (
     <View style={{ gap: 10 }}>
       {post.kind === "proof" && (
-        <T size={19} weight="600">
+        <T size={17} weight="600">
           {post.title}
         </T>
       )}
       {post.kind === "streak" && (
-        <T size={19} weight="600">
+        <T size={17} weight="600">
           {post.streakTitle} · {post.count} days
         </T>
       )}
       {post.kind === "screen-time" && (
         <>
-          <T size={25} weight="700">
+          <T size={17} weight="600">
             {Math.floor(post.dailyAverageMinutes / 60)}h{" "}
-            {post.dailyAverageMinutes % 60}m
+            {post.dailyAverageMinutes % 60}m daily average
           </T>
-          <T size={13} color={c.muted}>
-            Daily average · Week of {post.weekStart}
+          <T size={13} color={c.muted} style={{ marginTop: -6 }}>
+            {weekRange(post.weekStart)}
           </T>
         </>
       )}
       {post.kind === "check-in" && post.valence != null && (
-        <T color={c.pink} weight="600">
+        <T color={accent} weight="500">
           {post.valence < -30
             ? "Feeling low"
             : post.valence > 30
@@ -269,8 +261,8 @@ function Likes({
       ) : (
         (data.people ?? data.users ?? data.items ?? []).map((person) => (
           <View key={person.id} style={layout.row}>
-            <Avatar person={person} />
-            <T>{person.name}</T>
+            <Avatar person={person} size={32} />
+            <T weight="500">{person.name}</T>
           </View>
         ))
       )}
@@ -294,9 +286,10 @@ export function Post({
       <View style={layout.row}>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={`${post.author.name}'s profile`}
           onPress={() => go(`/members/${post.author.id}`)}
         >
-          <Avatar person={post.author} />
+          <Avatar person={post.author} size={38} />
         </Pressable>
         <View style={layout.flex}>
           <T weight="600">{post.author.name}</T>
@@ -311,31 +304,28 @@ export function Post({
                   : "Screen time"}
           </T>
         </View>
-        {mine && post.kind !== "streak" && (
-          <IconButton
-            icon={MoreHorizontal}
-            label="Post options"
-            onPress={() => setRemove(true)}
+        {post.reviewStatus !== "APPROVED" && (
+          <Badge
+            tone={post.reviewStatus === "CHALLENGED" ? "danger" : "neutral"}
+            label={
+              post.reviewStatus === "CHALLENGED"
+                ? "Challenged"
+                : `${post.approvalCount}/${post.requiredApprovals} approvals`
+            }
           />
+        )}
+        {mine && post.kind !== "streak" && (
+          <View style={{ marginRight: -8 }}>
+            <IconButton
+              icon={MoreHorizontal}
+              label="Post options"
+              onPress={() => setRemove(true)}
+            />
+          </View>
         )}
       </View>
       <PostContent post={post} />
-      {post.reviewStatus !== "APPROVED" && (
-        <T
-          size={12}
-          color={post.reviewStatus === "CHALLENGED" ? c.danger : c.amber}
-        >
-          {post.reviewStatus === "CHALLENGED"
-            ? "Challenged"
-            : `${post.approvalCount} of ${post.requiredApprovals} approvals`}
-        </T>
-      )}
-      <View
-        style={[
-          layout.wrap,
-          { paddingTop: 14, borderTopWidth: 1, borderTopColor: c.edge },
-        ]}
-      >
+      <View style={[layout.wrap, { gap: 4, marginLeft: -8 }]}>
         <Button
           compact
           icon={Heart}
@@ -357,7 +347,7 @@ export function Post({
           <Button
             kind="plain"
             compact
-            label={String(post.likeCount)}
+            label={`${post.likeCount} ${post.likeCount === 1 ? "like" : "likes"}`}
             onPress={() => setLikes(true)}
           />
         )}
@@ -365,8 +355,21 @@ export function Post({
           <Button
             compact
             kind="plain"
-            icon={post.canReview ? ShieldCheck : MessageCircle}
-            label={post.canReview ? "Review" : `${post.commentCount} comments`}
+            icon={MessageCircle}
+            label={
+              post.commentCount
+                ? `${post.commentCount} ${post.commentCount === 1 ? "comment" : "comments"}`
+                : "Comment"
+            }
+            onPress={() => go(`/posts/${post.kind}/${post.id}`)}
+          />
+        )}
+        {!detail && post.canReview && (
+          <Button
+            compact
+            kind="primary"
+            icon={ShieldCheck}
+            label="Review post"
             onPress={() => go(`/posts/${post.kind}/${post.id}`)}
           />
         )}
@@ -381,9 +384,12 @@ export function Post({
       )}
       {remove && (
         <Sheet title="Delete this post?" close={() => setRemove(false)}>
-          <T>Its attachments and discussion will also be removed.</T>
+          <T color={c.muted}>
+            Its attachments and discussion will also be removed.
+          </T>
           <Notice message={a.error} />
           <Button
+            full
             kind="danger"
             label="Delete post"
             disabled={a.busy}
@@ -449,25 +455,24 @@ export function Feed({
   ];
   return (
     <>
-      <Heading
-        title={memberId ? "Posts" : review ? "Review" : "Feed"}
-        detail={
-          review
-            ? "Give your circle a thoughtful verdict."
-            : memberId
-              ? undefined
-              : circle?.name
-        }
-        action={
-          !review && !memberId ? (
-            <Button
-              icon={Plus}
-              label="Check in"
-              onPress={() => setMood(true)}
-            />
-          ) : undefined
-        }
-      />
+      {!memberId && (
+        <Heading
+          title={review ? "Review" : "Feed"}
+          detail={
+            review ? "Give your circle a thoughtful verdict." : circle?.name
+          }
+          action={
+            review ? undefined : (
+              <Button
+                icon={Plus}
+                kind="primary"
+                label="Check in"
+                onPress={() => setMood(true)}
+              />
+            )
+          }
+        />
+      )}
       {!data ? (
         <Loading error={error} />
       ) : (
@@ -478,19 +483,22 @@ export function Feed({
               <Post key={`${post.kind}:${post.id}`} post={post} />
             ))
           ) : (
-            <Card>
-              <T weight="600">
-                {review ? "You're all caught up." : "Your circle starts here."}
-              </T>
-              <T color={c.muted}>
-                {review
+            <Empty
+              icon={review ? ShieldCheck : MessageCircle}
+              title={
+                review ? "You're all caught up." : "Your circle starts here."
+              }
+              detail={
+                review
                   ? "New posts will appear when they need a verdict."
-                  : "Share a check-in or finish a task to get things going."}
-              </T>
-            </Card>
+                  : "Share a check-in or finish a task to get things going."
+              }
+            />
           )}
           {(page.data?.nextCursor ?? (!cursor ? data.nextCursor : null)) && (
             <Button
+              full
+              kind="outline"
               label="Load older posts"
               onPress={() =>
                 setCursor(page.data?.nextCursor ?? data.nextCursor)
@@ -524,16 +532,19 @@ function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
     <Card>
       <View style={layout.row}>
         <Avatar person={reply.author} size={28} />
-        <T weight="600">{reply.author.name}</T>
-        <T size={12} color={c.muted}>
+        <T weight="600" style={{ flexShrink: 1 }} lines={1}>
+          {reply.author.name}
+        </T>
+        <T size={12} color={c.muted} style={layout.flex}>
           {relative(reply.createdAt)}
         </T>
+        {reply.verdict && (
+          <Badge
+            tone={reply.verdict === "APPROVED" ? "success" : "danger"}
+            label={reply.verdict === "APPROVED" ? "Approved" : "Challenged"}
+          />
+        )}
       </View>
-      {reply.verdict && (
-        <T size={12} color={reply.verdict === "APPROVED" ? c.mint : c.danger}>
-          {reply.verdict === "APPROVED" ? "Approved" : "Challenged"}
-        </T>
-      )}
       {edit ? (
         <Field
           label="Comment"
@@ -546,10 +557,11 @@ function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
         <T>{reply.body}</T>
       )}
       <Attachments ids={reply.mediaIds} />
-      <View style={layout.wrap}>
+      <View style={[layout.wrap, { gap: 4, marginLeft: -8 }]}>
         <Button
           compact
-          kind={reply.likedByMe ? "primary" : "plain"}
+          kind="plain"
+          selected={reply.likedByMe}
           icon={Heart}
           label={String(reply.likeCount)}
           disabled={a.busy}
@@ -664,22 +676,15 @@ export function Discussion({
     <Section title="Conversation">
       <Card>
         {post?.canReview && (
-          <View style={layout.wrap}>
-            {[
-              ["COMMENT", "Comment"],
-              ["APPROVED", "Approve"],
-              ["CHALLENGED", "Challenge"],
-            ].map(([value, label]) => (
-              <Button
-                key={value}
-                compact
-                label={label}
-                selected={decision === value}
-                kind={decision === value ? "primary" : "secondary"}
-                onPress={() => setDecision(value)}
-              />
-            ))}
-          </View>
+          <Segmented
+            value={decision}
+            onChange={setDecision}
+            options={[
+              { value: "COMMENT", label: "Comment" },
+              { value: "APPROVED", label: "Approve" },
+              { value: "CHALLENGED", label: "Challenge" },
+            ]}
+          />
         )}
         <Field
           label={decision === "COMMENT" ? "Comment" : "Your verdict"}
@@ -754,6 +759,7 @@ export function Discussion({
           )}
           {(next.data?.hasMore ?? data.hasMore) && (
             <Button
+              kind="outline"
               label="Older comments"
               onPress={() => setBefore(replies.at(-1)?.id ?? null)}
             />
@@ -775,28 +781,23 @@ export function Members() {
       {!data ? (
         <Loading error={error} />
       ) : (
-        data.map((member) => (
-          <Card key={member.id}>
-            <Pressable
-              accessibilityRole="button"
+        <Card list>
+          {data.map((member) => (
+            <Row
+              key={member.id}
+              left={<Avatar person={member} size={40} />}
+              title={member.name}
+              detail={[
+                `${member.tasks.filter((t) => t.status === "VERIFIED").length}/${member.tasks.length} tasks verified`,
+                member.role === "OWNER" ? "Owner" : "Member",
+                member.note,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
               onPress={() => go(`/members/${member.id}`)}
-              style={layout.row}
-            >
-              <Avatar person={member} size={44} />
-              <View style={layout.flex}>
-                <T size={18} weight="600">
-                  {member.name}
-                </T>
-                <T size={13} color={c.muted}>
-                  {member.tasks.filter((t) => t.status === "VERIFIED").length}/
-                  {member.tasks.length} tasks verified ·{" "}
-                  {member.role === "OWNER" ? "Owner" : "Member"}
-                </T>
-              </View>
-            </Pressable>
-            {member.note && <T color={c.muted}>{member.note}</T>}
-          </Card>
-        ))
+            />
+          ))}
+        </Card>
       )}
     </>
   );
