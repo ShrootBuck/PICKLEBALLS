@@ -1,6 +1,6 @@
 import { Check, Flame, Lock, Plus, RotateCcw } from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import type { SocialAuthor } from "../../../lib/social-types";
 import type { StreakHistoryDay, StreakView } from "../../../lib/streak-policy";
 import { useAction, useApp, useResource } from "../data/state";
@@ -140,11 +140,22 @@ export function StreakCard({ streak }: { streak: StreakView }) {
             {streak.kind === "BUILD" ? "Building" : "Quitting"}
             {streak.visibility === "PRIVATE" ? " · Private" : ""}
           </Kicker>
-          <T size={20} weight="600" style={{ marginTop: 7 }}>
+          <T size={22} weight="600" style={{ marginTop: 7 }}>
             {streak.title}
           </T>
         </View>
-        <Flame color={c.amber} size={24} />
+        <View
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 16,
+            backgroundColor: "#382f24",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Flame color={c.amber} size={22} />
+        </View>
       </View>
       <View style={[layout.row, { alignItems: "baseline" }]}>
         <T size={42} weight="600">
@@ -198,6 +209,8 @@ export function StreakCard({ streak }: { streak: StreakView }) {
   );
 }
 export function Streaks({ memberId }: { memberId?: string }) {
+  const { width } = useWindowDimensions();
+  const columns = width >= 1100;
   const path = memberId
     ? `/api/mobile/member-streaks?id=${memberId}`
     : "/api/mobile/streaks";
@@ -228,9 +241,19 @@ export function Streaks({ memberId }: { memberId?: string }) {
         <Loading error={error} />
       ) : (
         <>
-          {(data.mine ?? data.active ?? []).map((streak) => (
-            <StreakCard key={streak.id} streak={streak} />
-          ))}
+          <View
+            style={{
+              flexDirection: columns ? "row" : "column",
+              flexWrap: "wrap",
+              gap: 20,
+            }}
+          >
+            {(data.mine ?? data.active ?? []).map((streak) => (
+              <View key={streak.id} style={{ width: columns ? "48%" : "100%" }}>
+                <StreakCard streak={streak} />
+              </View>
+            ))}
+          </View>
           {!data.mine?.length && !data.active?.length && (
             <Card>
               <T>No active streaks yet.</T>

@@ -1,13 +1,15 @@
 import { useVideoPlayer, VideoView } from "expo-video";
 import {
+  Expand,
   Heart,
   ImageOff,
   MessageCircle,
+  MoreHorizontal,
   Plus,
   ShieldCheck,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Image, Pressable, View } from "react-native";
+import { Image, Pressable, ScrollView, View } from "react-native";
 import type {
   FeedPage,
   FeedPost,
@@ -23,6 +25,7 @@ import {
   Field,
   go,
   Heading,
+  IconButton,
   Loading,
   layout,
   Notice,
@@ -92,7 +95,9 @@ function Video({
 function Attachment({ id }: { id: string }) {
   const { circle } = useApp();
   const [headers, setHeaders] = useState<Record<string, string>>(),
-    [failed, setFailed] = useState(false);
+    [failed, setFailed] = useState(false),
+    [expanded, setExpanded] = useState(false);
+  const [ratio, setRatio] = useState(1.5);
   useEffect(() => {
     let live = true;
     void credentials(circle?.id).then((value) => {
@@ -112,21 +117,67 @@ function Attachment({ id }: { id: string }) {
       />
     );
   const uri = `${apiOrigin}/api/media/${encodeURIComponent(id)}`;
+  const resize = (width: number, height: number) => {
+    if (width && height)
+      setRatio(Math.max(0.65, Math.min(2.4, width / height)));
+  };
   return id.startsWith("v_") ? (
     <Video uri={uri} headers={headers} />
   ) : (
-    <Image
-      accessibilityLabel="Post attachment"
-      source={{ uri, headers }}
-      resizeMode="contain"
-      onError={() => setFailed(true)}
-      style={{
-        width: "100%",
-        height: 230,
-        backgroundColor: c.bg,
-        borderRadius: 14,
-      }}
-    />
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Expand photo"
+        onPress={() => setExpanded(true)}
+      >
+        <Image
+          accessibilityLabel="Post attachment"
+          source={{ uri, headers }}
+          resizeMode="contain"
+          onLoad={(event) => {
+            const dimensions = event.nativeEvent?.source;
+            if (dimensions) resize(dimensions.width, dimensions.height);
+            else Image.getSize(uri, resize, () => {});
+          }}
+          onError={() => setFailed(true)}
+          style={{
+            width: "100%",
+            aspectRatio: ratio,
+            maxHeight: 480,
+            backgroundColor: c.bg,
+            borderRadius: 16,
+          }}
+        />
+        <View
+          style={{
+            position: "absolute",
+            bottom: 10,
+            right: 10,
+            padding: 8,
+            backgroundColor: "#101114bb",
+            borderRadius: 18,
+          }}
+        >
+          <Expand size={15} color={c.text} />
+        </View>
+      </Pressable>
+      {expanded && (
+        <Sheet title="Photo" close={() => setExpanded(false)}>
+          <ScrollView
+            minimumZoomScale={1}
+            maximumZoomScale={4}
+            style={{ height: 480 }}
+          >
+            <Image
+              accessibilityLabel="Full photo"
+              source={{ uri, headers }}
+              resizeMode="contain"
+              style={{ width: "100%", height: 480 }}
+            />
+          </ScrollView>
+        </Sheet>
+      )}
+    </>
   );
 }
 export function Attachments({ ids }: { ids: string[] }) {
@@ -261,10 +312,9 @@ export function Post({
           </T>
         </View>
         {mine && post.kind !== "streak" && (
-          <Button
-            label="Delete"
-            compact
-            kind="plain"
+          <IconButton
+            icon={MoreHorizontal}
+            label="Post options"
             onPress={() => setRemove(true)}
           />
         )}
@@ -280,12 +330,18 @@ export function Post({
             : `${post.approvalCount} of ${post.requiredApprovals} approvals`}
         </T>
       )}
-      <View style={[layout.wrap, { paddingTop: 5 }]}>
+      <View
+        style={[
+          layout.wrap,
+          { paddingTop: 14, borderTopWidth: 1, borderTopColor: c.edge },
+        ]}
+      >
         <Button
           compact
           icon={Heart}
           label={post.likedByMe ? "Liked" : "Like"}
-          kind={post.likedByMe ? "primary" : "plain"}
+          kind="plain"
+          selected={post.likedByMe}
           disabled={a.busy}
           onPress={() =>
             a.run(async () => {

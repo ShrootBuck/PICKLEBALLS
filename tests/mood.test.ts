@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { starterWords } from "@/lib/feeling-vocabulary";
 import {
   browseFeelings,
@@ -19,6 +20,24 @@ import {
   relatedFeelings,
   suggestedImpacts,
 } from "@/lib/mood";
+
+test("feeling labels work on native runtimes without Intl.ListFormat", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(Intl, "ListFormat");
+  try {
+    Object.defineProperty(Intl, "ListFormat", {
+      value: undefined,
+      configurable: true,
+    });
+    expect(formatFeelings([])).toBe("");
+    expect(formatFeelings(["Grateful"])).toBe("Grateful");
+    expect(formatFeelings(["Grateful", "Proud"])).toBe("Grateful and proud");
+    expect(formatFeelings(["Grateful", "Proud", "Connected"])).toBe(
+      "Grateful, proud, and connected",
+    );
+  } finally {
+    if (descriptor) Object.defineProperty(Intl, "ListFormat", descriptor);
+  }
+});
 
 test("valence-only entries and long optional journals are valid", () => {
   expect(moodCheckInSchema.parse({ valence: 0 })).toEqual({

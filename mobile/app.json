@@ -10,7 +10,9 @@
       "bundleIdentifier": "com.pickleballs.app",
       "supportsTablet": true
     },
-    "android": { "package": "com.pickleballs.app" },
+    "android": {
+      "package": "com.pickleballs.app"
+    },
     "web": {
       "output": "single",
       "bundler": "metro",
@@ -20,7 +22,8 @@
       "expo-router",
       "expo-secure-store",
       "expo-notifications",
-      "expo-video"
+      "expo-video",
+      "expo-font"
     ],
     "backgroundColor": "#111014"
   }

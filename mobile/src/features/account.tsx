@@ -1,6 +1,7 @@
 import * as Linking from "expo-linking";
 import {
   Bell,
+  Check,
   History,
   LogOut,
   Settings as SettingsIcon,
@@ -10,8 +11,10 @@ import {
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import {
-  ImageBackground,
+  Image,
   Platform,
+  Pressable,
+  StyleSheet,
   Switch,
   useWindowDimensions,
   View,
@@ -64,9 +67,7 @@ export function SignIn({ inviteToken }: { inviteToken?: string }) {
             alignItems: "stretch",
           }}
         >
-          <ImageBackground
-            source={require("../../assets/rose-glass.jpg")}
-            resizeMode="cover"
+          <View
             style={{
               flex: width > 800 ? 1.5 : undefined,
               minHeight: 230,
@@ -76,13 +77,20 @@ export function SignIn({ inviteToken }: { inviteToken?: string }) {
               padding: 22,
             }}
           >
+            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <Image
+                source={require("../../assets/rose-glass.jpg")}
+                resizeMode="cover"
+                style={{ width: "100%", height: "100%" }}
+              />
+            </View>
             <T size={36} weight="700">
               Make progress.
             </T>
             <T size={36} weight="700" color={c.pink}>
               Together.
             </T>
-          </ImageBackground>
+          </View>
           <Card
             style={{
               flex: width > 800 ? 1 : undefined,
@@ -389,16 +397,30 @@ export function Settings() {
       <Heading title="Settings" />
       <Section title="Appearance">
         <Card>
+          <T color={c.muted} size={14}>
+            Accent color
+          </T>
           <View style={layout.wrap}>
-            {Object.entries(swatches).map(([name, _color]) => (
-              <Button
+            {Object.entries(swatches).map(([name, color]) => (
+              <Pressable
                 key={name}
-                compact
-                label={name}
-                selected={boot?.viewer?.primaryColor === name}
-                kind={
-                  boot?.viewer?.primaryColor === name ? "primary" : "secondary"
-                }
+                accessibilityRole="button"
+                accessibilityLabel={`${name} accent color`}
+                accessibilityState={{
+                  selected: boot?.viewer?.primaryColor === name,
+                  disabled: a.busy,
+                }}
+                disabled={a.busy}
+                style={({ pressed }) => ({
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  borderWidth: 2,
+                  borderColor:
+                    boot?.viewer?.primaryColor === name ? color : "transparent",
+                  padding: 4,
+                  opacity: pressed || a.busy ? 0.6 : 1,
+                })}
                 onPress={() =>
                   a.run(async () => {
                     await a.mutate("/api/settings/appearance", "PUT", {
@@ -407,9 +429,29 @@ export function Settings() {
                     await reload();
                   })
                 }
-              />
+              >
+                <View
+                  style={{
+                    flex: 1,
+                    backgroundColor: color,
+                    borderRadius: 18,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {boot?.viewer?.primaryColor === name && (
+                    <Check size={16} color={c.bg} />
+                  )}
+                </View>
+              </Pressable>
             ))}
           </View>
+          <T size={13} color={c.muted}>
+            {boot?.viewer?.primaryColor === "rainbow"
+              ? "Rainbow"
+              : `${(boot?.viewer?.primaryColor ?? "pink").replace(/^./, (value) => value.toUpperCase())}`}{" "}
+            selected
+          </T>
         </Card>
       </Section>
       <Section title="Notifications">

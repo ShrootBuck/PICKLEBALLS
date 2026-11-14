@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import {
   CalendarDays,
   CheckCheck,
@@ -12,8 +13,9 @@ import {
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import {
-  ImageBackground,
+  Image,
   Pressable,
+  StyleSheet,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -32,6 +34,7 @@ import {
   c,
   Days,
   Field,
+  Glass,
   go,
   Heading,
   Kicker,
@@ -141,6 +144,8 @@ export function TaskForm({
     >
       <Field
         label="Task"
+        autoFocus
+        returnKeyType="done"
         placeholder="What will you finish?"
         maxLength={100}
         value={title}
@@ -192,7 +197,7 @@ export function TaskForm({
               })
             }
           />
-        )}{" "}
+        )}
         {(repeat || task) && (
           <Button
             kind="danger"
@@ -408,11 +413,19 @@ export function TaskRow({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={[layout.row, { minHeight: 52 }]}
+      style={({ pressed }) => [
+        layout.row,
+        { minHeight: 74, paddingVertical: 12, opacity: pressed ? 0.6 : 1 },
+      ]}
     >
       <Tick done={task.status === "VERIFIED"} />
       <View style={layout.flex}>
-        <T weight="600">{task.title}</T>
+        <T
+          weight="500"
+          style={task.status === "VERIFIED" ? { color: c.muted } : undefined}
+        >
+          {task.title}
+        </T>
         <T size={12} color={task.status === "VERIFIED" ? c.mint : c.muted}>
           {statuses[task.status]}
           {task.repeat ? " · Repeats" : ""}
@@ -469,67 +482,99 @@ export function Today({ initialTask }: { initialTask?: string }) {
           />
         }
       />
-      <ImageBackground
-        source={require("../../assets/rose-glass.jpg")}
-        resizeMode="cover"
-        imageStyle={
-          wide
-            ? undefined
-            : {
-                left: 0,
-                right: undefined,
-                width: 650,
-                transform: [{ translateX: -320 }],
-              }
-        }
+      <View
         style={{
-          borderRadius: 23,
+          borderRadius: 28,
           overflow: "hidden",
           backgroundColor: "#200e1a",
-          minHeight: wide ? 224 : 176,
-          padding: wide ? 27 : 19,
+          minHeight: wide ? 280 : 250,
+          padding: wide ? 32 : 24,
           justifyContent: "space-between",
+          borderWidth: 1,
+          borderColor: "#573047",
         }}
       >
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Image
+            source={require("../../assets/rose-glass.jpg")}
+            resizeMode="cover"
+            style={{ width: "100%", height: "100%" }}
+          />
+        </View>
+        <LinearGradient
+          colors={["#190d1b44", "#190d1b00", "#190d1b99"]}
+          style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
+        />
         <View style={layout.row}>
           <CalendarDays size={14} color="#f1c5d7" />
           <Kicker color="#f1c5d7">{date}</Kicker>
         </View>
-        <View style={{ maxWidth: "65%" }}>
-          <T size={wide ? 36 : 25} weight="600">
+        <View style={{ maxWidth: "72%", marginTop: 28, marginBottom: 24 }}>
+          <T size={wide ? 42 : 29} weight="500" style={{ letterSpacing: -1.4 }}>
             {greeting},
           </T>
-          <T size={wide ? 40 : 31} weight="700" color="#fac6dd">
+          <T
+            size={wide ? 48 : 36}
+            weight="600"
+            color="#fac6dd"
+            style={{ letterSpacing: -1.8 }}
+          >
             {boot?.viewer?.name.split(" ")[0]}.
           </T>
         </View>
-      </ImageBackground>
+        <Glass
+          style={{
+            alignSelf: "flex-start",
+            borderRadius: 18,
+            paddingHorizontal: 13,
+            paddingVertical: 8,
+            maxWidth: "100%",
+          }}
+        >
+          <View style={[layout.row, { gap: 8 }]}>
+            <CheckCheck size={15} color="#fac6dd" />
+            <T size={12} weight="500" style={{ flexShrink: 1 }}>
+              {done} of {data.tasks.length} tasks verified
+            </T>
+          </View>
+        </Glass>
+      </View>
       <Notice message={error} />
       <PendingProofs />
       <View
         style={{
           flexDirection: wide ? "row" : "column",
-          gap: 20,
+          gap: 28,
           alignItems: "stretch",
         }}
       >
-        <View style={{ flex: wide ? 1.5 : undefined, gap: 22 }}>
+        <View style={{ flex: wide ? 1.45 : undefined, gap: 28, minWidth: 0 }}>
           <Section
             title="Your tasks"
             action={
               <T size={13} color={c.muted}>
-                {done} of {data.tasks.length} verified
+                {
+                  data.tasks.filter(
+                    (t) => t.status === "OPEN" || t.status === "RENEGOTIATED",
+                  ).length
+                }{" "}
+                to do
               </T>
             }
           >
             <Card>
               {data.tasks.length ? (
-                data.tasks.map((item) => (
-                  <TaskRow
+                data.tasks.map((item, index) => (
+                  <View
                     key={item.id}
-                    task={item}
-                    onPress={() => setTask(item.id)}
-                  />
+                    style={
+                      index
+                        ? { borderTopWidth: 1, borderTopColor: c.edge }
+                        : undefined
+                    }
+                  >
+                    <TaskRow task={item} onPress={() => setTask(item.id)} />
+                  </View>
                 ))
               ) : (
                 <Row
@@ -574,7 +619,7 @@ export function Today({ initialTask }: { initialTask?: string }) {
             </Section>
           )}
         </View>
-        <View style={{ flex: wide ? 1 : undefined, gap: 22 }}>
+        <View style={{ flex: wide ? 1 : undefined, gap: 28, minWidth: 0 }}>
           <Section title="Check in">
             <Card
               style={{ backgroundColor: "#242029", borderColor: "#3c323e" }}

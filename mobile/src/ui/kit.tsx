@@ -11,10 +11,18 @@ import {
   type LucideIcon,
   X,
 } from "lucide-react-native";
-import { type ReactNode, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -32,15 +40,15 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../data/state";
 export const c = {
-  bg: "#101013",
-  card: "#1a191e",
-  raised: "#242228",
-  edge: "#343139",
+  bg: "#101114",
+  card: "#191b20",
+  raised: "#24262d",
+  edge: "#30323b",
   line: "#35313a",
   text: "#fbf7f9",
-  muted: "#b1a9b2",
-  quiet: "#918994",
-  pink: "#f5a4c3",
+  muted: "#b3b3bf",
+  quiet: "#9696a5",
+  pink: "#f5b5cd",
   berry: "#572e40",
   mint: "#97d2b4",
   amber: "#eac18f",
@@ -65,17 +73,39 @@ export const swatches: Record<string, string> = {
   red: "#f58e8e",
   rainbow: "#e99af5",
 };
-export function useAccent() {
+const Appearance = createContext({ accent: c.pink, reduceMotion: true });
+export function AppearanceProvider({ children }: { children: ReactNode }) {
   const { boot } = useApp();
   const name = boot?.viewer?.primaryColor;
   const [hue, setHue] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(true);
   useEffect(() => {
-    if (name !== "rainbow") return;
+    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduceMotion,
+    );
+    return () => subscription.remove();
+  }, []);
+  useEffect(() => {
+    if (name !== "rainbow" || reduceMotion) return;
     const timer = setInterval(() => setHue((value) => (value + 3) % 360), 100);
     return () => clearInterval(timer);
-  }, [name]);
-  if (name === "rainbow") return `hsl(${hue}, 70%, 76%)`;
-  return name && name !== "neutral" ? (swatches[name] ?? c.pink) : c.pink;
+  }, [name, reduceMotion]);
+  const accent =
+    name === "rainbow"
+      ? `hsl(${hue}, 70%, 76%)`
+      : name
+        ? (swatches[name] ?? c.pink)
+        : c.pink;
+  return (
+    <Appearance.Provider value={{ accent, reduceMotion }}>
+      {children}
+    </Appearance.Provider>
+  );
+}
+export function useAccent() {
+  return useContext(Appearance).accent;
 }
 export const layout = {
   row: { flexDirection: "row", alignItems: "center", gap: 10 } as ViewStyle,
@@ -87,6 +117,21 @@ export const layout = {
   } as ViewStyle,
   flex: { flex: 1, minWidth: 0 } as ViewStyle,
 };
+function fontFamily(weight: TextStyle["fontWeight"] = "400") {
+  const faces: Record<string, string> = {
+    "400": "Geist_400Regular",
+    "500": "Geist_500Medium",
+    "600": "Geist_600SemiBold",
+    "700": "Geist_700Bold",
+    "800": "Geist_700Bold",
+    "900": "Geist_700Bold",
+    bold: "Geist_700Bold",
+  };
+  const face = faces[weight] ?? "Geist_400Regular";
+  return Platform.OS === "web"
+    ? `${face}, -apple-system, BlinkMacSystemFont, sans-serif`
+    : face;
+}
 export function T({
   children,
   size = 15,
@@ -111,7 +156,8 @@ export function T({
           lineHeight: Math.round(size * 1.35),
           color,
           fontWeight: weight,
-          letterSpacing: size > 22 ? -1.3 : -0.15,
+          fontFamily: fontFamily(weight),
+          letterSpacing: size > 28 ? -1.3 : size > 20 ? -0.65 : -0.15,
         },
         style,
       ]}
@@ -132,7 +178,9 @@ export function Kicker({
       style={{
         fontSize: 11,
         fontWeight: "700",
-        letterSpacing: 1.65,
+        fontFamily: fontFamily("600"),
+        flexShrink: 1,
+        letterSpacing: 1.6,
         color,
         textTransform: "uppercase",
       }}
@@ -154,18 +202,11 @@ export function Brand() {
           justifyContent: "center",
         }}
       >
-        <Text
-          style={{
-            fontSize: 26,
-            lineHeight: 31,
-            fontWeight: "900",
-            color: "#341e29",
-            marginTop: -5,
-            letterSpacing: -2,
-          }}
-        >
-          p.
-        </Text>
+        <Image
+          source={require("../../assets/icon.png")}
+          accessibilityIgnoresInvertColors
+          style={{ width: 31, height: 31, borderRadius: 10 }}
+        />
       </View>
       <T weight="700" size={19}>
         Pickle Balls
@@ -176,9 +217,11 @@ export function Brand() {
 export function Glass({
   children,
   style,
+  interactive = false,
 }: {
   children: ReactNode;
   style?: ViewStyle;
+  interactive?: boolean;
 }) {
   const [reduce, setReduce] = useState(true);
   useEffect(() => {
@@ -194,7 +237,12 @@ export function Glass({
     !reduce &&
     isGlassEffectAPIAvailable() &&
     isLiquidGlassAvailable() ? (
-    <GlassView colorScheme="dark" glassEffectStyle="regular" style={style}>
+    <GlassView
+      colorScheme="dark"
+      glassEffectStyle="regular"
+      isInteractive={interactive}
+      style={style}
+    >
       {children}
     </GlassView>
   ) : (
@@ -202,12 +250,15 @@ export function Glass({
       style={[
         {
           backgroundColor:
-            Platform.OS === "web" ? "rgba(38,35,42,0.85)" : "#26232a",
-          borderColor: "#51464f",
+            Platform.OS === "web" ? "rgba(35,37,45,0.78)" : "#262830",
+          borderColor: "rgba(255,255,255,0.16)",
           borderWidth: 1,
         },
         Platform.OS === "web"
-          ? ({ backdropFilter: "blur(24px) saturate(1.4)" } as ViewStyle)
+          ? ({
+              backdropFilter: "blur(28px) saturate(1.5)",
+              boxShadow: "0 12px 48px #0005, inset 0 1px 0 #ffffff10",
+            } as ViewStyle)
           : null,
         style,
       ]}
@@ -234,6 +285,8 @@ export function Button({
   selected?: boolean;
 }) {
   const accent = useAccent();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const primary = kind === "primary";
   const fg = primary
     ? "#25131d"
@@ -248,12 +301,16 @@ export function Button({
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       style={({ pressed }) => ({
         alignSelf: "flex-start",
-        minHeight: compact ? 36 : 44,
+        minHeight: compact ? 40 : 48,
         opacity: disabled ? 0.45 : pressed ? 0.72 : 1,
         borderRadius: 24,
-        paddingHorizontal: compact ? 12 : 17,
+        paddingHorizontal: compact ? 14 : 20,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
@@ -262,13 +319,35 @@ export function Button({
           ? accent
           : kind === "plain"
             ? "transparent"
-            : c.raised,
-        borderWidth: kind === "secondary" || kind === "danger" ? 1 : 0,
-        borderColor: c.edge,
+            : hovered || selected
+              ? "#36343f"
+              : c.raised,
+        borderWidth: 1,
+        borderColor:
+          focused || selected
+            ? accent
+            : primary
+              ? "transparent"
+              : kind === "plain"
+                ? "transparent"
+                : c.edge,
+        transform: [{ scale: pressed ? 0.98 : 1 }],
+        ...(Platform.OS === "web" && focused
+          ? {
+              outlineStyle: "solid",
+              outlineWidth: 2,
+              outlineOffset: 4,
+              outlineColor: accent,
+            }
+          : {}),
       })}
     >
       {Icon && <Icon size={compact ? 15 : 18} color={fg} />}
-      <T size={compact ? 13 : 15} weight="600" color={fg}>
+      <T
+        size={compact ? 13 : 14}
+        weight="600"
+        color={selected && !primary ? accent : fg}
+      >
         {label}
       </T>
     </Pressable>
@@ -284,24 +363,26 @@ export function IconButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        width: 43,
-        height: 43,
-        justifyContent: "center",
-        alignItems: "center",
-        borderRadius: 24,
-        backgroundColor: c.raised,
-        borderWidth: 1,
-        borderColor: c.edge,
-        opacity: pressed ? 0.65 : 1,
-      })}
+    <Glass
+      interactive
+      style={{ width: 44, height: 44, borderRadius: 22, overflow: "hidden" }}
     >
-      <Icon color={c.text} size={19} />
-    </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        style={({ pressed }) => ({
+          width: 44,
+          height: 44,
+          justifyContent: "center",
+          alignItems: "center",
+          borderRadius: 24,
+          opacity: pressed ? 0.65 : 1,
+        })}
+      >
+        <Icon color={c.text} size={19} />
+      </Pressable>
+    </Glass>
   );
 }
 export function Card({
@@ -315,12 +396,12 @@ export function Card({
     <View
       style={[
         {
-          padding: 18,
-          gap: 13,
+          padding: 20,
+          gap: 16,
           backgroundColor: c.card,
           borderColor: c.edge,
           borderWidth: 1,
-          borderRadius: 20,
+          borderRadius: 24,
         },
         style,
       ]}
@@ -372,7 +453,7 @@ export function Row({
       {onPress && <ChevronRight color={c.quiet} size={16} />}
     </>
   );
-  const style = { ...layout.row, minHeight: 44, paddingVertical: 3 };
+  const style = { ...layout.row, minHeight: 52, paddingVertical: 5 };
   return onPress ? (
     <Pressable
       accessibilityRole="button"
@@ -394,10 +475,27 @@ export function Heading({
   detail?: string;
   action?: ReactNode;
 }) {
+  const { fontScale } = useWindowDimensions();
   return (
-    <View style={[layout.row, { justifyContent: "space-between" }]}>
-      <View style={layout.flex}>
-        <T size={34} weight="700">
+    <View
+      style={[
+        layout.row,
+        {
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          flexDirection: fontScale > 1.35 ? "column" : "row",
+          alignItems: fontScale > 1.35 ? "flex-start" : "center",
+        },
+      ]}
+    >
+      <View
+        style={
+          fontScale > 1.35
+            ? { width: "100%" }
+            : [layout.flex, { flexBasis: 180, minWidth: 180 }]
+        }
+      >
+        <T size={32} weight="600">
           {title}
         </T>
         {detail && <T color={c.muted}>{detail}</T>}
@@ -418,7 +516,7 @@ export function Section({
   return (
     <View style={{ gap: 11 }}>
       <View style={[layout.row, { justifyContent: "space-between" }]}>
-        <T size={20} weight="600">
+        <T size={18} weight="600">
           {title}
         </T>
         {action}
@@ -428,6 +526,7 @@ export function Section({
   );
 }
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <T size={13} color={c.muted} weight="600">
@@ -438,17 +537,26 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
         placeholderTextColor={c.quiet}
         selectionColor={c.pink}
         {...props}
+        onFocus={(event) => {
+          setFocused(true);
+          props.onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          setFocused(false);
+          props.onBlur?.(event);
+        }}
         style={[
           {
-            borderRadius: 12,
+            borderRadius: 14,
             borderWidth: 1,
-            borderColor: c.edge,
-            backgroundColor: c.bg,
+            borderColor: focused ? c.pink : c.edge,
+            backgroundColor: "#121418",
             color: c.text,
             paddingHorizontal: 13,
             paddingVertical: 11,
-            minHeight: 44,
+            minHeight: props.multiline ? 112 : 50,
             fontSize: 16,
+            fontFamily: fontFamily(),
             textAlignVertical: props.multiline ? "top" : "center",
           },
           props.style,
@@ -505,8 +613,27 @@ export function Sheet({
 }) {
   const { width } = useWindowDimensions();
   const inset = useSafeAreaInsets();
+  const { reduceMotion } = useContext(Appearance);
+  const previousFocus = useRef(
+    Platform.OS === "web"
+      ? (document.activeElement as HTMLElement | null)
+      : null,
+  );
+  useEffect(
+    () => () => {
+      if (Platform.OS === "web")
+        requestAnimationFrame(() => previousFocus.current?.focus());
+    },
+    [],
+  );
   return (
-    <Modal transparent animationType="fade" visible onRequestClose={close}>
+    <Modal
+      transparent
+      animationType={Platform.OS === "web" || reduceMotion ? "none" : "slide"}
+      visible
+      onRequestClose={close}
+      statusBarTranslucent
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{
@@ -526,31 +653,47 @@ export function Sheet({
         />
         <View
           accessibilityViewIsModal
+          accessibilityLabel={title}
           style={{
             backgroundColor: c.card,
             borderWidth: 1,
             borderColor: c.edge,
-            borderRadius: 24,
-            width: "100%",
-            maxWidth: 520,
+            borderRadius: 28,
+            borderBottomLeftRadius: width >= 700 ? 28 : 0,
+            borderBottomRightRadius: width >= 700 ? 28 : 0,
+            width: width >= 700 ? "90%" : "100%",
+            maxWidth: 560,
             maxHeight: "90%",
-            padding: 22,
+            padding: 24,
             paddingBottom: Math.max(22, inset.bottom),
           }}
         >
+          {width < 700 && (
+            <View
+              style={{
+                alignSelf: "center",
+                width: 36,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: "#636471",
+                marginBottom: 20,
+              }}
+            />
+          )}
           <View
             style={[
               layout.row,
               { justifyContent: "space-between", marginBottom: 16 },
             ]}
           >
-            <T size={22} weight="700">
+            <T size={22} weight="700" style={layout.flex}>
               {title}
             </T>
             <IconButton icon={X} label="Close" onPress={close} />
           </View>
           <ScrollView
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
             contentContainerStyle={{ gap: 15 }}
           >
             {children}

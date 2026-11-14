@@ -1,3 +1,4 @@
+import { useNetworkState } from "expo-network";
 import { router, usePathname } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import {
@@ -14,6 +15,7 @@ import {
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Platform,
   Pressable,
   RefreshControl,
@@ -32,6 +34,7 @@ import {
   go,
   IconButton,
   layout,
+  Notice,
   Row,
   T,
   useAccent,
@@ -131,7 +134,15 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const selected = navFor(path);
   const accent = useAccent();
-  const { boot, circle, refresh, reload } = useApp();
+  const { boot, circle, refresh, reload, error } = useApp();
+  const network = useNetworkState();
+  const [refreshing, setRefreshing] = useState(false);
+  const contentWidth =
+    path === "/feed" || path.startsWith("/posts/")
+      ? 780
+      : path === "/settings"
+        ? 840
+        : 1200;
   const notifications = useResource<{ unreadCount: number }>(
     circle ? "/api/notifications" : null,
   );
@@ -140,13 +151,13 @@ export function Shell({ children }: { children: ReactNode }) {
       {wide && (
         <View
           style={{
-            width: 222,
-            padding: 22,
-            paddingTop: Math.max(inset.top, 28),
+            width: 240,
+            padding: 24,
+            paddingTop: Math.max(inset.top, 36),
             borderRightWidth: 1,
-            borderRightColor: "#29252e",
-            gap: 34,
-            backgroundColor: "#141217",
+            borderRightColor: "#25272f",
+            gap: 44,
+            backgroundColor: "#14161a",
           }}
         >
           <Brand />
@@ -158,16 +169,19 @@ export function Shell({ children }: { children: ReactNode }) {
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   key={tab.path}
-                  onPress={() => go(tab.path)}
-                  style={{
+                  onPress={() => path !== tab.path && go(tab.path)}
+                  style={({ pressed }) => ({
                     flexDirection: "row",
                     gap: 13,
                     alignItems: "center",
                     paddingHorizontal: 14,
-                    paddingVertical: 13,
-                    borderRadius: 13,
-                    backgroundColor: active ? "#39232f" : "transparent",
-                  }}
+                    paddingVertical: 14,
+                    borderRadius: 16,
+                    opacity: pressed ? 0.7 : 1,
+                    backgroundColor: active ? "#2a252f" : "transparent",
+                    borderWidth: 1,
+                    borderColor: active ? "#43343f" : "transparent",
+                  })}
                 >
                   <tab.icon size={20} color={active ? accent : c.muted} />
                   <T
@@ -201,33 +215,39 @@ export function Shell({ children }: { children: ReactNode }) {
         <View
           style={{
             paddingTop: Math.max(inset.top, wide ? 20 : 8),
-            paddingHorizontal: wide ? 32 : 20,
-            paddingBottom: 14,
+            paddingHorizontal: wide ? 40 : 22,
+            paddingBottom: 16,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
             gap: 12,
+            alignSelf: "center",
+            width: "100%",
+            maxWidth: contentWidth,
           }}
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Switch circle"
+            accessibilityLabel={`${circle?.name ?? "Your circles"}, switch circle`}
             onPress={() => go("/circles")}
-            style={layout.row}
+            style={[
+              layout.row,
+              { flexShrink: 1, minHeight: 44, paddingRight: 12 },
+            ]}
           >
             <View
               style={{
-                width: 29,
-                height: 29,
-                borderRadius: 9,
-                backgroundColor: c.berry,
+                width: 34,
+                height: 34,
+                borderRadius: 12,
+                backgroundColor: "#302630",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
               <Users size={16} color={c.pink} />
             </View>
-            <T size={14} weight="600" lines={1}>
+            <T size={14} weight="500" lines={1} style={{ flexShrink: 1 }}>
               {circle?.name ?? "Your circles"}
             </T>
             <ChevronDown size={14} color={c.muted} />
@@ -256,22 +276,29 @@ export function Shell({ children }: { children: ReactNode }) {
         <ScrollView
           key={path}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
-            paddingHorizontal: wide ? 32 : 20,
-            paddingTop: 10,
+            paddingHorizontal: wide ? 40 : 22,
+            paddingTop: wide ? 24 : 12,
             paddingBottom: wide ? 40 : 115 + inset.bottom,
-            gap: 22,
+            gap: 28,
             alignSelf: "center",
             width: "100%",
-            maxWidth: 1176,
+            maxWidth: contentWidth,
           }}
           refreshControl={
             <RefreshControl
               tintColor={accent}
-              refreshing={false}
-              onRefresh={() => {
+              refreshing={refreshing}
+              onRefresh={async () => {
+                setRefreshing(true);
                 refresh();
-                void reload();
+                try {
+                  await reload();
+                } finally {
+                  setRefreshing(false);
+                }
               }}
             />
           }
@@ -285,19 +312,30 @@ export function Shell({ children }: { children: ReactNode }) {
             />
           )}
           <Announcements />
+          <Notice
+            message={
+              network.isConnected === false
+                ? "You're offline. Reconnect to load updates and save changes."
+                : error
+            }
+          />
+          {refreshing && Platform.OS === "web" && (
+            <ActivityIndicator accessibilityLabel="Refreshing" color={accent} />
+          )}
           {children}
         </ScrollView>
         {!wide && (
           <Glass
             style={{
               position: "absolute",
-              bottom: Math.max(inset.bottom, 10),
-              left: 16,
-              right: 16,
-              borderRadius: 32,
+              bottom: Math.max(inset.bottom, 14),
+              alignSelf: "center",
+              width: "92%",
+              maxWidth: 440,
+              borderRadius: 34,
               flexDirection: "row",
-              paddingVertical: 8,
-              paddingHorizontal: 5,
+              paddingVertical: 7,
+              paddingHorizontal: 7,
             }}
           >
             {tabs.map((tab) => {
@@ -307,16 +345,17 @@ export function Shell({ children }: { children: ReactNode }) {
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   key={tab.path}
-                  onPress={() => go(tab.path)}
+                  accessibilityLabel={tab.label}
+                  onPress={() => path !== tab.path && go(tab.path)}
                   style={{
                     flex: 1,
                     alignItems: "center",
                     justifyContent: "center",
                     gap: 4,
-                    minHeight: 46,
-                    borderRadius: 25,
+                    minHeight: 52,
+                    borderRadius: 28,
                     backgroundColor: active
-                      ? "rgba(245,164,195,0.14)"
+                      ? "rgba(255,255,255,0.1)"
                       : "transparent",
                   }}
                 >
@@ -327,6 +366,8 @@ export function Shell({ children }: { children: ReactNode }) {
                   />
                   <T
                     size={10}
+                    lines={1}
+                    style={{ maxWidth: "100%" }}
                     weight={active ? "700" : "500"}
                     color={active ? accent : c.muted}
                   >

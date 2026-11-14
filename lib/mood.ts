@@ -52,16 +52,19 @@ export function moodStyle(valence: number) {
   return { "--mood": moodColor(valence) } as CSSProperties;
 }
 
-const listFormat = new Intl.ListFormat("en-US", {
-  style: "long",
-  type: "conjunction",
-});
-
 /** "Grateful, proud, and connected" */
 export function formatFeelings(words: readonly string[]) {
-  return listFormat.format(
-    words.map((word, index) => (index ? word.toLowerCase() : word)),
+  const normalized = words.map((word, index) =>
+    index ? word.toLowerCase() : word,
   );
+  // Hermes does not provide Intl.ListFormat on every supported iOS runtime.
+  if (typeof Intl.ListFormat === "function")
+    return new Intl.ListFormat("en-US", {
+      style: "long",
+      type: "conjunction",
+    }).format(normalized);
+  if (normalized.length < 3) return normalized.join(" and ");
+  return `${normalized.slice(0, -1).join(", ")}, and ${normalized.at(-1)}`;
 }
 
 export const moodGradient = `linear-gradient(to right, ${colorStops
