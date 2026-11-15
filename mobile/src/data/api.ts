@@ -45,7 +45,10 @@ export async function credentials(
 ): Promise<Record<string, string>> {
   const headers: Record<string, string> = {};
   if (!web) {
-    const cookie = await auth.getCookie();
+    // Development builds can borrow a local fixture session for simulator work.
+    const cookie =
+      (await auth.getCookie()) ||
+      (__DEV__ ? process.env.EXPO_PUBLIC_DEV_COOKIE : undefined);
     if (cookie) headers.Cookie = cookie;
     headers.Origin = apiOrigin;
   }

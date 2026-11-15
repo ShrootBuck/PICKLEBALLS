@@ -1,4 +1,5 @@
-import { router } from "expo-router";
+import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { router, useNavigation } from "expo-router";
 import {
   AlertCircle,
   Check,
@@ -13,6 +14,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -59,7 +61,51 @@ export const c = {
   amber: "#edc27c",
   danger: "#f08080",
 };
-export const radius = { control: 8, chip: 6, card: 14, sheet: 18 };
+const ios = Platform.OS === "ios";
+/** Real Liquid Glass needs iOS 26. Older systems get translucent surfaces. */
+export const glass = ios && isLiquidGlassAvailable();
+export const radius = ios
+  ? { control: 22, chip: 10, card: 26, sheet: 34 }
+  : { control: 8, chip: 6, card: 14, sheet: 18 };
+/** A Liquid Glass surface, or a translucent stand-in where glass is unavailable. */
+export function Glass({
+  children,
+  style,
+  tint,
+  interactive = false,
+  clear = false,
+}: {
+  children?: ReactNode;
+  style?: ViewStyle | (ViewStyle | false | null | undefined)[];
+  tint?: string;
+  interactive?: boolean;
+  clear?: boolean;
+}) {
+  return glass ? (
+    <GlassView
+      glassEffectStyle={clear ? "clear" : "regular"}
+      colorScheme="dark"
+      tintColor={tint}
+      isInteractive={interactive}
+      style={style}
+    >
+      {children}
+    </GlassView>
+  ) : (
+    <View
+      style={[
+        {
+          backgroundColor: tint ?? "rgba(255,255,255,0.07)",
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: "rgba(255,255,255,0.14)",
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
 export const swatches: Record<string, string> = {
   neutral: c.text,
   pink: c.pink,
@@ -173,6 +219,7 @@ function fontFamily(weight: TextStyle["fontWeight"] = "400") {
     "900": "Geist_700Bold",
     bold: "Geist_700Bold",
   };
+  if (ios) return undefined;
   const face = faces[weight] ?? "Geist_400Regular";
   return Platform.OS === "web"
     ? `${face}, -apple-system, BlinkMacSystemFont, sans-serif`
@@ -363,6 +410,54 @@ export function Button({
           : hovered
             ? c.subtle
             : "transparent";
+  if (ios && kind !== "plain")
+    return (
+      <Glass
+        interactive={!disabled}
+        tint={
+          primary
+            ? accent
+            : selected
+              ? alpha(accent, 0.3)
+              : kind === "danger"
+                ? alpha(c.danger, 0.22)
+                : undefined
+        }
+        style={{
+          alignSelf: full ? "stretch" : "flex-start",
+          maxWidth: "100%",
+          borderRadius: 999,
+          opacity: disabled ? 0.5 : 1,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled, selected }}
+          disabled={disabled}
+          onPress={onPress}
+          hitSlop={compact ? 4 : undefined}
+          style={({ pressed }) => ({
+            minHeight: compact ? 36 : 48,
+            paddingHorizontal: compact ? 14 : 20,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+            opacity: pressed ? 0.75 : 1,
+          })}
+        >
+          {Icon && <Icon size={compact ? 14 : 17} color={fg} />}
+          <T
+            size={compact ? 13 : 16}
+            weight="600"
+            color={fg}
+            style={{ flexShrink: 1 }}
+          >
+            {label}
+          </T>
+        </Pressable>
+      </Glass>
+    );
   return (
     <Pressable
       accessibilityRole="button"
@@ -511,16 +606,19 @@ export function Card({
   const touch = useTouch();
   const pad = touch ? 16 : 18;
   const rows = list ? Children.toArray(children) : [];
+  const Surface = ios ? Glass : View;
   return (
-    <View
+    <Surface
       style={[
-        {
-          backgroundColor: c.card,
-          borderColor: c.edge,
-          borderWidth: 1,
-          borderRadius: radius.card,
-          overflow: "hidden",
-        },
+        ios
+          ? { borderRadius: radius.card, overflow: "hidden" }
+          : {
+              backgroundColor: c.card,
+              borderColor: c.edge,
+              borderWidth: 1,
+              borderRadius: radius.card,
+              overflow: "hidden",
+            },
         style,
       ]}
     >
@@ -533,8 +631,8 @@ export function Card({
               justifyContent: "space-between",
               paddingHorizontal: pad,
               paddingVertical: prominent ? pad : 14,
-              borderBottomWidth: 1,
-              borderBottomColor: c.edge,
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: c.line,
             },
           ]}
         >
@@ -558,8 +656,8 @@ export function Card({
             key={index}
             style={{
               paddingHorizontal: pad,
-              borderTopWidth: index ? 1 : 0,
-              borderTopColor: c.edge,
+              borderTopWidth: index ? StyleSheet.hairlineWidth : 0,
+              borderTopColor: c.line,
             }}
           >
             {row}
@@ -568,7 +666,7 @@ export function Card({
       ) : (
         <View style={{ padding: pad, gap: 14 }}>{children}</View>
       )}
-    </View>
+    </Surface>
   );
 }
 export function Row({
@@ -648,6 +746,25 @@ export function Heading({
   action?: ReactNode;
 }) {
   const { width } = useWindowDimensions();
+  const navigation = useNavigation();
+  // The native navigation bar owns the title on iOS.
+  useLayoutEffect(() => {
+    if (ios) navigation.setOptions({ title });
+  }, [navigation, title]);
+  if (ios)
+    return eyebrow || detail || action ? (
+      <View style={[layout.row, { gap: 16, justifyContent: "space-between" }]}>
+        <View style={[layout.flex, { gap: 4 }]}>
+          {eyebrow && <Kicker>{eyebrow}</Kicker>}
+          {detail && (
+            <T size={15} color={c.muted}>
+              {detail}
+            </T>
+          )}
+        </View>
+        {action}
+      </View>
+    ) : null;
   return (
     <View
       style={[
@@ -1009,15 +1126,15 @@ export function Segmented<V extends string>({
   onChange: (value: V) => void;
 }) {
   const touch = useTouch();
+  const Track = ios ? Glass : View;
   return (
-    <View
-      accessibilityRole="radiogroup"
+    <Track
       style={{
         flexDirection: "row",
         gap: 3,
         padding: 3,
         borderRadius: radius.control + 2,
-        backgroundColor: c.subtle,
+        ...(ios ? null : { backgroundColor: c.subtle }),
       }}
     >
       {options.map(({ value: item, label, icon: Icon }) => {
@@ -1037,8 +1154,12 @@ export function Segmented<V extends string>({
               alignItems: "center",
               justifyContent: "center",
               borderRadius: radius.control - 1,
-              backgroundColor: on ? c.bg : "transparent",
-              borderWidth: 1,
+              backgroundColor: on
+                ? ios
+                  ? "rgba(255,255,255,0.16)"
+                  : c.bg
+                : "transparent",
+              borderWidth: ios ? 0 : 1,
               borderColor: on ? c.edge : "transparent",
               opacity: pressed ? 0.7 : 1,
             })}
@@ -1056,7 +1177,7 @@ export function Segmented<V extends string>({
           </Pressable>
         );
       })}
-    </View>
+    </Track>
   );
 }
 /** Underlined view tabs, used for sections of a page. */
@@ -1072,6 +1193,14 @@ export function Tabs<V extends string>({
   fill?: boolean;
 }) {
   const accent = useAccent();
+  if (ios)
+    return (
+      <Segmented
+        options={options}
+        value={value as V}
+        onChange={onChange}
+      />
+    );
   return (
     <View
       accessibilityRole="tablist"
