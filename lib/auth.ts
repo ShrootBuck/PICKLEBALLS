@@ -34,7 +34,7 @@ function oauthClaim(state: Awaited<ReturnType<typeof getOAuthState>>) {
 const configuredOrigins = [
   "pickleballs://",
   // Zayd's Expo Go tunnel. Keep this host-specific for production OAuth redirects.
-  "exps://c-shrootbuck-jf4kd4-mwiq23ihpd49e0j5.on.expo.app",
+  "exps://c-shrootbuck-jf4kd4-mwiqaluo65c9cfc0.on.expo.app",
   ...(process.env.NODE_ENV === "production" ? [] : ["http://localhost:3000"]),
   process.env.BETTER_AUTH_URL,
   process.env.NEXT_PUBLIC_APP_URL,
