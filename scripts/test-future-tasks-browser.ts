@@ -45,7 +45,11 @@ try {
       .getByLabel(mobile ? "Task" : "What will you do?", { exact: true })
       .fill(title);
     await page.getByLabel("Due date (optional)").fill(day);
-    if (output) await page.screenshot({ path: `${output}/${client}.png` });
+    if (output)
+      await page.screenshot({
+        path: `${output}/${client}.png`,
+        animations: "disabled",
+      });
     const response = page.waitForResponse(
       (r) =>
         r.url().endsWith("/api/commitments") && r.request().method() === "POST",
