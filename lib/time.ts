@@ -138,7 +138,10 @@ export function dayStart(day: string, timeZone: string) {
 
 export function dayDueAt(day: string, timeZone: string) {
   if (!parseDateKey(day)) return null;
-  return new Date(dayStart(shiftDateKey(day, 1), timeZone).getTime() - 1);
+  return new Date(
+    Temporal.PlainDate.from(day).add({ days: 1 }).toZonedDateTime(timeZone)
+      .epochMilliseconds - 1,
+  );
 }
 
 // A date-only key already identifies its calendar day. Never shift it through

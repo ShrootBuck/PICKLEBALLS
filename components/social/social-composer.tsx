@@ -25,6 +25,7 @@ import {
 import { MentionTextarea } from "@/components/mentions/mention-textarea";
 import { MoodCheckInSheet } from "@/components/social/mood-check-in";
 import { TaskRepeatPicker } from "@/components/social/task-repeat-picker";
+import { useTimeZone } from "@/components/time-zone-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -68,6 +69,7 @@ export type ComposerRequest = {
 };
 export type ComposerDraft = {
   title: string;
+  dueDay: string;
   weekdays: number[];
   startToday: boolean;
   files: File[];
@@ -130,7 +132,7 @@ export function SocialComposer(props: ComposerProps) {
               {mode === "task"
                 ? props.request.repeat
                   ? "Changes start tomorrow. Today’s task stays as it is."
-                  : "Submit proof within 24 hours of creating a task. Reviews have no deadline."
+                  : "Submit proof by the task deadline. Reviews have no deadline."
                 : (task?.title ?? "Pick the task you finished.")}
             </SheetDescription>
           )}
@@ -182,6 +184,8 @@ function ComposerForm({
         ? (repeat?.title ?? request.task?.title ?? "")
         : ""),
   );
+  const zone = useTimeZone();
+  const [dueDay, setDueDay] = useState(draft?.dueDay ?? "");
   const [weekdays, setWeekdays] = useState<number[]>(
     draft?.weekdays ?? repeat?.weekdays ?? [],
   );
@@ -213,6 +217,7 @@ function ComposerForm({
       if (!submitted.current)
         onSaveDraft({
           title,
+          dueDay,
           weekdays,
           startToday,
           files,
@@ -221,7 +226,7 @@ function ComposerForm({
           uploadedIds: uploadedIds.current,
         });
     };
-  }, [title, weekdays, startToday, files, note, step, onSaveDraft]);
+  }, [title, dueDay, weekdays, startToday, files, note, step, onSaveDraft]);
   const eligible = tasks.filter(
     (item) =>
       item.status !== "MISSED" &&
@@ -275,6 +280,7 @@ function ComposerForm({
             body: JSON.stringify({
               title,
               circleId,
+              ...(!task && dueDay ? { dueDay } : {}),
             }),
           },
         );
@@ -440,6 +446,26 @@ function ComposerForm({
                 autoFocus
               />
             </Field>
+            {!task && !repeat && !repeating && (
+              <Field>
+                <FieldLabel htmlFor="task-due-day">
+                  Due date (optional)
+                </FieldLabel>
+                <Input
+                  id="task-due-day"
+                  type="date"
+                  min={day}
+                  value={dueDay}
+                  onChange={(event) => setDueDay(event.target.value)}
+                  disabled={pending}
+                />
+                <FieldDescription>
+                  {dueDay
+                    ? `Proof is due at the end of this day in ${zone}.`
+                    : "Leave blank for the usual 24 hours."}
+                </FieldDescription>
+              </Field>
+            )}
             {!task && (
               <TaskRepeatPicker
                 value={weekdays}

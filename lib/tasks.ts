@@ -21,7 +21,11 @@ import { getPrisma } from "@/lib/prisma";
 import { reconcileProofApprovals } from "@/lib/proof-approvals";
 import { putMedia } from "@/lib/r2";
 import { scheduleRecurringTasks } from "@/lib/recurring-tasks";
-import { commitmentInputSchema, proofReviewSchema } from "@/lib/schemas";
+import {
+  commitmentInputSchema,
+  createCommitmentInputSchema,
+  proofReviewSchema,
+} from "@/lib/schemas";
 import {
   canEditTask,
   canSubmitProof,
@@ -32,7 +36,7 @@ import {
   shouldMarkMissed,
   taskDeadline,
 } from "@/lib/task-policy";
-import { dateKey, requireDateKey } from "@/lib/time";
+import { dateKey, dayDueAt, requireDateKey } from "@/lib/time";
 import { serializable } from "@/lib/transaction";
 
 export { DomainError };
@@ -43,22 +47,21 @@ export async function reconcileMissedTasks(circleId: string, now = new Date()) {
   await scheduleRecurringTasks(circleId, now);
   // Also repairs pending requirements left behind by older app versions.
   await reconcileProofApprovals(circleId);
-  const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   const candidates = await getPrisma().commitment.findMany({
     where: {
       circleId,
-      createdAt: { lte: cutoff },
+      dueAt: { lte: now },
       status: { in: ["OPEN", "RENEGOTIATED"] },
       proofSubmittedAt: null,
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: { dueAt: "asc" },
     take: 25,
     select: {
       id: true,
       userId: true,
       title: true,
       status: true,
-      createdAt: true,
+      dueAt: true,
     },
   });
   if (candidates.length === 0)
@@ -72,12 +75,11 @@ export async function reconcileMissedTasks(circleId: string, now = new Date()) {
     const missed: Array<{ id: string; userId: string; title: string }> = [];
     for (const task of candidates) {
       // Single source of truth for the miss rule (also unit-tested).
-      if (!shouldMarkMissed(task.status, taskDeadline(task.createdAt), now))
-        continue;
+      if (!shouldMarkMissed(task.status, task.dueAt, now)) continue;
       const updated = await transaction.commitment.updateMany({
         where: {
           id: task.id,
-          createdAt: { lte: cutoff },
+          dueAt: { lte: now },
           status: { in: ["OPEN", "RENEGOTIATED"] },
           proofSubmittedAt: null,
         },
@@ -92,7 +94,7 @@ export async function reconcileMissedTasks(circleId: string, now = new Date()) {
           actorId: task.userId,
           kind: "TASK_MISSED",
           entityId: task.id,
-          summary: `missed “${task.title}”: no proof submitted within 24 hours`,
+          summary: `missed “${task.title}”: no proof submitted by the deadline`,
         },
       });
     }
@@ -106,14 +108,29 @@ export async function createCommitment(
   input: unknown,
   now = new Date(),
 ) {
-  const parsed = commitmentInputSchema.safeParse(input);
-  if (!parsed.success) throw new DomainError("Fix the task fields.");
+  const parsed = createCommitmentInputSchema.safeParse(input);
+  if (!parsed.success) {
+    const invalidDate = parsed.error.issues.some(
+      (issue) => issue.path[0] === "dueDay",
+    );
+    throw new DomainError(
+      invalidDate
+        ? "Enter a valid due date in YYYY-MM-DD format."
+        : "Fix the task fields.",
+    );
+  }
   if (parsed.data.circleId && parsed.data.circleId !== circleId)
     throw new DomainError("Your circle changed. Refresh and try again.", 409);
-  const dueAt = taskDeadline(now);
 
   return serializable(async (transaction) => {
-    const dayKey = dateKey(await circleTimeZone(circleId, transaction), now);
+    const zone = await circleTimeZone(circleId, transaction);
+    const today = dateKey(zone, now);
+    const dayKey = parsed.data.dueDay ?? today;
+    const dueAt = parsed.data.dueDay
+      ? dayDueAt(dayKey, zone)
+      : taskDeadline(now);
+    if (!dueAt || dayKey < today || dueAt <= now)
+      throw new DomainError("Choose today or a future due date.");
     const day = requireDateKey(dayKey);
     const task = await transaction.commitment.create({
       data: {

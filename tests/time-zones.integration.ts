@@ -9,7 +9,9 @@ if (
 mock.module("server-only", () => ({}));
 const { getPrisma } = await import("@/lib/prisma");
 const { createCircle, updateCircleSettings } = await import("@/lib/circles");
-const { createCommitment, setCheckIn } = await import("@/lib/tasks");
+const { createCommitment, reconcileMissedTasks, setCheckIn } = await import(
+  "@/lib/tasks"
+);
 const {
   createStreak,
   addStreakEntry,
@@ -70,6 +72,33 @@ test("same person can have different check-in days and unchanged 24-hour deadlin
       where: { userId: owner, circleId },
     });
     expect(row.day.toISOString().slice(0, 10)).toBe(day);
+  }
+});
+
+test("a planned task stays open until the selected day ends across a clock change", async () => {
+  const now = new Date("2026-10-24T20:00:00Z");
+  const task = await createCommitment(
+    owner,
+    west,
+    { title: "Send application", dueDay: "2026-11-01" },
+    now,
+  );
+  expect(task.day.toISOString().slice(0, 10)).toBe("2026-11-01");
+  expect(task.dueAt.toISOString()).toBe("2026-11-02T07:59:59.999Z");
+  for (const [instant, expected] of [
+    [new Date(task.dueAt.getTime() - 1), "OPEN"],
+    [task.dueAt, "MISSED"],
+  ] as const) {
+    await reconcileMissedTasks(west, instant);
+    expect(
+      (await db.commitment.findUniqueOrThrow({ where: { id: task.id } }))
+        .status,
+    ).toBe(expected);
+  }
+  for (const dueDay of ["2026-10-23", "2026-02-30"]) {
+    await expect(
+      createCommitment(owner, west, { title: "Invalid", dueDay }, now),
+    ).rejects.toThrow(/due date/);
   }
 });
 

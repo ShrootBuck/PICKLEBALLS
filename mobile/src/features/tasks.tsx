@@ -139,6 +139,7 @@ export function TaskForm({
   const [title, setTitle] = useState(task?.title ?? repeat?.title ?? ""),
     [repeating, setRepeating] = useState(!!repeat),
     [days, setDays] = useState(repeat?.weekdays ?? [1, 2, 3, 4, 5]);
+  const [dueDay, setDueDay] = useState("");
   const [remove, setRemove] = useState(false);
   const path = repeat
     ? `/api/commitments/recurring/${repeat.id}`
@@ -171,6 +172,23 @@ export function TaskForm({
           ]}
         />
       )}
+      {!task && !repeat && !repeating && (
+        <View style={{ gap: 6 }}>
+          <Field
+            label="Due date (optional)"
+            value={dueDay}
+            onChangeText={setDueDay}
+            maxLength={10}
+            autoCorrect={false}
+            placeholder="YYYY-MM-DD"
+          />
+          <T size={13} color={c.muted}>
+            {dueDay
+              ? `Proof is due at the end of this day in ${circle?.timeZone ?? "your circle’s timezone"}.`
+              : "Leave blank for the usual 24 hours."}
+          </T>
+        </View>
+      )}
       {repeating && <Days value={days} onChange={setDays} />}
       <Notice message={a.error} />
       <View style={layout.wrap}>
@@ -186,6 +204,7 @@ export function TaskForm({
                 title,
                 circleId: circle?.id,
                 ...(repeating ? { weekdays: days } : {}),
+                ...(!task && !repeating && dueDay ? { dueDay } : {}),
               });
               close();
             })
@@ -666,7 +685,7 @@ export function Today({ initialTask }: { initialTask?: string }) {
             list
             prominent
             title="Your tasks"
-            detail="Post proof within 24 hours of adding a task."
+            detail="Post proof by each task’s deadline."
             action={
               <Button
                 compact

@@ -15,7 +15,7 @@ export function TodayTasks({ focusId }: { focusId?: string }) {
             Your tasks
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Post proof within 24 hours of adding a task.
+            Post proof by each task’s deadline.
           </p>
         </div>
         {tasks.length > 0 && <AddTaskButton />}

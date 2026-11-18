@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1794972481743,
+    title: "Choose a task’s due date",
+    description:
+      "Plan one-time tasks ahead on web and mobile. Pick a date to make proof due at the end of that day in your circle’s timezone, or leave it blank for the usual 24 hours.",
+  },
+  {
     timestamp: 1794960979143,
     title: "Report content and block members",
     description:

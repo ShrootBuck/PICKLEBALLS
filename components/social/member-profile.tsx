@@ -335,8 +335,7 @@ export async function MemberProfile({
           </div>
           {day === today && (
             <p className="text-xs text-muted-foreground">
-              Submit proof within 24 hours of creating a task. Reviews have no
-              deadline.
+              Submit proof by each task’s deadline. Reviews have no deadline.
             </p>
           )}
           {day === today ? (

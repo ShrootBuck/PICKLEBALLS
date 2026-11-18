@@ -17,6 +17,10 @@ export const commitmentInputSchema = z.object({
   circleId: z.string().trim().min(1).max(100).optional(),
 });
 
+export const createCommitmentInputSchema = commitmentInputSchema.extend({
+  dueDay: z.iso.date().optional(),
+});
+
 export const checkInSchema = z.object({
   signal: z.enum(["YAY", "NAY"]),
   blocker: z.string().trim().max(500).optional(),
