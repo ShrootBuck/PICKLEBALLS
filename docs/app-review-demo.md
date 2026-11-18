@@ -34,4 +34,4 @@ Revocation preserves the reviewer's account, other memberships, and posted mater
 
 ## Local mobile workflow check
 
-Start the disposable backend with `bun run test:fixture`. From `mobile/`, start Metro with `bunx expo start --web --port 8097`. From the repository root, run `bun run test:browser expo-task-proof`. The test creates a private fixture circle, uploads a JPEG through the Expo interface, approves it from a second account and checks the saved verdict. Phone-width screenshots are written to `artifacts/app-review/`.
+Start the disposable backend with `bun run test:fixture`. From `mobile/`, start Metro with `bunx expo start --web --port 8097`. From the repository root, run `bun run test:browser expo-task-proof`. Set `EXPO_FIXTURE_PORT` when running Metro on another port. The test creates a private fixture circle, uploads a JPEG through the Expo interface, approves it from a second account and checks the saved verdict. Phone-width screenshots are written to `artifacts/app-review/`.

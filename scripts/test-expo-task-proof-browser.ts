@@ -6,7 +6,8 @@ import type { Page } from "playwright";
 import { fixtureEnvironment, launchFixtureBrowser } from "./browser-fixture";
 
 const app = "http://localhost:3317";
-const metro = "http://localhost:8097";
+const metroPort = Number(process.env.EXPO_FIXTURE_PORT || 8097);
+const metro = `http://localhost:${metroPort}`;
 const circleId = `workflow-${randomUUID()}`;
 const db = new Client({ connectionString: fixtureEnvironment.DATABASE_URL });
 const shots = "artifacts/app-review";
