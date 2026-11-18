@@ -44,7 +44,26 @@ try {
     await page
       .getByLabel(mobile ? "Task" : "What will you do?", { exact: true })
       .fill(title);
-    await page.getByLabel("Due date (optional)").fill(day);
+    if (mobile) await page.getByLabel("Due date (optional)").fill(day);
+    else {
+      await page.getByLabel("Due date (optional)").click();
+      const calendar = page.locator('[data-slot="calendar"]');
+      const [year, month] = day.split("-").map(Number);
+      await calendar
+        .getByRole("combobox", { name: "Choose the Year" })
+        .selectOption(String(year));
+      await calendar
+        .getByRole("combobox", { name: "Choose the Month" })
+        .selectOption(String(month - 1));
+      await calendar
+        .locator(`td[data-day="${day}"]:not([data-outside]) button`)
+        .click();
+      await calendar.waitFor({ state: "detached" });
+      assert.match(
+        (await page.getByLabel("Due date (optional)").textContent()) ?? "",
+        new RegExp(String(Number(day.slice(8)))),
+      );
+    }
     if (output)
       await page.screenshot({
         path: `${output}/${client}.png`,

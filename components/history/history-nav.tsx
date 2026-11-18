@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { parseDateKey } from "@/lib/time";
 
 function shiftDay(dayKey: string, delta: number) {
@@ -47,17 +47,18 @@ export function HistoryNav({ day, today }: { day: string; today: string }) {
           <ChevronRight data-icon="inline-end" />
         </Button>
       ) : null}
-      <Input
-        type="date"
+      <DatePicker
         value={day}
         max={today}
-        onChange={(event) => {
-          const value = event.target.value;
+        today={today}
+        title="Pick a day"
+        aria-label="Pick a day"
+        size="sm"
+        onChange={(value) => {
           if (!parseDateKey(value) || value > today || value === day) return;
           router.push(value !== today ? `/history?day=${value}` : "/history");
         }}
-        className="w-full sm:h-8 sm:w-auto"
-        aria-label="Pick a day"
+        className="w-full sm:w-auto"
       />
     </div>
   );

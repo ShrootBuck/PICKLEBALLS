@@ -29,6 +29,7 @@ import { useTimeZone } from "@/components/time-zone-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Empty,
   EmptyHeader,
@@ -451,13 +452,17 @@ function ComposerForm({
                 <FieldLabel htmlFor="task-due-day">
                   Due date (optional)
                 </FieldLabel>
-                <Input
+                <DatePicker
                   id="task-due-day"
-                  type="date"
+                  title="Due date"
+                  placeholder="No due date"
                   min={day}
+                  today={day}
                   value={dueDay}
-                  onChange={(event) => setDueDay(event.target.value)}
+                  onChange={setDueDay}
+                  clearable
                   disabled={pending}
+                  className="w-full"
                 />
                 <FieldDescription>
                   {dueDay

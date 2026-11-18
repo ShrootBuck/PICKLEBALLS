@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { parseDateKey, shiftDateKey } from "@/lib/time";
 
 export function ProfileDayPicker({
@@ -32,19 +32,16 @@ export function ProfileDayPicker({
       >
         <ChevronLeft />
       </Link>
-      <Input
-        type="date"
-        aria-label="View tasks on a date"
+      <DatePicker
         value={day}
         max={today}
-        className="w-auto"
-        onChange={(e) => {
-          if (
-            parseDateKey(e.target.value) &&
-            e.target.value <= today &&
-            e.target.value !== day
-          )
-            router.push(href(e.target.value));
+        today={today}
+        title="View tasks on a date"
+        aria-label="View tasks on a date"
+        size="sm"
+        onChange={(value) => {
+          if (parseDateKey(value) && value <= today && value !== day)
+            router.push(href(value));
         }}
       />
       {day < today ? (
