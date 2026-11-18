@@ -8,6 +8,7 @@ import { sanitizeImage } from "@/lib/image";
 import { claimMedia } from "@/lib/media";
 import { mediaIdsSchema } from "@/lib/media-policy";
 import { normalizeMentions } from "@/lib/mention-access";
+import { assertInteractionVisible } from "@/lib/moderation";
 import type { MoodCheckInInput } from "@/lib/mood";
 import { postHref } from "@/lib/navigation";
 import {
@@ -391,6 +392,14 @@ export async function reviewProof(
 
   try {
     return await withNotifications(async (transaction, notifications) => {
+      await assertInteractionVisible(
+        reviewerId,
+        circleId,
+        "PROOF",
+        proofId,
+        transaction,
+        "Proof not found.",
+      );
       const proof = await transaction.taskProof.findFirst({
         where: { id: proofId, circleId, replacedById: null },
         include: { commitment: true, reviews: true },

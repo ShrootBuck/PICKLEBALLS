@@ -2,7 +2,7 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { View } from "react-native";
 import { useApp } from "../../data/state";
 import { Circles, SignIn } from "../../features/account";
-import { c, Loading, useTheme } from "../../ui/kit";
+import { Button, c, go, Loading, useTheme } from "../../ui/kit";
 import { Backdrop } from "../../ui/shell";
 
 export const unstable_settings = { anchor: "(today)" };
@@ -12,8 +12,17 @@ export default function Layout() {
   const { accent } = useTheme();
   if (!boot)
     return (
-      <View style={{ flex: 1, backgroundColor: c.bg, justifyContent: "center" }}>
+      <View
+        style={{ flex: 1, backgroundColor: c.bg, justifyContent: "center" }}
+      >
         <Loading error={error} />
+        {!!error && (
+          <Button
+            label="Explore demo circle"
+            kind="outline"
+            onPress={() => go("/demo")}
+          />
+        )}
       </View>
     );
   if (!boot.viewer) return <SignIn />;

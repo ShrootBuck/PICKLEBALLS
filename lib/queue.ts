@@ -23,6 +23,7 @@ export type JobPayloads = {
   notification: { notificationId: string };
   "message-notification": { deliveryId: string };
   "banner-notification": { deliveryId: string };
+  "native-push-receipts": Record<string, never>;
   "recover-message-pushes": Record<string, never>;
   "auto-approve-posts": Record<string, never>;
   "reconcile-missed-tasks": Record<string, never>;
@@ -53,6 +54,7 @@ export const queues: Record<JobName, Omit<Queue, "name">> = {
     expireInSeconds: 120,
     retryLimit: 0,
   },
+  "native-push-receipts": { policy: "exclusive", expireInSeconds: 120 },
   "recover-message-pushes": { policy: "exclusive", expireInSeconds: 120 },
   "banner-notification": {
     policy: "exclusive",

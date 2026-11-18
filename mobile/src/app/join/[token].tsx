@@ -10,7 +10,9 @@ export default function Page() {
   const { boot, error } = useApp();
   if (!boot)
     return (
-      <View style={{ flex: 1, backgroundColor: c.bg, justifyContent: "center" }}>
+      <View
+        style={{ flex: 1, backgroundColor: c.bg, justifyContent: "center" }}
+      >
         <Loading error={error} />
       </View>
     );

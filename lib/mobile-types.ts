@@ -15,7 +15,7 @@ export type MobileBootstrap = {
   viewer: (SocialAuthor & { primaryColor: string }) | null;
   circles: MobileCircle[];
   activeId: string | null;
-  providers: { google: boolean; discord: boolean };
+  providers: { apple?: boolean; google: boolean; discord: boolean };
   superAdmin: boolean;
 };
 export type MobileToday = {

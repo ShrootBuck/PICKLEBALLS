@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-
 import { jsonError } from "@/lib/api";
+import { notificationVisibility } from "@/lib/moderation";
 import { inboxKinds, notificationInboxSince } from "@/lib/notification-policy";
 import { getPrisma } from "@/lib/prisma";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
@@ -20,9 +20,14 @@ async function handleGET(request: Request) {
     const unreadOnly = url.searchParams.get("unread") === "1";
     const prisma = getPrisma();
     const userId = auth.session.user.id;
+    const visible = await notificationVisibility(
+      userId,
+      auth.membership.circleId,
+    );
     const recent = { gte: notificationInboxSince() };
     const notifications = await prisma.notification.findMany({
       where: {
+        actorId: { notIn: visible.users },
         recipientId: userId,
         circleId: auth.membership.circleId,
         kind: { in: inboxKinds },
@@ -42,20 +47,12 @@ async function handleGET(request: Request) {
         actor: { select: { name: true, image: true, initials: true } },
       },
     });
-    const items = notifications.map((item) => ({
+    const items = notifications.filter(visible.includes).map((item) => ({
       ...item,
       readAt: item.readAt?.toISOString() ?? null,
       createdAt: item.createdAt.toISOString(),
     }));
-    const unreadCount = await prisma.notification.count({
-      where: {
-        recipientId: userId,
-        circleId: auth.membership.circleId,
-        kind: { in: inboxKinds },
-        createdAt: recent,
-        readAt: null,
-      },
-    });
+    const unreadCount = items.filter((item) => item.readAt === null).length;
     return NextResponse.json({
       notifications: items,
       unreadCount,

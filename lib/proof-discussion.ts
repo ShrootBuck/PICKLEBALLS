@@ -1,6 +1,7 @@
 import "server-only";
 import { DomainError } from "@/lib/errors";
 import { likeInclude, likeSummary } from "@/lib/like-summary";
+import { assertInteractionVisible, visibility } from "@/lib/moderation";
 import { getPrisma } from "@/lib/prisma";
 import { socialAuthorSelect } from "@/lib/social-data";
 
@@ -12,7 +13,15 @@ export async function getProofDiscussion(
   viewerId = "",
 ) {
   const prisma = getPrisma();
-  const where = { circleId, OR: [{ proofId }, { review: { proofId } }] };
+  const hidden = await visibility(viewerId, circleId);
+  if (viewerId)
+    await assertInteractionVisible(viewerId, circleId, "PROOF", proofId);
+  const where = {
+    circleId,
+    authorId: { notIn: hidden.users },
+    id: { notIn: hidden.ids("reply") },
+    OR: [{ proofId }, { review: { proofId } }],
+  };
   const cursor = before
     ? await prisma.socialReply.findFirst({
         where: { ...where, id: before },
@@ -46,7 +55,12 @@ export async function getProofDiscussion(
       },
     }),
     prisma.taskProofReview.findMany({
-      where: { circleId, proofId },
+      where: {
+        circleId,
+        proofId,
+        id: { notIn: hidden.ids("review") },
+        OR: [{ reviewerId: null }, { reviewerId: { notIn: hidden.users } }],
+      },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       include: {
         ...likeInclude(viewerId),

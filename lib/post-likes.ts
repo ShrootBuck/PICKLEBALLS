@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/lib/errors";
+import { assertInteractionVisible, blockedUserIds } from "@/lib/moderation";
 import { serializable } from "@/lib/transaction";
 
 export const postLikeSchema = z
@@ -50,22 +51,13 @@ async function requireLikeTarget(
       SCREEN_TIME: "screenTimeSubmissionId",
     }[input.targetType]]: input.targetId,
   };
-  const query = {
-    where: { id: input.targetId, circleId },
-    select: { id: true },
-  } as const;
-  const target = await (input.targetType === "PROOF"
-    ? tx.taskProof.findFirst(query)
-    : input.targetType === "CHECK_IN_UPDATE"
-      ? tx.checkInUpdate.findFirst(query)
-      : input.targetType === "REPLY"
-        ? tx.socialReply.findFirst(query)
-        : input.targetType === "STREAK_EVENT"
-          ? tx.streakEvent.findFirst(query)
-          : input.targetType === "SCREEN_TIME"
-            ? tx.screenTimeSubmission.findFirst(query)
-            : tx.taskProofReview.findFirst(query));
-  if (!target) throw new DomainError("Post not found.", 404);
+  await assertInteractionVisible(
+    userId,
+    circleId,
+    input.targetType,
+    input.targetId,
+    tx,
+  );
   return where;
 }
 
@@ -80,6 +72,7 @@ export async function getPostLikes(
       where: {
         circleId,
         ...target,
+        userId: { notIn: await blockedUserIds(userId, tx) },
         ...(input.after ? { id: { gt: input.after } } : {}),
       },
       orderBy: { id: "asc" },

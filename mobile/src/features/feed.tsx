@@ -9,7 +9,14 @@ import {
   ShieldCheck,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Image, Pressable, ScrollView, View } from "react-native";
+import {
+  DeviceEventEmitter,
+  Image,
+  Pressable,
+  ScrollView,
+  View,
+} from "react-native";
+import { safetyHref } from "../../../lib/moderation-types";
 import type {
   FeedPage,
   FeedPost,
@@ -68,7 +75,15 @@ function Video({
     />
   );
 }
-function Attachment({ id }: { id: string }) {
+function Attachment({
+  id,
+  reportId,
+  legacyProof = false,
+}: {
+  id: string;
+  reportId?: string;
+  legacyProof?: boolean;
+}) {
   const { circle } = useApp();
   const [headers, setHeaders] = useState<Record<string, string>>(),
     [failed, setFailed] = useState(false),
@@ -92,12 +107,16 @@ function Attachment({ id }: { id: string }) {
         onPress={() => setFailed(false)}
       />
     );
-  const uri = `${apiOrigin}/api/media/${encodeURIComponent(id)}`;
+  const uri = legacyProof
+    ? `${apiOrigin}/api/proofs/${encodeURIComponent(id)}/image`
+    : reportId
+      ? `${apiOrigin}/api/moderation/media/${reportId}/${id}`
+      : `${apiOrigin}/api/media/${encodeURIComponent(id)}`;
   const resize = (width: number, height: number) => {
     if (width && height)
       setRatio(Math.max(0.65, Math.min(2.4, width / height)));
   };
-  return id.startsWith("v_") ? (
+  return !legacyProof && id.startsWith("v_") ? (
     <Video uri={uri} headers={headers} />
   ) : (
     <>
@@ -158,11 +177,17 @@ function Attachment({ id }: { id: string }) {
     </>
   );
 }
-export function Attachments({ ids }: { ids: string[] }) {
+export function Attachments({
+  ids,
+  reportId,
+}: {
+  ids: string[];
+  reportId?: string;
+}) {
   return (
     <View style={{ gap: 8 }}>
       {ids.map((id) => (
-        <Attachment key={id} id={id} />
+        <Attachment key={id} id={id} reportId={reportId} />
       ))}
     </View>
   );
@@ -232,7 +257,9 @@ function PostContent({ post }: { post: FeedPost }) {
         </T>
       )}
       {post.body && <T>{post.body}</T>}
-      {post.kind === "proof" || post.kind === "check-in" ? (
+      {post.kind === "proof" && !post.mediaIds.length ? (
+        <Attachment id={post.id} legacyProof />
+      ) : post.kind === "proof" || post.kind === "check-in" ? (
         <Attachments ids={post.mediaIds} />
       ) : post.kind === "screen-time" ? (
         <Attachments ids={[post.mediaId]} />
@@ -249,22 +276,39 @@ function Likes({
   id: string;
   close: () => void;
 }) {
+  const [cursors, setCursors] = useState<string[]>([]);
+  const after = cursors[cursors.length - 1];
   const { data, error } = useResource<{
-    people?: SocialAuthor[];
-    users?: SocialAuthor[];
-    items?: SocialAuthor[];
-  }>(`/api/likes?targetType=${type}&targetId=${id}`);
+    people: SocialAuthor[];
+    nextCursor: string | null;
+  }>(
+    `/api/likes?targetType=${type}&targetId=${encodeURIComponent(id)}${after ? `&after=${encodeURIComponent(after)}` : ""}`,
+  );
   return (
     <Sheet title="Liked by" close={close}>
       {!data ? (
         <Loading error={error} />
       ) : (
-        (data.people ?? data.users ?? data.items ?? []).map((person) => (
+        data.people.map((person) => (
           <View key={person.id} style={layout.row}>
             <Avatar person={person} size={32} />
             <T weight="500">{person.name}</T>
           </View>
         ))
+      )}
+      {after && (
+        <Button
+          label="Previous"
+          onPress={() => setCursors(cursors.slice(0, -1))}
+        />
+      )}
+      {data?.nextCursor && (
+        <Button
+          label="Next"
+          onPress={() => {
+            if (data.nextCursor) setCursors([...cursors, data.nextCursor]);
+          }}
+        />
       )}
     </Sheet>
   );
@@ -312,6 +356,13 @@ export function Post({
                 ? "Challenged"
                 : `${post.approvalCount}/${post.requiredApprovals} approvals`
             }
+          />
+        )}
+        {!mine && (
+          <IconButton
+            icon={MoreHorizontal}
+            label="Report or block"
+            onPress={() => go(safetyHref(post.kind, post.id))}
           />
         )}
         {mine && post.kind !== "streak" && (
@@ -428,6 +479,16 @@ export function Feed({
   const page = useResource<FeedPage>(
     cursor ? `/api/feed?${query}&cursor=${encodeURIComponent(cursor)}` : null,
   );
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(
+      "moderation-changed",
+      () => {
+        setCursor(null);
+        setOlder([]);
+      },
+    );
+    return () => subscription.remove();
+  }, []);
   useEffect(() => {
     void circle?.id;
     void query;
@@ -575,6 +636,17 @@ function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
             })
           }
         />
+        {reply.author.id !== boot?.viewer?.id &&
+          reply.author.id !== "deleted" && (
+            <Button
+              kind="plain"
+              compact
+              label="Report or block"
+              onPress={() =>
+                go(safetyHref(type === "REVIEW" ? "review" : "reply", reply.id))
+              }
+            />
+          )}
         {type === "REPLY" && reply.author.id === boot?.viewer?.id && (
           <>
             <Button
@@ -623,8 +695,23 @@ export function PostDetail({ kind, id }: { kind: string; id: string }) {
   );
   return post ? (
     <>
+      {post.kind === "proof" && post.replacementId && (
+        <Button
+          label="View replacement proof"
+          onPress={() => go(`/posts/proof/${post.replacementId}`)}
+        />
+      )}
       <Post post={post} detail />
+      {post.kind === "proof" && post.previousAttemptId && (
+        <Button
+          label="View earlier attempt"
+          onPress={() => go(`/posts/proof/${post.previousAttemptId}`)}
+        />
+      )}
       <Discussion type={targetOf(post.kind)} id={post.id} post={post} />
+      {post.kind === "check-in" && post.legacyCommentCount > 0 && (
+        <Discussion type="CHECK_IN" id={post.checkInId} />
+      )}
     </>
   ) : (
     <Loading error={error} />
@@ -654,6 +741,16 @@ export function Discussion({
     [ids, setIds] = useState<string[]>([]),
     [decision, setDecision] = useState("COMMENT");
   const a = useAction();
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(
+      "moderation-changed",
+      () => {
+        setBefore(null);
+        setOlder([]);
+      },
+    );
+    return () => subscription.remove();
+  }, []);
   useEffect(() => {
     void base;
     setBefore(null);

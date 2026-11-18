@@ -172,6 +172,10 @@ model User {
   accounts            Account[]
   invitesCreated      Invite[]             @relation("InvitesCreated")
   invitesUsed         Invite[]             @relation("InvitesUsed")
+  blockedAccounts      UserBlock[] @relation("Blocking")
+  blockedBy            UserBlock[] @relation("Blocked")
+  abuseReports         ContentReport[] @relation("ReportedBy")
+  reportedContent      ContentReport[] @relation("ReportedAuthor")
   socialReplies       SocialReply[]
   postLikes           PostLike[]
   pushSubscriptions   PushSubscription[]
@@ -213,6 +217,8 @@ model Session {
   userId    String
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  nativePushDevices NativePushDevice[]
 
   @@index([userId])
   @@index([expiresAt])
@@ -278,6 +284,7 @@ model Circle {
   checkIns      CheckIn[]
   checkInUpdates CheckInUpdate[]
   activities    ActivityEvent[]
+  contentReports ContentReport[]
   inviteLinks   CircleInviteLink[]
   invites       Invite[]
   aiRuns        AIRun[]
@@ -775,6 +782,28 @@ model AIRun {
   @@index([userId, feature, createdAt])
   @@index([circleId, createdAt])
   @@index([createdAt])
+}
+
+model NativePushDevice {
+  installationHash String   @id
+  token            String   @unique
+  sessionId        String
+  updatedAt        DateTime @updatedAt
+  session          Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  receipts         NativePushReceipt[]
+
+  @@index([sessionId])
+}
+
+model NativePushReceipt {
+  ticketId         String   @id
+  installationHash String
+  registeredAt     DateTime
+  checkAfter       DateTime
+  createdAt        DateTime @default(now())
+  device           NativePushDevice @relation(fields: [installationHash], references: [installationHash], onDelete: Cascade)
+
+  @@index([checkAfter])
 }
 
 model PushSubscription {
@@ -1280,4 +1309,32 @@ model PostApproval {
 
   @@unique([stateId, reviewerId, revision])
   @@index([reviewerId])
+}
+
+model UserBlock {
+  blockerId String
+  blockedId String
+  blocker User @relation("Blocking", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model ContentReport {
+  id String @id @default(cuid())
+  circleId String
+  reporterId String?
+  authorId String
+  targetKind String @db.VarChar(20)
+  targetId String
+  reason String @db.VarChar(80)
+  status String @default("PENDING") @db.VarChar(12)
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+  circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  reporter User? @relation("ReportedBy", fields: [reporterId], references: [id], onDelete: SetNull)
+  author User @relation("ReportedAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  @@unique([reporterId, targetKind, targetId])
+  @@index([circleId, status, createdAt])
+  @@index([status, createdAt])
 }

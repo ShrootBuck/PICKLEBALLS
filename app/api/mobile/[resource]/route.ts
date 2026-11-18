@@ -2,6 +2,7 @@ import { jsonError } from "@/lib/api";
 import { changelogEntries } from "@/lib/changelog";
 import { DomainError } from "@/lib/errors";
 import type { MobileToday } from "@/lib/mobile-types";
+import { visibility } from "@/lib/moderation";
 import { getPrisma } from "@/lib/prisma";
 import {
   listRecurringTasks,
@@ -98,14 +99,17 @@ async function screenTimeData(
   const week = rawWeek && isScreenTimeWeek(rawWeek, latest) ? rawWeek : latest;
   const previous = shiftDateKey(week, -7);
   const db = getPrisma();
+  const hidden = await visibility(userId, circleId);
   const [members, rows, history] = await Promise.all([
     db.membership.findMany({
-      where: { circleId },
+      where: { circleId, userId: { notIn: hidden.users } },
       select: { user: { select: { id: true, name: true } } },
     }),
     db.screenTimeSubmission.findMany({
       where: {
         circleId,
+        id: { notIn: hidden.ids("screen-time") },
+        userId: { notIn: hidden.users },
         weekStart: { in: [requireDateKey(week), requireDateKey(previous)] },
       },
       include: { reading: true },
@@ -174,14 +178,35 @@ export async function GET(
     switch ((await context.params).resource) {
       case "today":
         return json(await todayData(circleId, userId, circle.timeZone));
+      case "task": {
+        const hidden = await visibility(userId, circleId);
+        const task = await getPrisma().commitment.findFirst({
+          where: { id, circleId, userId: { notIn: hidden.users } },
+          include: {
+            ...socialTaskInclude,
+            proofs: {
+              ...socialTaskInclude.proofs,
+              where: { replacedById: null, id: { notIn: hidden.ids("proof") } },
+            },
+          },
+        });
+        if (!task) break;
+        return json({ task: toSocialTask(task), mine: task.userId === userId });
+      }
       case "members":
-        return json(await getSocialMembers(circleId, selectedDay));
-      case "history":
+        return json(await getSocialMembers(circleId, selectedDay, userId));
+      case "history": {
+        const hidden = await visibility(userId, circleId);
         return json({
           day: selectedDay,
-          members: await getSocialMembers(circleId, selectedDay),
+          members: await getSocialMembers(circleId, selectedDay, userId),
           updates: await getPrisma().checkInUpdate.findMany({
-            where: { circleId, day: requireDateKey(selectedDay) },
+            where: {
+              circleId,
+              day: requireDateKey(selectedDay),
+              userId: { notIn: hidden.users },
+              id: { notIn: hidden.ids("check-in") },
+            },
             select: {
               id: true,
               userId: true,
@@ -195,10 +220,14 @@ export async function GET(
             take: 200,
           }),
         });
+      }
       case "activity":
         return json(
           await getPrisma().activityEvent.findMany({
-            where: { circleId },
+            where: {
+              circleId,
+              actorId: { notIn: (await visibility(userId, circleId)).users },
+            },
             orderBy: { createdAt: "desc" },
             take: 100,
             select: {

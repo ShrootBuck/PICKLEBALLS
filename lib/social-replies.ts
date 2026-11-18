@@ -4,6 +4,7 @@ import "server-only";
 import { DomainError } from "@/lib/errors";
 import { claimMedia } from "@/lib/media";
 import { normalizeMentions } from "@/lib/mention-access";
+import { assertInteractionVisible } from "@/lib/moderation";
 import { notifyReplyReceived, withNotifications } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { replyEditSchema, socialReplySchema } from "@/lib/schemas";
@@ -31,6 +32,23 @@ export async function createSocialReply(
   const { targetType, targetId, mediaIds } = parsed.data;
 
   return withNotifications(async (transaction, notifications) => {
+    await assertInteractionVisible(
+      authorId,
+      circleId,
+      targetType,
+      targetId,
+      transaction,
+      {
+        COMMITMENT: "Task not found.",
+        CHECK_IN: "Check-in not found.",
+        CHECK_IN_UPDATE: "Check-in not found.",
+        PROOF: "Proof not found.",
+        REVIEW: "Review not found.",
+        STREAK_EVENT: "Streak post not found.",
+        BUCKET_ITEM: "Bucket list item not found.",
+        SCREEN_TIME: "Screen-time post not found.",
+      }[targetType],
+    );
     const body = await normalizeMentions(
       parsed.data.body,
       authorId,

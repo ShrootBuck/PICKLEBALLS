@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { beforeEach, expect, mock, test } from "bun:test";
 import { memoryAdapter } from "better-auth/adapters/memory";
 
 mock.module("server-only", () => ({}));
@@ -44,11 +44,17 @@ mock.module("@/lib/invites", () => ({
 process.env.BETTER_AUTH_URL = "http://localhost:3000";
 process.env.BETTER_AUTH_SECRET =
   "test-secret-that-is-long-enough-for-better-auth";
+process.env.APPLE_CLIENT_ID = "test-apple";
+process.env.APPLE_CLIENT_SECRET = "test-apple-secret";
 process.env.GOOGLE_CLIENT_ID = "test-google";
 process.env.GOOGLE_CLIENT_SECRET = "test-google-secret";
 const { auth } = await import("@/lib/auth");
 
-for (const providerId of ["discord", "google"]) {
+beforeEach(() => {
+  database.rateLimit.length = 0;
+});
+
+for (const providerId of ["discord", "google", "apple"]) {
   test(`${providerId} callback redeems a reserved invite after registration and returning sign-in`, async () => {
     redeemed.length = 0;
     const context = await auth.$context;
@@ -110,7 +116,7 @@ for (const providerId of ["discord", "google"]) {
   });
 }
 
-for (const provider of ["google", "discord"]) {
+for (const provider of ["google", "discord", "apple"]) {
   test(`${provider} cancellation releases only its own reserved invite for retry`, async () => {
     released.length = 0;
     const started = await auth.handler(

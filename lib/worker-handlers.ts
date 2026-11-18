@@ -12,6 +12,7 @@ import {
 } from "@/lib/media-processing";
 import { maxVariantAttempts } from "@/lib/media-variants";
 
+import { checkNativePushReceipts } from "@/lib/native-push";
 import { deliverQueuedNotification } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { enqueueJob, type JobPayloads } from "@/lib/queue";
@@ -39,6 +40,7 @@ export const handlers = {
   "message-notification": async ({
     deliveryId,
   }: JobPayloads["message-notification"]) => ({ retired: true, deliveryId }),
+  "native-push-receipts": async () => checkNativePushReceipts(),
   "recover-message-pushes": async () => recoverBannerPushes(),
   "read-screen-time": async (data: JobPayloads["read-screen-time"]) => {
     try {

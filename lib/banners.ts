@@ -96,7 +96,19 @@ export function adminBannerRoute(
             // One delivery per enrolled user, regardless of device count,
             // circle membership, category preferences, or banner style.
             const recipients = await tx.user.findMany({
-              where: { pushSubscriptions: { some: {} } },
+              where: {
+                OR: [
+                  { pushSubscriptions: { some: {} } },
+                  {
+                    sessions: {
+                      some: {
+                        expiresAt: { gt: new Date() },
+                        nativePushDevices: { some: {} },
+                      },
+                    },
+                  },
+                ],
+              },
               select: { id: true },
             });
             await tx.bannerPushDelivery.createMany({

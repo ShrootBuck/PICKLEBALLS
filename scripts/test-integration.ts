@@ -109,6 +109,8 @@ try {
   const env = {
     ...process.env,
     NODE_ENV: "development" as const,
+    // Ordinary integration suites deliver inline. Queue-specific suites opt in.
+    BACKGROUND_BACKEND: "",
     PB_TEST_DATABASE: "disposable-docker",
     PB_TEST_BUILD: "1",
     PB_REALTIME_PORT: "3319",

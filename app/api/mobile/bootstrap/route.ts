@@ -1,4 +1,4 @@
-import { auth, googleSignInEnabled } from "@/lib/auth";
+import { appleSignInEnabled, auth, googleSignInEnabled } from "@/lib/auth";
 import { parseActiveCircleId } from "@/lib/circle-cookie";
 import { listMyCircles } from "@/lib/circles";
 import type { MobileBootstrap } from "@/lib/mobile-types";
@@ -8,7 +8,11 @@ import { isSuperAdmin } from "@/lib/super-admin";
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   const headers = { "Cache-Control": "private, no-store" };
-  const providers = { google: googleSignInEnabled, discord: true };
+  const providers = {
+    apple: appleSignInEnabled,
+    google: googleSignInEnabled,
+    discord: true,
+  };
   if (!session)
     return Response.json(
       {

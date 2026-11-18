@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { allowedCommunityText } from "@/lib/community-text";
 import { scheduleLabel, weekdaysSchema } from "@/lib/streak-policy";
 import { requireDateKey, shiftDateKey } from "@/lib/time";
 
 export const MAX_RECURRING_TASKS = 20;
 
-const title = z.string().trim().min(1).max(100);
+const title = z.string().trim().min(1).max(100).refine(allowedCommunityText);
 
 export const recurringTaskInputSchema = z.object({
   title,

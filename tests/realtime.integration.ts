@@ -344,193 +344,43 @@ test("WebSocket upgrades reject missing auth and cross-origin connections", asyn
   expect(await rejected({ "x-test-user": a })).toBe(403);
 });
 
-test("subscribed messages and receipts are pushed, and unauthorized subscriptions reveal nothing", async () => {
+test("older chat commands leave retired threads closed while active circle updates still arrive", async () => {
   const { socket, frames } = await openSocket(a);
-  const conversation = await db.directConversation.findFirstOrThrow({
-    where: { userAId: a, userBId: b },
-  });
-  const subscriptionId = randomUUID();
-  socket.send(
-    JSON.stringify({
-      type: "watch-thread",
-      subscriptionId,
-      conversationId: conversation.id,
-    }),
-  );
-  await until(() => frames.some((frame) => frame.type === "thread"));
-  frames.length = 0;
-  const message = await sendDirectMessage(a, conversation.id, {
-    clientId: randomUUID(),
-    body: "Pushed through WebSocket",
-  });
-  await until(() =>
-    frames.some(
-      (frame) =>
-        frame.type === "thread" &&
-        frame.thread.messages.some((row) => row.id === message.id),
-    ),
-  );
-  const peer = await openSocket(b);
-  const requestId = randomUUID();
-  peer.socket.send(
-    JSON.stringify({
-      type: "read",
-      requestId,
-      conversationId: conversation.id,
-      through: message.sequence,
-    }),
-  );
-  await until(() =>
-    peer.frames.some(
-      (frame) => frame.type === "result" && frame.requestId === requestId,
-    ),
-  );
-  await until(() =>
-    frames.some(
-      (frame) =>
-        frame.type === "thread" &&
-        frame.thread.readThrough === message.sequence,
-    ),
-  );
-  const stranger = await openSocket(outsider);
-  stranger.socket.send(
-    JSON.stringify({
-      type: "watch-thread",
-      subscriptionId,
-      conversationId: conversation.id,
-    }),
-  );
-  await until(() =>
-    stranger.frames.some(
-      (frame) => frame.type === "error" && frame.status === 404,
-    ),
-  );
-  expect(stranger.frames.some((frame) => frame.type === "thread")).toBe(false);
-  socket.send(JSON.stringify({ type: "unwatch-thread", subscriptionId }));
-  await Bun.sleep(100);
-  frames.length = 0;
-  await sendDirectMessage(a, conversation.id, {
-    clientId: randomUUID(),
-    body: "After unsubscribe",
-  });
-  await Bun.sleep(200);
-  expect(frames.some((frame) => frame.type === "thread")).toBe(false);
-  socket.terminate();
-  peer.socket.terminate();
-  stranger.socket.terminate();
-});
-
-test("typing uses ordered socket frames and still enforces conversation access", async () => {
-  const { socket } = await openSocket(a);
-  const peer = await openSocket(b);
-  const conversation = await db.directConversation.findFirstOrThrow({
-    where: { userAId: a, userBId: b },
-  });
-  const clientId = randomUUID();
-  for (const active of [true, false])
-    socket.send(
-      JSON.stringify({
-        type: "typing",
-        conversationId: conversation.id,
-        clientId,
-        active,
-      }),
-    );
-  await until(
-    () =>
-      peer.frames.filter(
-        (frame) => frame.type === "typing" && frame.clientId === clientId,
-      ).length === 2,
-  );
-  expect(
-    peer.frames
-      .filter((frame) => frame.type === "typing")
-      .map((frame) => frame.type === "typing" && frame.active),
-  ).toEqual([true, false]);
-  const stranger = await openSocket(outsider);
-  stranger.socket.send(
-    JSON.stringify({
-      type: "typing",
-      conversationId: conversation.id,
-      clientId: randomUUID(),
-      active: true,
-    }),
-  );
-  await until(() =>
-    stranger.frames.some(
-      (frame) => frame.type === "error" && frame.status === 404,
-    ),
-  );
-  socket.terminate();
-  peer.socket.terminate();
-  stranger.socket.terminate();
-});
-
-test("resubscribing drains more than one page of missed message revisions", async () => {
-  const conversation = await db.directConversation.findFirstOrThrow({
-    where: { userAId: a, userBId: b },
-  });
-  const sent = new Set<string>();
-  for (let index = 0; index < 105; index++) {
-    const message = await sendDirectMessage(a, conversation.id, {
-      clientId: randomUUID(),
-      body: `Missed update ${index}`,
+  try {
+    const conversation = await db.directConversation.findFirstOrThrow({
+      where: { userAId: a, userBId: b },
     });
-    sent.add(message.id);
-  }
-  const { socket, frames } = await openSocket(a);
-  socket.send(
-    JSON.stringify({
-      type: "watch-thread",
-      subscriptionId: randomUUID(),
-      conversationId: conversation.id,
-      sinceRevision: conversation.revision,
-    }),
-  );
-  const received = () =>
-    frames.flatMap((frame) =>
-      frame.type === "thread" ? frame.thread.messages : [],
+    const conversationId = conversation.id;
+    const requestId = randomUUID();
+    const subscriptionId = randomUUID();
+    for (const command of [
+      { type: "watch-thread", conversationId, subscriptionId },
+      { type: "typing", conversationId, clientId: randomUUID(), active: true },
+      { type: "read", conversationId, through: 1, requestId },
+      { type: "unwatch-thread", subscriptionId },
+    ])
+      socket.send(JSON.stringify(command));
+    await writer.query('UPDATE "Circle" SET name = $1 WHERE id = $2', [
+      "Socket refresh",
+      circle,
+    ]);
+    await until(() =>
+      frames.some(
+        (frame) =>
+          frame.type === "refresh" &&
+          frame.circleId === circle &&
+          frame.resources?.includes("circles"),
+      ),
     );
-  await until(() =>
-    [...sent].every((id) => received().some((message) => message.id === id)),
-  );
-  const pages = frames.filter((frame) => frame.type === "thread");
-  expect(pages).toHaveLength(2);
-  expect(pages[0].thread.moreChanges).toBe(true);
-  expect(pages[1].thread.moreChanges).toBe(false);
-  expect(new Set(received().map((message) => message.id)).size).toBe(105);
-  socket.terminate();
-}, 15_000);
-
-test("removing circle membership stops an already subscribed group thread", async () => {
-  await db.membership.create({ data: { userId: b, circleId: circle } });
-  const group = (await directInbox(a, circle)).find(
-    (chat) => chat.kind === "group",
-  );
-  if (!group) throw new Error("Missing group conversation");
-  const { socket, frames } = await openSocket(b);
-  socket.send(
-    JSON.stringify({
-      type: "watch-thread",
-      subscriptionId: randomUUID(),
-      conversationId: group.id,
-    }),
-  );
-  await until(() => frames.some((frame) => frame.type === "thread"));
-  await db.membership.delete({
-    where: { userId_circleId: { userId: b, circleId: circle } },
-  });
-  await until(() =>
-    frames.some((frame) => frame.type === "error" && frame.status === 404),
-  );
-  frames.length = 0;
-  await sendDirectMessage(a, group.id, {
-    clientId: randomUUID(),
-    body: "Private after removal",
-  });
-  await Bun.sleep(200);
-  expect(frames.some((frame) => frame.type === "thread")).toBe(false);
-  socket.terminate();
+    expect(
+      frames.some((frame) =>
+        ["thread", "typing", "result"].includes(frame.type),
+      ),
+    ).toBe(false);
+  } finally {
+    socket.terminate();
+    await until(() => socket.readyState === WebSocket.CLOSED);
+  }
 });
 
 test("revoking a session immediately closes its open socket", async () => {

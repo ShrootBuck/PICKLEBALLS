@@ -44,6 +44,8 @@ export type ProofPost = PostBase & {
   kind: "proof";
   title: string;
   commitmentId: string;
+  previousAttemptId?: string | null;
+  replacementId?: string | null;
   mediaIds: string[];
   reviewStatus: ProofStatus;
   autoApprovedAt?: string | null;

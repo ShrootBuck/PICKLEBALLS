@@ -189,7 +189,7 @@ test("private streak notes never notify, shared notes do", async () => {
   }
 });
 
-test("proof captions, review notes, and bucket details preserve mentions without duplicate activity alerts", async () => {
+test("proof captions and review notes notify mentioned members without duplicate activity alerts", async () => {
   const task = await createCommitment(owner, circleId, {
     title: "Finish practice",
   });
@@ -227,15 +227,22 @@ test("proof captions, review notes, and bucket details preserve mentions without
   expect(reviewAlerts.map((alert) => alert.recipientId).sort()).toEqual(
     [owner, late].sort(),
   );
+});
+
+test("retired bucket list activity keeps mention text without sending alerts", async () => {
   const bucket = await proposeBucketItem(actor, circleId, {
     circleId,
     title: "Saturday games",
     details: tag(peer),
   });
+  const stored = await prisma.bucketItem.findUniqueOrThrow({
+    where: { id: bucket.id },
+  });
   const bucketAlerts = await prisma.notification.findMany({
     where: { entityId: bucket.id, recipientId: peer },
   });
-  expect(bucketAlerts).toHaveLength(1);
-  expect(bucketAlerts[0].title).toContain("mentioned you");
-  expect(bucketAlerts[0].body).toBe(`@${peer}`);
+  expect(
+    readMentions(stored.details ?? "").map((mention) => mention.userId),
+  ).toEqual([peer]);
+  expect(bucketAlerts).toHaveLength(0);
 });

@@ -8,6 +8,7 @@ import {
   feedBoundary,
   parseFeedCursor,
 } from "@/lib/feed-cursor";
+import { visibility } from "@/lib/moderation";
 import {
   pendingPostApprovalFilter,
   postApprovalInclude,
@@ -33,6 +34,8 @@ export async function countProofsAwaitingVerdict(
   userId: string,
 ) {
   const prisma = getPrisma();
+  const hidden = await visibility(userId, circleId);
+  const ownerId = { not: userId, notIn: hidden.users };
   const [proofs, posts] = await Promise.all([
     prisma.taskProof.count({
       where: {
@@ -40,7 +43,8 @@ export async function countProofsAwaitingVerdict(
         reviewStatus: "PENDING",
         commitment: reviewableCommitmentFilter(),
         replacedById: null,
-        ownerId: { not: userId },
+        ownerId,
+        id: { notIn: hidden.ids("proof") },
         reviews: { none: { reviewerId: userId } },
       },
     }),
@@ -48,6 +52,27 @@ export async function countProofsAwaitingVerdict(
       where: {
         circleId,
         ...pendingPostApprovalFilter(userId),
+        ownerId,
+        AND: [
+          {
+            OR: [
+              { checkInUpdateId: null },
+              { checkInUpdateId: { notIn: hidden.ids("check-in") } },
+            ],
+          },
+          {
+            OR: [
+              { streakEventId: null },
+              { streakEventId: { notIn: hidden.ids("streak") } },
+            ],
+          },
+          {
+            OR: [
+              { screenTimeSubmissionId: null },
+              { screenTimeSubmissionId: { notIn: hidden.ids("screen-time") } },
+            ],
+          },
+        ],
         OR: [
           { streakEventId: null },
           { streakEvent: { streak: { visibility: "CIRCLE" } } },
@@ -114,12 +139,14 @@ export function toSocialTask(task: {
 export async function getSocialMembers(
   circleId: string,
   dayKey?: string,
+  viewerId?: string,
 ): Promise<SocialMember[]> {
   const today = dateKey(await circleTimeZone(circleId));
   dayKey ??= today;
   const day = requireDateKey(dayKey);
+  const hidden = viewerId ? await visibility(viewerId, circleId) : null;
   const rows = await getPrisma().membership.findMany({
-    where: { circleId },
+    where: { circleId, userId: { notIn: hidden?.users ?? [] } },
     orderBy: { createdAt: "asc" },
     include: {
       user: {
@@ -140,6 +167,7 @@ export async function getSocialMembers(
               signal: true,
               blocker: true,
               updates: {
+                where: { id: { notIn: hidden?.ids("check-in") ?? [] } },
                 orderBy: [{ createdAt: "desc" }, { id: "desc" }],
                 take: 1,
                 select: { valence: true, journal: true },
@@ -266,9 +294,16 @@ async function readPosts({
   until?: Date;
 }): Promise<FeedPost[]> {
   const prisma = getPrisma();
+  const hidden = await visibility(viewerId, circleId);
   const [proofs, updates, screenTimes, streaks, members] = await Promise.all([
     prisma.taskProof.findMany({
       where: {
+        AND: [
+          {
+            ownerId: { notIn: hidden.users },
+            id: { notIn: hidden.ids("proof") },
+          },
+        ],
         circleId,
         ...(!includeReplaced ? { replacedById: null } : {}),
         ...(timelineOnly
@@ -305,6 +340,7 @@ async function readPosts({
         reviewStatus: true,
         autoApprovedAt: true,
         replacedById: true,
+        replaces: includeReplaced ? { select: { id: true } } : false,
         ownerId: true,
         owner: { select: socialAuthorSelect },
         commitment: {
@@ -333,6 +369,12 @@ async function readPosts({
     }),
     prisma.checkInUpdate.findMany({
       where: {
+        AND: [
+          {
+            userId: { notIn: hidden.users },
+            id: { notIn: hidden.ids("check-in") },
+          },
+        ],
         circleId,
         ...(memberId ? { userId: memberId } : {}),
         ...(pendingOnly
@@ -361,6 +403,12 @@ async function readPosts({
     }),
     prisma.screenTimeSubmission.findMany({
       where: {
+        AND: [
+          {
+            userId: { notIn: hidden.users },
+            id: { notIn: hidden.ids("screen-time") },
+          },
+        ],
         circleId,
         ...(memberId ? { userId: memberId } : {}),
         ...(pendingOnly
@@ -392,6 +440,12 @@ async function readPosts({
     }),
     prisma.streakEvent.findMany({
       where: {
+        AND: [
+          {
+            userId: { notIn: hidden.users },
+            id: { notIn: hidden.ids("streak") },
+          },
+        ],
         circleId,
         // Private streaks never post, but the feed must not depend on that.
         streak: { visibility: "CIRCLE" },
@@ -461,6 +515,16 @@ async function readPosts({
         title: p.commitment.title,
         mediaIds: p.mediaIds,
         reviewStatus: p.reviewStatus,
+        ...(includeReplaced && {
+          previousAttemptId:
+            p.replaces && !hidden.ids("proof").includes(p.replaces.id)
+              ? p.replaces.id
+              : null,
+          replacementId:
+            p.replacedById && !hidden.ids("proof").includes(p.replacedById)
+              ? p.replacedById
+              : null,
+        }),
         autoApprovedAt: p.autoApprovedAt?.toISOString() ?? null,
         expired:
           p.commitment.status === "MISSED" ||

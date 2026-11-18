@@ -8,7 +8,7 @@ import { JoinCircleButton } from "@/components/join/join-circle-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { auth, googleSignInEnabled } from "@/lib/auth";
+import { appleSignInEnabled, auth, googleSignInEnabled } from "@/lib/auth";
 import { findGroupInvite, groupInvitePrefix } from "@/lib/group-invites";
 import { hashInviteToken } from "@/lib/invites";
 import { getPrisma } from "@/lib/prisma";
@@ -143,6 +143,7 @@ export default async function JoinPage({
         ) : (
           <SignInButtons
             inviteToken={token}
+            appleEnabled={appleSignInEnabled}
             googleEnabled={googleSignInEnabled}
           />
         )}

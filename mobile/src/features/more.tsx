@@ -2,6 +2,12 @@ import { Smartphone, Trophy } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Linking, Share, View } from "react-native";
 import type { Banner, BannerSnapshot } from "../../../lib/banner-types";
+import {
+  deliveryPrivacy,
+  moderationPrivacy,
+  screenTimeConsent,
+  screenTimeSharing,
+} from "../../../lib/privacy-disclosures";
 import type { SocialMember } from "../../../lib/social-types";
 import { useAction, useApp, useResource } from "../data/state";
 import {
@@ -24,6 +30,7 @@ import {
   T,
   Toggle,
 } from "../ui/kit";
+import { Attachments } from "./feed";
 import { MediaPicker, TaskRow } from "./tasks";
 
 type Invite = {
@@ -640,6 +647,8 @@ export function ScreenTime() {
     `/api/mobile/screen-time${week ? `?week=${week}` : ""}`,
   );
   const [ids, setIds] = useState<string[]>([]);
+  const [visibleScreenshot, setVisibleScreenshot] = useState<string>();
+  const [consent, setConsent] = useState(false);
   const [runId, setRunId] = useState<string>();
   const [reading, setReading] = useState<ReadResult["reading"]>();
   const [readError, setReadError] = useState("");
@@ -651,6 +660,8 @@ export function ScreenTime() {
     if (!runId) return;
     if (read.data?.reading) {
       setReading(read.data.reading);
+      setIds([]);
+      setConsent(false);
       setRunId(undefined);
       refresh();
     } else if (read.data?.error) {
@@ -676,104 +687,134 @@ export function ScreenTime() {
         step={7}
         change={setWeek}
       />
-      <Card list title="This week's circle">
+      <Card list title="Circle leaderboard">
         {data.standings.map((person) => (
-          <Row
-            key={person.userId}
-            title={person.name}
-            detail={
-              person.improvement == null
-                ? undefined
-                : `${person.improvement >= 0 ? "Down" : "Up"} ${Math.abs(person.improvement)} minutes from last week`
-            }
-            icon={person.rank === 1 ? Trophy : Smartphone}
-            color={person.rank === 1 ? c.amber : c.muted}
-            right={
-              person.dailyAverageMinutes == null ? (
-                <Badge label="Waiting" />
-              ) : (
-                <T weight="600" style={{ fontVariant: ["tabular-nums"] }}>
-                  {minutesLabel(person.dailyAverageMinutes)}
-                </T>
-              )
-            }
-          />
-        ))}
-      </Card>
-      <Card title="Upload last week's screenshot">
-        <T size={13} color={c.muted}>
-          Open Screen Time, choose Week, then go back one week. Your screenshot
-          is sent through OpenRouter to read the daily average and shared with
-          your circle.
-        </T>
-        <MediaPicker
-          value={ids}
-          onChange={(value) => {
-            setIds(value);
-            setReading(undefined);
-            setReadError("");
-          }}
-          photosOnly
-          multiple={false}
-        />
-        <Button
-          label={
-            runId
-              ? "Reading screenshot…"
-              : action.busy
-                ? "Starting read…"
-                : "Read screenshot"
-          }
-          kind="primary"
-          disabled={action.busy || !!runId || !ids.length}
-          onPress={() =>
-            action.run(async () => {
-              setReadError("");
-              const result = await action.mutate<ReadResult>(
-                "/api/screen-time/read",
-                "POST",
-                {
-                  mediaId: ids[0],
-                  circleId: circle?.id,
-                  weekStart: data.latest,
-                },
-              );
-              if (result.error) throw new Error(result.error);
-              setReading(result.reading);
-              setRunId(result.runId);
-            })
-          }
-        />
-        {reading && (
-          <>
-            <T weight="600">
-              Read as {minutesLabel(reading.dailyAverageMinutes)} per day
-            </T>
-            <Button
-              kind="outline"
-              label="Confirm reading"
-              disabled={action.busy}
-              onPress={() =>
-                action.run(async () => {
-                  await action.mutate("/api/screen-time", "POST", {
-                    readingId: reading.id,
-                    circleId: circle?.id,
-                  });
-                  setReading(undefined);
-                  setIds([]);
-                })
+          <View key={person.userId}>
+            <Row
+              onPress={() => go(`/members/${person.userId}`)}
+              title={person.name}
+              detail={
+                person.improvement == null
+                  ? undefined
+                  : `${person.improvement >= 0 ? "Down" : "Up"} ${Math.abs(person.improvement)} minutes from last week`
+              }
+              icon={person.rank === 1 ? Trophy : Smartphone}
+              color={person.rank === 1 ? c.amber : c.muted}
+              right={
+                person.dailyAverageMinutes == null ? (
+                  <Badge label="Waiting" />
+                ) : (
+                  <T weight="600" style={{ fontVariant: ["tabular-nums"] }}>
+                    {minutesLabel(person.dailyAverageMinutes)}
+                  </T>
+                )
               }
             />
-          </>
-        )}
-        <Notice message={action.error || readError || read.error} />
+            {person.topApps?.length > 0 && (
+              <T size={13} color={c.muted}>
+                {person.topApps
+                  .map((app) => `${app.name} · ${minutesLabel(app.minutes)}`)
+                  .join(", ")}
+              </T>
+            )}
+            {person.mediaId && (
+              <Button
+                compact
+                kind="plain"
+                label={`View ${person.name}’s screenshot`}
+                onPress={() =>
+                  setVisibleScreenshot(person.mediaId ?? undefined)
+                }
+              />
+            )}
+          </View>
+        ))}
       </Card>
+      {visibleScreenshot && (
+        <Sheet
+          title="Screen Time screenshot"
+          close={() => setVisibleScreenshot(undefined)}
+        >
+          <Attachments ids={[visibleScreenshot]} />
+        </Sheet>
+      )}
+      {data.week === data.latest && (
+        <Card title="Upload last week's screenshot">
+          <T size={13} color={c.muted}>
+            Choose the previous completed week in Screen Time.{" "}
+            {screenTimeSharing}
+          </T>
+          <MediaPicker
+            value={ids}
+            onChange={(value) => {
+              setConsent(false);
+              setIds(value);
+              setReading(undefined);
+              setReadError("");
+            }}
+            photosOnly
+            multiple={false}
+          />
+          <Row
+            title={screenTimeConsent}
+            right={
+              <Toggle
+                label={screenTimeConsent}
+                value={consent}
+                onValueChange={setConsent}
+                disabled={!ids.length || !!runId || action.busy}
+              />
+            }
+          />
+          <Button
+            label={
+              runId
+                ? "Reading screenshot…"
+                : action.busy
+                  ? "Starting read…"
+                  : "Read screenshot"
+            }
+            kind="primary"
+            disabled={action.busy || !!runId || !ids.length || !consent}
+            onPress={() =>
+              action.run(async () => {
+                setReadError("");
+                const result = await action.mutate<ReadResult>(
+                  "/api/screen-time/read",
+                  "POST",
+                  {
+                    consent,
+                    mediaId: ids[0],
+                    circleId: circle?.id,
+                    weekStart: data.latest,
+                  },
+                );
+                if (result.error) throw new Error(result.error);
+                setReading(result.reading);
+                if (result.reading) {
+                  setIds([]);
+                  setConsent(false);
+                }
+                setRunId(result.runId);
+              })
+            }
+          />
+          {reading && (
+            <T weight="600">
+              Posted to your circle: {minutesLabel(reading.dailyAverageMinutes)}{" "}
+              per day.
+            </T>
+          )}
+          <Notice message={action.error || readError || read.error} />
+        </Card>
+      )}
       <Section title="Your recent weeks">
         {data.history.length ? (
           <Card list>
             {data.history.map((item) => (
               <Row
                 key={item.week}
+                onPress={() => setWeek(item.week)}
                 title={`Week of ${new Date(`${item.week}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`}
                 right={
                   <T color={c.muted} style={{ fontVariant: ["tabular-nums"] }}>
@@ -794,7 +835,7 @@ export function ScreenTime() {
 export function Privacy() {
   return (
     <>
-      <Heading title="Privacy policy" detail="Updated November 13, 2026" />
+      <Heading title="Privacy policy" detail="Updated November 17, 2026" />
       <T color={c.muted}>
         Pickle Balls is a project operated by Zayd Krunz. The app uses account
         information and the content you share to provide tasks, habits, and
@@ -802,11 +843,12 @@ export function Privacy() {
       </T>
       <Section title="Signing in">
         <T color={c.muted}>
-          Google or Discord provides your account ID, name, email address,
-          verification status, and profile photo. Discord may also provide a
-          username. Provider access and refresh tokens are encrypted on the
-          server. Linking another sign-in method attaches it to your existing
-          account. The app requests basic profile and email access.
+          Apple lets you share your name and either your email or a private
+          relay address. Google or Discord provides your account ID, name, email
+          address, verification status, and profile photo. Discord may also
+          provide a username. Provider access and refresh tokens are encrypted
+          on the server. Linking another sign-in method attaches it to your
+          existing account. The app requests basic profile and email access.
         </T>
       </Section>
       <Section title="What you share">
@@ -821,12 +863,12 @@ export function Privacy() {
       <Section title="Services and devices">
         <T color={c.muted}>
           Hosting, storage, and network services process uploads, IP addresses,
-          browser and device details, and operational logs. Screen Time
-          screenshots are sent through OpenRouter to an AI model provider.
-          Optional notifications use your browser's push service or Expo, Apple,
-          and Google delivery services. Native sign-in cookies are stored using
-          the device's secure storage.
+          browser and device details, and operational logs. Native sign-in
+          cookies are stored using the device's secure storage.
         </T>
+        <T color={c.muted}>{screenTimeSharing}</T>
+        <T color={c.muted}>{deliveryPrivacy}</T>
+        <T color={c.muted}>{moderationPrivacy}</T>
         <T color={c.muted}>
           Account information is used to operate the app. Personal information
           is never sold.
@@ -850,9 +892,9 @@ export function Privacy() {
           other people.
         </T>
         <T color={c.muted}>
-          You can revoke access in Google or Discord account settings. Use
-          Pickle Balls sign-out or deletion controls to end an existing app
-          session or remove the account.
+          You can revoke access in your provider account settings. Use Pickle
+          Balls sign-out or deletion controls to end an existing app session or
+          remove the account.
         </T>
       </Section>
       <Section title="Questions">

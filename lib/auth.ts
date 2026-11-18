@@ -10,6 +10,7 @@ import {
 } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 
+import { revokeAppleAccess } from "@/lib/apple-revocation";
 import { ensureBootstrapMembership } from "@/lib/bootstrap";
 import { ACTIVE_CIRCLE_COOKIE } from "@/lib/circle-cookie";
 import {
@@ -19,6 +20,7 @@ import {
 } from "@/lib/invites";
 import { getInitials as initials } from "@/lib/names";
 import { getPrisma } from "@/lib/prisma";
+import { reviewPeerPrefix } from "@/lib/reviewer-demo";
 
 function oauthClaim(state: Awaited<ReturnType<typeof getOAuthState>>) {
   const context = state?.serverContext;
@@ -40,21 +42,43 @@ const configuredOrigins = [
   process.env.NEXT_PUBLIC_APP_URL,
 ].filter((value): value is string => Boolean(value));
 
+export const appleSignInEnabled = Boolean(
+  process.env.APPLE_CLIENT_ID && process.env.APPLE_CLIENT_SECRET,
+);
+
 export const googleSignInEnabled = Boolean(
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
 );
 
 function supportedProvider(provider: unknown) {
   return (
-    provider === "discord" || (provider === "google" && googleSignInEnabled)
+    provider === "discord" ||
+    (provider === "apple" && appleSignInEnabled) ||
+    (provider === "google" && googleSignInEnabled)
   );
 }
 
 export const auth = betterAuth({
   appName: "Pickle Balls",
   database: prismaAdapter(getPrisma(), { provider: "postgresql" }),
-  trustedOrigins: [...new Set(configuredOrigins)],
+  trustedOrigins: [
+    ...new Set(configuredOrigins),
+    ...(appleSignInEnabled ? ["https://appleid.apple.com"] : []),
+  ],
   socialProviders: {
+    ...(appleSignInEnabled
+      ? {
+          apple: {
+            clientId: process.env.APPLE_CLIENT_ID ?? "",
+            clientSecret: process.env.APPLE_CLIENT_SECRET ?? "",
+            disableImplicitSignUp: true,
+            disableIdTokenSignIn: true,
+            mapProfileToUser: (profile: { name?: string }) => ({
+              name: profile.name?.trim() || "Pickle Balls member",
+            }),
+          },
+        }
+      : {}),
     ...(googleSignInEnabled
       ? {
           google: {
@@ -119,7 +143,7 @@ export const auth = betterAuth({
       if (!supportedProvider(source.oauth?.providerId)) {
         return { error: "unsupported_sign_in_provider" };
       }
-      // Open registration: Google and Discord users may sign up. An invite is only
+      // Open registration: Supported providers may sign up. An invite is only
       // needed to join somebody else's circle; creating your own happens
       // on /circles after sign-in.
     },
@@ -209,9 +233,24 @@ export const auth = betterAuth({
     }),
   },
   databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          if (session.userId.startsWith(reviewPeerPrefix))
+            throw new APIError("FORBIDDEN");
+        },
+      },
+    },
     account: {
+      delete: {
+        before: async (account) => {
+          if (account.providerId === "apple") await revokeAppleAccess(account);
+        },
+      },
       create: {
         before: async (account) => {
+          if (account.userId.startsWith(reviewPeerPrefix))
+            throw new APIError("FORBIDDEN");
           // Keep the existing issuer/accountId uniqueness contract while newer
           // Better Auth releases identify accounts by providerId/accountId.
           const issuer =
@@ -219,7 +258,9 @@ export const auth = betterAuth({
               ? "https://discord.com"
               : account.providerId === "google"
                 ? "https://accounts.google.com"
-                : null;
+                : account.providerId === "apple"
+                  ? "https://appleid.apple.com"
+                  : null;
           if (!issuer) throw new APIError("BAD_REQUEST");
           return { data: { ...account, issuer } };
         },
@@ -296,6 +337,7 @@ export const auth = betterAuth({
       "/sign-in/social": { window: 60, max: 8 },
       "/link-social": { window: 60, max: 8 },
       "/callback/discord": { window: 60, max: 12 },
+      "/callback/apple": { window: 60, max: 12 },
       "/callback/google": { window: 60, max: 12 },
     },
   },

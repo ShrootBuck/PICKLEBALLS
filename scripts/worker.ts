@@ -81,6 +81,7 @@ await register("publish-media-proof", 5);
 await register("notification", 3);
 await register("message-notification", 3);
 await register("banner-notification", 3);
+await register("native-push-receipts");
 await register("recover-message-pushes");
 await register("reconcile-missed-tasks");
 await register("auto-approve-posts");
@@ -116,6 +117,17 @@ if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
       tz: "UTC",
       singletonKey: "schedule",
       group: { id: "auto-approve-posts" },
+      missed: "once",
+    },
+  );
+  await boss.schedule(
+    "native-push-receipts",
+    "*/5 * * * *",
+    {},
+    {
+      tz: "UTC",
+      singletonKey: "schedule",
+      group: { id: "native-push-receipts" },
       missed: "once",
     },
   );

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 
+import { visibility } from "@/lib/moderation";
 import { getPrisma } from "@/lib/prisma";
 import { immutableImageResponse } from "@/lib/r2";
 import { getRequestMembership } from "@/lib/request";
@@ -14,8 +15,19 @@ async function handleGET(
   const auth = await getRequestMembership(request.headers);
   if (!auth) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const { id } = await context.params;
+  const hidden = await visibility(
+    auth.session.user.id,
+    auth.membership.circleId,
+  );
   const image = await getPrisma().taskProofImage.findFirst({
-    where: { proofId: id, proof: { circleId: auth.membership.circleId } },
+    where: {
+      proofId: id,
+      proof: {
+        circleId: auth.membership.circleId,
+        ownerId: { notIn: hidden.users },
+        id: { notIn: hidden.ids("proof") },
+      },
+    },
   });
   if (!image)
     return NextResponse.json({ error: "Not found." }, { status: 404 });

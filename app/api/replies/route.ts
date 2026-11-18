@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-
 import { jsonError, readJson } from "@/lib/api";
 import { likeInclude, likeSummary } from "@/lib/like-summary";
+import { assertInteractionVisible, visibility } from "@/lib/moderation";
 import { getPrisma } from "@/lib/prisma";
 import { getProofDiscussion } from "@/lib/proof-discussion";
 import { limitAction } from "@/lib/rate-limit";
@@ -70,6 +70,16 @@ async function handleGET(request: Request) {
         ),
       );
     }
+    await assertInteractionVisible(
+      auth.session.user.id,
+      auth.membership.circleId,
+      targetType,
+      targetId,
+    );
+    const hidden = await visibility(
+      auth.session.user.id,
+      auth.membership.circleId,
+    );
     const field = {
       COMMITMENT: "commitmentId",
       CHECK_IN: "checkInId",
@@ -80,7 +90,12 @@ async function handleGET(request: Request) {
       STREAK_EVENT: "streakEventId",
       SCREEN_TIME: "screenTimeSubmissionId",
     }[targetType];
-    const where = { circleId: auth.membership.circleId, [field]: targetId };
+    const where = {
+      authorId: { notIn: hidden.users },
+      id: { notIn: hidden.ids("reply") },
+      circleId: auth.membership.circleId,
+      [field]: targetId,
+    };
     const cursor = before
       ? await getPrisma().socialReply.findFirst({
           where: { ...where, id: before },

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { SignInButtons } from "@/components/auth/sign-in-buttons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { auth, googleSignInEnabled } from "@/lib/auth";
+import { appleSignInEnabled, auth, googleSignInEnabled } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -48,10 +48,19 @@ export default async function SignInPage({
             </AlertDescription>
           </Alert>
         )}
-        <SignInButtons googleEnabled={googleSignInEnabled} />
+        <SignInButtons
+          appleEnabled={appleSignInEnabled}
+          googleEnabled={googleSignInEnabled}
+        />
+        <Link
+          href="/demo"
+          className="text-center text-sm font-medium underline underline-offset-4"
+        >
+          Explore demo circle
+        </Link>
         <p className="text-xs leading-relaxed text-muted-foreground">
           Already use a different login? Sign in with it first, then connect
-          Google or Discord in Settings to keep the same account.
+          another sign-in method in Settings to keep the same account.
         </p>
         <p className="text-center text-sm text-muted-foreground">
           Starting fresh?{" "}

@@ -2,6 +2,7 @@ import "server-only";
 
 import type { ActivityKind, Prisma } from "@/generated/prisma/client";
 import { mentionText, readMentions } from "@/lib/mentions";
+import { isBlockedPair, notificationContentHidden } from "@/lib/moderation";
 import {
   bucketItemHref,
   postHref,
@@ -115,6 +116,11 @@ export async function createNotificationAndPush(
   if (input.recipientId === input.actorId && !input.allowSelf) return null;
   if (!shouldCreateNotification(input.kind)) return null;
   const prisma = context?.prisma ?? getPrisma();
+  if (
+    (await isBlockedPair(input.recipientId, input.actorId, prisma)) ||
+    (await notificationContentHidden(input, prisma))
+  )
+    return null;
   const prefs =
     input.prefs ?? (await getNotificationPrefs(input.recipientId, prisma));
   const fallbackUrl = squadHref(input.circleId, input.entityId);
@@ -747,7 +753,17 @@ export async function deliverQueuedNotification(notificationId: string) {
   const notification = await prisma.notification.findUnique({
     where: { id: notificationId },
   });
-  if (!notification || notification.readAt) return { skipped: true };
+  if (
+    !notification ||
+    notification.readAt ||
+    (await isBlockedPair(
+      notification.recipientId,
+      notification.actorId,
+      prisma,
+    )) ||
+    (await notificationContentHidden(notification, prisma))
+  )
+    return { skipped: true };
   const membership = await prisma.membership.findUnique({
     where: {
       userId_circleId: {

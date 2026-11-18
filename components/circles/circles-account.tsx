@@ -15,11 +15,13 @@ import {
 export function CirclesAccount({
   userId,
   linkedProviders,
+  appleEnabled,
   googleEnabled,
   accountError,
 }: {
   userId: string;
   linkedProviders: string[];
+  appleEnabled: boolean;
   googleEnabled: boolean;
   accountError?: string;
 }) {
@@ -39,6 +41,7 @@ export function CirclesAccount({
           userId={userId}
           showCirclesLink={false}
           linkedProviders={linkedProviders}
+          appleEnabled={appleEnabled}
           googleEnabled={googleEnabled}
           accountError={accountError}
         />

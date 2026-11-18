@@ -20,12 +20,14 @@ export function AccountSettings({
   userId,
   showCirclesLink = true,
   linkedProviders,
+  appleEnabled,
   googleEnabled,
   accountError,
 }: {
   userId: string;
   showCirclesLink?: boolean;
   linkedProviders: string[];
+  appleEnabled: boolean;
   googleEnabled: boolean;
   accountError?: string;
 }) {
@@ -60,6 +62,7 @@ export function AccountSettings({
       <CardContent className="flex flex-col gap-3">
         <ConnectedAccounts
           linkedProviders={linkedProviders}
+          appleEnabled={appleEnabled}
           googleEnabled={googleEnabled}
           callbackPath={showCirclesLink ? "/settings" : "/circles"}
           error={accountError}

@@ -6,17 +6,21 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
+import type { SignInProvider } from "@/lib/sign-in-providers";
+import appleButton from "@/mobile/assets/continue-with-apple.png";
 
 export function SignInButtons({
   inviteToken,
+  appleEnabled,
   googleEnabled,
 }: {
   inviteToken?: string;
+  appleEnabled: boolean;
   googleEnabled: boolean;
 }) {
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  async function signIn(provider: "google" | "discord") {
+  async function signIn(provider: SignInProvider) {
     setPending(provider);
     setError(null);
     try {
@@ -40,6 +44,27 @@ export function SignInButtons({
   }
   return (
     <div className="flex flex-col gap-3">
+      {appleEnabled && (
+        <Button
+          size="lg"
+          variant="outline"
+          className="w-full bg-black hover:bg-black text-white hover:text-white"
+          disabled={pending !== null}
+          onClick={() => signIn("apple")}
+        >
+          {pending === "apple" ? (
+            "Opening Apple..."
+          ) : (
+            <Image
+              src={appleButton}
+              alt="Continue with Apple"
+              width={205}
+              height={36}
+              unoptimized
+            />
+          )}
+        </Button>
+      )}
       {googleEnabled && (
         <Button
           variant="outline"

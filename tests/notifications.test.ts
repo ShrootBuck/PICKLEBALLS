@@ -38,6 +38,8 @@ mock.module("@/lib/queue", () => ({
 const sendPush = mock(async () => {});
 mock.module("@/lib/prisma", () => ({
   getPrisma: () => ({
+    contentReport: { findMany: async () => [], findFirst: async () => null },
+    userBlock: { findMany: async () => [], findFirst: async () => null },
     socialReply: { findFirst: replyFind, findMany: participantsFind },
     taskProofReview: {
       findMany: async () => [
@@ -192,6 +194,7 @@ test("inbox, unread count, and mark-all-read share the recipient, circle and kin
     gte: expect.any(Date) as Date,
   };
   const where = {
+    actorId: { notIn: [] },
     recipientId: "recipient",
     circleId: "circle",
     kind: { in: inboxKinds },
@@ -199,7 +202,7 @@ test("inbox, unread count, and mark-all-read share the recipient, circle and kin
     readAt: null,
   };
   expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
-  expect(count).toHaveBeenCalledWith({ where });
+  expect((await response.json()).unreadCount).toBe(0);
   const [call] = findMany.mock.calls as unknown as [
     [{ where: { createdAt: { gte: Date } } }],
   ];

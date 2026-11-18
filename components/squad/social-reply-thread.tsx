@@ -40,6 +40,7 @@ import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { appFetch } from "@/lib/app-refresh";
 import { uploadMedia } from "@/lib/media-upload";
+import { safetyHref } from "@/lib/moderation-types";
 import type { InteractivePost } from "@/lib/social-types";
 import { formatReplyTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -259,6 +260,14 @@ function ReplyItem({
             {formatReplyTime(reply.createdAt, timeZone)}
             {edited ? " · edited" : ""}
           </time>
+          {!mine && reply.author.id !== "deleted" && (
+            <a
+              href={safetyHref(reply.verdict ? "review" : "reply", reply.id)}
+              className="ml-auto text-xs text-muted-foreground underline"
+            >
+              Report or block
+            </a>
+          )}
           {!reply.verdict && mine && !editing ? (
             <span className="ml-auto flex basis-full items-center justify-end gap-1 sm:basis-auto">
               {editable && (

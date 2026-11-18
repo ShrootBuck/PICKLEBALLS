@@ -25,14 +25,22 @@ mock.module("@/lib/bootstrap", () => ({
 process.env.BETTER_AUTH_URL = "http://localhost:3000";
 process.env.BETTER_AUTH_SECRET =
   "social-test-secret-that-is-long-enough-for-better-auth";
+process.env.APPLE_CLIENT_ID = "test-apple";
+process.env.APPLE_CLIENT_SECRET = "test-apple-secret";
 process.env.GOOGLE_CLIENT_ID = "test-google-client";
 process.env.GOOGLE_CLIENT_SECRET = "test-google-secret";
 const { auth } = await import("@/lib/auth");
-type Provider = "google" | "discord";
+type Provider = "apple" | "google" | "discord";
 const profiles: Record<
   Provider,
   { id: string; name: string; email: string; emailVerified: boolean }
 > = {
+  apple: {
+    id: "apple-subject",
+    name: "Apple Member",
+    email: "member@privaterelay.appleid.com",
+    emailVerified: true,
+  },
   google: {
     id: "google-user",
     name: "Google Name",
@@ -81,7 +89,26 @@ async function finish(provider: Provider, started: Response, cookie = "") {
   expect(started.status).toBe(200);
   const url = new URL((await started.json()).url);
   const state = url.searchParams.get("state");
-  expect(state).toBeTruthy();
+  if (!state) throw new Error("Missing OAuth state");
+  if (provider === "apple") {
+    expect(url.origin).toBe("https://appleid.apple.com");
+    expect(url.searchParams.get("response_mode")).toBe("form_post");
+    const posted = await auth.handler(
+      new Request(`${origin}/api/auth/callback/apple`, {
+        method: "POST",
+        headers: { origin: "https://appleid.apple.com" },
+        body: new URLSearchParams({ state, code: "test-code" }),
+      }),
+    );
+    expect(posted.status).toBe(302);
+    return auth.handler(
+      new Request(posted.headers.get("location") ?? "", {
+        headers: {
+          cookie: [cookie, cookies(started)].filter(Boolean).join("; "),
+        },
+      }),
+    );
+  }
   return auth.handler(
     new Request(
       `${origin}/api/auth/callback/${provider}?code=test-code&state=${encodeURIComponent(state ?? "")}`,
@@ -112,8 +139,13 @@ beforeEach(async () => {
   context.skipCSRFCheck = false;
   context.skipOriginCheck = false;
   for (const provider of await context.socialProviders) {
-    if (provider.id !== "google" && provider.id !== "discord") continue;
-    const id: Provider = provider.id === "google" ? "google" : "discord";
+    if (
+      provider.id !== "apple" &&
+      provider.id !== "google" &&
+      provider.id !== "discord"
+    )
+      continue;
+    const id = provider.id as Provider;
     provider.validateAuthorizationCode = async () => ({
       accessToken: "test-access-token",
     });
@@ -128,7 +160,7 @@ beforeEach(async () => {
   }
 });
 
-for (const provider of ["google", "discord"] as const) {
+for (const provider of ["apple", "google", "discord"] as const) {
   test(`${provider} registers without an invite and returns to the same account`, async () => {
     const first = await login(provider);
     expect(first.status).toBe(302);
@@ -141,7 +173,9 @@ for (const provider of ["google", "discord"] as const) {
     expect(database.account[0].issuer).toBe(
       provider === "discord"
         ? "https://discord.com"
-        : "https://accounts.google.com",
+        : provider === "apple"
+          ? "https://appleid.apple.com"
+          : "https://accounts.google.com",
     );
     expect(bootstrap).toEqual([null]);
   });
@@ -264,4 +298,76 @@ test("explicit connection also requires the incoming provider to verify its emai
   );
   expect(denied.headers.get("location")).toContain("unable_to_link_account");
   expect(database.account).toHaveLength(1);
+});
+
+test("unlinking a private-relay Apple login revokes its token before forgetting it", async () => {
+  const cookie = cookies(await login("discord"));
+  await finish("apple", await start("apple", cookie, "link-social"), cookie);
+  const account = database.account.find((row) => row.providerId === "apple");
+  expect(account?.userId).toBe(database.user[0].id);
+  expect(account?.accessToken).not.toBe("test-access-token");
+  const originalFetch = globalThis.fetch;
+  let status = 503;
+  let revoked: URLSearchParams | undefined;
+  globalThis.fetch = Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe("https://appleid.apple.com/auth/revoke");
+      revoked = new URLSearchParams(String(init?.body));
+      return new Response(null, { status });
+    },
+    originalFetch,
+  );
+  try {
+    const unlink = () =>
+      auth.handler(
+        new Request(`${origin}/api/auth/unlink-account`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin, cookie },
+          body: JSON.stringify({ accountId: account?.id }),
+        }),
+      );
+    expect((await unlink()).ok).toBe(false);
+    expect(database.account).toHaveLength(2);
+    status = 200;
+    expect((await unlink()).ok).toBe(true);
+    expect(revoked?.get("token")).toBe("test-access-token");
+    expect(database.account.map((row) => row.providerId)).toEqual(["discord"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("a verified email match cannot attach a provider to the fictional review peer", async () => {
+  const email = "sample@app-review.invalid";
+  database.user.push({
+    id: "app-review-peer-test",
+    name: "Riley",
+    email,
+    emailVerified: true,
+  });
+  profiles.google.email = email;
+  const result = await login("google");
+  expect(await session(result)).toBeNull();
+  expect(database.account).toHaveLength(0);
+  expect(database.session).toHaveLength(0);
+});
+
+test("even a stale provider row cannot open a session for a fictional review peer", async () => {
+  const peerId = "app-review-peer-test";
+  database.user.push({
+    id: peerId,
+    name: "Riley",
+    email: profiles.google.email,
+    emailVerified: true,
+  });
+  database.account.push({
+    id: "stale-peer-account",
+    providerId: "google",
+    issuer: "https://accounts.google.com",
+    accountId: profiles.google.id,
+    userId: peerId,
+  });
+  const result = await login("google");
+  expect(await session(result)).toBeNull();
+  expect(database.session).toHaveLength(0);
 });

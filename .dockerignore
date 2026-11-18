@@ -3,8 +3,12 @@
 .env*
 .next*
 node_modules
-# The iOS app builds through Expo, not this image.
-mobile
+# The website shares these two assets with the Expo app.
+mobile/*
+!mobile/assets
+mobile/assets/*
+!mobile/assets/continue-with-apple.png
+!mobile/assets/rose-glass.jpg
 artifacts
 generated
 .vercel

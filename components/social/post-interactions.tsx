@@ -41,6 +41,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { appFetch, refreshEvent } from "@/lib/app-refresh";
+import { safetyHref } from "@/lib/moderation-types";
 import { memberHref, postHref } from "@/lib/navigation";
 import { affects } from "@/lib/realtime-resources";
 import { screenTimeWeekLabel } from "@/lib/screen-time";
@@ -135,6 +136,13 @@ export function PostMenu({
               <Copy />
               Copy link
             </DropdownMenuItem>
+            {!mine && (
+              <DropdownMenuItem
+                render={<Link href={safetyHref(post.kind, post.id)} />}
+              >
+                Report or block
+              </DropdownMenuItem>
+            )}
             {mine && post.kind !== "streak" && (
               <DropdownMenuItem
                 variant="destructive"

@@ -51,7 +51,9 @@ export default async function SquadPage({
   const view =
     params.view === "members" || params.view === "log" ? params.view : "review";
   const [members, memberCount, pending, events] = await Promise.all([
-    view === "members" ? getSocialMembers(circleId) : [],
+    view === "members"
+      ? getSocialMembers(circleId, undefined, session.user.id)
+      : [],
     getPrisma().membership.count({ where: { circleId } }),
     view === "review"
       ? getFeedPage({ viewerId: session.user.id, circleId, pendingOnly: true })

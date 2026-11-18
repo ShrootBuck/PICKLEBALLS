@@ -18,6 +18,7 @@ import type {
   SocialRecurringTask,
   SocialTask,
 } from "../../../lib/social-types";
+import { canSubmitProof } from "../../../lib/task-policy";
 import { pickMedia } from "../data/attachments";
 import { useAction, useApp, useResource } from "../data/state";
 import {
@@ -227,11 +228,36 @@ export function TaskForm({
     </Sheet>
   );
 }
-function TaskDetail({ task, close }: { task: SocialTask; close: () => void }) {
+export function TaskDetail({
+  task,
+  close,
+  showDiscussionLink = true,
+}: {
+  task: SocialTask;
+  close: () => void;
+  showDiscussionLink?: boolean;
+}) {
   const a = useAction();
   const [note, setNote] = useState(""),
     [ids, setIds] = useState<string[]>([]),
     [edit, setEdit] = useState(false);
+  const { circle } = useApp();
+  const [cancel, setCancel] = useState(false);
+  const active = !["VERIFIED", "MISSED", "CANCELLED"].includes(task.status);
+  const canEdit =
+    active &&
+    !task.proof &&
+    !task.proofSubmittedAt &&
+    new Date(task.dueAt).getTime() > Date.now();
+  const canPost =
+    canSubmitProof({
+      ...task,
+      dueAt: new Date(task.dueAt),
+      proofSubmittedAt: task.proofSubmittedAt
+        ? new Date(task.proofSubmittedAt)
+        : null,
+    }) &&
+    (!task.proof || task.proof.reviewStatus === "CHALLENGED");
   if (edit) return <TaskForm task={task} close={close} />;
   return (
     <Sheet title={task.title} close={close}>
@@ -251,20 +277,20 @@ function TaskDetail({ task, close }: { task: SocialTask; close: () => void }) {
           }}
         />
       )}
-      {["OPEN", "RENEGOTIATED"].includes(task.status) && (
+      {canPost && (
         <>
           <MediaPicker value={ids} onChange={setIds} />
           <Field
             label="Proof note"
             multiline
-            maxLength={5000}
+            maxLength={500}
             value={note}
             onChangeText={setNote}
           />
           <Button
             full
             kind="primary"
-            label="Submit proof"
+            label={task.proof ? "Replace proof" : "Submit proof"}
             disabled={!ids.length || a.busy}
             onPress={() =>
               a.run(async () => {
@@ -276,12 +302,45 @@ function TaskDetail({ task, close }: { task: SocialTask; close: () => void }) {
               })
             }
           />
-          <Button
-            kind="plain"
-            label="Edit task"
-            onPress={() => setEdit(true)}
-          />
         </>
+      )}
+      {showDiscussionLink && (
+        <Button
+          label="Discuss task"
+          kind="outline"
+          onPress={() => {
+            close();
+            go(`/tasks/${task.id}`);
+          }}
+        />
+      )}
+      {canEdit && (
+        <Button kind="plain" label="Edit task" onPress={() => setEdit(true)} />
+      )}
+      {active && !canEdit && (
+        <Button
+          kind="danger"
+          label={cancel ? "Confirm cancellation" : "Cancel task"}
+          disabled={a.busy}
+          onPress={() => {
+            if (!cancel) {
+              setCancel(true);
+              return;
+            }
+            void a.run(async () => {
+              await a.mutate(`/api/content/task/${task.id}`, "DELETE", {
+                circleId: circle?.id,
+              });
+              close();
+            });
+          }}
+        />
+      )}
+      {cancel && (
+        <T color={c.muted}>
+          Cancelling removes the proof and its discussion. The task stays in
+          your history.
+        </T>
       )}
       <Notice message={a.error} />
     </Sheet>

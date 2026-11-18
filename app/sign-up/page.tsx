@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { SignInButtons } from "@/components/auth/sign-in-buttons";
-import { auth, googleSignInEnabled } from "@/lib/auth";
+import { appleSignInEnabled, auth, googleSignInEnabled } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Start your circle" };
 
@@ -24,7 +24,10 @@ export default async function SignUpPage() {
             first circle.
           </p>
         </div>
-        <SignInButtons googleEnabled={googleSignInEnabled} />
+        <SignInButtons
+          appleEnabled={appleSignInEnabled}
+          googleEnabled={googleSignInEnabled}
+        />
         <p className="text-xs leading-relaxed text-muted-foreground">
           Free to use. Your name and photo become your profile. Have an invite?
           Open your friend's link to join their circle directly.

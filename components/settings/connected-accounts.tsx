@@ -6,24 +6,29 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
+import {
+  availableProviders,
+  providerNames,
+  type SignInProvider,
+} from "@/lib/sign-in-providers";
 
 export function ConnectedAccounts({
   linkedProviders,
+  appleEnabled,
   googleEnabled,
   callbackPath,
   error: callbackError,
 }: {
   linkedProviders: string[];
+  appleEnabled: boolean;
   googleEnabled: boolean;
   callbackPath: "/settings" | "/circles";
   error?: string;
 }) {
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const providers = googleEnabled
-    ? (["google", "discord"] as const)
-    : (["discord"] as const);
-  async function connect(provider: "google" | "discord") {
+  const providers = availableProviders(appleEnabled, googleEnabled);
+  async function connect(provider: SignInProvider) {
     setPending(provider);
     setError(null);
     try {
@@ -50,13 +55,13 @@ export function ConnectedAccounts({
       <div className="flex flex-col gap-1">
         <h3 className="text-sm font-medium">Sign-in methods</h3>
         <p className="text-sm text-muted-foreground">
-          Connect both to use either login for this account. Different emails
-          are fine. Your circles and history stay together.
+          Connect another login to use it for this account. Different emails are
+          fine. Your circles and history stay together.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
         {providers.map((provider) => {
-          const name = provider === "google" ? "Google" : "Discord";
+          const name = providerNames[provider];
           const linked = linkedProviders.includes(provider);
           return (
             <Button

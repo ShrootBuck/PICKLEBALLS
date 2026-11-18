@@ -6,6 +6,7 @@ import { DomainError } from "@/lib/errors";
 import { claimMedia } from "@/lib/media";
 import { mediaIdsSchema } from "@/lib/media-policy";
 import { normalizeMentions } from "@/lib/mention-access";
+import { assertInteractionVisible } from "@/lib/moderation";
 import { notifyReplyReceived, withNotifications } from "@/lib/notifications";
 import { pendingRequiredApprovals } from "@/lib/task-policy";
 
@@ -98,6 +99,17 @@ export async function reviewPost(
   }[kind];
   try {
     return await withNotifications(async (tx, notifications) => {
+      await assertInteractionVisible(
+        reviewerId,
+        circleId,
+        {
+          "check-in": "CHECK_IN_UPDATE",
+          streak: "STREAK_EVENT",
+          "screen-time": "SCREEN_TIME",
+        }[kind],
+        id,
+        tx,
+      );
       const note = await normalizeMentions(
         parsed.data.note,
         reviewerId,

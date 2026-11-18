@@ -67,3 +67,20 @@ An existing Discord user whose Google email differs must first sign in with
 Discord and use **Connect Google** in account settings. Starting with Google on
 the public sign-in page would create a separate account because those emails do
 not match. The settings copy makes this path visible to returning users.
+
+## Sign in with Apple
+
+Enable Sign in with Apple on the primary App ID `com.pickleballs.app`.
+Associate a Services ID with that App ID and register the domain
+`pickle-balls.com` and return URL
+`https://pickle-balls.com/api/auth/callback/apple`. Web and Expo both use the
+authorization-code flow in the browser. The mobile callback returns to the
+app through the existing Pickle Balls URL scheme.
+
+In Coolify set `APPLE_CLIENT_ID` to the **Services ID** and
+`APPLE_CLIENT_SECRET` to an ES256 client-secret JWT signed with the team's
+Sign in with Apple key. Use the team ID as issuer, the Services ID as subject,
+and `https://appleid.apple.com` as audience. Keep the .p8 key private.
+Rotate the JWT before its expiration (Apple allows up to six months) and
+redeploy. The buttons appear when both settings are present. Existing members
+using Hide My Email should connect Apple from their existing account first.

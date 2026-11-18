@@ -244,12 +244,26 @@ test("committed banner changes reach all connected users and rollbacks stay sile
 test("new banners notify every enrolled user once, including the creator and users with all categories off", async () => {
   await db.banner.deleteMany();
   await db.pushSubscription.createMany({
-    data: [admin, user, user].map((userId, index) => ({
+    data: [user, user].map((userId, index) => ({
       userId,
       endpoint: `https://fcm.googleapis.com/fcm/send/banner-${index}`,
       p256dh: "test",
       auth: "test",
     })),
+  });
+  const nativeSession = await db.session.create({
+    data: {
+      id: randomUUID(),
+      token: randomUUID(),
+      userId: admin,
+      expiresAt: new Date(Date.now() + 86400_000),
+      nativePushDevices: {
+        create: {
+          installationHash: randomUUID(),
+          token: `ExpoPushToken[${randomUUID()}]`,
+        },
+      },
+    },
   });
   await db.notificationPreference.create({
     data: {
@@ -325,7 +339,7 @@ test("new banners notify every enrolled user once, including the creator and use
     );
     expect(push).toHaveBeenCalledTimes(2);
   }
-  await db.pushSubscription.deleteMany({ where: { userId: admin } });
+  await db.session.delete({ where: { id: nativeSession.id } });
   push.mockClear();
   await adminBannerRoute(request("POST", draft()));
   expect(push.mock.calls.map(([id]) => id)).toEqual([user]);

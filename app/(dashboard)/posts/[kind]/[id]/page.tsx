@@ -11,6 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { Prisma } from "@/generated/prisma/client";
 import { likeInclude } from "@/lib/like-summary";
+import { visibility } from "@/lib/moderation";
 import { postHref } from "@/lib/navigation";
 import { getPrisma } from "@/lib/prisma";
 import { getProofDiscussion } from "@/lib/proof-discussion";
@@ -31,7 +32,13 @@ export default async function PostPage({
   }>;
 }) {
   const { session, membership } = await requirePageMembership();
+  const hidden = await visibility(session.user.id, membership.circleId);
+  const replyWhere = {
+    authorId: { notIn: hidden.users },
+    id: { notIn: hidden.ids("reply") },
+  };
   const replyInclude = {
+    where: replyWhere,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 50,
     include: {
@@ -75,8 +82,8 @@ export default async function PostPage({
     circleId,
     proofIds: kind === "proof" ? [id] : [],
     checkInIds: kind === "check-in" ? [id] : [],
-    streakEventIds: kind === "streak" ? [id] : undefined,
-    screenTimeIds: kind === "screen-time" ? [id] : undefined,
+    streakEventIds: kind === "streak" ? [id] : [],
+    screenTimeIds: kind === "screen-time" ? [id] : [],
     includeReplaced: true,
   });
   const post = feed.items[0];
@@ -84,7 +91,7 @@ export default async function PostPage({
   if (post.kind === "screen-time") {
     const replies = await getPrisma().socialReply.findMany({
       ...replyInclude,
-      where: { circleId, screenTimeSubmissionId: id },
+      where: { ...replyWhere, circleId, screenTimeSubmissionId: id },
     });
     return (
       <>
@@ -113,7 +120,7 @@ export default async function PostPage({
   if (post.kind === "streak") {
     const replies = await getPrisma().socialReply.findMany({
       ...replyInclude,
-      where: { circleId, streakEventId: id },
+      where: { ...replyWhere, circleId, streakEventId: id },
     });
     return (
       <>
@@ -193,13 +200,6 @@ export default async function PostPage({
       </>
     );
   }
-  const proof = await getPrisma().taskProof.findFirst({
-    where: { id, circleId },
-    include: {
-      replaces: { select: { id: true } },
-    },
-  });
-  if (!proof) notFound();
   const discussion = await getProofDiscussion(
     circleId,
     id,
@@ -210,14 +210,14 @@ export default async function PostPage({
     <>
       <BackButton />
       <h1 className="sr-only">{post.title}</h1>
-      {proof.replacedById && (
+      {post.replacementId && (
         <Alert>
           <AlertTitle>Earlier proof</AlertTitle>
           <AlertDescription>
             This attempt was replaced.
             <Link
               className="underline"
-              href={postHref(circleId, "proof", proof.replacedById)}
+              href={postHref(circleId, "proof", post.replacementId)}
             >
               View the replacement
             </Link>
@@ -244,14 +244,16 @@ export default async function PostPage({
           scrollOnExpand={false}
         />
       </section>
-      {proof.replaces && (
+      {post.previousAttemptId && (
         <section className="post-detail-section">
           <Button
             nativeButton={false}
             variant="link"
             className="mt-3 px-0"
             render={
-              <Link href={postHref(circleId, "proof", proof.replaces.id)} />
+              <Link
+                href={postHref(circleId, "proof", post.previousAttemptId)}
+              />
             }
           >
             View earlier attempt

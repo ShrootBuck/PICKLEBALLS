@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import {
+  deliveryPrivacy,
+  moderationPrivacy,
+  screenTimeSharing,
+} from "@/lib/privacy-disclosures";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -22,7 +27,7 @@ export default function PrivacyPage() {
           Privacy policy
         </h1>
         <p className="text-sm text-muted-foreground">
-          Updated November 1, 2026
+          Updated November 17, 2026
         </p>
         <p>
           Pickle Balls is a project operated by Zayd Krunz. This page explains
@@ -33,12 +38,12 @@ export default function PrivacyPage() {
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Signing in</h2>
         <p>
-          When you sign in with Google or Discord, we receive your provider
-          account ID, name, email address and verification status, and profile
-          photo. Discord may also provide your username. We store this
-          information to identify your account, show your profile, and let you
-          return to your circles. We do not receive your Google or Discord
-          password.
+          Apple lets you share your name and either your email or a private
+          relay address. When you sign in with Google or Discord, we receive
+          your provider account ID, name, email address and verification status,
+          and profile photo. Discord may also provide your username. We store
+          this information to identify your account, show your profile, and let
+          you return to your circles. We do not receive your provider password.
         </p>
         <p>
           Google sign-in requests only basic profile and email access. It does
@@ -52,11 +57,11 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-semibold">What you share</h2>
         <p>
           The app stores the content you create or upload, including tasks,
-          proof, posts, comments, habits, Screen Time reports, messages,
-          reactions, and files. Circle content and your profile are shown to the
-          people who can access that circle. Messages and their attachments are
-          available to members of the relevant conversation. People who can view
-          content may copy or save it.
+          proof, posts, comments, habits, Screen Time reports, reactions, and
+          files. Circle content and your profile are shown to the people who can
+          access that circle. We retain historical conversations under the
+          account-deletion controls below. People who can view content may copy
+          or save it.
         </p>
         <p>
           Your sign-in email is used for account identity and linking. It is not
@@ -70,21 +75,17 @@ export default function PrivacyPage() {
         <p>
           Hosting, storage, and network services process information needed to
           deliver and protect the app, including uploaded files, IP addresses,
-          browser details, and operational logs. Google or Discord processes
+          browser details, and operational logs. Your sign-in provider processes
           your sign-in under its own privacy policy, and profile photos may be
           loaded from the provider.
         </p>
-        <p>
-          When you upload a Screen Time screenshot, it is sent through
-          OpenRouter to an AI model provider to read the report. Upload only
-          information you want processed and shared with your circle. If you
-          enable push notifications, your browser's push service receives the
-          information needed to deliver them.
-        </p>
+        <p>{screenTimeSharing}</p>
+        <p>{deliveryPrivacy}</p>
+        <p>{moderationPrivacy}</p>
         <p>
           We use account information to operate the app, authenticate users, and
-          prevent abuse. We do not sell Google or Discord account data or use it
-          for advertising.
+          prevent abuse. We do not sell provider account data or use it for
+          advertising.
         </p>
       </section>
       <section className="flex flex-col gap-3">
@@ -114,10 +115,10 @@ export default function PrivacyPage() {
           remove copies other people have saved.
         </p>
         <p>
-          You can also revoke Pickle Balls access in your Google or Discord
-          account settings. Revoking provider access does not by itself delete
-          your Pickle Balls account or end an already active app session. Use
-          the app's sign-out or account-deletion controls for those actions.
+          You can also revoke Pickle Balls access in your provider account
+          settings. Revoking provider access does not by itself delete your
+          Pickle Balls account or end an already active app session. Use the
+          app's sign-out or account-deletion controls for those actions.
         </p>
       </section>
       <section className="flex flex-col gap-3">

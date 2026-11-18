@@ -7,7 +7,7 @@ import { CirclesAccount } from "@/components/circles/circles-account";
 import { CirclesManager } from "@/components/circles/circles-manager";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { auth, googleSignInEnabled } from "@/lib/auth";
+import { appleSignInEnabled, auth, googleSignInEnabled } from "@/lib/auth";
 import { parseActiveCircleId } from "@/lib/circle-cookie";
 import { getPrisma } from "@/lib/prisma";
 
@@ -67,6 +67,7 @@ export default async function CirclesPage({
           <CirclesAccount
             userId={session.user.id}
             linkedProviders={accounts.map((account) => account.providerId)}
+            appleEnabled={appleSignInEnabled}
             googleEnabled={googleSignInEnabled}
             accountError={
               params.account === "error" ? (params.error ?? "oauth") : undefined

@@ -1195,11 +1195,7 @@ export function Tabs<V extends string>({
   const accent = useAccent();
   if (ios)
     return (
-      <Segmented
-        options={options}
-        value={value as V}
-        onChange={onChange}
-      />
+      <Segmented options={options} value={value as V} onChange={onChange} />
     );
   return (
     <View

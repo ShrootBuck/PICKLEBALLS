@@ -10,7 +10,7 @@ import { AccountSettings } from "@/components/settings/account-settings";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { auth, googleSignInEnabled } from "@/lib/auth";
+import { appleSignInEnabled, auth, googleSignInEnabled } from "@/lib/auth";
 import { requirePageMembership } from "@/lib/request";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -42,6 +42,7 @@ export default async function SettingsPage({
             <Bell className="size-4" />
             Notifications
           </a>
+          <Link href="/safety">Safety &amp; moderation</Link>
           <a href="#account">
             <UserRound className="size-4" />
             Account & circles
@@ -90,6 +91,7 @@ export default async function SettingsPage({
             <AccountSettings
               userId={session.user.id}
               linkedProviders={accounts.map((account) => account.providerId)}
+              appleEnabled={appleSignInEnabled}
               googleEnabled={googleSignInEnabled}
               accountError={
                 query.account === "error" ? (query.error ?? "oauth") : undefined

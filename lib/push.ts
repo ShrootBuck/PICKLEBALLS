@@ -1,6 +1,7 @@
 import "server-only";
 
 import webpush from "web-push";
+import { sendNativePush } from "@/lib/native-push";
 import { getPrisma } from "@/lib/prisma";
 import { isPushEndpoint } from "@/lib/push-endpoint";
 
@@ -38,7 +39,7 @@ function isGoneError(error: unknown) {
   return statusCode === 404 || statusCode === 410;
 }
 
-export async function sendPushToUser(
+async function sendWebPush(
   userId: string,
   payload: PushPayload,
   retryFailures = false,
@@ -87,4 +88,24 @@ export async function sendPushToUser(
   if (retryFailures && failed)
     throw new Error(`${failed} push deliveries failed`);
   return { sent, removed };
+}
+
+export async function sendPushToUser(
+  userId: string,
+  payload: PushPayload,
+  retryFailures = false,
+) {
+  // Run both transports even when one provider is unavailable.
+  const [web, native] = await Promise.allSettled([
+    sendWebPush(userId, payload, retryFailures),
+    sendNativePush(userId, payload),
+  ]);
+  if (web.status === "rejected") throw web.reason;
+  if (native.status === "rejected") throw native.reason;
+  if (retryFailures && native.value.failed)
+    throw new Error("Native push delivery failed.");
+  return {
+    sent: web.value.sent + native.value.sent,
+    removed: web.value.removed + native.value.removed,
+  };
 }

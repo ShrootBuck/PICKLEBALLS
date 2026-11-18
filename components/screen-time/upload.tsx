@@ -31,6 +31,10 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { holdAppRefresh, requestAppRefresh } from "@/lib/app-refresh";
 import { uploadMedia } from "@/lib/media-upload";
+import {
+  screenTimeConsent,
+  screenTimeSharing,
+} from "@/lib/privacy-disclosures";
 import { formatScreenTime, screenTimeWeekLabel } from "@/lib/screen-time";
 import { waitForScreenTimeRead } from "@/lib/screen-time-read-client";
 import { timeZoneLabel } from "@/lib/time";
@@ -48,6 +52,7 @@ export function ScreenTimeUpload({
 }) {
   const timeZone = useTimeZone();
   const [file, setFile] = useState<File | null>(null);
+  const [consent, setConsent] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const uploadedId = useRef<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
@@ -105,7 +110,7 @@ export function ScreenTimeUpload({
   const busy = pending || runId !== null;
 
   async function read() {
-    if (!file || busy) return;
+    if (!file || busy || !consent) return;
     setPending(true);
     setError(null);
     const release = holdAppRefresh();
@@ -117,7 +122,7 @@ export function ScreenTimeUpload({
       const response = await fetch("/api/screen-time/read", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mediaId, weekStart, circleId }),
+        body: JSON.stringify({ mediaId, weekStart, circleId, consent }),
       });
       const result = await response.json();
       if (!response.ok)
@@ -207,6 +212,7 @@ export function ScreenTimeUpload({
                 aria-invalid={Boolean(error)}
                 aria-describedby="screen-time-file-help"
                 onChange={(event) => {
+                  setConsent(false);
                   setFile(event.target.files?.[0] ?? null);
                   uploadedId.current = null;
                   setError(null);
@@ -216,13 +222,23 @@ export function ScreenTimeUpload({
                 Use “Last Week’s Average” from iPhone Screen Time. PNG, JPEG,
                 WebP, or HEIC, up to 100 MB.
               </FieldDescription>
-              <FieldDescription>
-                Valid screenshots post automatically to the leaderboard and your
-                timeline once checked.
-              </FieldDescription>
+              <FieldDescription>{screenTimeSharing}</FieldDescription>
             </Field>
           </FieldGroup>
-          <Button type="submit" disabled={!file || busy} className="self-start">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={consent}
+              disabled={!file || busy}
+              onChange={(event) => setConsent(event.target.checked)}
+            />
+            {screenTimeConsent}
+          </label>
+          <Button
+            type="submit"
+            disabled={!file || !consent || busy}
+            className="self-start"
+          >
             {busy ? (
               <Spinner data-icon="inline-start" />
             ) : (

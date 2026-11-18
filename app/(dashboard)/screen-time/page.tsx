@@ -21,6 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { visibility } from "@/lib/moderation";
 import { memberHref } from "@/lib/navigation";
 import { getPrisma } from "@/lib/prisma";
 import { requirePageMembership } from "@/lib/request";
@@ -70,9 +71,10 @@ export default async function ScreenTimePage({
   }
   const circleId = membership.circleId;
   const previous = shiftDateKey(week, -7);
+  const hidden = await visibility(session.user.id, circleId);
   const [members, submissions, history] = await Promise.all([
     prisma.membership.findMany({
-      where: { circleId },
+      where: { circleId, userId: { notIn: hidden.users } },
       select: {
         userId: true,
         user: { select: { name: true, image: true, initials: true } },
@@ -81,6 +83,7 @@ export default async function ScreenTimePage({
     prisma.screenTimeSubmission.findMany({
       where: {
         circleId,
+        id: { notIn: hidden.ids("screen-time") },
         weekStart: { in: [requireDateKey(week), requireDateKey(previous)] },
       },
       include: { reading: true },

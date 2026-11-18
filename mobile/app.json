@@ -25,6 +25,23 @@
       "expo-video",
       "expo-font"
     ],
-    "backgroundColor": "#111014"
+    "backgroundColor": "#111014",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "49ea18fd-ae62-4c7a-932f-cf98f7f4e8b3"
+      }
+    },
+    "owner": "shrootbuck",
+    "updates": {
+      "url": "https://u.expo.dev/49ea18fd-ae62-4c7a-932f-cf98f7f4e8b3"
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    }
   }
 }

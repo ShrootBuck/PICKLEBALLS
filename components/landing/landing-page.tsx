@@ -49,7 +49,7 @@ const questions = [
   ],
   [
     "What do I need to get started?",
-    "A Google or Discord account. Sign in, create a circle, and send your friends an invite. If someone already invited you, open their link to join their circle directly.",
+    "Sign in, create a circle, and send your friends an invite. If someone already invited you, open their link to join their circle directly.",
   ],
   [
     "Who can join my circle?",
@@ -278,9 +278,7 @@ export function LandingPage() {
                 <ArrowDown data-icon="inline-end" />
               </Button>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">
-              Free to use. Sign in with Google or Discord.
-            </p>
+            <p className="mt-4 text-xs text-muted-foreground">Free to use.</p>
           </div>
           <DayPreview />
         </section>
@@ -391,11 +389,7 @@ export function LandingPage() {
           </div>
           <ol className="landing-steps">
             {[
-              [
-                "01",
-                "Make it yours.",
-                "Sign in with Google or Discord and create your circle.",
-              ],
+              ["01", "Make it yours.", "Sign in and create your circle."],
               [
                 "02",
                 "Send the invite.",

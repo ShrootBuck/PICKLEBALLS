@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import { revokeAppleAccess } from "@/lib/apple-revocation";
 import {
   deleteMediaRows,
   deleteSupportAttachments,
@@ -375,6 +376,12 @@ export async function deleteOwnAccount(
         where: { userId },
         select: { circleId: true },
       });
+      // Prisma cascades account rows, bypassing Better Auth's unlink hook.
+      const appleAccounts = await tx.account.findMany({
+        where: { userId, providerId: "apple" },
+        select: { refreshToken: true, accessToken: true },
+      });
+      for (const account of appleAccounts) await revokeAppleAccess(account);
       await tx.user.delete({ where: { id: userId } });
       for (const { circleId } of memberships)
         await reconcileProofApprovalsInTransaction(tx, circleId);

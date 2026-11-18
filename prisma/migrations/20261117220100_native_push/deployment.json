@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds native push installations and Expo receipt tickets. Existing browser subscriptions and sessions are preserved. Older processes ignore the new tables. Rolling back the application leaves registered devices intact; deleting a session removes only that session's native subscriptions and their tickets."
+}

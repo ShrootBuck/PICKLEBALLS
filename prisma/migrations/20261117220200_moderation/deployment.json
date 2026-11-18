@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Add new block and moderation-report tables only. Existing content and relationships stay intact. Earlier runtimes ignore these tables and continue reading and writing their existing schema."
+}

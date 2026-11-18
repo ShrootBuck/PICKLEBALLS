@@ -23,6 +23,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { likeInclude } from "@/lib/like-summary";
+import { visibility } from "@/lib/moderation";
 import { formatFeelings, moodStyle } from "@/lib/mood";
 import { postHref, squadHref } from "@/lib/navigation";
 import { getPrisma } from "@/lib/prisma";
@@ -52,22 +53,31 @@ export default async function HistoryPage({
   const dayKey = parseDateKey(rawDay) && rawDay <= todayKey ? rawDay : todayKey;
   const day = requireDateKey(dayKey);
 
+  const hidden = await visibility(session.user.id, membership.circleId);
+  const replyWhere = {
+    authorId: { notIn: hidden.users },
+    id: { notIn: hidden.ids("reply") },
+  };
   const [members, tasks, updates, checkIns] = await Promise.all([
     getPrisma().membership.findMany({
-      where: { circleId: membership.circleId },
+      where: { userId: { notIn: hidden.users }, circleId: membership.circleId },
       orderBy: { createdAt: "asc" },
       include: {
         user: { select: { id: true, name: true, image: true, initials: true } },
       },
     }),
     getPrisma().commitment.findMany({
-      where: { circleId: membership.circleId, day },
+      where: {
+        userId: { notIn: hidden.users },
+        circleId: membership.circleId,
+        day,
+      },
       orderBy: { dueAt: "asc" },
       take: 100,
       include: {
         user: { select: { id: true, name: true, image: true, initials: true } },
         proofs: {
-          where: { replacedById: null },
+          where: { replacedById: null, id: { notIn: hidden.ids("proof") } },
           orderBy: { submittedAt: "desc" },
           take: 1,
           include: {
@@ -82,6 +92,7 @@ export default async function HistoryPage({
               },
             },
             replies: {
+              where: replyWhere,
               orderBy: [{ createdAt: "desc" }, { id: "desc" }],
               take: 50,
               include: {
@@ -92,10 +103,18 @@ export default async function HistoryPage({
               },
             },
             reviews: {
+              where: {
+                id: { notIn: hidden.ids("review") },
+                OR: [
+                  { reviewerId: null },
+                  { reviewerId: { notIn: hidden.users } },
+                ],
+              },
               orderBy: { createdAt: "asc" },
               include: {
                 reviewer: { select: { name: true } },
                 replies: {
+                  where: replyWhere,
                   orderBy: [{ createdAt: "desc" }, { id: "desc" }],
                   take: 50,
                   include: {
@@ -117,7 +136,12 @@ export default async function HistoryPage({
       },
     }),
     getPrisma().checkInUpdate.findMany({
-      where: { circleId: membership.circleId, day },
+      where: {
+        id: { notIn: hidden.ids("check-in") },
+        userId: { notIn: hidden.users },
+        circleId: membership.circleId,
+        day,
+      },
       orderBy: { createdAt: "desc" },
       take: 200,
       include: {
@@ -125,7 +149,11 @@ export default async function HistoryPage({
       },
     }),
     getPrisma().checkIn.findMany({
-      where: { circleId: membership.circleId, day },
+      where: {
+        userId: { notIn: hidden.users },
+        circleId: membership.circleId,
+        day,
+      },
       include: {
         user: { select: { id: true, name: true, image: true, initials: true } },
       },

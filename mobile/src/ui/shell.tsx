@@ -1,5 +1,5 @@
-import { useNetworkState } from "expo-network";
 import { LinearGradient } from "expo-linear-gradient";
+import { useNetworkState } from "expo-network";
 import { Stack, useNavigation } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import type { ReactNode } from "react";
@@ -15,7 +15,17 @@ import type { BannerSnapshot } from "../../../lib/banner-types";
 import { useApp, useResource } from "../data/state";
 import { StreakForm } from "../features/streaks";
 import { MoodForm, TaskForm } from "../features/tasks";
-import { alpha, Button, c, Glass, go, Notice, radius, T, useTheme } from "./kit";
+import {
+  alpha,
+  Button,
+  c,
+  Glass,
+  go,
+  Notice,
+  radius,
+  T,
+  useTheme,
+} from "./kit";
 
 function Announcements() {
   const { boot } = useApp();
@@ -84,7 +94,6 @@ function Announcements() {
     </>
   );
 }
-
 
 /** Native bar items for a tab's first screen: circle, notifications, create. */
 function RootBar() {
@@ -161,7 +170,13 @@ export function Backdrop() {
         colors={["transparent", alpha("#7c8cff", 0.16)]}
         start={{ x: 0.8, y: 0 }}
         end={{ x: 0.2, y: 1 }}
-        style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 420 }}
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: 420,
+        }}
       />
     </View>
   );

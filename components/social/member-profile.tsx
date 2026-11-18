@@ -22,6 +22,7 @@ import {
 import { StreakCard } from "@/components/streaks/streak-card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
+import { blockedUserIds } from "@/lib/moderation";
 import { newStreakHref } from "@/lib/navigation";
 import { getPrisma } from "@/lib/prisma";
 import { requirePageMembership } from "@/lib/request";
@@ -84,6 +85,11 @@ export async function MemberProfile({
     );
   }
   const circleId = membership.circleId;
+  if (
+    id !== session.user.id &&
+    (await blockedUserIds(session.user.id)).includes(id)
+  )
+    notFound();
   const subject = await getPrisma().membership.findUnique({
     where: { userId_circleId: { userId: id, circleId } },
     include: { user: true },

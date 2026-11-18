@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1794960979143,
+    title: "Report content and block members",
+    description:
+      "Report a post, review, or reply from its conversation. Block a member to hide each other's content, and manage your blocked list in Settings.",
+  },
+  {
     timestamp: 1794641564265,
     title: "Back to the essentials",
     description:

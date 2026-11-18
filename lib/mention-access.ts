@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import { allowedCommunityText } from "@/lib/community-text";
 import { DomainError } from "@/lib/errors";
 import { type MentionPerson, mentionToken, readMentions } from "@/lib/mentions";
 import { getPrisma } from "@/lib/prisma";
@@ -86,6 +87,10 @@ export async function normalizeMentions(
   tx: Prisma.TransactionClient,
   maxLength: number,
 ) {
+  if (!allowedCommunityText(body))
+    throw new DomainError(
+      "Remove threats or harassment before sharing this text.",
+    );
   const mentions = readMentions(body);
   if (!mentions.length) return body;
   const candidates = await mentionCandidates(userId, scope, tx);

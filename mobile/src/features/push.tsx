@@ -4,6 +4,10 @@ import { request } from "../data/api";
 import { useAction } from "../data/state";
 import { Button, Notice } from "../ui/kit";
 
+export function PushEvents() {
+  return null;
+}
+
 export async function disconnectPush() {
   if (Platform.OS !== "web" || !("serviceWorker" in navigator)) return;
   const registration = await navigator.serviceWorker.getRegistration("/sw.js");
@@ -81,9 +85,6 @@ export function PushSettings() {
               setEnabled(true);
               return;
             }
-            throw new Error(
-              "Native push will be available with a distributed development build.",
-            );
           })
         }
       />

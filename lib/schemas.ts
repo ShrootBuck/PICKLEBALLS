@@ -1,10 +1,19 @@
 import { z } from "zod";
+import { allowedCommunityText } from "@/lib/community-text";
 import { mediaIdsSchema } from "@/lib/media-policy";
 import { isPushEndpoint } from "@/lib/push-endpoint";
 import { timeZoneSchema } from "@/lib/time-zone-schema";
 
 export const commitmentInputSchema = z.object({
-  title: z.string().trim().min(1).max(100),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .refine(
+      allowedCommunityText,
+      "Choose a title without threats or harassment.",
+    ),
   circleId: z.string().trim().min(1).max(100).optional(),
 });
 

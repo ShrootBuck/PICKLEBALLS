@@ -1,6 +1,7 @@
 import "server-only";
 import { auth as sessionAuth } from "@/lib/auth";
 import { directParticipant } from "@/lib/direct-messages";
+import { visibility } from "@/lib/moderation";
 import { getPrisma } from "@/lib/prisma";
 import { getRequestMembership } from "@/lib/request";
 
@@ -26,29 +27,50 @@ export async function authorizedMedia(headers: Headers, id: string) {
   const auth = await getRequestMembership(headers);
   if (!auth || auth.membership.circleId !== media.circleId) return null;
   const circleId = auth.membership.circleId;
+  const hidden = await visibility(auth.session.user.id, circleId);
+  if (hidden.users.includes(media.ownerId)) return null;
   const [proof, reply, screenTime, checkIn, review] = await Promise.all([
     prisma.taskProof.findFirst({
-      where: { circleId, mediaIds: { has: id } },
+      where: {
+        id: { notIn: hidden.ids("proof") },
+        circleId,
+        mediaIds: { has: id },
+      },
       select: { id: true },
     }),
     prisma.socialReply.findFirst({
-      where: { circleId, mediaIds: { has: id } },
+      where: {
+        id: { notIn: hidden.ids("reply") },
+        circleId,
+        mediaIds: { has: id },
+      },
       select: { id: true },
     }),
     prisma.screenTimeReading.findFirst({
       where: {
         mediaId: id,
         circleId,
-        OR: [{ userId: auth.session.user.id }, { submission: { isNot: null } }],
+        OR: [
+          { userId: auth.session.user.id },
+          { submission: { is: { id: { notIn: hidden.ids("screen-time") } } } },
+        ],
       },
       select: { id: true },
     }),
     prisma.checkInUpdate.findFirst({
-      where: { circleId, mediaIds: { has: id } },
+      where: {
+        id: { notIn: hidden.ids("check-in") },
+        circleId,
+        mediaIds: { has: id },
+      },
       select: { id: true },
     }),
     prisma.taskProofReview.findFirst({
-      where: { circleId, mediaIds: { has: id } },
+      where: {
+        id: { notIn: hidden.ids("review") },
+        circleId,
+        mediaIds: { has: id },
+      },
       select: { id: true },
     }),
   ]);

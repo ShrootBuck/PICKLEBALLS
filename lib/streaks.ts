@@ -4,6 +4,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { circleTimeZone } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
+import { blockedUserIds, isBlockedPair } from "@/lib/moderation";
 import { streakHref } from "@/lib/navigation";
 import {
   createNotificationAndPush,
@@ -613,6 +614,8 @@ export async function nudgeStreak(
       },
     });
     if (!streak) throw new DomainError("Streak not found.", 404);
+    if (await isBlockedPair(senderId, streak.userId, tx))
+      throw new DomainError("Streak unavailable.", 404);
     if (streak.userId === senderId)
       throw new DomainError("You can’t nudge yourself. Log it instead.");
     if (streak.status !== "ACTIVE")
@@ -671,6 +674,7 @@ export async function getStreakBoard(
         circleId,
         status: "ACTIVE",
         ...visibleTo(viewerId),
+        userId: { notIn: await blockedUserIds(viewerId) },
         user: { memberships: { some: { circleId } } },
       },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -734,6 +738,7 @@ export async function getMemberStreaks(
     where: {
       circleId,
       userId: memberId,
+      AND: [{ userId: { notIn: await blockedUserIds(viewerId) } }],
       ...(memberId === viewerId ? {} : { visibility: "CIRCLE" as const }),
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -766,6 +771,7 @@ export async function getStreakDetail(
       id: streakId,
       circleId,
       ...visibleTo(viewerId),
+      userId: { notIn: await blockedUserIds(viewerId) },
       user: { memberships: { some: { circleId } } },
     },
     include: {

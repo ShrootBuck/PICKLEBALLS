@@ -8,6 +8,7 @@ import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppProvider } from "../data/state";
+import { PushEvents } from "../features/push";
 import { AppearanceProvider } from "../ui/kit";
 export default function Layout() {
   const [fontsReady, fontError] = useFonts({
@@ -32,6 +33,7 @@ export default function Layout() {
     <SafeAreaProvider>
       <AppProvider>
         <AppearanceProvider>
+          <PushEvents />
           <StatusBar style="light" />
           <Stack
             screenOptions={{

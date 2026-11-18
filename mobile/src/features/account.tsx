@@ -22,6 +22,10 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import {
+  availableProviders,
+  providerNames,
+} from "../../../lib/sign-in-providers";
 import type { SocialMember } from "../../../lib/social-types";
 import { auth, localPath } from "../data/api";
 import { useAction, useApp, useResource } from "../data/state";
@@ -123,57 +127,91 @@ export function SignIn({ inviteToken }: { inviteToken?: string }) {
               </T>
               <T color={c.muted}>Your tasks. Your habits. Your people.</T>
             </View>
-            {(["google", "discord"] as const)
-              .filter(
-                (provider) => provider !== "google" || boot?.providers.google,
-              )
-              .map((provider) => (
+            {availableProviders(
+              Boolean(boot?.providers.apple),
+              Boolean(boot?.providers.google),
+            ).map((provider) => {
+              const signIn = () =>
+                a.run(async () => {
+                  const result = await auth.signIn.social({
+                    provider,
+                    callbackURL:
+                      Platform.OS === "web"
+                        ? inviteToken
+                          ? `/join/${inviteToken}`
+                          : "/"
+                        : Linking.createURL(
+                            inviteToken ? `join/${inviteToken}` : "/",
+                          ),
+                    errorCallbackURL:
+                      Platform.OS === "web"
+                        ? "/sign-in?error=oauth"
+                        : Linking.createURL("sign-in"),
+                    requestSignUp: true,
+                    ...(inviteToken ? { additionalData: { inviteToken } } : {}),
+                  });
+                  if (result.error)
+                    throw new Error(
+                      result.error.message ?? "Sign-in did not finish.",
+                    );
+                  await reload();
+                });
+              if (provider === "apple")
+                return (
+                  <Pressable
+                    key={provider}
+                    accessibilityRole="button"
+                    accessibilityLabel="Continue with Apple"
+                    accessibilityState={{ disabled: a.busy }}
+                    disabled={a.busy}
+                    onPress={signIn}
+                    style={{
+                      height: 48,
+                      backgroundColor: "black",
+                      borderColor: c.edge,
+                      borderWidth: 1,
+                      borderRadius: 24,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Image
+                      accessible={false}
+                      source={require("../../assets/continue-with-apple.png")}
+                      resizeMode="contain"
+                      style={{ width: 250, maxWidth: "100%", height: 44 }}
+                    />
+                  </Pressable>
+                );
+              return (
                 <Button
                   full
                   key={provider}
-                  label={`Continue with ${provider === "google" ? "Google" : "Discord"}`}
-                  kind={provider === "google" ? "primary" : "outline"}
+                  label={`Continue with ${providerNames[provider]}`}
+                  kind="outline"
                   disabled={a.busy}
-                  onPress={() =>
-                    a.run(async () => {
-                      const result = await auth.signIn.social({
-                        provider,
-                        callbackURL:
-                          Platform.OS === "web"
-                            ? inviteToken
-                              ? `/join/${inviteToken}`
-                              : "/"
-                            : Linking.createURL(
-                                inviteToken ? `join/${inviteToken}` : "/",
-                              ),
-                        errorCallbackURL:
-                          Platform.OS === "web"
-                            ? "/sign-in?error=oauth"
-                            : Linking.createURL("sign-in"),
-                        requestSignUp: true,
-                        ...(inviteToken
-                          ? { additionalData: { inviteToken } }
-                          : {}),
-                      });
-                      if (result.error)
-                        throw new Error(
-                          result.error.message ?? "Sign-in did not finish.",
-                        );
-                      await reload();
-                    })
-                  }
+                  onPress={signIn}
                 />
-              ))}
+              );
+            })}
             <Notice message={a.error} />
             <T size={12} color={c.muted}>
               Free to join. Circles are private and invite-only.
             </T>
-            <Button
-              compact
-              kind="plain"
-              label="Privacy"
-              onPress={() => go("/privacy")}
-            />
+            <View style={layout.wrap}>
+              <Button
+                compact
+                kind="plain"
+                label="Explore demo circle"
+                onPress={() => go("/demo")}
+              />
+              <Button
+                compact
+                kind="plain"
+                label="Privacy"
+                onPress={() => go("/privacy-policy")}
+              />
+            </View>
           </View>
         </View>
       </View>
@@ -560,58 +598,55 @@ export function Settings() {
       </Section>
       <Section title="Connected accounts">
         <Card list>
-          {(["google", "discord"] as const)
-            .filter(
-              (provider) => provider !== "google" || boot?.providers.google,
-            )
-            .map((provider) => {
-              const connected = accounts.some(
-                (account) => account.providerId === provider,
-              );
-              return (
-                <Row
-                  key={provider}
-                  title={provider === "google" ? "Google" : "Discord"}
-                  detail={
-                    connected ? "Connected" : "Connect another sign-in method"
-                  }
-                  right={
-                    <Button
-                      compact
-                      kind="outline"
-                      label={connected ? "Disconnect" : "Connect"}
-                      disabled={a.busy || (connected && accounts.length < 2)}
-                      onPress={() =>
-                        a.run(async () => {
-                          const result = connected
-                            ? await auth.unlinkAccount({
-                                accountId:
-                                  accounts.find(
-                                    (account) =>
-                                      account.providerId === provider,
-                                  )?.id ?? "",
-                              })
-                            : await auth.linkSocial({
-                                provider,
-                                callbackURL:
-                                  Platform.OS === "web"
-                                    ? "/settings"
-                                    : Linking.createURL("settings"),
-                              });
-                          if (result.error)
-                            throw new Error(
-                              result.error.message ??
-                                "Could not update account.",
-                            );
-                          const fresh = await auth.listAccounts();
-                          if (fresh.data) setAccounts(fresh.data);
-                        })
-                      }
-                    />
-                  }
-                />
-              );
-            })}
+          {availableProviders(
+            Boolean(boot?.providers.apple),
+            Boolean(boot?.providers.google),
+          ).map((provider) => {
+            const connected = accounts.some(
+              (account) => account.providerId === provider,
+            );
+            return (
+              <Row
+                key={provider}
+                title={providerNames[provider]}
+                detail={
+                  connected ? "Connected" : "Connect another sign-in method"
+                }
+                right={
+                  <Button
+                    compact
+                    kind="outline"
+                    label={connected ? "Disconnect" : "Connect"}
+                    disabled={a.busy || (connected && accounts.length < 2)}
+                    onPress={() =>
+                      a.run(async () => {
+                        const result = connected
+                          ? await auth.unlinkAccount({
+                              accountId:
+                                accounts.find(
+                                  (account) => account.providerId === provider,
+                                )?.id ?? "",
+                            })
+                          : await auth.linkSocial({
+                              provider,
+                              callbackURL:
+                                Platform.OS === "web"
+                                  ? "/settings"
+                                  : Linking.createURL("settings"),
+                            });
+                        if (result.error)
+                          throw new Error(
+                            result.error.message ?? "Could not update account.",
+                          );
+                        const fresh = await auth.listAccounts();
+                        if (fresh.data) setAccounts(fresh.data);
+                      })
+                    }
+                  />
+                }
+              />
+            );
+          })}
         </Card>
       </Section>
       <Section title="Account & circle">
@@ -641,6 +676,11 @@ export function Settings() {
               onPress={() => setForm("leave")}
             />
           )}
+          <Row
+            title="Safety & moderation"
+            icon={Shield}
+            onPress={() => go("/safety")}
+          />
           <Row title="Privacy" icon={FileText} onPress={() => go("/privacy")} />
           <Row
             title="Sign out"
@@ -648,7 +688,8 @@ export function Settings() {
             color={c.muted}
             onPress={() =>
               a.run(async () => {
-                await disconnectPush();
+                // Native registration is deleted with the signed-out session.
+                if (Platform.OS === "web") await disconnectPush();
                 await auth.signOut();
                 await reload();
                 go("/sign-in");
