@@ -153,7 +153,26 @@ architecture, Node/Bun versions, and installed OS package versions. Failures do
 not publish receipts. A cleared cache or changed inputs runs checks again.
 To force fresh checks, increment `PB_CHECK_CACHE_EPOCH` in the Dockerfile;
 `--no-cache` alone does not clear cache mounts. This avoids duplicated tests even
-when Coolify misses ordinary layer caching. Dependency installs may still repeat.
+when Coolify misses ordinary layer caching.
+
+Because those host mappings re-run RUN steps on most pushes, every expensive step
+keeps its working state in a persistent BuildKit cache mount instead of relying on
+layer caching: apt downloads and package lists, Bun's package cache, Prisma's engine
+download cache, TypeScript's incremental build info (`pickleballs-tsc`), and
+Turbopack's build cache (`.next/cache`). A re-run step then relinks or recompiles
+incrementally. Incremental build info only skips re-checking unchanged files; tsc
+still checks every changed file and its dependents. These caches live in the
+server's Docker build cache and survive Coolify's threshold-based Docker cleanup.
+`docker builder prune` clears them; the next build is then slower, not wrong.
+
+The web image is the Next.js standalone server plus only the packages its startup
+needs outside the traced bundle: the Prisma CLI for migrations and `pg` for the
+deployment lease (`deploy/collect-runtime-modules.mjs`). It does not carry Bun or
+the full development dependency tree, so it is about 600 MB rather than 1.6 GB,
+which matters because Coolify's image export and unpack step scales with image
+size. Keep server-side filesystem access statically scoped (or marked
+`turbopackIgnore`) so Next does not trace the whole repository into the bundle.
+The worker still runs from source with the full dependency tree and FFmpeg.
 
 Only web compiles Next.js. Docker sets `PB_BUILD_TYPECHECKED=true` after the shared
 checks pass to skip Next's duplicate typecheck. Ordinary local Next builds keep
@@ -227,7 +246,9 @@ so one service can become ready while the other is still deploying.
 - Server **Advanced > Concurrent builds**: `1`; serialize builds to avoid swapping on the 7.1 GiB laptop while allowing each build to use all CPU cores.
 - Web and worker source branch: `main`, commit: `HEAD`, auto-deploy enabled.
 - Container health probes: 30-second interval, 5-second timeout, 3 retries, with
-  a 30-second web / 60-second worker start period. New images use `curl`, avoiding
+  a 10-second web / 60-second worker start period. Coolify waits the full start
+  period before its first rollout probe, and web is normally ready within a few
+  seconds, so a longer web start period only delays every deploy. New images use `curl`, avoiding
   a Node process startup for every probe. The static service also probes every
   30 seconds. Keep these timings in Coolify aligned if it overrides the image
   check. The legacy `node /app/deploy/healthcheck.mjs` command remains compatible

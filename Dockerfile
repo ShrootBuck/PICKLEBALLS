@@ -1,16 +1,25 @@
 # syntax=docker/dockerfile:1
 FROM oven/bun:1.4.0 AS bun
-FROM node:24-bookworm-slim AS dependencies
+
+# Coolify passes the current container IPs to every build as --add-host entries.
+# They change whenever a container is replaced, which invalidates every RUN layer
+# even for identical inputs. Persistent cache mounts survive that invalidation:
+# apt packages, Bun's package cache and Next's compiler cache stay warm, so a
+# re-run step relinks and recompiles incrementally instead of starting cold.
+FROM node:24-bookworm-slim AS runtime
 WORKDIR /app
 # Explicit optional SHA mounts keep Coolify from injecting per-app secret lists
 # into shared steps. These steps do not consume the SHA or any app secrets.
+RUN --mount=type=secret,id=SOURCE_COMMIT --mount=type=cache,id=pickleballs-apt-cache,target=/var/cache/apt,sharing=locked --mount=type=cache,id=pickleballs-apt-lists,target=/var/lib/apt/lists,sharing=locked rm -f /etc/apt/apt.conf.d/docker-clean && echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache && apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl curl
+
+FROM runtime AS dependencies
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-RUN --mount=type=secret,id=SOURCE_COMMIT apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl curl && rm -rf /var/lib/apt/lists/*
 COPY package.json bun.lock ./
-RUN --mount=type=secret,id=SOURCE_COMMIT bun install --frozen-lockfile --ignore-scripts
+ENV BUN_INSTALL_CACHE_DIR=/var/cache/bun
+RUN --mount=type=secret,id=SOURCE_COMMIT --mount=type=cache,id=pickleballs-bun-cache,target=/var/cache/bun,sharing=locked bun install --frozen-lockfile --ignore-scripts
 COPY prisma ./prisma
 COPY prisma.config.ts ./
-RUN --mount=type=secret,id=SOURCE_COMMIT node node_modules/prisma/build/index.js generate
+RUN --mount=type=secret,id=SOURCE_COMMIT --mount=type=cache,id=pickleballs-prisma-cache,target=/root/.cache/prisma,sharing=locked node node_modules/prisma/build/index.js generate
 
 FROM dependencies AS source
 COPY --exclude=docker-compose.yaml --exclude=docker-compose.yml --chown=node:node . .
@@ -22,7 +31,7 @@ FROM source AS checks
 # Coolify's changing --add-host entries can invalidate even identical RUN layers.
 # The locked cache stores only successful checks for exact source/toolchain hashes.
 ARG PB_CHECK_CACHE_EPOCH=1
-RUN --mount=type=secret,id=SOURCE_COMMIT --mount=type=cache,id=pickleballs-checks-v1,target=/var/cache/pickleballs-checks,sharing=locked --network=none ln -s /usr/local/bin/bun /usr/local/bin/bunx && node deploy/cached-checks.mjs
+RUN --mount=type=secret,id=SOURCE_COMMIT --mount=type=cache,id=pickleballs-checks-v1,target=/var/cache/pickleballs-checks,sharing=locked --mount=type=cache,id=pickleballs-tsc,target=/var/cache/pickleballs-tsc,sharing=locked --network=none ln -s /usr/local/bin/bun /usr/local/bin/bunx && node deploy/cached-checks.mjs
 
 # Coolify's generated Compose file changes per release/app. Bind the context only
 # here to invalidate the commit stamp even for docs-only commits. Do not copy
@@ -38,10 +47,19 @@ ARG NEXT_PUBLIC_APP_URL=https://pickle-balls.com
 ARG NEXT_PUBLIC_VAPID_PUBLIC_KEY
 ENV PB_SELF_HOSTED=true NEXT_TELEMETRY_DISABLED=1 PB_BUILD_TYPECHECKED=true
 # Build-only placeholders, never copied into runtime environment configuration.
-RUN NODE_OPTIONS=--max-old-space-size-percentage=100 DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build DISCORD_CLIENT_ID=build DISCORD_CLIENT_SECRET=build BETTER_AUTH_SECRET=build-only-not-a-runtime-secret-000000 node node_modules/next/dist/bin/next build
+# Turbopack keeps its incremental build cache in .next/cache. This RUN keeps
+# Coolify's per-app secret injection (no secret mount here): it needs the
+# persistent Server Actions key.
+RUN --mount=type=cache,id=pickleballs-next-cache,target=/app/.next/cache,sharing=locked NODE_OPTIONS=--max-old-space-size-percentage=100 DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build DISCORD_CLIENT_ID=build DISCORD_CLIENT_SECRET=build BETTER_AUTH_SECRET=build-only-not-a-runtime-secret-000000 node node_modules/next/dist/bin/next build
 
-FROM dependencies AS web
-WORKDIR /app
+# Web runs Next's traced standalone server. Its startup also runs the Prisma
+# migration CLI and the pg deployment lease, so carry just those packages rather
+# than the full 1 GB development dependency tree.
+FROM dependencies AS runtime-modules
+COPY deploy/collect-runtime-modules.mjs ./deploy/
+RUN --mount=type=secret,id=SOURCE_COMMIT node deploy/collect-runtime-modules.mjs /app /runtime prisma pg
+
+FROM runtime AS web
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
 # A separate named service lets the first rollout coexist with Coolify's older
 # generated service without conflicting load-balancer definitions. Future web
@@ -60,6 +78,7 @@ LABEL traefik.http.services.pickleballs-web.loadbalancer.server.port="3000" \
       traefik.http.routers.pickleballs-web-realtime.priority="250" \
       traefik.http.routers.pickleballs-web-realtime.service="pickleballs-web"
 COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=runtime-modules /runtime/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/.release-commit ./
 COPY --from=build --chown=node:node /app/.next/static ./release-static
 COPY --from=build --chown=node:node /app/prisma ./prisma
@@ -72,7 +91,7 @@ RUN mkdir -p /app/.next/static && chown node:node /app/.next/static
 COPY --from=build --chown=node:node /app/public ./public
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["curl", "--fail", "--silent", "--show-error", "--max-time", "4", "--output", "/dev/null", "http://127.0.0.1:3000/api/health"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["curl", "--fail", "--silent", "--show-error", "--max-time", "4", "--output", "/dev/null", "http://127.0.0.1:3000/api/health"]
 CMD ["sh", "start-web.sh"]
 
 FROM release AS migrate
@@ -81,7 +100,7 @@ USER node
 CMD ["node", "deploy/migrate.mjs"]
 
 FROM dependencies AS worker-dependencies
-RUN --mount=type=secret,id=SOURCE_COMMIT apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=secret,id=SOURCE_COMMIT --mount=type=cache,id=pickleballs-apt-cache,target=/var/cache/apt,sharing=locked --mount=type=cache,id=pickleballs-apt-lists,target=/var/lib/apt/lists,sharing=locked apt-get update && apt-get install -y --no-install-recommends ffmpeg
 
 FROM worker-dependencies AS worker
 # Reuse the successful shared checks; the worker never compiles Next.js.

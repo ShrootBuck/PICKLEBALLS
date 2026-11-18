@@ -14,7 +14,14 @@ export NEXT_TELEMETRY_DISABLED=1
 export NODE_OPTIONS=--max-old-space-size-percentage=100
 bun run db:validate
 bunx --no-install next typegen
-bun run typecheck
+# The checks RUN mounts a persistent cache here. Incremental build info only
+# lets tsc skip re-checking unchanged files; changed files and their
+# dependents are always checked again.
+if [ -d /var/cache/pickleballs-tsc ]; then
+  bun run typecheck --tsBuildInfoFile /var/cache/pickleballs-tsc/tsconfig.tsbuildinfo
+else
+  bun run typecheck
+fi
 # Database, historical migration, browser and encoding tests run locally when
 # their behavior changes. Routine builds do not start a database.
 bun run test

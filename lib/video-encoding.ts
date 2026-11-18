@@ -50,7 +50,7 @@ export async function probeVideo(
   signal?: AbortSignal,
 ): Promise<VideoInfo> {
   const child = spawn(
-    process.env.FFPROBE_PATH || "ffprobe",
+    /*turbopackIgnore: true*/ process.env.FFPROBE_PATH || "ffprobe",
     [
       "-v",
       "error",
@@ -140,7 +140,7 @@ export function encodeVideo(
   }
   const child = background(
     spawn(
-      process.env.FFMPEG_PATH || "ffmpeg",
+      /*turbopackIgnore: true*/ process.env.FFMPEG_PATH || "ffmpeg",
       [
         "-hide_banner",
         "-loglevel",
@@ -213,7 +213,7 @@ export async function videoPoster(
   signal: AbortSignal,
 ) {
   const child = spawn(
-    process.env.FFMPEG_PATH || "ffmpeg",
+    /*turbopackIgnore: true*/ process.env.FFMPEG_PATH || "ffmpeg",
     [
       "-hide_banner",
       "-loglevel",
