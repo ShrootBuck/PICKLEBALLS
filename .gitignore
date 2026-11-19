@@ -45,3 +45,6 @@ next-env.d.ts
 .prisma/
 
 .trigger
+
+# Screenshots and renders belong in temp dirs, never in git
+/artifacts/

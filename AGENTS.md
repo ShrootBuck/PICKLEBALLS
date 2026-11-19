@@ -81,3 +81,5 @@ Treat `lib/changelog.ts` as a curated list of product updates, not a development
   that were deliberately removed.
 
 Whenever making UI changes, once you're done, show me a render that I can just, like, click and I can see a PNG or something of mobile and desktop views of the relevant affected UI.
+
+Never add those renders (or any other screenshots) to the repo or to git. Write them to a temp or scratchpad directory and send them from there.
