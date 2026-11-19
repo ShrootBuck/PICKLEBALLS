@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { timelapseSchema } from "@/lib/timelapse-policy";
 
 export const maxMediaCount = 6;
 export const maxPhotoBytes = 100 * 1024 * 1024;
@@ -28,7 +29,13 @@ export const uploadTicketSchema = z
       "video/mp2t",
     ]),
     sizeBytes: z.number().int().positive(),
+    // Only the Expo app sends this, for videos it recorded as timelapses.
+    timelapse: timelapseSchema.optional(),
   })
+  .refine(
+    (v) => !v.timelapse || v.mimeType.startsWith("video/"),
+    "Only videos can be timelapses.",
+  )
   .refine(
     (v) =>
       v.sizeBytes <=

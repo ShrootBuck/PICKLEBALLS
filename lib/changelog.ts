@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1795066339218,
+    title: "Record timelapses on iPhone",
+    description:
+      "Film a work session at full camera quality and get a short timelapse with a stats card showing your time, focus, and session window. Restyle it any time, save it to Photos, or attach it as proof, to a check-in, or to a comment, where it shows a Recorded in app badge.",
+  },
+  {
     timestamp: 1795064254778,
     title: "Mark tasks done in a solo circle",
     description:

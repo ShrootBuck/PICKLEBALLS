@@ -8,6 +8,7 @@
 !/lib/reviewer-demo.ts
 !/lib/feelings.ts
 !/lib/media-policy.ts
+!/lib/timelapse-policy.ts
 !/lib/mobile-types.ts
 !/lib/privacy-disclosures.ts
 !/lib/task-policy.ts

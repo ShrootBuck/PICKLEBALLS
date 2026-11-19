@@ -1,11 +1,20 @@
 "use client";
 
+import { Timer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { pickVideoSource, type VideoSource } from "@/lib/media-variants";
+import {
+  formatTimelapseDuration,
+  type TimelapseSession,
+} from "@/lib/timelapse-policy";
 
-type Playback = { url: string; sources?: VideoSource[] };
+type Playback = {
+  url: string;
+  sources?: VideoSource[];
+  timelapse?: TimelapseSession | null;
+};
 
 export function VideoPlayer({
   src,
@@ -24,6 +33,7 @@ export function VideoPlayer({
   const position = useRef(0);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [timelapse, setTimelapse] = useState<TimelapseSession | null>(null);
 
   useEffect(() => {
     const video = ref.current;
@@ -84,6 +94,7 @@ export function VideoPlayer({
         const ticket: Playback = await response.json();
         if (!alive()) return;
         playback = ticket;
+        setTimelapse(ticket.timelapse ?? null);
         load(ticket, choose(ticket));
       } catch {
         if (alive()) setFailed(true);
@@ -164,6 +175,15 @@ export function VideoPlayer({
         preload="none"
         aria-label={label}
       />
+      {timelapse && (
+        <span
+          className="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 font-medium text-white text-xs backdrop-blur-md"
+          title={`Recorded in Pickle Balls from ${new Date(timelapse.startedAt).toLocaleString()} to ${new Date(timelapse.endedAt).toLocaleTimeString()}`}
+        >
+          <Timer className="size-3.5" aria-hidden />
+          Recorded in app · {formatTimelapseDuration(timelapse.activeSeconds)}
+        </span>
+      )}
       {failed && (
         <Alert className="absolute inset-x-3 bottom-12 w-auto">
           <AlertDescription className="flex items-center justify-between gap-2">

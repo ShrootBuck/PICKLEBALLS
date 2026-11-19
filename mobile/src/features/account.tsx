@@ -10,6 +10,7 @@ import {
   Settings as SettingsIcon,
   Shield,
   Smartphone,
+  Timer,
   Trash2,
   Users,
 } from "lucide-react-native";
@@ -29,6 +30,7 @@ import {
 import type { SocialMember } from "../../../lib/social-types";
 import { auth, localPath } from "../data/api";
 import { useAction, useApp, useResource } from "../data/state";
+import { timelapseSupported } from "../data/timelapses";
 import {
   Avatar,
   Badge,
@@ -365,6 +367,13 @@ export function Profile({ id }: { id?: string }) {
             onPress={() => go("/screen-time")}
           />
           <Row icon={History} title="History" onPress={() => go("/history")} />
+          {timelapseSupported && (
+            <Row
+              icon={Timer}
+              title="Timelapses"
+              onPress={() => go("/timelapses")}
+            />
+          )}
           {circle?.role === "OWNER" && (
             <Row
               icon={Shield}

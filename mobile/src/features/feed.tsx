@@ -7,6 +7,7 @@ import {
   MoreHorizontal,
   Plus,
   ShieldCheck,
+  Timer,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import {
@@ -23,7 +24,11 @@ import type {
   SocialAuthor,
   SocialMember,
 } from "../../../lib/social-types";
-import { apiOrigin, credentials } from "../data/api";
+import {
+  formatTimelapseDuration,
+  type TimelapseSession,
+} from "../../../lib/timelapse-policy";
+import { apiOrigin, credentials, request } from "../data/api";
 import { useAction, useApp, useResource } from "../data/state";
 import {
   Avatar,
@@ -60,19 +65,55 @@ export { Avatar };
 function Video({
   uri,
   headers,
+  mediaId,
 }: {
   uri: string;
   headers: Record<string, string>;
+  /** Looks up whether this video was recorded in the app as a timelapse. */
+  mediaId?: string;
 }) {
+  const { circle } = useApp();
   const player = useVideoPlayer({ uri, headers });
+  const [timelapse, setTimelapse] = useState<TimelapseSession | null>(null);
+  useEffect(() => {
+    if (!mediaId) return;
+    const controller = new AbortController();
+    request<{ timelapse?: TimelapseSession | null }>(
+      `/api/media/${encodeURIComponent(mediaId)}?playback=1`,
+      { circle: circle?.id, signal: controller.signal },
+    ).then(
+      (ticket) => setTimelapse(ticket.timelapse ?? null),
+      () => {},
+    );
+    return () => controller.abort();
+  }, [mediaId, circle?.id]);
   return (
-    <VideoView
-      player={player}
-      nativeControls
-      style={{ height: 235, borderRadius: radius.control }}
-      fullscreenOptions={{ enable: true }}
-      allowsPictureInPicture
-    />
+    <View>
+      <VideoView
+        player={player}
+        nativeControls
+        style={{ height: 235, borderRadius: radius.control }}
+        fullscreenOptions={{ enable: true }}
+        allowsPictureInPicture
+      />
+      {timelapse && (
+        <View
+          accessibilityLabel={`Recorded in app, ${formatTimelapseDuration(timelapse.activeSeconds)} session`}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            paddingTop: 8,
+          }}
+        >
+          <Timer size={14} color={c.mint} />
+          <T size={12} weight="500" color={c.muted}>
+            Recorded in app · {formatTimelapseDuration(timelapse.activeSeconds)}{" "}
+            session
+          </T>
+        </View>
+      )}
+    </View>
   );
 }
 function Attachment({
@@ -117,7 +158,7 @@ function Attachment({
       setRatio(Math.max(0.65, Math.min(2.4, width / height)));
   };
   return !legacyProof && id.startsWith("v_") ? (
-    <Video uri={uri} headers={headers} />
+    <Video uri={uri} headers={headers} mediaId={reportId ? undefined : id} />
   ) : (
     <>
       <Pressable

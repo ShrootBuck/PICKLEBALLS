@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds a nullable timelapse session column to MediaUpload. Existing uploads, sessions, and jobs are unchanged and keep NULL. Older web and worker processes ignore the column; older clients ignore the optional timelapse field in playback tickets, and older servers strip it from upload requests. Application rollback leaves the additive column intact."
+}

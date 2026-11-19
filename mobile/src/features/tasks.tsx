@@ -8,6 +8,7 @@ import {
   Repeat2,
   Smartphone,
   Smile,
+  Timer,
   UserPlus,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -22,6 +23,7 @@ import type {
 import { canSubmitProof } from "../../../lib/task-policy";
 import { pickMedia } from "../data/attachments";
 import { useAction, useApp, useResource } from "../data/state";
+import { timelapseSupported } from "../data/timelapses";
 import {
   Badge,
   Button,
@@ -42,6 +44,7 @@ import {
   Tick,
   useAccent,
 } from "../ui/kit";
+import { TimelapseAttach } from "./timelapse";
 
 const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const tones = {
@@ -114,6 +117,14 @@ export function MediaPicker({
           }
         }}
       />
+      {!photosOnly && (
+        <TimelapseAttach
+          disabled={!!status}
+          onAttach={(id) =>
+            onChange(multiple ? [...value, id].slice(-6) : [id])
+          }
+        />
+      )}
       {value.length > 0 && (
         <Button
           kind="plain"
@@ -321,6 +332,19 @@ export function TaskDetail({
       )}
       {canPost && (
         <>
+          {timelapseSupported && (
+            <Button
+              full
+              icon={Timer}
+              label="Record a timelapse"
+              onPress={() => {
+                close();
+                go(
+                  `/timelapse/record?task=${encodeURIComponent(task.id)}&focus=${encodeURIComponent(task.title)}`,
+                );
+              }}
+            />
+          )}
           <MediaPicker value={ids} onChange={setIds} />
           <Field
             label="Proof note"

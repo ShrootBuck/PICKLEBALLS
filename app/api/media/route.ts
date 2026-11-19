@@ -23,6 +23,7 @@ import { usesLocalWorker } from "@/lib/queue";
 import { r2 } from "@/lib/r2";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
+import { timelapseFromClient } from "@/lib/timelapse-policy";
 import { serializable } from "@/lib/transaction";
 import {
   checkMessageUploadBudget,
@@ -86,6 +87,13 @@ async function handlePOST(request: Request) {
         })
       : parsed.data.mimeType;
     const input = { mimeType, sizeBytes: parsed.data.sizeBytes, fileName };
+    const reported =
+      !messageInput.success && "timelapse" in parsed.data
+        ? parsed.data.timelapse
+        : undefined;
+    const timelapse = reported ? timelapseFromClient(reported) : null;
+    if (reported && !timelapse)
+      throw new DomainError("This timelapse session doesn't add up.");
     const generic = mimeType === "application/octet-stream";
     const video = mimeType.startsWith("video/");
     const id = `${generic ? "f" : video ? "v" : "i"}_${messageInput.success ? messageInput.data.uploadKey : randomUUID()}`;
@@ -176,6 +184,7 @@ async function handlePOST(request: Request) {
             circleId: directConversationId ? null : auth.membership.circleId,
             directConversationId,
             ...input,
+            ...(timelapse ? { timelapse } : null),
             objectKey: key,
             uploadId: multipart?.UploadId,
           },

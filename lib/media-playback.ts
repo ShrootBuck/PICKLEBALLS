@@ -4,6 +4,7 @@ import {
   shortSide,
   type VideoSource,
 } from "@/lib/media-variants";
+import { timelapseBadge } from "@/lib/timelapse-policy";
 
 export function mediaVersion(key: string) {
   return createHash("sha256").update(key).digest("hex").slice(0, 24);
@@ -18,6 +19,7 @@ export async function playbackTicket(media: {
   width: number | null;
   height: number | null;
   variants: unknown;
+  timelapse?: unknown;
 }) {
   const url = `/api/media/${media.id}?v=${mediaVersion(media.objectKey)}`;
   // Every file this video can play from. The player picks the smallest one
@@ -40,5 +42,7 @@ export async function playbackTicket(media: {
     expiresAt: Date.now() + 6 * 3600 * 1000,
     duration: media.duration,
     poster: media.posterKey ? `/api/media/${media.id}?poster=1` : null,
+    // Set when the Expo app recorded this video as a timelapse.
+    timelapse: timelapseBadge(media),
   };
 }

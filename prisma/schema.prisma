@@ -983,6 +983,9 @@ model MediaUpload {
   // Set once every smaller copy exists. NULL rows are picked up by the worker.
   variantsAt DateTime?
   variantAttempts Int @default(0)
+  // Recording session reported for an in-app timelapse:
+  // { startedAt, endedAt, activeSeconds }. NULL for every other upload.
+  timelapse Json?
   @@index([ownerId, circleId])
   @@index([directConversationId])
 }
