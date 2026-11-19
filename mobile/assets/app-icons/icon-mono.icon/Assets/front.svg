@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <mask id="front-holes" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#ffffff"/>
+      <ellipse cx="403.3" cy="358.6" rx="14.4" ry="48.0" transform="rotate(-91.5 403.3 358.6)" fill="#000000"/>
+      <ellipse cx="376.7" cy="402.4" rx="28.9" ry="48.0" transform="rotate(-99.1 376.7 402.4)" fill="#000000"/>
+      <ellipse cx="549.2" cy="421.3" rx="21.9" ry="48.0" transform="rotate(-53.6 549.2 421.3)" fill="#000000"/>
+      <ellipse cx="239.6" cy="446.3" rx="21.3" ry="48.0" transform="rotate(-136.1 239.6 446.3)" fill="#000000"/>
+      <ellipse cx="461.9" cy="515.0" rx="43.7" ry="48.0" transform="rotate(-61.4 461.9 515.0)" fill="#000000"/>
+      <ellipse cx="263.4" cy="565.7" rx="39.1" ry="48.0" transform="rotate(-163.2 263.4 565.7)" fill="#000000"/>
+      <ellipse cx="595.7" cy="583.2" rx="33.7" ry="48.0" transform="rotate(-8.2 595.7 583.2)" fill="#000000"/>
+      <ellipse cx="388.9" cy="664.9" rx="46.8" ry="48.0" transform="rotate(111.0 388.9 664.9)" fill="#000000"/>
+      <ellipse cx="670.1" cy="624.9" rx="7.4" ry="48.0" transform="rotate(3.3 670.1 624.9)" fill="#000000"/>
+      <ellipse cx="190.7" cy="682.7" rx="23.1" ry="48.0" transform="rotate(161.7 190.7 682.7)" fill="#000000"/>
+      <ellipse cx="532.0" cy="732.1" rx="36.3" ry="48.0" transform="rotate(45.0 532.0 732.1)" fill="#000000"/>
+      <ellipse cx="313.5" cy="783.4" rx="31.6" ry="48.0" transform="rotate(119.1 313.5 783.4)" fill="#000000"/>
+      <ellipse cx="605.4" cy="775.9" rx="11.2" ry="48.0" transform="rotate(40.3 605.4 775.9)" fill="#000000"/>
+      <ellipse cx="439.4" cy="848.6" rx="19.7" ry="48.0" transform="rotate(83.0 439.4 848.6)" fill="#000000"/>
+    </mask>
+    <radialGradient id="front-body" cx="308.15999999999997" cy="497.44" r="415.40000000000003" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#d6d6dd"/>
+      <stop offset="1" stop-color="#6b6b75"/>
+    </radialGradient>
+  </defs>
+  <g mask="url(#front-holes)">
+    <circle cx="410" cy="610" r="268" fill="url(#front-body)"/>
+    <circle cx="410" cy="610" r="263.444" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="9.112"/>
+  </g>
+</svg>

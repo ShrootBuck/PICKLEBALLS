@@ -15,7 +15,8 @@
       "!build",
       "!.agents",
       "!.codex",
-      "!.delta"
+      "!.delta",
+      "!**/*.icon"
     ]
   },
   "formatter": {

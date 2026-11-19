@@ -81,14 +81,6 @@ export const metadata: Metadata = {
     address: false,
     email: false,
   },
-  icons: {
-    icon: [
-      { url: "/icon", type: "image/png", sizes: "512x512" },
-      { url: "/icon", type: "image/png", sizes: "192x192" },
-    ],
-    apple: [{ url: "/apple-icon", sizes: "180x180", type: "image/png" }],
-    shortcut: "/icon",
-  },
   openGraph: {
     title: "Pickle Balls · Make progress. Together.",
     siteName: "Pickle Balls",
@@ -144,9 +136,6 @@ export default async function RootLayout({
       className={`dark ${inter.variable} ${commitMono.variable} antialiased`}
       suppressHydrationWarning
     >
-      <head>
-        <link rel="apple-touch-icon" href="/apple-icon" />
-      </head>
       <body className="flex h-dvh min-h-0 flex-col overflow-hidden touch-manipulation antialiased">
         <VisualViewportSync />
         <RegisterSw />

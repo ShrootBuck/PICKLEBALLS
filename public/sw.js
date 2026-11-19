@@ -49,8 +49,8 @@ self.addEventListener("push", (event) => {
   const options = {
     body:
       typeof payload.body === "string" ? payload.body : "Something happened.",
-    icon: "/icons/icon-192.png",
-    badge: "/icons/icon-192.png",
+    icon: "/icons/pickle-192.png",
+    badge: "/icons/pickle-badge-96.png",
     tag: typeof payload.tag === "string" ? payload.tag : undefined,
     data: { url },
   };

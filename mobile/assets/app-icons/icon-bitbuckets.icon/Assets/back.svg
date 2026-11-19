@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <mask id="back-holes" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#ffffff"/>
+      <rect x="497.2" y="351.6" width="56.1" height="68.4" rx="6.2" transform="rotate(-179.0 525.3 385.8)" fill="#000000"/>
+      <rect x="505.2" y="428.9" width="52.4" height="68.4" rx="5.8" transform="rotate(147.7 531.4 463.1)" fill="#000000"/>
+      <rect x="465.8" y="271.1" width="36.0" height="68.4" rx="4.0" transform="rotate(-153.5 483.8 305.3)" fill="#000000"/>
+      <rect x="620.6" y="366.3" width="68.2" height="68.4" rx="7.5" transform="rotate(69.4 654.7 400.5)" fill="#000000"/>
+      <rect x="449.5" y="438.6" width="20.7" height="68.4" rx="2.3" transform="rotate(156.0 459.9 472.7)" fill="#000000"/>
+      <rect x="570.8" y="194.8" width="43.3" height="68.4" rx="4.8" transform="rotate(-109.9 592.4 229.0)" fill="#000000"/>
+      <rect x="620.6" y="500.2" width="50.7" height="68.4" rx="5.6" transform="rotate(91.6 646.0 534.4)" fill="#000000"/>
+      <rect x="702.2" y="268.6" width="57.6" height="68.4" rx="6.3" transform="rotate(-46.4 731.0 302.8)" fill="#000000"/>
+      <rect x="531.7" y="537.5" width="11.1" height="68.4" rx="1.2" transform="rotate(121.5 537.3 571.7)" fill="#000000"/>
+      <rect x="741.9" y="446.1" width="50.0" height="68.4" rx="5.5" transform="rotate(38.3 766.9 480.3)" fill="#000000"/>
+      <rect x="708.9" y="169.5" width="28.7" height="68.4" rx="3.2" transform="rotate(-68.3 723.2 203.7)" fill="#000000"/>
+      <rect x="664.2" y="566.9" width="13.4" height="68.4" rx="1.5" transform="rotate(84.4 671.0 601.1)" fill="#000000"/>
+      <rect x="813.9" y="330.9" width="36.9" height="68.4" rx="4.1" transform="rotate(-7.2 832.4 365.0)" fill="#000000"/>
+      <rect x="790.6" y="508.6" width="13.9" height="68.4" rx="1.5" transform="rotate(46.4 797.6 542.7)" fill="#000000"/>
+      <rect x="822.0" y="227.4" width="8.3" height="68.4" rx="0.9" transform="rotate(-35.7 826.1 261.6)" fill="#000000"/>
+    </mask>
+    <radialGradient id="back-body" cx="565.64" cy="294.76" r="344.1" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8cff7d"/>
+      <stop offset="0.5" stop-color="#2fc22c"/>
+      <stop offset="1" stop-color="#00620a"/>
+    </radialGradient>
+  </defs>
+  <g mask="url(#back-holes)">
+    <circle cx="650" cy="388" r="222" fill="url(#back-body)"/>
+    <circle cx="650" cy="388" r="218.226" fill="none" stroke="#b6ffab" stroke-opacity="0.75" stroke-width="7.548000000000001"/>
+  </g>
+</svg>

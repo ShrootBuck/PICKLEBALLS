@@ -7,6 +7,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
+      "icon": "./assets/app.icon",
       "bundleIdentifier": "com.pickleballs.app",
       "supportsTablet": true,
       "infoPlist": {
@@ -27,7 +28,8 @@
       "expo-secure-store",
       "expo-notifications",
       "expo-video",
-      "expo-font"
+      "expo-font",
+      "./modules/pickle-app-icon/app.plugin.js"
     ],
     "backgroundColor": "#111014",
     "extra": {

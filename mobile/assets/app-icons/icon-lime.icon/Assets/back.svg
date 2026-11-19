@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <mask id="back-holes" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#ffffff"/>
+      <ellipse cx="525.3" cy="385.8" rx="32.6" ry="39.7" transform="rotate(-179.0 525.3 385.8)" fill="#000000"/>
+      <ellipse cx="531.4" cy="463.1" rx="30.5" ry="39.7" transform="rotate(147.7 531.4 463.1)" fill="#000000"/>
+      <ellipse cx="483.8" cy="305.3" rx="21.0" ry="39.7" transform="rotate(-153.5 483.8 305.3)" fill="#000000"/>
+      <ellipse cx="654.7" cy="400.5" rx="39.7" ry="39.7" transform="rotate(69.4 654.7 400.5)" fill="#000000"/>
+      <ellipse cx="459.9" cy="472.7" rx="12.0" ry="39.7" transform="rotate(156.0 459.9 472.7)" fill="#000000"/>
+      <ellipse cx="592.4" cy="229.0" rx="25.2" ry="39.7" transform="rotate(-109.9 592.4 229.0)" fill="#000000"/>
+      <ellipse cx="646.0" cy="534.4" rx="29.5" ry="39.7" transform="rotate(91.6 646.0 534.4)" fill="#000000"/>
+      <ellipse cx="731.0" cy="302.8" rx="33.5" ry="39.7" transform="rotate(-46.4 731.0 302.8)" fill="#000000"/>
+      <ellipse cx="537.3" cy="571.7" rx="6.4" ry="39.7" transform="rotate(121.5 537.3 571.7)" fill="#000000"/>
+      <ellipse cx="766.9" cy="480.3" rx="29.1" ry="39.7" transform="rotate(38.3 766.9 480.3)" fill="#000000"/>
+      <ellipse cx="723.2" cy="203.7" rx="16.7" ry="39.7" transform="rotate(-68.3 723.2 203.7)" fill="#000000"/>
+      <ellipse cx="671.0" cy="601.1" rx="7.8" ry="39.7" transform="rotate(84.4 671.0 601.1)" fill="#000000"/>
+      <ellipse cx="832.4" cy="365.0" rx="21.5" ry="39.7" transform="rotate(-7.2 832.4 365.0)" fill="#000000"/>
+      <ellipse cx="797.6" cy="542.7" rx="8.1" ry="39.7" transform="rotate(46.4 797.6 542.7)" fill="#000000"/>
+      <ellipse cx="826.1" cy="261.6" rx="4.8" ry="39.7" transform="rotate(-35.7 826.1 261.6)" fill="#000000"/>
+    </mask>
+    <radialGradient id="back-body" cx="565.64" cy="294.76" r="344.1" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#eaf0d6"/>
+      <stop offset="1" stop-color="#a3b083"/>
+    </radialGradient>
+  </defs>
+  <g mask="url(#back-holes)">
+    <circle cx="650" cy="388" r="222" fill="url(#back-body)"/>
+    <circle cx="650" cy="388" r="218.226" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="7.548000000000001"/>
+  </g>
+</svg>

@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1795106758590,
+    title: "Pick your app icon on iPhone",
+    description:
+      "Pickle Balls has a new two-pickleball icon. On iPhone, pick a different look for it in Settings under Appearance: Pink, Classic, Ocean, Mint, Violet, Sunset, Midnight, or BitBuckets.",
+  },
+  {
     timestamp: 1795066339218,
     title: "Record timelapses on iPhone",
     description:

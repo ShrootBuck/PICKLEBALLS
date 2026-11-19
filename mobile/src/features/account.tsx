@@ -56,6 +56,7 @@ import {
   Toggle,
   useAccent,
 } from "../ui/kit";
+import { AppIconPicker } from "./app-icon";
 import { Feed } from "./feed";
 import { disconnectPush, PushSettings } from "./push";
 import { Streaks } from "./streaks";
@@ -530,6 +531,7 @@ export function Settings() {
             })}
           </View>
         </Card>
+        <AppIconPicker />
       </Section>
       <Section title="Notifications">
         <Card list>
