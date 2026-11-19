@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { MentionText } from "@/components/mentions/mention-text";
 import { MoodBadge } from "@/components/mood/mood-display";
 import { Feed } from "@/components/social/feed";
+import { SoloInviteNotice } from "@/components/social/solo-invite";
 import { UserPresence } from "@/components/social/user-presence";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -149,6 +150,10 @@ export default async function SquadPage({
               </Link>
             );
           })}
+          <SoloInviteNotice title="It's just you in here">
+            Invite friends to keep each other honest. They'll show up here once
+            they join.
+          </SoloInviteNotice>
         </div>
       )}
       {view === "log" && (

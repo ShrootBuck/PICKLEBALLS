@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LandingPage } from "@/components/landing/landing-page";
 import { MoodLauncher } from "@/components/mood/mood-launcher";
+import { SoloInviteCard } from "@/components/social/solo-invite";
 import { StreakToday } from "@/components/streaks/streak-today";
 import {
   type AttentionItem,
@@ -150,6 +151,7 @@ export default async function TodayPage({
           </div>
         </div>
         <div className="today-column today-column-side">
+          <SoloInviteCard />
           {attention.length > 0 && <AttentionList items={attention} />}
           {streaks.length > 0 && (
             <div className="today-slot">

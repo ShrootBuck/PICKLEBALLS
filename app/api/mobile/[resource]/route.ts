@@ -47,7 +47,7 @@ async function todayData(
   const now = new Date();
   const day = dateKey(timeZone, now);
   await scheduleRecurringTasks(circleId, now, timeZone);
-  const [tasks, recurring, streaks, verdicts, screenTime, mood] =
+  const [tasks, recurring, streaks, verdicts, screenTime, mood, members] =
     await Promise.all([
       db.commitment.findMany({
         where: { userId, circleId, ...currentTaskFilter(now) },
@@ -77,6 +77,7 @@ async function todayData(
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         select: { valence: true },
       }),
+      db.membership.count({ where: { circleId } }),
     ]);
   return {
     tasks: tasks.map(toSocialTask),
@@ -86,6 +87,7 @@ async function todayData(
     day,
     screenTimeDue: !screenTime,
     mood: mood?.valence ?? null,
+    solo: members === 1,
   };
 }
 

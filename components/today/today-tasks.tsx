@@ -6,7 +6,7 @@ import { useSocial } from "@/components/social/social-provider";
 import { AddTaskButton } from "@/components/social/task-list";
 
 export function TodayTasks({ focusId }: { focusId?: string }) {
-  const { tasks, day } = useSocial();
+  const { tasks, day, solo } = useSocial();
   return (
     <section aria-labelledby="today-tasks" className="today-card today-work">
       <div className="today-card-header">
@@ -15,7 +15,9 @@ export function TodayTasks({ focusId }: { focusId?: string }) {
             Your tasks
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Post proof by each task’s deadline.
+            {solo
+              ? "Mark each task done or post proof by its deadline."
+              : "Post proof by each task’s deadline."}
           </p>
         </div>
         {tasks.length > 0 && <AddTaskButton />}

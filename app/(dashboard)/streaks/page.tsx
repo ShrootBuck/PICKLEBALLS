@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CircleDestination } from "@/components/circles/circle-destination";
 import { PageHeader, PageSection } from "@/components/layout/page-header";
+import { SoloInviteNotice } from "@/components/social/solo-invite";
 import { StreakCard } from "@/components/streaks/streak-card";
 import { StreakForm } from "@/components/streaks/streak-form";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -42,7 +43,10 @@ export default async function StreaksPage({
     );
   }
   const circleId = membership.circleId;
-  const board = await getStreakBoard(circleId, session.user.id);
+  const [board, memberCount] = await Promise.all([
+    getStreakBoard(circleId, session.user.id),
+    getPrisma().membership.count({ where: { circleId } }),
+  ]);
   return (
     <>
       <PageHeader
@@ -98,6 +102,10 @@ export default async function StreaksPage({
               </div>
             ))}
           </div>
+        ) : memberCount === 1 ? (
+          <SoloInviteNotice title="Nobody else is here yet">
+            Invite friends to see their streaks next to yours.
+          </SoloInviteNotice>
         ) : (
           <p className="text-sm text-muted-foreground">
             No one else in your circle has a streak going yet.

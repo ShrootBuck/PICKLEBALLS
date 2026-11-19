@@ -4,6 +4,7 @@ import { Camera } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { PostCard } from "@/components/social/post-card";
 import { useSocial } from "@/components/social/social-provider";
+import { SoloInviteActions } from "@/components/social/solo-invite";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,7 +31,7 @@ export function Feed({
   reviewOnly?: boolean;
   timelineOnly?: boolean;
 }) {
-  const { feeds, openComposer, postRevision } = useSocial();
+  const { feeds, openComposer, postRevision, solo } = useSocial();
   const key = reviewOnly
     ? "!review"
     : timelineOnly
@@ -248,19 +249,28 @@ export function Feed({
               <Camera />
             </EmptyMedia>
             <EmptyTitle>
-              {reviewOnly ? "No posts to review" : "No posts yet"}
+              {reviewOnly
+                ? solo
+                  ? "Nobody to review yet"
+                  : "No posts to review"
+                : "No posts yet"}
             </EmptyTitle>
             <EmptyDescription>
               {reviewOnly
-                ? "Check the feed for other posts."
+                ? solo
+                  ? "You're the only one in this circle, so your tasks count as done without a vote. Invite friends to review each other's proof here."
+                  : "Check the feed for other posts."
                 : memberId
                   ? "Their proof and check-ins will appear here."
-                  : "Post some proof or check in."}
+                  : solo
+                    ? "Post some proof or check in. Invite friends to see their posts here too."
+                    : "Post some proof or check in."}
             </EmptyDescription>
           </EmptyHeader>
           {!memberId && !reviewOnly && (
             <Button onClick={() => openComposer()}>Create a post</Button>
           )}
+          {solo && !memberId && reviewOnly && <SoloInviteActions />}
         </Empty>
       )}
       <div ref={sentinel} aria-hidden="true" />

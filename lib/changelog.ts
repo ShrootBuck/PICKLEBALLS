@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1795064254778,
+    title: "Mark tasks done in a solo circle",
+    description:
+      "If you're the only member of a circle, you can check tasks off without posting a photo. Today also has a quick invite link, so friends can join and start reviewing each other's proof.",
+  },
+  {
     timestamp: 1794972481743,
     title: "Choose a task’s due date",
     description:

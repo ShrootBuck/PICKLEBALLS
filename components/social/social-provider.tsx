@@ -64,6 +64,9 @@ type SocialContext = {
   day: string;
   tasks: SocialTask[];
   recurringTasks: SocialRecurringTask[];
+  // The viewer is the circle's only member: nobody else can review proof.
+  solo: boolean;
+  owner: boolean;
   postRevision: number;
   openComposer: (request?: ComposerRequest) => void;
   feeds: Map<string, FeedPage & { serverSignature: string }>;
@@ -82,6 +85,8 @@ export function SocialProvider({
   day,
   tasks,
   recurringTasks,
+  solo = false,
+  owner = false,
   children,
 }: {
   viewer: SocialAuthor;
@@ -89,6 +94,8 @@ export function SocialProvider({
   day: string;
   tasks: SocialTask[];
   recurringTasks: SocialRecurringTask[];
+  solo?: boolean;
+  owner?: boolean;
   children: ReactNode;
 }) {
   const [composer, setComposer] = useState<ComposerRequest | null>(null);
@@ -151,6 +158,8 @@ export function SocialProvider({
         day,
         tasks,
         recurringTasks,
+        solo,
+        owner,
         postRevision,
         feeds: feeds.current,
         scrolls: scrolls.current,

@@ -78,6 +78,7 @@ export async function DashboardShell({
     pendingVerdicts,
     superAdmin,
     screenTimeSubmission,
+    memberCount,
   ] = await Promise.all([
     listMyCircles(session.user.id),
     getPrisma().commitment.findMany({
@@ -102,6 +103,7 @@ export async function DashboardShell({
       },
       select: { id: true },
     }),
+    getPrisma().membership.count({ where: { circleId: membership.circleId } }),
   ]);
   const { id, name, image, initials } = membership.user;
   return (
@@ -113,6 +115,8 @@ export async function DashboardShell({
         day={day}
         tasks={tasks.map(toSocialTask)}
         recurringTasks={recurringTasks}
+        solo={memberCount === 1}
+        owner={membership.role === "OWNER"}
       >
         <AppShell
           circles={memberships.map(({ circle, role }) => ({

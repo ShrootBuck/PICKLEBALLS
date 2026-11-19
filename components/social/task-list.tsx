@@ -35,6 +35,9 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toast";
+import { appFetch } from "@/lib/app-refresh";
 import { postHref } from "@/lib/navigation";
 import { repeatLabel } from "@/lib/recurring-task-policy";
 import type { SocialTask } from "@/lib/social-types";
@@ -50,8 +53,51 @@ export function AddTaskButton() {
   );
 }
 
+function MarkDoneButton({ task }: { task: SocialTask }) {
+  const [pending, setPending] = useState(false);
+  return (
+    <Button
+      size="sm"
+      disabled={pending}
+      onClick={async () => {
+        if (pending) return;
+        setPending(true);
+        try {
+          const response = await appFetch(
+            `/api/commitments/${task.id}/complete`,
+            { method: "POST" },
+          );
+          if (!response.ok) {
+            const body = (await response.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            toast.add({
+              title: body.error ?? "Could not mark the task done.",
+              type: "error",
+            });
+          }
+        } catch {
+          toast.add({
+            title: "Could not reach the server. Try again.",
+            type: "error",
+          });
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      {pending ? (
+        <Spinner data-icon="inline-start" />
+      ) : (
+        <Check data-icon="inline-start" />
+      )}
+      Mark done
+    </Button>
+  );
+}
+
 export function TaskProofButton({ task }: { task: SocialTask }) {
-  const { openComposer } = useSocial();
+  const { openComposer, solo } = useSocial();
   if (
     !canSubmitProof({
       ...task,
@@ -63,11 +109,20 @@ export function TaskProofButton({ task }: { task: SocialTask }) {
     (task.proof && task.proof.reviewStatus !== "CHALLENGED")
   )
     return null;
+  // Nobody can review a solo member's proof, so a photo is optional.
+  const markDone = solo && !task.proof && !task.proofSubmittedAt;
   return (
-    <Button size="sm" onClick={() => openComposer({ mode: "proof", task })}>
-      <Camera data-icon="inline-start" />
-      {task.proof ? "Replace proof" : "Post proof"}
-    </Button>
+    <>
+      <Button
+        size="sm"
+        variant={markDone ? "outline" : "default"}
+        onClick={() => openComposer({ mode: "proof", task })}
+      >
+        <Camera data-icon="inline-start" />
+        {task.proof ? "Replace proof" : "Post proof"}
+      </Button>
+      {markDone && <MarkDoneButton task={task} />}
+    </>
   );
 }
 

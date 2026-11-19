@@ -26,4 +26,6 @@ export type MobileToday = {
   verdicts: number;
   screenTimeDue: boolean;
   mood: number | null;
+  // Optional while older servers overlap a deployment.
+  solo?: boolean;
 };

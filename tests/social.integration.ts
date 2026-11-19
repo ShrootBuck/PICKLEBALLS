@@ -21,6 +21,7 @@ const { getFeedPage } = await import("@/lib/social-data");
 const { getPostLikes, setPostLike } = await import("@/lib/post-likes");
 const { createSocialReply } = await import("@/lib/social-replies");
 const {
+  completeSoloTask,
   createCommitment,
   submitProof,
   reviewProof,
@@ -594,6 +595,38 @@ test("challenge, deliberate replacement restrictions, and old URLs preserve proo
       now,
     ),
   ).rejects.toThrow("promise stays fixed");
+});
+
+test("solo members can mark tasks done without proof, but only while solo and before the deadline", async () => {
+  const solo = await task(ids.owner, ids.solo);
+  const done = await completeSoloTask(solo.id, ids.owner, ids.solo, now);
+  expect(done.status).toBe("VERIFIED");
+  expect(
+    await prisma.taskProof.count({ where: { commitmentId: solo.id } }),
+  ).toBe(0);
+  expect(
+    await prisma.commitment.findUniqueOrThrow({ where: { id: solo.id } }),
+  ).toMatchObject({ status: "VERIFIED", proofSubmittedAt: null });
+  // Repeating the request is harmless.
+  await expect(
+    completeSoloTask(solo.id, ids.owner, ids.solo, now),
+  ).resolves.toMatchObject({ status: "VERIFIED" });
+  const late = await task(ids.owner, ids.solo, now);
+  await expect(
+    completeSoloTask(
+      late.id,
+      ids.owner,
+      ids.solo,
+      new Date(late.dueAt.getTime() + 1),
+    ),
+  ).rejects.toThrow("deadline passed");
+  const shared = await task(ids.owner, ids.circle, now);
+  await expect(
+    completeSoloTask(shared.id, ids.owner, ids.circle, now),
+  ).rejects.toThrow("other members");
+  expect(
+    await prisma.commitment.findUniqueOrThrow({ where: { id: shared.id } }),
+  ).toMatchObject({ status: "OPEN" });
 });
 
 test("solo circles verify immediately; deadlines close first submissions but allow challenged replacements", async () => {

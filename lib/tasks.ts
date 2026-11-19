@@ -393,6 +393,63 @@ export async function submitProof(
   });
 }
 
+// Solo circles have nobody to review proof, so a photo only slows the owner
+// down. Serializable isolation rechecks the member count if someone joins.
+export async function completeSoloTask(
+  taskId: string,
+  userId: string,
+  circleId: string,
+  now = new Date(),
+) {
+  return serializable(async (transaction) => {
+    const memberCount = await transaction.membership.count({
+      where: { circleId },
+    });
+    if (memberCount !== 1)
+      throw new DomainError(
+        "Your circle has other members now. Post proof so they can review it.",
+        409,
+      );
+    const task = await transaction.commitment.findFirst({
+      where: { id: taskId, userId, circleId },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        dueAt: true,
+        proofSubmittedAt: true,
+      },
+    });
+    if (!task) throw new DomainError("Task not found.", 404);
+    if (task.status === "VERIFIED") return task;
+    const processing = await transaction.pendingProof.count({
+      where: { commitmentId: taskId, proofId: null, dismissed: false },
+    });
+    if (task.proofSubmittedAt || processing > 0 || !canSubmitProof(task, now))
+      throw new DomainError(
+        task.proofSubmittedAt || processing > 0
+          ? "This task already has proof."
+          : "The deadline passed, so this task can no longer be marked done.",
+        409,
+      );
+    const updated = await transaction.commitment.update({
+      where: { id: task.id },
+      data: { status: "VERIFIED", requiredApprovals: 0 },
+      select: { id: true, title: true, status: true },
+    });
+    await transaction.activityEvent.create({
+      data: {
+        circleId,
+        actorId: userId,
+        kind: "PROOF_APPROVED",
+        entityId: task.id,
+        summary: `marked “${task.title}” done (solo circle)`,
+      },
+    });
+    return updated;
+  });
+}
+
 export { requiredApprovalsForCircle };
 export async function reviewProof(
   proofId: string,

@@ -8,6 +8,7 @@ import {
   Repeat2,
   Smartphone,
   Smile,
+  UserPlus,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
@@ -251,10 +252,13 @@ export function TaskDetail({
   task,
   close,
   showDiscussionLink = true,
+  solo = false,
 }: {
   task: SocialTask;
   close: () => void;
   showDiscussionLink?: boolean;
+  // Solo circles have no reviewers, so tasks can be marked done directly.
+  solo?: boolean;
 }) {
   const a = useAction();
   const [note, setNote] = useState(""),
@@ -295,6 +299,25 @@ export function TaskDetail({
             go(`/posts/proof/${task.proof?.id}`);
           }}
         />
+      )}
+      {canPost && solo && !task.proof && !task.proofSubmittedAt && (
+        <>
+          <Button
+            full
+            kind="primary"
+            label="Mark done"
+            disabled={a.busy}
+            onPress={() =>
+              a.run(async () => {
+                await a.mutate(`/api/commitments/${task.id}/complete`, "POST");
+                close();
+              })
+            }
+          />
+          <T size={13} color={c.muted}>
+            You're the only one in this circle, so a photo is optional.
+          </T>
+        </>
       )}
       {canPost && (
         <>
@@ -685,7 +708,11 @@ export function Today({ initialTask }: { initialTask?: string }) {
             list
             prominent
             title="Your tasks"
-            detail="Post proof by each task’s deadline."
+            detail={
+              data.solo
+                ? "Mark each task done or post proof by its deadline."
+                : "Post proof by each task’s deadline."
+            }
             action={
               <Button
                 compact
@@ -742,6 +769,26 @@ export function Today({ initialTask }: { initialTask?: string }) {
           )}
         </View>
         <View style={{ width: wide ? 320 : undefined, gap: 20, minWidth: 0 }}>
+          {data.solo && (
+            <Card title="It's just you in here">
+              <T color={c.muted}>
+                Pickle Balls works best with friends keeping each other honest.
+                Until then, you can mark tasks done without posting proof.
+              </T>
+              {circle.role === "OWNER" ? (
+                <Button
+                  icon={UserPlus}
+                  kind="primary"
+                  label="Invite friends"
+                  onPress={() => go("/admin")}
+                />
+              ) : (
+                <T size={13} color={c.muted}>
+                  Only the circle owner can make invite links.
+                </T>
+              )}
+            </Card>
+          )}
           <Card list title="Needs your attention">
             <Row
               icon={CheckCheck}
@@ -809,7 +856,13 @@ export function Today({ initialTask }: { initialTask?: string }) {
       </View>
       {form === "new" && <TaskForm close={() => setForm(null)} />}
       {form === "mood" && <MoodForm close={() => setForm(null)} />}
-      {task && <TaskDetail task={task} close={() => setTask(undefined)} />}
+      {task && (
+        <TaskDetail
+          task={task}
+          solo={data.solo}
+          close={() => setTask(undefined)}
+        />
+      )}
       {repeat && (
         <TaskForm repeat={repeat} close={() => setRepeat(undefined)} />
       )}
