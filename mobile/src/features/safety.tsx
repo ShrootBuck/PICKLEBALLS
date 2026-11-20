@@ -1,20 +1,32 @@
 import * as Linking from "expo-linking";
 import { useLocalSearchParams } from "expo-router";
+import { Check } from "lucide-react-native";
 import { useState } from "react";
-import { DeviceEventEmitter, View } from "react-native";
+import { DeviceEventEmitter } from "react-native";
 import {
   moderationKinds,
   reportReasons,
   type SafetyState,
 } from "../../../lib/moderation-types";
 import { useAction, useResource } from "../data/state";
-import { Button, Card, c, Loading, Notice, Section, T } from "../ui/kit";
+import {
+  Button,
+  Card,
+  c,
+  Loading,
+  Notice,
+  Row,
+  Section,
+  T,
+  useAccent,
+} from "../ui/kit";
 import { Attachments } from "./feed";
 
 export function Safety() {
   const { kind, id } = useLocalSearchParams<{ kind?: string; id?: string }>();
   const { data, error } = useResource<SafetyState>("/api/moderation");
   const a = useAction();
+  const accent = useAccent();
   const [reason, setReason] = useState<string>(reportReasons[0]),
     [completed, setCompleted] = useState(""),
     [message, setMessage] = useState("");
@@ -34,17 +46,22 @@ export function Safety() {
     <>
       {id && validKind && completed !== target && (
         <Section title="Report or block">
-          <Card title="Reason for reporting">
+          <Card list title="Reason for reporting">
             {reportReasons.map((r) => (
-              <Button
+              <Row
                 key={r}
-                kind="outline"
-                label={r}
-                selected={reason === r}
+                title={r}
+                chevron={false}
                 onPress={() => setReason(r)}
+                right={
+                  reason === r ? <Check size={18} color={accent} /> : undefined
+                }
               />
             ))}
+          </Card>
+          <Card>
             <Button
+              full
               kind="primary"
               disabled={a.busy}
               label="Send report"
@@ -60,7 +77,8 @@ export function Safety() {
               from them.
             </T>
             <Button
-              kind="outline"
+              full
+              kind="danger"
               disabled={a.busy}
               label="Block this member"
               onPress={() =>
@@ -70,7 +88,11 @@ export function Safety() {
           </Card>
         </Section>
       )}
-      {Boolean(message) && <T>{message}</T>}
+      {Boolean(message) && (
+        <Card>
+          <T>{message}</T>
+        </Card>
+      )}
       <Notice message={a.error || error} />
       {data.canModerate && (
         <Section title="Reports to review">
@@ -83,6 +105,7 @@ export function Safety() {
               <T>{r.text}</T>
               <Attachments ids={r.mediaIds} reportId={r.id} />
               <Button
+                full
                 label="Hide content"
                 kind="primary"
                 disabled={a.busy}
@@ -94,8 +117,9 @@ export function Safety() {
                 }
               />
               <Button
+                full
                 label="Dismiss report"
-                kind="outline"
+                kind="secondary"
                 disabled={a.busy}
                 onPress={() =>
                   act(
@@ -109,23 +133,30 @@ export function Safety() {
         </Section>
       )}
       <Section title="Blocked members">
-        <Card>
-          {!data.blocked.length && (
-            <T color={c.muted}>You haven’t blocked anyone.</T>
-          )}
-          {data.blocked.map((u) => (
-            <View key={u.id}>
-              <T>{u.name}</T>
-              <Button
-                label="Unblock"
-                disabled={a.busy}
-                onPress={() =>
-                  act({ action: "unblock", id: u.id }, "Member unblocked.")
+        {data.blocked.length ? (
+          <Card list>
+            {data.blocked.map((u) => (
+              <Row
+                key={u.id}
+                title={u.name}
+                right={
+                  <Button
+                    compact
+                    label="Unblock"
+                    disabled={a.busy}
+                    onPress={() =>
+                      act({ action: "unblock", id: u.id }, "Member unblocked.")
+                    }
+                  />
                 }
               />
-            </View>
-          ))}
-        </Card>
+            ))}
+          </Card>
+        ) : (
+          <T color={c.muted} style={{ paddingHorizontal: 4 }}>
+            You haven’t blocked anyone.
+          </T>
+        )}
       </Section>
       <T color={c.muted}>
         Harassment, threats, hate, sexual or violent material, spam, and sharing

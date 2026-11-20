@@ -1,10 +1,7 @@
-import { Feed } from "../../../features/feed";
+import { feedList, useFeed } from "../../../features/feed";
 import { Screen } from "../../../ui/shell";
 
 export default function Page() {
-  return (
-    <Screen root title="Feed">
-      <Feed />
-    </Screen>
-  );
+  const feed = useFeed("filter=timeline");
+  return <Screen root title="Feed" list={feedList(feed)} />;
 }

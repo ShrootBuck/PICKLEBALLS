@@ -1,11 +1,22 @@
 import { useLocalSearchParams } from "expo-router";
+import { MessageCircle, Settings2 } from "lucide-react-native";
 import { useState } from "react";
+import { View } from "react-native";
 import type { SocialTask } from "../../../../../../lib/social-types";
 import { useResource } from "../../../../data/state";
 import { Discussion } from "../../../../features/feed";
 import { TaskDetail } from "../../../../features/tasks";
-import { Button, Card, go, Loading, T } from "../../../../ui/kit";
+import { Card, c, go, Loading, layout, Row, T, Tick } from "../../../../ui/kit";
 import { Screen } from "../../../../ui/shell";
+
+const label: Record<SocialTask["status"], string> = {
+  OPEN: "Open",
+  AWAITING_REVIEW: "In review",
+  VERIFIED: "Verified",
+  MISSED: "Missed",
+  RENEGOTIATED: "Revised",
+  CANCELLED: "Cancelled",
+};
 
 export default function Page() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -13,27 +24,62 @@ export default function Page() {
     `/api/mobile/task?id=${encodeURIComponent(id)}`,
   );
   const [manage, setManage] = useState(false);
+  const task = data?.task;
   return (
     <Screen title="Task">
-      {data ? (
+      {task ? (
         <>
-          <Card>
-            <T size={22}>{data.task.title}</T>
-            <T>Proof due {new Date(data.task.dueAt).toLocaleString()}</T>
-            {data.mine && (
-              <Button label="Manage task" onPress={() => setManage(true)} />
-            )}
-            {data.task.proof && (
-              <Button
-                label="Open proof and reviews"
-                onPress={() => go(`/posts/proof/${data.task.proof?.id}`)}
-              />
-            )}
-          </Card>
+          <View style={[layout.row, { gap: 14, paddingHorizontal: 4 }]}>
+            <Tick
+              state={
+                task.status === "VERIFIED"
+                  ? "done"
+                  : task.status === "AWAITING_REVIEW"
+                    ? "review"
+                    : task.status === "MISSED"
+                      ? "missed"
+                      : "open"
+              }
+            />
+            <View style={[layout.flex, { gap: 2 }]}>
+              <T size={22} weight="700">
+                {task.title}
+              </T>
+              <T size={14} color={c.muted}>
+                {label[task.status]} · Proof due{" "}
+                {new Date(task.dueAt).toLocaleString(undefined, {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </T>
+            </View>
+          </View>
+          {(data.mine || task.proof) && (
+            <Card list>
+              {task.proof && (
+                <Row
+                  icon={MessageCircle}
+                  title="Proof and reviews"
+                  onPress={() => go(`/posts/proof/${task.proof?.id}`)}
+                />
+              )}
+              {data.mine && (
+                <Row
+                  icon={Settings2}
+                  title="Manage task"
+                  detail="Post proof, edit, or cancel."
+                  onPress={() => setManage(true)}
+                />
+              )}
+            </Card>
+          )}
           <Discussion type="COMMITMENT" id={id} />
           {manage && (
             <TaskDetail
-              task={data.task}
+              task={task}
               close={() => setManage(false)}
               showDiscussionLink={false}
             />

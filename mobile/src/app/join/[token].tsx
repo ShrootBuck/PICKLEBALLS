@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useApp } from "../../data/state";
 import { Circles, SignIn } from "../../features/account";
 import { c, Loading } from "../../ui/kit";
@@ -18,11 +18,15 @@ export default function Page() {
     );
   if (!boot.viewer) return <SignIn inviteToken={token} />;
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Backdrop />
-      <View style={{ flex: 1, padding: 16, paddingTop: 80, gap: 20 }}>
-        <Circles inviteToken={token} />
-      </View>
-    </View>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: c.bg }}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ padding: 16, paddingTop: 32, gap: 20 }}
+    >
+      <Backdrop scrolling />
+      <Circles standalone inviteToken={token} />
+    </ScrollView>
   );
 }

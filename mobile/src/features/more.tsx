@@ -9,7 +9,13 @@ import {
   screenTimeSharing,
 } from "../../../lib/privacy-disclosures";
 import type { SocialMember } from "../../../lib/social-types";
-import { useAction, useApp, useResource } from "../data/state";
+import {
+  invalidate,
+  invalidatePath,
+  useAction,
+  useApp,
+  useResource,
+} from "../data/state";
 import {
   Avatar,
   Badge,
@@ -30,7 +36,7 @@ import {
   T,
   Toggle,
 } from "../ui/kit";
-import { Attachments } from "./feed";
+import { Attachments, relative } from "./feed";
 import { MediaPicker, TaskRow } from "./tasks";
 
 type Invite = {
@@ -93,7 +99,7 @@ export function Admin() {
             {[1, 7, 30].map((days) => (
               <Button
                 key={days}
-                kind="outline"
+                compact
                 label={`${days} day${days === 1 ? "" : "s"}`}
                 disabled={action.busy}
                 onPress={() =>
@@ -505,7 +511,14 @@ export function Changelog() {
   );
 }
 
-export function History({ activity = false }: { activity?: boolean }) {
+export function History({
+  activity = false,
+  embedded = false,
+}: {
+  activity?: boolean;
+  /** Shown inside the Circle tab, under its own title. */
+  embedded?: boolean;
+}) {
   const { circle } = useApp();
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: circle?.timeZone,
@@ -537,11 +550,13 @@ export function History({ activity = false }: { activity?: boolean }) {
   return (
     <>
       <Heading
+        embedded={embedded}
         title={activity ? "Activity log" : "History"}
         action={
           <Button
-            kind="outline"
-            label={activity ? "Daily history" : "Activity log"}
+            compact
+            kind="secondary"
+            label={activity ? "By day" : "Activity log"}
             onPress={() => go(activity ? "/history" : "/squad?view=log")}
           />
         }
@@ -556,8 +571,8 @@ export function History({ activity = false }: { activity?: boolean }) {
                 <T color={c.muted}>
                   <T weight="600">{event.actor.name}</T> {event.summary}
                 </T>
-                <T size={12} color={c.muted}>
-                  {new Date(event.createdAt).toLocaleString()}
+                <T size={12} color={c.quiet}>
+                  {relative(event.createdAt)}
                 </T>
               </View>
             ))}
@@ -641,7 +656,7 @@ type ReadResult = {
 const minutesLabel = (minutes: number) =>
   `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 export function ScreenTime() {
-  const { circle, refresh } = useApp();
+  const { circle } = useApp();
   const [week, setWeek] = useState("");
   const { data, error } = useResource<ScreenData>(
     `/api/mobile/screen-time${week ? `?week=${week}` : ""}`,
@@ -663,17 +678,21 @@ export function ScreenTime() {
       setIds([]);
       setConsent(false);
       setRunId(undefined);
-      refresh();
+      invalidate(["screen-time", "feed"]);
     } else if (read.data?.error) {
       setReadError(read.data.error);
       setRunId(undefined);
     }
-  }, [runId, read.data, refresh]);
+  }, [runId, read.data]);
+  // Poll only the reading while the screenshot is being read.
   useEffect(() => {
     if (!runId) return;
-    const interval = setInterval(refresh, 3000);
+    const interval = setInterval(
+      () => invalidatePath("/api/screen-time/read"),
+      3000,
+    );
     return () => clearInterval(interval);
-  }, [runId, refresh]);
+  }, [runId]);
   if (!data) return <Loading error={error} />;
   return (
     <>

@@ -5,12 +5,12 @@ import {
   ImageOff,
   MessageCircle,
   MoreHorizontal,
-  Plus,
   ShieldCheck,
   Timer,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   DeviceEventEmitter,
   Image,
   Pressable,
@@ -28,8 +28,14 @@ import {
   formatTimelapseDuration,
   type TimelapseSession,
 } from "../../../lib/timelapse-policy";
-import { apiOrigin, credentials, request } from "../data/api";
-import { useAction, useApp, useResource } from "../data/state";
+import { apiOrigin, credentials, knownCredentials } from "../data/api";
+import {
+  patchCache,
+  useAction,
+  useApp,
+  useResource,
+  useResources,
+} from "../data/state";
 import {
   Avatar,
   Badge,
@@ -52,7 +58,8 @@ import {
   T,
   useAccent,
 } from "../ui/kit";
-import { MediaPicker, MoodForm } from "./tasks";
+import type { ScreenList } from "../ui/shell";
+import { MediaPicker } from "./tasks";
 
 export const targetOf = (kind: FeedPost["kind"]) =>
   ({
@@ -72,21 +79,11 @@ function Video({
   /** Looks up whether this video was recorded in the app as a timelapse. */
   mediaId?: string;
 }) {
-  const { circle } = useApp();
   const player = useVideoPlayer({ uri, headers });
-  const [timelapse, setTimelapse] = useState<TimelapseSession | null>(null);
-  useEffect(() => {
-    if (!mediaId) return;
-    const controller = new AbortController();
-    request<{ timelapse?: TimelapseSession | null }>(
-      `/api/media/${encodeURIComponent(mediaId)}?playback=1`,
-      { circle: circle?.id, signal: controller.signal },
-    ).then(
-      (ticket) => setTimelapse(ticket.timelapse ?? null),
-      () => {},
-    );
-    return () => controller.abort();
-  }, [mediaId, circle?.id]);
+  const { data } = useResource<{ timelapse?: TimelapseSession | null }>(
+    mediaId ? `/api/media/${encodeURIComponent(mediaId)}?playback=1` : null,
+  );
+  const timelapse = data?.timelapse;
   return (
     <View>
       <VideoView
@@ -116,6 +113,8 @@ function Video({
     </View>
   );
 }
+/** Known image shapes, so a photo keeps its size when its row remounts. */
+const ratios = new Map<string, number>();
 function Attachment({
   id,
   reportId,
@@ -126,36 +125,56 @@ function Attachment({
   legacyProof?: boolean;
 }) {
   const { circle } = useApp();
-  const [headers, setHeaders] = useState<Record<string, string>>(),
+  const [headers, setHeaders] = useState(() => knownCredentials(circle?.id)),
     [failed, setFailed] = useState(false),
     [expanded, setExpanded] = useState(false);
-  const [ratio, setRatio] = useState(1.5);
   useEffect(() => {
     let live = true;
     void credentials(circle?.id).then((value) => {
-      if (live) setHeaders(value);
+      if (live)
+        setHeaders((prior) =>
+          prior?.Cookie === value.Cookie &&
+          prior?.["x-pb-circle"] === value["x-pb-circle"]
+            ? prior
+            : value,
+        );
     });
     return () => {
       live = false;
     };
   }, [circle?.id]);
-  if (!headers) return <Loading />;
-  if (failed)
-    return (
-      <Row
-        title="Media couldn't load"
-        icon={ImageOff}
-        onPress={() => setFailed(false)}
-      />
-    );
   const uri = legacyProof
     ? `${apiOrigin}/api/proofs/${encodeURIComponent(id)}/image`
     : reportId
       ? `${apiOrigin}/api/moderation/media/${reportId}/${id}`
       : `${apiOrigin}/api/media/${encodeURIComponent(id)}`;
+  const [ratio, setRatio] = useState(ratios.get(uri) ?? 1.33);
+  if (!headers)
+    return (
+      <View
+        style={{
+          aspectRatio: ratio,
+          maxHeight: 480,
+          borderRadius: radius.control,
+          backgroundColor: "rgba(255,255,255,0.05)",
+        }}
+      />
+    );
+  if (failed)
+    return (
+      <Row
+        title="Media couldn't load"
+        detail="Tap to try again."
+        icon={ImageOff}
+        color={c.muted}
+        onPress={() => setFailed(false)}
+      />
+    );
   const resize = (width: number, height: number) => {
-    if (width && height)
-      setRatio(Math.max(0.65, Math.min(2.4, width / height)));
+    if (!width || !height) return;
+    const next = Math.max(0.65, Math.min(2.4, width / height));
+    ratios.set(uri, next);
+    setRatio(next);
   };
   return !legacyProof && id.startsWith("v_") ? (
     <Video uri={uri} headers={headers} mediaId={reportId ? undefined : id} />
@@ -169,7 +188,7 @@ function Attachment({
         <Image
           accessibilityLabel="Post attachment"
           source={{ uri, headers }}
-          resizeMode="contain"
+          resizeMode="cover"
           onLoad={(event) => {
             const dimensions = event.nativeEvent?.source;
             if (dimensions) resize(dimensions.width, dimensions.height);
@@ -180,10 +199,8 @@ function Attachment({
             width: "100%",
             aspectRatio: ratio,
             maxHeight: 480,
-            backgroundColor: c.bg,
+            backgroundColor: "rgba(255,255,255,0.05)",
             borderRadius: radius.control,
-            borderWidth: 1,
-            borderColor: c.edge,
           }}
         />
         <View
@@ -192,11 +209,11 @@ function Attachment({
             bottom: 8,
             right: 8,
             padding: 7,
-            backgroundColor: "#111113cc",
-            borderRadius: radius.control,
+            backgroundColor: "#111113aa",
+            borderRadius: 999,
           }}
         >
-          <Expand size={15} color={c.text} />
+          <Expand size={14} color={c.text} />
         </View>
       </Pressable>
       {expanded && (
@@ -204,13 +221,14 @@ function Attachment({
           <ScrollView
             minimumZoomScale={1}
             maximumZoomScale={4}
-            style={{ height: 480 }}
+            style={{ height: 560 }}
+            centerContent
           >
             <Image
               accessibilityLabel="Full photo"
               source={{ uri, headers }}
               resizeMode="contain"
-              style={{ width: "100%", height: 480 }}
+              style={{ width: "100%", height: 560 }}
             />
           </ScrollView>
         </Sheet>
@@ -225,6 +243,7 @@ export function Attachments({
   ids: string[];
   reportId?: string;
 }) {
+  if (!ids.length) return null;
   return (
     <View style={{ gap: 8 }}>
       {ids.map((id) => (
@@ -233,7 +252,7 @@ export function Attachments({
     </View>
   );
 }
-function relative(date: string) {
+export function relative(date: string) {
   const minutes = Math.max(
     0,
     Math.floor((Date.now() - Date.parse(date)) / 60000),
@@ -277,15 +296,15 @@ function PostContent({ post }: { post: FeedPost }) {
         </T>
       )}
       {post.kind === "screen-time" && (
-        <>
+        <View style={{ gap: 2 }}>
           <T size={17} weight="600">
             {Math.floor(post.dailyAverageMinutes / 60)}h{" "}
             {post.dailyAverageMinutes % 60}m daily average
           </T>
-          <T size={13} color={c.muted} style={{ marginTop: -6 }}>
+          <T size={13} color={c.muted}>
             {weekRange(post.weekStart)}
           </T>
-        </>
+        </View>
       )}
       {post.kind === "check-in" && post.valence != null && (
         <T color={accent} weight="500">
@@ -297,7 +316,7 @@ function PostContent({ post }: { post: FeedPost }) {
           {post.feelings?.length ? ` · ${post.feelings.join(", ")}` : ""}
         </T>
       )}
-      {post.body && <T>{post.body}</T>}
+      {post.body && <T size={15}>{post.body}</T>}
       {post.kind === "proof" && !post.mediaIds.length ? (
         <Attachment id={post.id} legacyProof />
       ) : post.kind === "proof" || post.kind === "check-in" ? (
@@ -330,28 +349,130 @@ function Likes({
       {!data ? (
         <Loading error={error} />
       ) : (
-        data.people.map((person) => (
-          <View key={person.id} style={layout.row}>
-            <Avatar person={person} size={32} />
-            <T weight="500">{person.name}</T>
-          </View>
-        ))
+        <Card list>
+          {data.people.map((person) => (
+            <Row
+              key={person.id}
+              left={<Avatar person={person} size={32} />}
+              title={person.name}
+              onPress={() => {
+                close();
+                go(`/members/${person.id}`);
+              }}
+            />
+          ))}
+        </Card>
       )}
-      {after && (
-        <Button
-          label="Previous"
-          onPress={() => setCursors(cursors.slice(0, -1))}
-        />
-      )}
-      {data?.nextCursor && (
-        <Button
-          label="Next"
-          onPress={() => {
-            if (data.nextCursor) setCursors([...cursors, data.nextCursor]);
-          }}
-        />
-      )}
+      <View style={layout.wrap}>
+        {after && (
+          <Button
+            label="Previous"
+            onPress={() => setCursors(cursors.slice(0, -1))}
+          />
+        )}
+        {data?.nextCursor && (
+          <Button
+            label="Next"
+            onPress={() => {
+              if (data.nextCursor) setCursors([...cursors, data.nextCursor]);
+            }}
+          />
+        )}
+      </View>
     </Sheet>
+  );
+}
+/** A quiet icon-and-count control for the post footer. */
+function Action({
+  icon: Icon,
+  label,
+  count,
+  on = false,
+  onPress,
+  onCount,
+}: {
+  icon: typeof Heart;
+  label: string;
+  count?: number;
+  on?: boolean;
+  onPress: () => void;
+  onCount?: () => void;
+}) {
+  const accent = useAccent();
+  const color = on ? accent : c.muted;
+  return (
+    <View style={[layout.row, { gap: 0 }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: on }}
+        onPress={onPress}
+        hitSlop={8}
+        style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 6,
+          minHeight: 36,
+          paddingHorizontal: 8,
+          opacity: pressed ? 0.5 : 1,
+          transform: [{ scale: pressed ? 0.94 : 1 }],
+        })}
+      >
+        <Icon size={19} color={color} fill={on ? accent : "transparent"} />
+        {count != null && count > 0 && !onCount && (
+          <T size={14} weight="500" color={color}>
+            {count}
+          </T>
+        )}
+      </Pressable>
+      {count != null && count > 0 && onCount && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${count} ${count === 1 ? "like" : "likes"}, see who`}
+          onPress={onCount}
+          hitSlop={8}
+          style={({ pressed }) => ({
+            minHeight: 36,
+            justifyContent: "center",
+            paddingRight: 8,
+            marginLeft: -4,
+            opacity: pressed ? 0.5 : 1,
+          })}
+        >
+          <T size={14} weight="500" color={color}>
+            {count}
+          </T>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+const kindLabel = (kind: FeedPost["kind"]) =>
+  kind === "check-in"
+    ? "Check-in"
+    : kind === "proof"
+      ? "Task proof"
+      : kind === "streak"
+        ? "Streak"
+        : "Screen time";
+/** Updates one post everywhere it is cached: feed pages and its own page. */
+function patchPost(post: FeedPost, update: (post: FeedPost) => FeedPost) {
+  const same = (item: FeedPost) =>
+    item.kind === post.kind && item.id === post.id;
+  patchCache(
+    (path) =>
+      path.startsWith("/api/feed") || path.startsWith("/api/mobile/post"),
+    (data) => {
+      const page = data as Partial<FeedPage> & Partial<FeedPost>;
+      if (Array.isArray(page.items)) {
+        if (!page.items.some(same)) return data;
+        return {
+          ...page,
+          items: page.items.map((item) => (same(item) ? update(item) : item)),
+        };
+      }
+      return same(data as FeedPost) ? update(data as FeedPost) : data;
+    },
   );
 }
 export function Post({
@@ -362,108 +483,135 @@ export function Post({
   detail?: boolean;
 }) {
   const { boot, circle } = useApp();
+  const accent = useAccent();
   const a = useAction();
   const [likes, setLikes] = useState(false),
     [remove, setRemove] = useState(false);
   const mine = post.author.id === boot?.viewer?.id;
-  return (
-    <Card>
-      <View style={layout.row}>
+  const like = () => {
+    const liked = !post.likedByMe;
+    const apply = (value: boolean) =>
+      patchPost(post, (item) => ({
+        ...item,
+        likedByMe: value,
+        likeCount: Math.max(0, item.likeCount + (value ? 1 : -1)),
+      }));
+    apply(liked);
+    void a.run(
+      async () => {
+        await a.mutate("/api/likes", "PUT", {
+          targetType: targetOf(post.kind),
+          targetId: post.id,
+          liked,
+        });
+      },
+      () => apply(!liked),
+    );
+  };
+  const open = () => go(`/posts/${post.kind}/${post.id}`);
+  const status =
+    post.reviewStatus === "APPROVED"
+      ? null
+      : post.reviewStatus === "CHALLENGED"
+        ? { label: "Challenged", color: c.danger }
+        : {
+            label: `${post.approvalCount}/${post.requiredApprovals} approvals`,
+            color: c.amber,
+          };
+  const body = (
+    <>
+      <View style={[layout.row, { gap: 12 }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${post.author.name}'s profile`}
           onPress={() => go(`/members/${post.author.id}`)}
         >
-          <Avatar person={post.author} size={38} />
+          <Avatar person={post.author} size={40} />
         </Pressable>
         <View style={layout.flex}>
-          <T weight="600">{post.author.name}</T>
-          <T size={12} color={c.muted}>
-            {relative(post.createdAt)} ·{" "}
-            {post.kind === "check-in"
-              ? "Check-in"
-              : post.kind === "proof"
-                ? "Task proof"
-                : post.kind === "streak"
-                  ? "Streak"
-                  : "Screen time"}
+          <T size={15} weight="600" lines={1}>
+            {post.author.name}
+          </T>
+          <T size={13} color={c.muted} lines={1}>
+            {relative(post.createdAt)} · {kindLabel(post.kind)}
+            {status && (
+              <T size={13} color={status.color}>
+                {" "}
+                · {status.label}
+              </T>
+            )}
           </T>
         </View>
-        {post.reviewStatus !== "APPROVED" && (
-          <Badge
-            tone={post.reviewStatus === "CHALLENGED" ? "danger" : "neutral"}
-            label={
-              post.reviewStatus === "CHALLENGED"
-                ? "Challenged"
-                : `${post.approvalCount}/${post.requiredApprovals} approvals`
-            }
-          />
-        )}
-        {!mine && (
-          <IconButton
-            icon={MoreHorizontal}
-            label="Report or block"
-            onPress={() => go(safetyHref(post.kind, post.id))}
-          />
-        )}
-        {mine && post.kind !== "streak" && (
-          <View style={{ marginRight: -8 }}>
+        {(!mine || post.kind !== "streak") && (
+          <View style={{ marginRight: -10 }}>
             <IconButton
               icon={MoreHorizontal}
-              label="Post options"
-              onPress={() => setRemove(true)}
+              color={c.muted}
+              label={mine ? "Post options" : "Report or block"}
+              onPress={() =>
+                mine ? setRemove(true) : go(safetyHref(post.kind, post.id))
+              }
             />
           </View>
         )}
       </View>
       <PostContent post={post} />
-      <View style={[layout.wrap, { gap: 4, marginLeft: -8 }]}>
-        <Button
-          compact
+    </>
+  );
+  return (
+    <Card>
+      {detail ? (
+        body
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Opens the conversation"
+          onPress={open}
+          style={{ gap: 14 }}
+        >
+          {body}
+        </Pressable>
+      )}
+      <View
+        style={[
+          layout.row,
+          { gap: 4, marginLeft: -8, marginTop: -4, marginBottom: -6 },
+        ]}
+      >
+        <Action
           icon={Heart}
-          label={post.likedByMe ? "Liked" : "Like"}
-          kind="plain"
-          selected={post.likedByMe}
-          disabled={a.busy}
-          onPress={() =>
-            a.run(async () => {
-              await a.mutate("/api/likes", "PUT", {
-                targetType: targetOf(post.kind),
-                targetId: post.id,
-                liked: !post.likedByMe,
-              });
-            })
-          }
+          label={post.likedByMe ? "Unlike" : "Like"}
+          on={post.likedByMe}
+          count={post.likeCount}
+          onPress={like}
+          onCount={() => setLikes(true)}
         />
-        {post.likeCount > 0 && (
-          <Button
-            kind="plain"
-            compact
-            label={`${post.likeCount} ${post.likeCount === 1 ? "like" : "likes"}`}
-            onPress={() => setLikes(true)}
-          />
-        )}
         {!detail && (
-          <Button
-            compact
-            kind="plain"
+          <Action
             icon={MessageCircle}
             label={
               post.commentCount
                 ? `${post.commentCount} ${post.commentCount === 1 ? "comment" : "comments"}`
                 : "Comment"
             }
-            onPress={() => go(`/posts/${post.kind}/${post.id}`)}
+            count={post.commentCount}
+            onPress={open}
           />
         )}
+        <View style={layout.flex} />
         {!detail && post.canReview && (
           <Button
             compact
             kind="primary"
             icon={ShieldCheck}
-            label="Review post"
-            onPress={() => go(`/posts/${post.kind}/${post.id}`)}
+            label="Review"
+            onPress={open}
           />
+        )}
+        {detail && post.canReview && (
+          <T size={13} weight="500" color={accent}>
+            Waiting for your verdict
+          </T>
         )}
       </View>
       <Notice message={a.error} />
@@ -502,117 +650,95 @@ export function Post({
     </Card>
   );
 }
-export function Feed({
-  review = false,
-  memberId,
-}: {
-  review?: boolean;
-  memberId?: string;
-}) {
-  const query = memberId
-    ? `memberId=${encodeURIComponent(memberId)}`
-    : `filter=${review ? "review" : "timeline"}`;
-  const [cursor, setCursor] = useState<string | null>(null),
-    [older, setOlder] = useState<FeedPost[]>([]),
-    [mood, setMood] = useState(false);
+/**
+ * The feed's pages, loaded as the reader nears the end. Every loaded page
+ * stays cached, so going back to the feed lands where it was.
+ */
+export function useFeed(query: string | null) {
   const { circle } = useApp();
-  const { data, error } = useResource<FeedPage>(`/api/feed?${query}`);
-  const page = useResource<FeedPage>(
-    cursor ? `/api/feed?${query}&cursor=${encodeURIComponent(cursor)}` : null,
-  );
+  const [cursors, setCursors] = useState<string[]>([]);
   useEffect(() => {
     const subscription = DeviceEventEmitter.addListener(
       "moderation-changed",
-      () => {
-        setCursor(null);
-        setOlder([]);
-      },
+      () => setCursors([]),
     );
     return () => subscription.remove();
   }, []);
   useEffect(() => {
     void circle?.id;
     void query;
-    setCursor(null);
-    setOlder([]);
+    setCursors([]);
   }, [circle?.id, query]);
-  useEffect(() => {
-    if (page.data)
-      setOlder((items) => [
-        ...new Map(
-          [...items, ...(page.data?.items ?? [])].map((post) => [
-            `${post.kind}:${post.id}`,
-            post,
-          ]),
-        ).values(),
-      ]);
-  }, [page.data]);
+  const pages = useResources<FeedPage>([
+    query === null ? null : `/api/feed?${query}`,
+    ...cursors.map(
+      (cursor) => `/api/feed?${query}&cursor=${encodeURIComponent(cursor)}`,
+    ),
+  ]);
   const posts = [
     ...new Map(
-      [...(data?.items ?? []), ...older].map((post) => [
-        `${post.kind}:${post.id}`,
-        post,
-      ]),
+      pages
+        .flatMap((page) => page.data?.items ?? [])
+        .map((post) => [`${post.kind}:${post.id}`, post]),
     ).values(),
   ];
-  return (
-    <>
-      {!memberId && (
-        <Heading
-          title={review ? "Review" : "Feed"}
-          detail={
-            review ? "Give your circle a thoughtful verdict." : circle?.name
-          }
-          action={
-            review ? undefined : (
-              <Button
-                icon={Plus}
-                kind="primary"
-                label="Check in"
-                onPress={() => setMood(true)}
-              />
-            )
-          }
-        />
-      )}
-      {!data ? (
-        <Loading error={error} />
-      ) : (
-        <>
-          <Notice message={error} />
-          {posts.length ? (
-            posts.map((post) => (
-              <Post key={`${post.kind}:${post.id}`} post={post} />
-            ))
-          ) : (
-            <Empty
-              icon={review ? ShieldCheck : MessageCircle}
-              title={
-                review ? "You're all caught up." : "Your circle starts here."
-              }
-              detail={
-                review
-                  ? "New posts will appear when they need a verdict."
-                  : "Share a check-in or finish a task to get things going."
-              }
-            />
-          )}
-          {(page.data?.nextCursor ?? (!cursor ? data.nextCursor : null)) && (
-            <Button
-              full
-              kind="outline"
-              label="Load older posts"
-              onPress={() =>
-                setCursor(page.data?.nextCursor ?? data.nextCursor)
-              }
-            />
-          )}
-          <Notice message={page.error} />
-        </>
-      )}
-      {mood && <MoodForm close={() => setMood(false)} />}
-    </>
-  );
+  const last = pages[pages.length - 1];
+  const next = last.data?.nextCursor ?? null;
+  return {
+    posts,
+    ready: !!pages[0].data,
+    error: pages[0].error,
+    pageError: cursors.length ? last.error : undefined,
+    loadingMore: cursors.length > 0 && !last.data && !last.error,
+    hasMore: !!next,
+    more: () => {
+      if (next && last.data && !cursors.includes(next))
+        setCursors((items) => [...items, next]);
+    },
+  };
+}
+/** The list half of a feed page, for `Screen`. */
+export function feedList(
+  feed: ReturnType<typeof useFeed>,
+  empty: { review?: boolean; mine?: boolean } = {},
+): ScreenList<FeedPost> {
+  return {
+    data: feed.posts,
+    key: (post) => `${post.kind}:${post.id}`,
+    render: (post) => <Post post={post} />,
+    more: feed.more,
+    empty: !feed.ready ? (
+      <Loading error={feed.error} />
+    ) : empty.review ? (
+      <Empty
+        icon={ShieldCheck}
+        title="You're all caught up"
+        detail="New posts will appear here when they need a verdict."
+      />
+    ) : (
+      <Empty
+        icon={MessageCircle}
+        title={empty.mine ? "Nothing posted yet" : "Your circle starts here"}
+        detail={
+          empty.mine
+            ? "Proofs, check-ins and milestones will show up here."
+            : "Share a check-in or finish a task to get things going."
+        }
+      />
+    ),
+    footer: feed.loadingMore ? (
+      <ActivityIndicator color={c.muted} style={{ padding: 16 }} />
+    ) : feed.pageError ? (
+      <View style={{ gap: 10 }}>
+        <Notice message={feed.pageError} />
+        <Button label="Try again" onPress={feed.more} />
+      </View>
+    ) : feed.ready && feed.posts.length > 0 && !feed.hasMore ? (
+      <T size={13} color={c.quiet} style={{ textAlign: "center", padding: 8 }}>
+        You're all caught up.
+      </T>
+    ) : undefined,
+  };
 }
 type Reply = {
   id: string;
@@ -630,9 +756,49 @@ function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
   const [edit, setEdit] = useState(false),
     [body, setBody] = useState(reply.body),
     [deleting, setDeleting] = useState(false);
+  const mine = reply.author.id === boot?.viewer?.id;
+  const like = () => {
+    const liked = !reply.likedByMe;
+    const apply = (value: boolean) =>
+      patchCache(
+        (path) => path.startsWith("/api/replies"),
+        (data) => {
+          const page = data as { replies?: Reply[]; verdicts?: Reply[] };
+          const swap = (rows?: Reply[]) =>
+            rows?.map((row) =>
+              row.id === reply.id
+                ? {
+                    ...row,
+                    likedByMe: value,
+                    likeCount: Math.max(0, row.likeCount + (value ? 1 : -1)),
+                  }
+                : row,
+            );
+          return page.replies?.some((row) => row.id === reply.id) ||
+            page.verdicts?.some((row) => row.id === reply.id)
+            ? {
+                ...page,
+                replies: swap(page.replies),
+                verdicts: swap(page.verdicts),
+              }
+            : data;
+        },
+      );
+    apply(liked);
+    void a.run(
+      async () => {
+        await a.mutate("/api/likes", "PUT", {
+          targetType: type,
+          targetId: reply.id,
+          liked,
+        });
+      },
+      () => apply(!liked),
+    );
+  };
   return (
-    <Card>
-      <View style={layout.row}>
+    <View style={{ paddingVertical: 14, gap: 8 }}>
+      <View style={[layout.row, { gap: 10 }]}>
         <Avatar person={reply.author} size={28} />
         <T weight="600" style={{ flexShrink: 1 }} lines={1}>
           {reply.author.name}
@@ -656,39 +822,28 @@ function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
           maxLength={500}
         />
       ) : (
-        <T>{reply.body}</T>
+        !!reply.body && <T size={15}>{reply.body}</T>
       )}
       <Attachments ids={reply.mediaIds} />
-      <View style={[layout.wrap, { gap: 4, marginLeft: -8 }]}>
-        <Button
-          compact
-          kind="plain"
-          selected={reply.likedByMe}
+      <View style={[layout.wrap, { gap: 2, marginLeft: -8, marginBottom: -8 }]}>
+        <Action
           icon={Heart}
-          label={String(reply.likeCount)}
-          disabled={a.busy}
-          onPress={() =>
-            a.run(async () => {
-              await a.mutate("/api/likes", "PUT", {
-                targetType: type,
-                targetId: reply.id,
-                liked: !reply.likedByMe,
-              });
-            })
-          }
+          label={reply.likedByMe ? "Unlike" : "Like"}
+          on={reply.likedByMe}
+          count={reply.likeCount}
+          onPress={like}
         />
-        {reply.author.id !== boot?.viewer?.id &&
-          reply.author.id !== "deleted" && (
-            <Button
-              kind="plain"
-              compact
-              label="Report or block"
-              onPress={() =>
-                go(safetyHref(type === "REVIEW" ? "review" : "reply", reply.id))
-              }
-            />
-          )}
-        {type === "REPLY" && reply.author.id === boot?.viewer?.id && (
+        {!mine && reply.author.id !== "deleted" && (
+          <Button
+            kind="plain"
+            compact
+            label="Report"
+            onPress={() =>
+              go(safetyHref(type === "REVIEW" ? "review" : "reply", reply.id))
+            }
+          />
+        )}
+        {type === "REPLY" && mine && (
           <>
             <Button
               compact
@@ -708,7 +863,7 @@ function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
             />
             <Button
               compact
-              kind="danger"
+              kind={deleting ? "danger" : "plain"}
               label={deleting ? "Confirm delete" : "Delete"}
               disabled={a.busy}
               onPress={() => {
@@ -727,7 +882,7 @@ function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
         )}
       </View>
       <Notice message={a.error} />
-    </Card>
+    </View>
   );
 }
 export function PostDetail({ kind, id }: { kind: string; id: string }) {
@@ -737,14 +892,17 @@ export function PostDetail({ kind, id }: { kind: string; id: string }) {
   return post ? (
     <>
       {post.kind === "proof" && post.replacementId && (
-        <Button
-          label="View replacement proof"
+        <Row
+          title="This proof was replaced"
+          detail="See the newer attempt."
+          icon={ShieldCheck}
           onPress={() => go(`/posts/proof/${post.replacementId}`)}
         />
       )}
       <Post post={post} detail />
       {post.kind === "proof" && post.previousAttemptId && (
         <Button
+          kind="plain"
           label="View earlier attempt"
           onPress={() => go(`/posts/proof/${post.previousAttemptId}`)}
         />
@@ -768,154 +926,198 @@ export function Discussion({
   post?: FeedPost;
 }) {
   const base = `/api/replies?targetType=${type}&targetId=${encodeURIComponent(id)}`;
-  const [before, setBefore] = useState<string | null>(null),
-    [older, setOlder] = useState<Reply[]>([]);
-  const { data, error } = useResource<{
-    replies: Reply[];
-    verdicts?: Reply[];
-    hasMore: boolean;
-  }>(base);
-  const next = useResource<{ replies: Reply[]; hasMore: boolean }>(
-    before ? `${base}&before=${before}` : null,
-  );
-  const [body, setBody] = useState(""),
-    [ids, setIds] = useState<string[]>([]),
-    [decision, setDecision] = useState("COMMENT");
-  const a = useAction();
+  const [befores, setBefores] = useState<string[]>([]);
   useEffect(() => {
     const subscription = DeviceEventEmitter.addListener(
       "moderation-changed",
-      () => {
-        setBefore(null);
-        setOlder([]);
-      },
+      () => setBefores([]),
     );
     return () => subscription.remove();
   }, []);
   useEffect(() => {
     void base;
-    setBefore(null);
-    setOlder([]);
+    setBefores([]);
   }, [base]);
-  useEffect(() => {
-    if (next.data)
-      setOlder((rows) => [
-        ...new Map(
-          [...rows, ...(next.data?.replies ?? [])].map((row) => [row.id, row]),
-        ).values(),
-      ]);
-  }, [next.data]);
+  const [first, ...pages] = useResources<{
+    replies: Reply[];
+    verdicts?: Reply[];
+    hasMore: boolean;
+  }>([base, ...befores.map((before) => `${base}&before=${before}`)]);
+  const data = first.data;
   const replies = [
     ...new Map(
-      [...(data?.replies ?? []), ...older].map((row) => [row.id, row]),
+      [first, ...pages]
+        .flatMap((page) => page.data?.replies ?? [])
+        .map((row) => [row.id, row]),
     ).values(),
   ];
+  const last = pages.at(-1) ?? first;
   return (
-    <Section title="Conversation">
-      <Card>
-        {post?.canReview && (
-          <Segmented
-            value={decision}
-            onChange={setDecision}
-            options={[
-              { value: "COMMENT", label: "Comment" },
-              { value: "APPROVED", label: "Approve" },
-              { value: "CHALLENGED", label: "Challenge" },
-            ]}
-          />
+    <>
+      {post?.canReview && <Verdict post={post} id={id} />}
+      <Section title="Conversation">
+        {!data ? (
+          <Loading error={first.error} />
+        ) : (
+          <>
+            {replies.length || data.verdicts?.length ? (
+              <Card list>
+                {[
+                  ...(data.verdicts ?? []).map((reply) => (
+                    <ReplyRow key={reply.id} type="REVIEW" reply={reply} />
+                  )),
+                  ...replies.map((reply) => (
+                    <ReplyRow key={reply.id} reply={reply} />
+                  )),
+                ]}
+              </Card>
+            ) : (
+              <T color={c.muted} style={{ paddingHorizontal: 4 }}>
+                No comments yet. Start the conversation.
+              </T>
+            )}
+            {last.data?.hasMore && (
+              <Button
+                kind="plain"
+                label="Show older comments"
+                onPress={() => {
+                  const oldest = replies.at(-1)?.id;
+                  if (oldest && !befores.includes(oldest))
+                    setBefores([...befores, oldest]);
+                }}
+              />
+            )}
+            <Notice message={last === first ? undefined : last.error} />
+          </>
         )}
-        <Field
-          label={decision === "COMMENT" ? "Comment" : "Your verdict"}
-          multiline
-          maxLength={500}
-          placeholder={
-            decision === "COMMENT"
-              ? "Add to the conversation…"
-              : "Explain your verdict…"
-          }
-          value={body}
-          onChangeText={setBody}
-        />
-        <MediaPicker value={ids} onChange={setIds} />
-        <Notice message={a.error} />
-        <Button
-          kind="primary"
-          label={
-            a.busy
-              ? "Sending…"
-              : decision === "COMMENT"
-                ? "Post comment"
-                : "Submit verdict"
-          }
-          disabled={
-            a.busy || (!body.trim() && (decision !== "COMMENT" || !ids.length))
-          }
-          onPress={() =>
-            a.run(async () => {
-              if (decision === "COMMENT")
-                await a.mutate("/api/replies", "POST", {
-                  targetType: type,
-                  targetId: id,
-                  body,
-                  mediaIds: ids,
-                });
-              else if (post?.kind === "proof")
-                await a.mutate(`/api/proofs/${id}/review/media`, "POST", {
-                  note: body,
-                  decision,
-                  mediaIds: ids,
-                });
-              else if (post)
-                await a.mutate("/api/post-reviews/media", "POST", {
-                  kind: post.kind,
-                  id,
-                  revision:
-                    "approvalRevision" in post ? post.approvalRevision : 0,
-                  note: body,
-                  decision,
-                  mediaIds: ids,
-                });
-              setBody("");
-              setIds([]);
-              setDecision("COMMENT");
-            })
-          }
-        />
-      </Card>
-      {!data ? (
-        <Loading error={error} />
-      ) : (
-        <>
-          {data.verdicts?.map((reply) => (
-            <ReplyRow key={reply.id} type="REVIEW" reply={reply} />
-          ))}
-          {replies.map((reply) => (
-            <ReplyRow key={reply.id} reply={reply} />
-          ))}
-          {!replies.length && !data.verdicts?.length && (
-            <T color={c.muted}>Start the conversation.</T>
-          )}
-          {(next.data?.hasMore ?? data.hasMore) && (
-            <Button
-              kind="outline"
-              label="Older comments"
-              onPress={() => setBefore(replies.at(-1)?.id ?? null)}
-            />
-          )}
-        </>
-      )}
-      <Notice message={next.error} />
-    </Section>
+        <Composer type={type} id={id} />
+      </Section>
+    </>
   );
 }
-export function Members() {
+function Composer({ type, id }: { type: string; id: string }) {
+  const a = useAction();
+  const [body, setBody] = useState(""),
+    [ids, setIds] = useState<string[]>([]);
+  return (
+    <Card>
+      <Field
+        label="Add a comment"
+        multiline
+        maxLength={500}
+        placeholder="Say something kind, or useful…"
+        value={body}
+        onChangeText={setBody}
+        style={{ minHeight: 72 }}
+      />
+      <MediaPicker value={ids} onChange={setIds} compact />
+      <Notice message={a.error} />
+      <Button
+        kind="primary"
+        full
+        label={a.busy ? "Sending…" : "Post comment"}
+        disabled={a.busy || (!body.trim() && !ids.length)}
+        onPress={() =>
+          a.run(async () => {
+            await a.mutate("/api/replies", "POST", {
+              targetType: type,
+              targetId: id,
+              body,
+              mediaIds: ids,
+            });
+            setBody("");
+            setIds([]);
+          })
+        }
+      />
+    </Card>
+  );
+}
+/** A reviewer's approve-or-challenge decision, above the conversation. */
+function Verdict({ post, id }: { post: FeedPost; id: string }) {
+  const a = useAction();
+  const [body, setBody] = useState(""),
+    [ids, setIds] = useState<string[]>([]),
+    [decision, setDecision] = useState<"APPROVED" | "CHALLENGED">("APPROVED");
+  return (
+    <Card
+      prominent
+      title="Your verdict"
+      detail="Approve it, or challenge it and explain why."
+    >
+      <Segmented
+        value={decision}
+        onChange={setDecision}
+        options={[
+          { value: "APPROVED", label: "Approve" },
+          { value: "CHALLENGED", label: "Challenge" },
+        ]}
+      />
+      <Field
+        label={
+          decision === "APPROVED" ? "Why it checks out" : "What's missing?"
+        }
+        multiline
+        maxLength={500}
+        placeholder={
+          decision === "APPROVED"
+            ? "Looks complete, nice work…"
+            : "Explain your challenge…"
+        }
+        value={body}
+        onChangeText={setBody}
+        style={{ minHeight: 72 }}
+      />
+      <MediaPicker value={ids} onChange={setIds} compact />
+      <Notice message={a.error} />
+      <Button
+        full
+        kind={decision === "APPROVED" ? "primary" : "danger"}
+        label={
+          a.busy
+            ? "Sending…"
+            : decision === "APPROVED"
+              ? "Approve post"
+              : "Challenge post"
+        }
+        disabled={a.busy || !body.trim()}
+        onPress={() =>
+          a.run(async () => {
+            const note = body;
+            if (post.kind === "proof")
+              await a.mutate(`/api/proofs/${id}/review/media`, "POST", {
+                note,
+                decision,
+                mediaIds: ids,
+              });
+            else
+              await a.mutate("/api/post-reviews/media", "POST", {
+                kind: post.kind,
+                id,
+                revision:
+                  "approvalRevision" in post ? post.approvalRevision : 0,
+                note,
+                decision,
+                mediaIds: ids,
+              });
+            setBody("");
+            setIds([]);
+          })
+        }
+      />
+    </Card>
+  );
+}
+export function Members({ embedded = false }: { embedded?: boolean }) {
   const { data, error } = useResource<SocialMember[]>("/api/mobile/members");
   return (
     <>
-      <Heading
-        title="Your circle"
-        detail="The people keeping you accountable."
-      />
+      {!embedded && (
+        <Heading
+          title="Your circle"
+          detail="The people keeping you accountable."
+        />
+      )}
       {!data ? (
         <Loading error={error} />
       ) : (
@@ -927,7 +1129,7 @@ export function Members() {
               title={member.name}
               detail={[
                 `${member.tasks.filter((t) => t.status === "VERIFIED").length}/${member.tasks.length} tasks verified`,
-                member.role === "OWNER" ? "Owner" : "Member",
+                member.role === "OWNER" ? "Owner" : null,
                 member.note,
               ]
                 .filter(Boolean)

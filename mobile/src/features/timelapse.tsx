@@ -1554,9 +1554,11 @@ function TimelapseRow({
 export function TimelapseAttach({
   disabled,
   onAttach,
+  compact = false,
 }: {
   disabled?: boolean;
   onAttach: (id: string) => void;
+  compact?: boolean;
 }) {
   const { circle } = useApp();
   const [open, setOpen] = useState(false);
@@ -1567,9 +1569,11 @@ export function TimelapseAttach({
   return (
     <>
       <Button
-        kind="outline"
+        kind={compact ? "secondary" : "outline"}
+        compact={compact}
+        full={!compact}
         icon={Timer}
-        label={status || "Attach a timelapse"}
+        label={status || "Timelapse"}
         disabled={disabled || !!status}
         onPress={() => {
           setError("");

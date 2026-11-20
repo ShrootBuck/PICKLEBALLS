@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform } from "react-native";
 
 import { localPath, request } from "../data/api";
-import { useAction, useApp } from "../data/state";
+import { invalidate, useAction, useApp } from "../data/state";
 import { Button, c, go, Notice, T } from "../ui/kit";
 
 const storageKey = "pb.push.installation";
@@ -172,7 +172,7 @@ export function PushSettings() {
 }
 
 export function PushEvents() {
-  const { boot, select, refresh } = useApp();
+  const { boot, select } = useApp();
   const navigationKey = useRootNavigationState()?.key;
   const viewerId = boot?.viewer?.id;
   const lastHandled = useRef("");
@@ -240,11 +240,11 @@ export function PushEvents() {
             body: { read: true },
           },
         )
-          .then(refresh)
+          .then(() => invalidate(["notifications"]))
           .catch(() => {});
       }
       go(path);
     })().catch(() => go("/notifications"));
-  }, [response, boot, navigationKey, viewerId, select, refresh]);
+  }, [response, boot, navigationKey, viewerId, select]);
   return null;
 }

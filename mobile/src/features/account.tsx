@@ -3,9 +3,11 @@ import {
   ArrowRightLeft,
   Bell,
   Check,
+  ClipboardList,
   FileText,
   History,
   LogOut,
+  Megaphone,
   ScrollText,
   Settings as SettingsIcon,
   Shield,
@@ -48,16 +50,17 @@ import {
   Row,
   radius,
   Section,
+  Segmented,
   Sheet,
   Stepper,
   swatches,
   T,
-  Tabs,
   Toggle,
   useAccent,
 } from "../ui/kit";
+import { Screen } from "../ui/shell";
 import { AppIconPicker } from "./app-icon";
-import { Feed } from "./feed";
+import { feedList, useFeed } from "./feed";
 import { disconnectPush, PushSettings } from "./push";
 import { Streaks } from "./streaks";
 import { TaskRow } from "./tasks";
@@ -221,7 +224,14 @@ export function SignIn({ inviteToken }: { inviteToken?: string }) {
     </View>
   );
 }
-export function Circles({ inviteToken }: { inviteToken?: string }) {
+export function Circles({
+  inviteToken,
+  standalone = false,
+}: {
+  inviteToken?: string;
+  /** Shown without a navigation bar, before any circle is chosen. */
+  standalone?: boolean;
+}) {
   const { boot, select, reload } = useApp();
   const a = useAction();
   const [name, setName] = useState(""),
@@ -231,10 +241,22 @@ export function Circles({ inviteToken }: { inviteToken?: string }) {
     [link, setLink] = useState(inviteToken ?? "");
   return (
     <>
-      <Heading
-        title="Your circles"
-        detail="Choose your people. Make progress together."
-      />
+      {standalone ? (
+        <View style={{ gap: 6, paddingHorizontal: 4 }}>
+          <Brand />
+          <T size={30} weight="700" style={{ marginTop: 12 }}>
+            Your circles
+          </T>
+          <T size={15} color={c.muted}>
+            Choose your people. Make progress together.
+          </T>
+        </View>
+      ) : (
+        <Heading
+          title="Your circles"
+          detail="Choose your people. Make progress together."
+        />
+      )}
       {!!boot?.circles.length && (
         <Card list>
           {boot.circles.map((circle) => (
@@ -322,81 +344,102 @@ export function Circles({ inviteToken }: { inviteToken?: string }) {
     </>
   );
 }
+/** A member's page, or yours when `id` is missing (the You tab). */
 export function Profile({ id }: { id?: string }) {
   const { boot, circle } = useApp();
-  const [tab, setTab] = useState("posts");
+  const [tab, setTab] = useState<"posts" | "tasks" | "streaks">("posts");
   const { data, error } = useResource<SocialMember[]>("/api/mobile/members");
   const mine = !id || id === boot?.viewer?.id;
   const member = data?.find((row) => row.id === (id ?? boot?.viewer?.id));
+  const feed = useFeed(
+    member && tab === "posts"
+      ? `memberId=${encodeURIComponent(member.id)}`
+      : null,
+  );
+  const title = !id ? "You" : (member?.name ?? "Member");
   if (!member)
     return (
-      <Loading
-        error={
-          error ??
-          (data ? "This member is no longer in your circle." : undefined)
-        }
-      />
+      <Screen root={!id} title={title}>
+        <Loading
+          error={
+            error ??
+            (data ? "This member is no longer in your circle." : undefined)
+          }
+        />
+      </Screen>
     );
+  const verified = member.tasks.filter((t) => t.status === "VERIFIED").length;
   return (
-    <>
-      <View style={[layout.row, { gap: 16 }]}>
+    <Screen
+      root={!id}
+      title={title}
+      list={tab === "posts" ? feedList(feed, { mine: true }) : undefined}
+    >
+      <View style={[layout.row, { gap: 16, paddingHorizontal: 4 }]}>
         <Avatar person={member} size={64} />
         <View style={[layout.flex, { gap: 2 }]}>
-          <T size={24} weight="600">
+          <T size={22} weight="700">
             {member.name}
           </T>
           <T color={c.muted}>
-            {circle?.name} · {member.role === "OWNER" ? "Owner" : "Member"}
+            {member.role === "OWNER" ? "Owner" : "Member"} of {circle?.name}
+          </T>
+          <T size={13} color={c.muted}>
+            {verified}/{member.tasks.length} tasks verified today
           </T>
         </View>
       </View>
       {mine && (
-        <Card list>
-          <Row
-            icon={SettingsIcon}
-            title="Settings"
-            onPress={() => go("/settings")}
-          />
-          <Row
-            icon={Users}
-            title="Your circles"
-            onPress={() => go("/circles")}
-          />
-          <Row
-            icon={Smartphone}
-            title="Screen time"
-            onPress={() => go("/screen-time")}
-          />
-          <Row icon={History} title="History" onPress={() => go("/history")} />
-          {timelapseSupported && (
+        <>
+          <Card list>
             <Row
-              icon={Timer}
-              title="Timelapses"
-              onPress={() => go("/timelapses")}
+              icon={Smartphone}
+              title="Screen time"
+              onPress={() => go("/screen-time")}
             />
-          )}
-          {circle?.role === "OWNER" && (
             <Row
-              icon={Shield}
-              title="Owner tools"
-              onPress={() => go("/admin")}
+              icon={History}
+              title="History"
+              onPress={() => go("/history")}
             />
-          )}
-          {boot?.superAdmin && (
+            {timelapseSupported && (
+              <Row
+                icon={Timer}
+                title="Timelapses"
+                onPress={() => go("/timelapses")}
+              />
+            )}
+          </Card>
+          <Card list>
+            {circle?.role === "OWNER" && (
+              <Row
+                icon={Shield}
+                title="Owner tools"
+                detail="Invites, members and circle settings."
+                onPress={() => go("/admin")}
+              />
+            )}
+            {boot?.superAdmin && (
+              <Row
+                icon={Megaphone}
+                title="Announcements"
+                onPress={() => go("/superadmin/banners")}
+              />
+            )}
             <Row
-              icon={Shield}
-              title="Announcements"
-              onPress={() => go("/superadmin/banners")}
+              icon={SettingsIcon}
+              title="Settings"
+              onPress={() => go("/settings")}
             />
-          )}
-          <Row
-            icon={ScrollText}
-            title="What's new"
-            onPress={() => go("/changelog")}
-          />
-        </Card>
+            <Row
+              icon={ScrollText}
+              title="What's new"
+              onPress={() => go("/changelog")}
+            />
+          </Card>
+        </>
       )}
-      <Tabs
+      <Segmented
         value={tab}
         onChange={setTab}
         options={[
@@ -405,33 +448,30 @@ export function Profile({ id }: { id?: string }) {
           { value: "streaks", label: "Streaks" },
         ]}
       />
-      {tab === "posts" ? (
-        <Feed memberId={member.id} />
-      ) : tab === "streaks" ? (
+      {tab === "streaks" ? (
         <Streaks memberId={member.id} />
-      ) : (
-        <Card list>
-          {member.tasks.map((task) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              onPress={() =>
-                task.proof
-                  ? go(`/posts/proof/${task.proof.id}`)
-                  : mine
-                    ? go(`/?focus=${task.id}`)
-                    : go(`/tasks/${task.id}`)
-              }
-            />
-          ))}
-          {!member.tasks.length && (
-            <View style={{ paddingVertical: 16 }}>
-              <T color={c.muted}>No current tasks.</T>
-            </View>
-          )}
-        </Card>
-      )}
-    </>
+      ) : tab === "tasks" ? (
+        member.tasks.length ? (
+          <Card list>
+            {member.tasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                onPress={() =>
+                  task.proof
+                    ? go(`/posts/proof/${task.proof.id}`)
+                    : mine
+                      ? go(`/?focus=${task.id}`)
+                      : go(`/tasks/${task.id}`)
+                }
+              />
+            ))}
+          </Card>
+        ) : (
+          <Empty icon={ClipboardList} title="No tasks today" />
+        )
+      ) : null}
+    </Screen>
   );
 }
 type Preferences = {
@@ -810,7 +850,7 @@ export function Notifications() {
         title="Notifications"
         action={
           <Button
-            kind="outline"
+            compact
             label="Mark all read"
             disabled={a.busy}
             onPress={() =>

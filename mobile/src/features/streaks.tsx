@@ -1,3 +1,4 @@
+import { Stack } from "expo-router";
 import {
   ChevronRight,
   Flame,
@@ -169,7 +170,16 @@ export function StreakCard({
   link?: boolean;
 }) {
   const { accent, soft } = useTheme();
-  const today = streak.summary.week.at(-1)?.day;
+  const [logging, setLogging] = useState(false);
+  const latest = streak.summary.week.at(-1);
+  const today = latest?.day;
+  const canLog =
+    link &&
+    streak.mine &&
+    streak.status === "ACTIVE" &&
+    !streak.break &&
+    streak.kind === "BUILD" &&
+    latest?.state !== "done";
   const body = (
     <>
       <View style={[layout.row, { gap: 12 }]}>
@@ -254,6 +264,15 @@ export function StreakCard({
       ) : (
         <View style={{ gap: 18 }}>{body}</View>
       )}
+      {canLog && (
+        <Button
+          full
+          kind="primary"
+          label="Log today"
+          onPress={() => setLogging(true)}
+        />
+      )}
+      {logging && <LogForm streak={streak} close={() => setLogging(false)} />}
     </Card>
   );
 }
@@ -290,19 +309,7 @@ export function Streaks({ memberId }: { memberId?: string }) {
   );
   return (
     <>
-      {!memberId && (
-        <Heading
-          title="Streaks"
-          action={
-            <Button
-              icon={Plus}
-              label="New streak"
-              kind="primary"
-              onPress={() => setForm(true)}
-            />
-          }
-        />
-      )}
+      {!memberId && <Heading title="Streaks" />}
       {!data ? (
         <Loading error={error} />
       ) : (
@@ -310,9 +317,17 @@ export function Streaks({ memberId }: { memberId?: string }) {
           <Section
             title={memberId ? "Streaks" : "Your streaks"}
             detail={
-              memberId
-                ? undefined
-                : "Each day counts once it's logged. Miss a day and the count starts over."
+              memberId ? undefined : "Log each day to keep the count going."
+            }
+            action={
+              memberId ? undefined : (
+                <Button
+                  compact
+                  icon={Plus}
+                  label="New"
+                  onPress={() => setForm(true)}
+                />
+              )
             }
           >
             {grid(data.mine ?? data.active ?? [])}
@@ -357,7 +372,13 @@ export function Streaks({ memberId }: { memberId?: string }) {
     </>
   );
 }
-function LogForm({ streak, close }: { streak: StreakView; close: () => void }) {
+export function LogForm({
+  streak,
+  close,
+}: {
+  streak: StreakView;
+  close: () => void;
+}) {
   const a = useAction();
   const [day, setDay] = useState(streak.summary.today),
     [note, setNote] = useState(""),
@@ -444,31 +465,58 @@ export function StreakDetail({ id }: { id: string }) {
       <StreakCard streak={s} link={false} />
       <Notice message={a.error} />
       {s.mine && s.status === "ACTIVE" && (
-        <View style={layout.wrap}>
-          <Button
-            kind="primary"
-            label={s.kind === "QUIT" ? "Log a slip" : "Log progress"}
-            onPress={() => setForm("log")}
-          />
-          <Button kind="outline" label="Edit" onPress={() => setForm("edit")} />
-          <Button
-            kind="outline"
-            label={s.break ? "Resume" : "Take a break"}
-            onPress={() =>
-              s.break ? change({ action: "resume" }) : setForm("pause")
-            }
-          />
-          <Button
-            kind="outline"
-            label="Retire"
-            onPress={() => setForm("retire")}
-          />
-          <Button
-            kind="danger"
-            label="Delete"
-            onPress={() => setForm("delete")}
-          />
-        </View>
+        <>
+          <Stack.Toolbar placement="right">
+            <Stack.Toolbar.Menu
+              icon="ellipsis"
+              accessibilityLabel="Streak options"
+            >
+              <Stack.Toolbar.MenuAction
+                icon="pencil"
+                onPress={() => setForm("edit")}
+              >
+                Edit
+              </Stack.Toolbar.MenuAction>
+              <Stack.Toolbar.MenuAction
+                icon={s.break ? "play" : "pause"}
+                onPress={() =>
+                  s.break ? change({ action: "resume" }) : setForm("pause")
+                }
+              >
+                {s.break ? "Resume" : "Take a break"}
+              </Stack.Toolbar.MenuAction>
+              <Stack.Toolbar.MenuAction
+                icon="archivebox"
+                onPress={() => setForm("retire")}
+              >
+                Retire
+              </Stack.Toolbar.MenuAction>
+              <Stack.Toolbar.MenuAction
+                icon="trash"
+                destructive
+                onPress={() => setForm("delete")}
+              >
+                Delete
+              </Stack.Toolbar.MenuAction>
+            </Stack.Toolbar.Menu>
+          </Stack.Toolbar>
+          {!s.break && (
+            <Button
+              full
+              kind={s.kind === "QUIT" ? "secondary" : "primary"}
+              label={s.kind === "QUIT" ? "Log a slip" : "Log progress"}
+              onPress={() => setForm("log")}
+            />
+          )}
+          {s.break && (
+            <Button
+              full
+              label="Resume streak"
+              disabled={a.busy}
+              onPress={() => change({ action: "resume" })}
+            />
+          )}
+        </>
       )}
       {!s.mine && s.status === "ACTIVE" && (
         <Button

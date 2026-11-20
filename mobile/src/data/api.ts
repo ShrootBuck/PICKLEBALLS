@@ -40,6 +40,15 @@ export const auth = createAuthClient({
   },
   sessionOptions: { refetchInterval: 3600, refetchOnWindowFocus: true },
 });
+// A screen fires several requests at once, so share one Keychain read among
+// them. The short lifetime still picks up sign-in changes almost at once.
+let cookieRead: { at: number; value: Promise<string> } | null = null;
+function storedCookie() {
+  const now = Date.now();
+  if (!cookieRead || now - cookieRead.at > 2000)
+    cookieRead = { at: now, value: auth.getCookie().catch(() => "") };
+  return cookieRead.value;
+}
 export async function credentials(
   circle?: string | null,
 ): Promise<Record<string, string>> {
@@ -47,13 +56,19 @@ export async function credentials(
   if (!web) {
     // Development builds can borrow a local fixture session for simulator work.
     const cookie =
-      (await auth.getCookie()) ||
+      (await storedCookie()) ||
       (__DEV__ ? process.env.EXPO_PUBLIC_DEV_COOKIE : undefined);
     if (cookie) headers.Cookie = cookie;
     headers.Origin = apiOrigin;
   }
   if (circle) headers["x-pb-circle"] = circle;
+  known.set(circle ?? "", headers);
   return headers;
+}
+const known = new Map<string, Record<string, string>>();
+/** The last headers used for a circle, so media can render without a wait. */
+export function knownCredentials(circle?: string | null) {
+  return known.get(circle ?? "");
 }
 export async function request<T>(
   path: string,
