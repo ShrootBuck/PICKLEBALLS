@@ -69,6 +69,7 @@ export const metadata: Metadata = {
   description:
     "Productivity for student groups. Plan tasks, build habits, and stay connected in a private circle of classmates and friends.",
   applicationName: "Pickle Balls",
+  other: { "google-adsense-account": "ca-pub-8155668136254247" },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
