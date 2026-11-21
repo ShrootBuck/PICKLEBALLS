@@ -1205,14 +1205,14 @@ test("mood posts preserve full journals and feelings in circle timelines without
   ).rejects.toThrow("Member not found");
 });
 
-test("half the circle must approve; partial approvals stay queued and concurrent final votes verify once", async () => {
+test("everyone else must approve; partial approvals stay queued and concurrent final votes verify once", async () => {
   const circleId = `half-circle-${randomUUID()}`;
   const fourth = `fourth-${randomUUID()}`;
   await prisma.user.create({
     data: { id: fourth, email: `${fourth}@example.invalid`, name: "Fourth" },
   });
   await prisma.circle.create({
-    data: { id: circleId, slug: circleId, name: "Half the circle" },
+    data: { id: circleId, slug: circleId, name: "Everyone signs off" },
   });
   await prisma.membership.createMany({
     data: [ids.owner, ids.peer, ids.outsider, fourth].map((userId) => ({
@@ -1240,7 +1240,7 @@ test("half the circle must approve; partial approvals stay queued and concurrent
   expect(first).toMatchObject({
     proofStatus: "PENDING",
     approvalCount: 1,
-    requiredApprovals: 2,
+    requiredApprovals: 3,
   });
   expect(
     (
@@ -1259,7 +1259,7 @@ test("half the circle must approve; partial approvals stay queued and concurrent
       id: posted.id,
       reviewStatus: "PENDING",
       approvalCount: 1,
-      requiredApprovals: 2,
+      requiredApprovals: 3,
       canReview: viewerId === ids.outsider,
     });
   }
@@ -1274,12 +1274,23 @@ test("half the circle must approve; partial approvals stay queued and concurrent
     reviewProof(posted.id, ids.outsider, circleId, verdict, now),
     reviewProof(posted.id, fourth, circleId, verdict, now),
   ]);
-  const fulfilled = results.filter((result) => result.status === "fulfilled");
-  const rejected = results.filter((result) => result.status === "rejected");
-  expect(fulfilled).toHaveLength(1);
-  expect(fulfilled[0].value.proofStatus).toBe("APPROVED");
-  expect(rejected).toHaveLength(1);
-  expect(rejected[0].reason.message).toBe("This proof already has a verdict.");
+  // Both last votes count. Serializable retries make exactly one of them final.
+  expect(
+    results
+      .map((result) =>
+        result.status === "fulfilled" ? result.value.proofStatus : "rejected",
+      )
+      .sort(),
+  ).toEqual(["APPROVED", "PENDING"]);
+  expect(
+    await prisma.activityEvent.count({
+      where: {
+        entityId: posted.id,
+        kind: "PROOF_APPROVED",
+        summary: { contains: "(3/3)" },
+      },
+    }),
+  ).toBe(1);
   expect(
     (
       await prisma.commitment.findUniqueOrThrow({
@@ -1335,13 +1346,14 @@ test("removing a member lowers the threshold and verifies qualifying pending pro
     null,
     now,
   );
-  await reviewProof(
-    posted.id,
-    ids.peer,
-    circleId,
-    { decision: "APPROVED", note: "Complete." },
-    now,
-  );
+  for (const reviewer of [ids.peer, fourth])
+    await reviewProof(
+      posted.id,
+      reviewer,
+      circleId,
+      { decision: "APPROVED", note: "Complete." },
+      now,
+    );
   expect(
     (await prisma.taskProof.findUniqueOrThrow({ where: { id: posted.id } }))
       .reviewStatus,
@@ -1937,12 +1949,12 @@ test("task thresholds never grow and preserve departed reviewers' approvals", as
     })),
   });
   const commitment = await task(users[0], circleId);
-  expect(commitment.requiredApprovals).toBe(2);
+  expect(commitment.requiredApprovals).toBe(3);
   await prisma.membership.createMany({
     data: users.slice(4).map((userId) => ({ userId, circleId })),
   });
   const largerTask = await task(users[0], circleId);
-  expect(largerTask.requiredApprovals).toBe(4);
+  expect(largerTask.requiredApprovals).toBe(7);
   const posted = await submitProof(
     commitment.id,
     users[0],
@@ -1974,19 +1986,24 @@ test("task thresholds never grow and preserve departed reviewers' approvals", as
   });
   expect(feed.items.find((p) => p.id === posted.id)).toMatchObject({
     approvalCount: 1,
-    requiredApprovals: 2,
+    requiredApprovals: 3,
   });
-  expect(
-    (
-      await reviewProof(
-        posted.id,
-        users[2],
-        circleId,
-        { decision: "APPROVED", note: "Looks good." },
-        now,
-      )
-    ).proofStatus,
-  ).toBe("APPROVED");
+  // New members never raise the target: the original three still suffice.
+  for (const [reviewer, status] of [
+    [users[2], "PENDING"],
+    [users[3], "APPROVED"],
+  ] as const)
+    expect(
+      (
+        await reviewProof(
+          posted.id,
+          reviewer,
+          circleId,
+          { decision: "APPROVED", note: "Looks good." },
+          now,
+        )
+      ).proofStatus,
+    ).toBe(status);
   await removeCircleMember(users[3], circleId, users[0]);
   expect(
     (
@@ -1994,7 +2011,7 @@ test("task thresholds never grow and preserve departed reviewers' approvals", as
         where: { id: largerTask.id },
       })
     ).requiredApprovals,
-  ).toBe(3);
+  ).toBe(5);
 });
 
 test("a late challenge reopens an on-time task and permits replacement proof", async () => {

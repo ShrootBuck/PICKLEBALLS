@@ -71,9 +71,10 @@ export function reviewableCommitmentFilter() {
   };
 }
 
-// Half the current circle, rounded down. Solo circles verify on post.
+// Everyone else in the circle signs off. Database triggers mirror this for
+// check-ins, screen time and streak posts. Solo circles verify on post.
 export function requiredApprovalsForCircle(circleSize: number) {
-  return Math.max(0, Math.floor(circleSize / 2));
+  return Math.max(0, circleSize - 1);
 }
 
 export function pendingRequiredApprovals(

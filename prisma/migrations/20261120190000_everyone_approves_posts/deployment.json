@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Replaces the post approval trigger functions so new check-ins, screen-time submissions and streak posts require approval from every other circle member instead of half. No tables, columns or rows change, and existing pending posts keep their saved targets. Triggers run for inserts from both app versions, so the rolling overlap and rollback keep working; an older process reviewing during the overlap may only lower a pending target to half, never raise it or revoke votes."
+}

@@ -82,12 +82,12 @@ async function state(id: string) {
   ];
 }
 
-test("scheduled repair lowers four to three in a six-person circle, preserves verdicts, and is idempotent", async () => {
-  const f = await fixture();
+test("scheduled repair lowers four to three in a four-person circle, preserves verdicts, and is idempotent", async () => {
+  const f = await fixture(4);
   const ready = await evidence(f);
   const waiting = await evidence(f, 2);
   const stillWaiting = await evidence(f, 1);
-  const approved = await evidence(f, 4);
+  const approved = await evidence(f, 3);
   await db.taskProof.update({
     where: { id: approved.proof.id },
     data: { reviewStatus: "APPROVED" },
@@ -195,7 +195,7 @@ test("reconciliation never approves challenged, replaced, late, missed, cancelle
 
 test("leaving and deleting an approving account immediately settle remaining members' proof", async () => {
   for (const action of ["leave", "delete"] as const) {
-    const f = await fixture(4);
+    const f = await fixture(3);
     const { proof } = await evidence(f, 1);
     if (action === "leave")
       await changeCircleLifecycle(f.users[1], f.circleId, "leave");
@@ -230,7 +230,7 @@ test("shrinking to solo verifies pending proof without fabricating a review", as
 });
 
 test("concurrent reconciliation and a review produce one final verdict", async () => {
-  const f = await fixture();
+  const f = await fixture(4);
   const { proof } = await evidence(f, 2);
   await Promise.all([
     reconcileProofApprovals(f.circleId),

@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1795241566838,
+    title: "Everyone signs off again",
+    description:
+      "New task proof, check-ins, screen-time posts, and streak updates need approval from everyone else in your circle, not just half. Until then they stay in the feed as pending, so nobody is blocked while a friend catches up. Anything already waiting keeps its old requirement.",
+  },
+  {
     timestamp: 1795106758590,
     title: "Pick your app icon on iPhone",
     description:

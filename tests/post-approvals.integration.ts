@@ -58,7 +58,8 @@ test("new check-ins start at zero; approvals are authorized, unique, commented, 
   const state = await db.postApprovalState.findUniqueOrThrow({
     where: { checkInUpdateId: f.post.id },
   });
-  expect(state).toMatchObject({ approved: false, requiredApprovals: 2 });
+  // Everyone else in the four-person circle has to approve.
+  expect(state).toMatchObject({ approved: false, requiredApprovals: 3 });
   const feed = (viewerId: string, options = {}) =>
     getFeedPage({ viewerId, circleId: f.circleId, ...options });
   expect(
@@ -99,10 +100,16 @@ test("new check-ins start at zero; approvals are authorized, unique, commented, 
   ).toMatchObject({ approvalCount: 1, reviewStatus: "PENDING" });
   expect(await approvePost(f.users[2], f.circleId, f.input)).toMatchObject({
     approvalCount: 2,
+    reviewStatus: "PENDING",
+  });
+  // The last member still sees it waiting on them, like any pending post.
+  expect(await countProofsAwaitingVerdict(f.circleId, f.users[3])).toBe(1);
+  expect(await approvePost(f.users[3], f.circleId, f.input)).toMatchObject({
+    approvalCount: 3,
     reviewStatus: "APPROVED",
   });
   expect(await countProofsAwaitingVerdict(f.circleId, f.users[3])).toBe(0);
-  await expect(approvePost(f.users[3], f.circleId, f.input)).rejects.toThrow(
+  await expect(approvePost(f.users[1], f.circleId, f.input)).rejects.toThrow(
     "already verified",
   );
 });
@@ -152,17 +159,25 @@ test("post review attachments are claimed with the verdict and roll back on inva
 test("departures lower targets and preserve earned approvals; growth never raises a pending target", async () => {
   const f = await fixture(6);
   await approvePost(f.users[1], f.circleId, f.input);
+  await approvePost(f.users[2], f.circleId, f.input);
   await db.membership.deleteMany({
     where: { circleId: f.circleId, userId: { in: f.users.slice(3) } },
   });
   const state = await db.postApprovalState.findUniqueOrThrow({
     where: { checkInUpdateId: f.post.id },
   });
-  expect(state).toMatchObject({ approved: true, requiredApprovals: 1 });
+  expect(state).toMatchObject({ approved: true, requiredApprovals: 2 });
   await db.user.delete({ where: { id: f.users[1] } });
   expect(
-    await db.postApproval.findFirst({ where: { stateId: state.id } }),
-  ).toMatchObject({ reviewerId: null, active: true });
+    await db.postApproval.findMany({
+      where: { stateId: state.id },
+      orderBy: { createdAt: "asc" },
+      select: { reviewerId: true, active: true },
+    }),
+  ).toEqual([
+    { reviewerId: null, active: true },
+    { reviewerId: f.users[2], active: true },
+  ]);
   const g = await fixture(4);
   await db.membership.deleteMany({
     where: { circleId: g.circleId, userId: g.users[3] },
@@ -174,7 +189,7 @@ test("departures lower targets and preserve earned approvals; growth never raise
     await db.postApprovalState.findUnique({
       where: { checkInUpdateId: g.post.id },
     }),
-  ).toMatchObject({ requiredApprovals: 1, approved: false });
+  ).toMatchObject({ requiredApprovals: 2, approved: false });
 });
 
 test("screen-time replacement archives old votes and rejects stale evidence, including older writers", async () => {

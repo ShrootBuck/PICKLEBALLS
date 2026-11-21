@@ -10,18 +10,18 @@ import {
   taskDeadline,
 } from "@/lib/task-policy";
 
-test("circles require half their members rounded down", () => {
+test("task proof needs every other member", () => {
   expect([0, 1, 2, 3, 4, 5, 6, 7, 12].map(requiredApprovalsForCircle)).toEqual([
-    0, 0, 1, 1, 2, 2, 3, 3, 6,
+    0, 0, 1, 2, 3, 4, 5, 6, 11,
   ]);
 });
 
 test("pending approval requirements can fall but never rise", () => {
-  expect(pendingRequiredApprovals(4, 6)).toBe(3);
+  expect(pendingRequiredApprovals(6, 6)).toBe(5);
   expect(pendingRequiredApprovals(3, 12)).toBe(3);
   expect(pendingRequiredApprovals(2, 1)).toBe(0);
   expect(pendingRequiredApprovals(0, 8)).toBe(0);
-  expect(pendingRequiredApprovals(null, 6)).toBe(3);
+  expect(pendingRequiredApprovals(null, 6)).toBe(5);
 });
 
 test("today separates old unresolved work while retaining overnight submission windows", () => {
@@ -62,7 +62,7 @@ test("only distinct approvals from current peers count", () => {
         { reviewerId: "b", decision: "CHALLENGED" },
       ],
     ),
-  ).toEqual({ approvalCount: 1, requiredApprovals: 2 });
+  ).toEqual({ approvalCount: 1, requiredApprovals: 3 });
 });
 
 test("late-night tasks keep their full 24 hours across midnight", () => {
