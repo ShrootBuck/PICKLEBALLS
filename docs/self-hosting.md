@@ -3,14 +3,14 @@
 Production moved to the Ubuntu laptop on September 26, 2026. Coolify project
 **Infrastructure**, environment **production**, applications **Pickle Balls Web**, **Pickle Balls Worker**, and **Pickle Balls Static Assets**.
 
-| Component | Production location |
-| --- | --- |
-| Next.js | Coolify `web` container, standalone Node.js server |
-| Background jobs | One Coolify `worker` container, pg-boss queue in local Postgres |
-| Database | PostgreSQL 18.6, database `pickleballs`, persistent Docker volume |
-| Media | Garage 2.1.0, private bucket `pickleballs-media`, persistent data and metadata |
-| Public traffic | Cloudflare Tunnel to the laptop's Traefik proxy |
-| Administration | Coolify at `http://100.118.70.14:8000` over Tailscale |
+| Component       | Production location                                                            |
+| --------------- | ------------------------------------------------------------------------------ |
+| Next.js         | Coolify `web` container, standalone Node.js server                             |
+| Background jobs | One Coolify `worker` container, pg-boss queue in local Postgres                |
+| Database        | PostgreSQL 18.6, database `pickleballs`, persistent Docker volume              |
+| Media           | Garage 2.1.0, private bucket `pickleballs-media`, persistent data and metadata |
+| Public traffic  | Cloudflare Tunnel to the laptop's Traefik proxy                                |
+| Administration  | Coolify at `http://100.118.70.14:8000` over Tailscale                          |
 
 ## Realtime
 
@@ -379,7 +379,10 @@ continues serving. A database floor prevents a retired image from restarting.
 Every migration after `20261020013040_remove_goals` needs `deployment.json`:
 
 ```json
-{"kind":"expand","reason":"Adds an optional column; old readers and writers still work."}
+{
+  "kind": "expand",
+  "reason": "Adds an optional column; old readers and writers still work."
+}
 ```
 
 An expand migration that only relaxes a CHECK constraint can declare
@@ -395,7 +398,11 @@ the old and new shapes, preserve/backfill wanted data, and increment the generat
 After both services are verified on that preparation release, ship the cleanup:
 
 ```json
-{"kind":"contract","requiresGeneration":2,"reason":"Generation 2 no longer reads or writes the removed column."}
+{
+  "kind": "contract",
+  "requiresGeneration": 2,
+  "reason": "Generation 2 no longer reads or writes the removed column."
+}
 ```
 
 The generation must identify the already-live preparation code, not merely the
@@ -494,10 +501,10 @@ the Tunnel remain required.
 
 Coolify maintenance uses UTC schedules, converted from Tucson time:
 
-| Task | Tucson time | UTC cron |
-| --- | --- | --- |
+| Task                     | Tucson time | UTC cron     |
+| ------------------------ | ----------- | ------------ |
 | Automatic Coolify update | 03:00 daily | `0 10 * * *` |
-| Docker cleanup check | 04:00 daily | `0 11 * * *` |
+| Docker cleanup check     | 04:00 daily | `0 11 * * *` |
 
 Docker cleanup runs only above 80% disk usage. Unused-volume/network deletion
 stays disabled; retained application images are preserved. Resource status-change
@@ -519,7 +526,6 @@ integration has been retired: its schedules, host scripts, client and
 credentials are removed, and the files it left in Proton Drive receive no
 updates. The Git repository holds application code only, not database records,
 uploaded media or server configuration.
-
 
 ## Circle time zones
 

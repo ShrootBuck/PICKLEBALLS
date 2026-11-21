@@ -168,13 +168,13 @@ when Prisma ships patched pins. Lodash was updated within its supported range.
 Use `bun run test`, not bare `bun test`: each file runs in its own process so
 module mocks cannot leak between suites. Tests are grouped by runtime needs:
 
-| Command | Coverage | Requirements |
-| --- | --- | --- |
-| `bun run test` | Fast logic, validation, route contracts, mocked AI | Bun |
-| `bun run test:integration --deploy` | Populated migrations, SQL/schema agreement, migration locking, readiness, rolling compatibility and pending cleanup | Docker |
-| `bun run test:integration` | Real database workflows, private chat uploads, populated migrations and SQL/schema agreement | Docker, FFmpeg |
-| `bun run test:migrations` | Historical data-conversion regressions (`*.migration.ts`) | Bun, embedded PGlite |
-| `bun run test:media` | Real video encoding, rotation, frame preservation, seeking, posters and cancellation (`*.media.ts`) | FFmpeg and ffprobe |
+| Command                             | Coverage                                                                                                            | Requirements         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `bun run test`                      | Fast logic, validation, route contracts, mocked AI                                                                  | Bun                  |
+| `bun run test:integration --deploy` | Populated migrations, SQL/schema agreement, migration locking, readiness, rolling compatibility and pending cleanup | Docker               |
+| `bun run test:integration`          | Real database workflows, private chat uploads, populated migrations and SQL/schema agreement                        | Docker, FFmpeg       |
+| `bun run test:migrations`           | Historical data-conversion regressions (`*.migration.ts`)                                                           | Bun, embedded PGlite |
+| `bun run test:media`                | Real video encoding, rotation, frame preservation, seeking, posters and cancellation (`*.media.ts`)                 | FFmpeg and ffprobe   |
 
 Routine deployments run schema validation, typechecking, the fast unit suite and
 `test:integration --deploy`. The deployment gate runs three integration files,

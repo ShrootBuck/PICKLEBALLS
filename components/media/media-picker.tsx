@@ -177,7 +177,7 @@ export function MediaPicker({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {files.map((file, index) => (
             <div
-              key={`${file.name}-${file.lastModified}-${index}`}
+              key={`${file.name}-${file.lastModified}-${file.size}`}
               className="flex min-w-0 flex-col gap-1"
             >
               {previews[index] &&

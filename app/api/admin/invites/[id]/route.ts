@@ -13,7 +13,7 @@ async function handleDELETE(
   if (!hasSameOrigin(_request))
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   const auth = await getRequestMembership(_request.headers);
-  if (!auth || auth.membership.role !== "OWNER") {
+  if (auth?.membership.role !== "OWNER") {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
   const { id } = await context.params;

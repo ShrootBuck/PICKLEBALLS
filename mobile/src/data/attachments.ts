@@ -25,7 +25,7 @@ export async function pickMedia(
   for (const [index, asset] of picked.assets.entries()) {
     progress?.(`Uploading ${index + 1} of ${picked.assets.length}…`);
     const file = Platform.OS === "web" ? asset.file : new LocalFile(asset.uri);
-    if (!file || !file.size)
+    if (!file?.size)
       throw new Error("This file is empty or could not be opened.");
     result.push(await uploadFile(circle, file, asset.mimeType || file.type));
   }

@@ -4,13 +4,13 @@ Run EAS commands from `mobile/`. The linked Expo project is
 [`@shrootbuck/pickle-balls`](https://expo.dev/accounts/shrootbuck/projects/pickle-balls).
 The release app uses `https://pickle-balls.com` by default.
 
-| Purpose | Command |
-| --- | --- |
-| Simulator preview, no Apple signing required | `eas build -p ios --profile simulator` |
-| Install a completed simulator build | `eas build:run -p ios` |
-| Development client for a registered iPhone | `eas build -p ios --profile development`, then `npx expo start --dev-client` |
-| Internal preview for registered iPhones | `eas build -p ios --profile preview` |
-| Upload a production build to TestFlight | `eas build -p ios --profile production --auto-submit` |
+| Purpose                                      | Command                                                                      |
+| -------------------------------------------- | ---------------------------------------------------------------------------- |
+| Simulator preview, no Apple signing required | `eas build -p ios --profile simulator`                                       |
+| Install a completed simulator build          | `eas build:run -p ios`                                                       |
+| Development client for a registered iPhone   | `eas build -p ios --profile development`, then `npx expo start --dev-client` |
+| Internal preview for registered iPhones      | `eas build -p ios --profile preview`                                         |
+| Upload a production build to TestFlight      | `eas build -p ios --profile production --auto-submit`                        |
 
 Once Apple activates the membership, use the Apple team responsible for
 `com.pickleballs.app` during signing setup. The first submission needs the

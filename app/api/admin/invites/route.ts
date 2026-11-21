@@ -17,7 +17,7 @@ async function handlePOST(request: Request) {
   if (!hasSameOrigin(request))
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   const auth = await getRequestMembership(request.headers);
-  if (!auth || auth.membership.role !== "OWNER") {
+  if (auth?.membership.role !== "OWNER") {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
   const parsed = schema.safeParse(await readJson(request).catch(() => null));

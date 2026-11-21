@@ -9,13 +9,13 @@ if (
 mock.module("server-only", () => ({}));
 const { getPrisma } = await import("@/lib/prisma");
 const db = getPrisma();
-const prefix = "safety-" + randomUUID();
-const circle = prefix + "-circle",
-  other = prefix + "-other",
-  owner = prefix + "-owner",
-  writer = prefix + "-writer",
-  reader = prefix + "-reader",
-  outsider = prefix + "-outsider";
+const prefix = `safety-${randomUUID()}`;
+const circle = `${prefix}-circle`,
+  other = `${prefix}-other`,
+  owner = `${prefix}-owner`,
+  writer = `${prefix}-writer`,
+  reader = `${prefix}-reader`,
+  outsider = `${prefix}-outsider`;
 mock.module("@/lib/request", () => ({
   hasSameOrigin: (r: Request) => r.headers.get("origin") === "http://localhost",
   getRequestMembership: async (headers: Headers) => {
@@ -63,7 +63,7 @@ beforeAll(async () => {
   await db.user.createMany({
     data: [owner, writer, reader, outsider].map((id) => ({
       id,
-      email: id + "@example.invalid",
+      email: `${id}@example.invalid`,
       name: id,
     })),
   });
@@ -90,7 +90,7 @@ beforeAll(async () => {
         day,
         signal: "YAY",
         checkInId: entry.id,
-        journal: "Training log " + i,
+        journal: `Training log ${i}`,
       },
     });
     if (!i) first = u.id;
@@ -173,7 +173,7 @@ test("blocking prevents interaction in both directions and can be undone", async
   for (const unreadOnly of [false, true]) {
     const response = await inbox(
       new Request(
-        "http://localhost/api/notifications" + (unreadOnly ? "?unread=1" : ""),
+        `http://localhost/api/notifications${unreadOnly ? "?unread=1" : ""}`,
         {
           headers: { "x-test-user": reader, origin: "http://localhost" },
         },

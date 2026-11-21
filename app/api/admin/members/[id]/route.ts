@@ -22,7 +22,7 @@ async function handlePATCH(
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   }
   const auth = await getRequestMembership(request.headers);
-  if (!auth || auth.membership.role !== "OWNER") {
+  if (auth?.membership.role !== "OWNER") {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
   try {
@@ -64,7 +64,7 @@ async function handleDELETE(
     return NextResponse.json({ error: "Bad origin." }, { status: 403 });
   }
   const auth = await getRequestMembership(request.headers);
-  if (!auth || auth.membership.role !== "OWNER") {
+  if (auth?.membership.role !== "OWNER") {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
   const body = await request.json().catch(() => null);

@@ -153,7 +153,7 @@ export class MessageOutbox {
   }
   reattach(clientId: string, files: File[]) {
     const item = this.snapshot.outbox.find((row) => row.clientId === clientId);
-    if (!item || item.state !== "failed" || !item.savedFiles) return;
+    if (item?.state !== "failed" || !item.savedFiles) return;
     const remaining = [...files];
     const ordered = item.savedFiles.map((saved) => {
       const index = remaining.findIndex(

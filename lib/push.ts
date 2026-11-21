@@ -1,6 +1,6 @@
 import "server-only";
 
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { sendNativePush } from "@/lib/native-push";
 import { getPrisma } from "@/lib/prisma";
 import { isPushEndpoint } from "@/lib/push-endpoint";

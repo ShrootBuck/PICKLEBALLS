@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: Feature styles group related selectors. Shared elements such as svg occur in independent component subtrees. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -351,31 +352,31 @@
 
   /* Shared interactive controls inherit this; avoid cursor-default overrides. */
   :is(
-      button,
-      a[href],
-      label,
-      select,
-      summary,
-      input[type="button"],
-      input[type="submit"],
-      input[type="reset"],
-      input[type="checkbox"],
-      input[type="radio"],
-      input[type="range"],
-      input[type="color"],
-      input[type="file"],
-      [role="button"],
-      [role="tab"],
-      [role="checkbox"],
-      [role="radio"],
-      [role="switch"],
-      [role="menuitem"],
-      [role="menuitemcheckbox"],
-      [role="menuitemradio"],
-      [role="option"],
-      [role="slider"],
-      [role="combobox"]:not(input)
-    ):not(:disabled, [aria-disabled="true"], [data-disabled]),
+    button,
+    a[href],
+    label,
+    select,
+    summary,
+    input[type="button"],
+    input[type="submit"],
+    input[type="reset"],
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="range"],
+    input[type="color"],
+    input[type="file"],
+    [role="button"],
+    [role="tab"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="switch"],
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [role="option"],
+    [role="slider"],
+    [role="combobox"]:not(input)
+  ):not(:disabled, [aria-disabled="true"], [data-disabled]),
   input[type="file"]:enabled::file-selector-button {
     cursor: pointer;
   }
@@ -483,9 +484,9 @@
   transition-duration: 200ms;
 }
 :where(.popup-motion, .dialog-motion, .overlay-motion):where(
-    [data-ending-style],
-    [data-closed]
-  ) {
+  [data-ending-style],
+  [data-closed]
+) {
   transition-duration: 120ms;
   transition-timing-function: ease-in;
   opacity: 0;
@@ -494,10 +495,10 @@
   opacity: 0;
 }
 :where(.popup-motion, .dialog-motion):where(
-    [data-starting-style],
-    [data-ending-style],
-    [data-closed]
-  ) {
+  [data-starting-style],
+  [data-ending-style],
+  [data-closed]
+) {
   scale: 0.98;
 }
 
@@ -5125,9 +5126,8 @@ section:first-child > .mood-group-label {
     opacity: 1;
   }
   /* Keep own-message options reachable without mixing delete into reactions. */
-  .dm-message:not(:has(.dm-bubble[data-poll])) .dm-actions:has(.dm-more):not(
-      :focus-within
-    )
+  .dm-message:not(:has(.dm-bubble[data-poll]))
+    .dm-actions:has(.dm-more):not(:focus-within)
     > :not(.dm-more) {
     position: absolute;
     width: 1px;
@@ -5212,7 +5212,7 @@ section:first-child > .mood-group-label {
 
 /* Sending and failed messages */
 .dm-message:is([data-send-state="queued"], [data-send-state="sending"])
-.dm-bubble {
+  .dm-bubble {
   opacity: 0.6;
 }
 .dm-message[data-send-state="failed"] .dm-part {
@@ -5608,7 +5608,7 @@ section:first-child > .mood-group-label {
   /* An open conversation takes the whole screen, like a phone messaging app.
      The thread header's back button replaces the app navigation. */
   .app-shell[data-page="messages"]:has(.dm-workspace[data-conversation="true"])
-  :is(.app-header, .app-tabbar) {
+    :is(.app-header, .app-tabbar) {
     display: none;
   }
   /* The hidden tab bar normally owns the home-indicator inset. */

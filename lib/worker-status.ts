@@ -20,8 +20,7 @@ export function localReadStatus(
   circleId: string,
 ) {
   if (
-    !run ||
-    run.name !== "read-screen-time" ||
+    run?.name !== "read-screen-time" ||
     run.data.userId !== userId ||
     run.data.circleId !== circleId
   )

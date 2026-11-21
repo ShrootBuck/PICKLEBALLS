@@ -4,14 +4,14 @@ Everything runs on the home server: the browser uploads to Garage (S3-compatible
 
 ## What is stored for each upload
 
-| Object | Key | Served? |
-| --- | --- | --- |
-| Original, exactly as uploaded | `originals/<id>/…` | Never |
-| Photo, full size (WebP, up to 4096 px, quality 90) | `media/<id>/<run>/photo.webp` | Viewer |
-| Photo copies (480 and 1280 px wide) | `media/<id>/<run>/w480.webp` … | Feeds |
-| Video, source quality (H.264/AAC MP4) | `media/<id>/<run>/video.mp4` | Player |
-| Video renditions (1080p and 720p) | `media/<id>/<uuid>/1080p.mp4` … | Player |
-| Video poster (WebP, up to 1280 px) | `media/<id>/<run>/poster.webp` | Player |
+| Object                                             | Key                             | Served? |
+| -------------------------------------------------- | ------------------------------- | ------- |
+| Original, exactly as uploaded                      | `originals/<id>/…`              | Never   |
+| Photo, full size (WebP, up to 4096 px, quality 90) | `media/<id>/<run>/photo.webp`   | Viewer  |
+| Photo copies (480 and 1280 px wide)                | `media/<id>/<run>/w480.webp` …  | Feeds   |
+| Video, source quality (H.264/AAC MP4)              | `media/<id>/<run>/video.mp4`    | Player  |
+| Video renditions (1080p and 720p)                  | `media/<id>/<uuid>/1080p.mp4` … | Player  |
+| Video poster (WebP, up to 1280 px)                 | `media/<id>/<run>/poster.webp`  | Player  |
 
 `MediaUpload` records `objectKey` (the full-size file), `width` and `height`, `originalKey`, and `variants` (the smaller copies with their sizes). `variantsAt` is set once every smaller copy exists.
 

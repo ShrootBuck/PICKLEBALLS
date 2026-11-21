@@ -69,6 +69,7 @@ export const targetOf = (kind: FeedPost["kind"]) =>
     "screen-time": "SCREEN_TIME",
   })[kind];
 export { Avatar };
+
 function Video({
   uri,
   headers,

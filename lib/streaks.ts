@@ -834,12 +834,7 @@ export async function sendStreakReminders(now = new Date()) {
           breaks: true,
         },
       });
-      if (
-        !streak ||
-        streak.status !== "ACTIVE" ||
-        streak.visibility !== "CIRCLE"
-      )
-        return;
+      if (streak?.status !== "ACTIVE" || streak.visibility !== "CIRCLE") return;
       if (
         !(await tx.membership.findUnique({
           where: {
