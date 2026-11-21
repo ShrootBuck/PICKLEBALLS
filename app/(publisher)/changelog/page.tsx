@@ -1,6 +1,7 @@
 import "katex/dist/katex.min.css";
 import { ScrollText } from "lucide-react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { ChangelogMarkdown } from "@/components/changelog-markdown";
 import { PageHeader } from "@/components/layout/page-header";
 import {
@@ -18,7 +19,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { type ChangelogEntry, changelogEntries } from "@/lib/changelog";
-import { requirePageMembership } from "@/lib/request";
+import { getRequestMembership } from "@/lib/request";
 import { dateKey, formatHistoryTime, shiftDateKey } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Changelog" };
@@ -69,12 +70,18 @@ function groupByDay(
 }
 
 export default async function ChangelogPage() {
-  const { membership } = await requirePageMembership();
-  const timeZone = membership.circle.timeZone;
+  const context = await getRequestMembership(await headers());
+  const timeZone = context?.membership.circle.timeZone ?? "America/Phoenix";
   const groups = groupByDay(changelogEntries, Date.now(), timeZone);
 
   return (
-    <>
+    <main className="public-brand mx-auto flex max-w-3xl flex-col gap-6 px-5 py-8 sm:py-12">
+      <a href="/" className="social-wordmark w-fit">
+        <span className="brand-symbol" aria-hidden="true">
+          p.
+        </span>{" "}
+        Pickle Balls
+      </a>
       <PageHeader title="Changelog" />
       {groups.length === 0 ? (
         <Empty>
@@ -124,6 +131,13 @@ export default async function ChangelogPage() {
           ))}
         </div>
       )}
-    </>
+      <nav
+        className="flex flex-wrap gap-5 text-sm underline underline-offset-4"
+        aria-label="Footer navigation"
+      >
+        <a href="/">Back to home</a>
+        <a href="/privacy">Privacy</a>
+      </nav>
+    </main>
   );
 }

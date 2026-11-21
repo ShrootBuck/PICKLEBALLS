@@ -93,7 +93,9 @@ try {
   assert.equal(await question.locator("..").getAttribute("open"), "");
   assert.ok(
     await page
-      .getByText("A Google or Discord account.", { exact: false })
+      .getByText("Sign in, create a circle, and send your friends an invite.", {
+        exact: false,
+      })
       .isVisible(),
   );
   await page.keyboard.press("Enter");
@@ -196,12 +198,24 @@ try {
   await page.waitForURL(`${app}/`);
   await page.locator("#landing-title").waitFor();
   await checkTitle("Pickle Balls · Make progress. Together.");
+  await page.getByRole("link", { name: "What's new" }).click();
+  await checkTitle("Changelog · Pickle Balls");
+  await page.getByRole("heading", { name: "Changelog", exact: true }).waitFor();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+    await page.screenshot({ path: `${shots}/changelog-${width}.png` });
+  }
   // Existing members still get Today, including after the public metadata change.
   await context.request.get("http://localhost:3318/login");
   await page.goto(app);
   await page.locator("#landing-title").waitFor({ state: "detached" });
   await checkTitle("Today · Pickle Balls");
   assert.equal(await page.locator(".landing-page").count(), 0);
+  await page.goto(`${app}/changelog`);
+  await checkTitle("Changelog · Pickle Balls");
+  assert.equal(await page.locator(".app-shell").count(), 0);
+  await page.getByRole("link", { name: "Back to home" }).click();
+  await checkTitle("Today · Pickle Balls");
   assert.deepEqual(errors, []);
   console.log(
     `${engine}: public routes fit at 320/390/768/1440px; CTA links, keyboard FAQ, Google and Discord initiation/retry, invite error, social image, and member homepage passed. Screenshots: ${shots}`,

@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { proxy } from "../proxy";
 
 test("public pages are open while private pages and APIs require a session", () => {
-  for (const path of ["/", "/privacy"])
+  for (const path of ["/", "/privacy", "/changelog"])
     expect(
       proxy(new NextRequest(`https://pickle-balls.com${path}`)).headers.get(
         "x-middleware-next",

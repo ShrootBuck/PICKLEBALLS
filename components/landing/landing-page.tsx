@@ -11,9 +11,8 @@ import {
   Plus,
   Users,
 } from "lucide-react";
-import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 
 const features = [
   {
@@ -63,15 +62,14 @@ const questions = [
 
 function StartLink() {
   return (
-    <Button
-      size="lg"
-      nativeButton={false}
-      role="link"
-      render={<Link href="/sign-up" />}
+    <a
+      data-slot="button"
+      className={buttonVariants({ size: "lg" })}
+      href="/sign-up"
     >
       Start your circle
       <ArrowRight data-icon="inline-end" />
-    </Button>
+    </a>
   );
 }
 
@@ -213,16 +211,12 @@ export function LandingPage() {
         Skip to content
       </a>
       <header className="landing-header landing-container">
-        <Link
-          href="/"
-          className="social-wordmark"
-          aria-label="Pickle Balls home"
-        >
+        <a href="/" className="social-wordmark" aria-label="Pickle Balls home">
           <span className="brand-symbol" aria-hidden="true">
             p.
           </span>{" "}
           Pickle Balls
-        </Link>
+        </a>
         <nav className="landing-nav" aria-label="Main navigation">
           <a href="#how-it-works" className="landing-nav-section">
             How it works
@@ -230,15 +224,14 @@ export function LandingPage() {
           <a href="#questions" className="landing-nav-section">
             Questions
           </a>
-          <Button
-            variant="ghost"
-            nativeButton={false}
-            role="link"
-            render={<Link href="/sign-in" />}
+          <a
+            data-slot="button"
+            className={buttonVariants({ variant: "ghost" })}
+            href="/sign-in"
           >
             Sign in
             <ArrowRight data-icon="inline-end" />
-          </Button>
+          </a>
         </nav>
       </header>
       <main id="main">
@@ -267,16 +260,14 @@ export function LandingPage() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <StartLink />
-              <Button
-                variant="ghost"
-                size="lg"
-                nativeButton={false}
-                role="link"
-                render={<Link href="#how-it-works" />}
+              <a
+                data-slot="button"
+                className={buttonVariants({ variant: "ghost", size: "lg" })}
+                href="#how-it-works"
               >
                 Take a look
                 <ArrowDown data-icon="inline-end" />
-              </Button>
+              </a>
             </div>
             <p className="mt-4 text-xs text-muted-foreground">Free to use.</p>
           </div>
@@ -455,16 +446,17 @@ export function LandingPage() {
         </section>
       </main>
       <footer className="landing-footer landing-container">
-        <Link href="/" className="social-wordmark">
+        <a href="/" className="social-wordmark">
           <span className="brand-symbol" aria-hidden="true">
             p.
           </span>{" "}
           Pickle Balls
-        </Link>
+        </a>
         <p>Made for the things you want to do.</p>
         <nav aria-label="Footer navigation">
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/sign-in">Sign in</Link>
+          <a href="/changelog">What's new</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/sign-in">Sign in</a>
         </nav>
       </footer>
     </div>

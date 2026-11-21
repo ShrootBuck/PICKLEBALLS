@@ -1,14 +1,11 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+import { SESSION_COOKIES } from "@/lib/session-cookies";
+
 // Defense in depth: per-route `requirePageMembership` / `getRequestMembership`
 // is still the source of truth. This just fails closed before routing when a
 // future route forgets its check — no session cookie, no dashboard.
-const SESSION_COOKIES = [
-  "__Secure-pickle-balls.session_token",
-  "pickle-balls.session_token",
-];
-
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (
@@ -33,6 +30,24 @@ export function proxy(request: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
+  const hasSession = SESSION_COOKIES.some((name) => request.cookies.has(name));
+  const publisherHome = path === "/" && !hasSession;
+  if (publisherHome || path === "/changelog") {
+    const forwarded = new Headers(request.headers);
+    forwarded.delete("x-publisher-nonce");
+    const live =
+      process.env.NODE_ENV === "production" &&
+      request.headers.get("host") === "pickle-balls.com";
+    const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+    const policy = `default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; frame-src https:; connect-src 'self' https:; font-src 'self' data: https:; worker-src 'self' blob:`;
+    if (live) {
+      forwarded.set("x-publisher-nonce", nonce);
+      forwarded.set("content-security-policy", policy);
+    }
+    const response = NextResponse.next({ request: { headers: forwarded } });
+    if (live) response.headers.set("content-security-policy", policy);
+    return response;
+  }
   // `/` is the public landing page for logged-out visitors; the dashboard
   // layout and Today page branch on the session themselves.
   if (
@@ -52,7 +67,6 @@ export function proxy(request: NextRequest) {
     request.nextUrl.pathname === "/api/release"
   )
     return NextResponse.next();
-  const hasSession = SESSION_COOKIES.some((name) => request.cookies.has(name));
   if (hasSession) return NextResponse.next();
 
   if (request.nextUrl.pathname.startsWith("/api/")) {

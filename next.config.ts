@@ -2,6 +2,8 @@ import { availableParallelism } from "node:os";
 import type { NextConfig } from "next";
 import { releaseCommit } from "./lib/release-id";
 
+import { SESSION_COOKIES } from "./lib/session-cookies";
+
 const storageEndpoint =
   process.env.S3_PUBLIC_ENDPOINT || process.env.S3_ENDPOINT;
 const websocketOrigin = new URL(
@@ -28,16 +30,27 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: process.env.PB_BUILD_TYPECHECKED === "true",
   },
-  experimental: { cpus: availableParallelism() },
+  experimental: { cpus: availableParallelism(), globalNotFound: true },
   output: process.env.PB_SELF_HOSTED === "true" ? "standalone" : undefined,
   devIndicators:
     process.env.PB_TEST_DATABASE === "disposable-docker" ? false : undefined,
   distDir: process.env.PB_TEST_BUILD === "1" ? ".next-browser" : ".next",
   reactCompiler: true,
   serverExternalPackages: ["ws"],
+  async redirects() {
+    return [{ source: "/welcome", destination: "/", permanent: false }];
+  },
   async rewrites() {
     return {
       beforeFiles: [
+        {
+          source: "/",
+          missing: SESSION_COOKIES.map((key) => ({
+            type: "cookie" as const,
+            key,
+          })),
+          destination: "/welcome",
+        },
         {
           source: "/api/realtime",
           destination: `http://127.0.0.1:${process.env.PB_REALTIME_PORT || "3010"}/api/realtime`,

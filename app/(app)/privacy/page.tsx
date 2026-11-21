@@ -27,7 +27,7 @@ export default function PrivacyPage() {
           Privacy policy
         </h1>
         <p className="text-sm text-muted-foreground">
-          Updated November 17, 2026
+          Updated November 21, 2026
         </p>
         <p>
           Pickle Balls is a project operated by Zayd Krunz. This page explains
@@ -95,6 +95,35 @@ export default function PrivacyPage() {
           your active circle. Browser storage also keeps preferences and local
           app state. Signing out ends that browser's app session. Disabling
           cookies may prevent sign-in.
+        </p>
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-xl font-semibold">Advertising on the website</h2>
+        <p>
+          The public homepage and changelog use Google AdSense. Google and its
+          advertising partners may collect your IP address, browser and device
+          details, and ad interactions. They may use cookies to serve and
+          measure ads, including ads personalized using visits to this and other
+          sites. Your private circle activity and sign-in profile are not used
+          for advertising.
+        </p>
+        <p>
+          Manage personalized ads in{" "}
+          <a className="underline" href="https://myadcenter.google.com/">
+            My Ad Center
+          </a>{" "}
+          or manage participating vendors through{" "}
+          <a className="underline" href="https://optout.aboutads.info/">
+            YourAdChoices
+          </a>
+          . Google explains how it uses information from partner sites in its{" "}
+          <a
+            className="underline"
+            href="https://policies.google.com/technologies/partner-sites"
+          >
+            advertising privacy information
+          </a>
+          .
         </p>
       </section>
       <section className="flex flex-col gap-3">
