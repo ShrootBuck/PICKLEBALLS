@@ -16,16 +16,26 @@ export function BackButton() {
   const { scrolls } = useSocial();
   const pathname = usePathname();
   const routeKey = `${pathname}?${useSearchParams().toString()}`;
+  function goBack() {
+    const fromFeed = document.referrer && new URL(document.referrer);
+    if (
+      [...scrolls.keys()].some((key) => key !== routeKey) ||
+      (history.length > 1 &&
+        fromFeed &&
+        fromFeed.origin === location.origin &&
+        fromFeed.pathname === "/feed")
+    ) {
+      router.back();
+    } else {
+      router.push(parentPath(pathname));
+    }
+  }
   return (
     <Button
       variant="ghost"
       size="sm"
       className="-ml-2 self-start"
-      onClick={() =>
-        [...scrolls.keys()].some((key) => key !== routeKey)
-          ? router.back()
-          : router.push(parentPath(pathname))
-      }
+      onClick={goBack}
     >
       <ArrowLeft data-icon="inline-start" /> Back
     </Button>

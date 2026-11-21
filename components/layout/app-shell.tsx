@@ -47,7 +47,7 @@ export function AppShell({
   screenTimeReminder: ReactNode;
   children: ReactNode;
 }) {
-  const { circleId, scrolls } = useSocial();
+  const { viewer, circleId, scrolls } = useSocial();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const query = searchParams.toString();
@@ -66,13 +66,38 @@ export function AppShell({
   const activeItem = navItems.find((item) => item.id === active);
   const sectionLabel = navSections.find((item) => item.id === section)?.label;
 
+  const feedPositionKey = `pb:feed-position:${viewer.id}:${circleId}`;
   useLayoutEffect(() => {
     const node = scrollRef.current;
     if (!node) return;
-    const target = scrolls.get(routeKey) ?? 0;
+    // The feed has its own document. Restore its history entry even when the
+    // browser discarded that document and its in-memory scroll map.
+    let saved: { top: number; post?: string; offset: number } | null = null;
+    if (pathname === "/feed") {
+      try {
+        const nav = performance.getEntriesByType("navigation")[0] as
+          | PerformanceNavigationTiming
+          | undefined;
+        if (nav?.type === "back_forward" || nav?.type === "reload")
+          saved = JSON.parse(sessionStorage.getItem(feedPositionKey) ?? "null");
+        sessionStorage.removeItem(feedPositionKey);
+      } catch {
+        /* The browser can disable session storage. */
+      }
+    }
+    const target = scrolls.get(routeKey) ?? saved?.top ?? 0;
     navigating.current = true;
     const observer = new ResizeObserver(restore);
     const mutations = new MutationObserver(restore);
+    let settleTimer: ReturnType<typeof setTimeout> | undefined;
+    const input = new AbortController();
+    function finish() {
+      clearTimeout(settleTimer);
+      navigating.current = false;
+      observer.disconnect();
+      mutations.disconnect();
+      input.abort();
+    }
     function restore() {
       if (!node) return;
       // A route's loading skeleton must not clamp and overwrite the feed position.
@@ -80,23 +105,68 @@ export function AppShell({
       if ((target > 0 || hash) && node.querySelector('[aria-busy="true"]'))
         return;
       const anchor = hash ? document.getElementById(hash) : null;
+      const post =
+        saved?.post &&
+        node.querySelector<HTMLElement>(
+          `[data-post-key="${CSS.escape(saved.post)}"]`,
+        );
       if (anchor && node.contains(anchor))
         // Keep the outer app frame and its persistent controls in place.
         node.scrollTop +=
           anchor.getBoundingClientRect().top - node.getBoundingClientRect().top;
+      else if (post && saved)
+        node.scrollTop +=
+          post.getBoundingClientRect().top -
+          node.getBoundingClientRect().top -
+          saved.offset;
       else node.scrollTop = target;
-      navigating.current = false;
-      observer.disconnect();
-      mutations.disconnect();
+      if (
+        !post &&
+        node.scrollTop + 1 < target &&
+        node.querySelector("[data-feed-has-more=true]")
+      )
+        return;
+      // A responsive creative or proof image may resize above the reader after hydration.
+      if (saved?.post) settleTimer ??= setTimeout(finish, 3000);
+      else finish();
+    }
+    if (saved?.post) {
+      for (const event of ["wheel", "touchstart", "pointerdown", "keydown"])
+        window.addEventListener(event, finish, {
+          passive: true,
+          signal: input.signal,
+        });
     }
     if (node.firstElementChild) observer.observe(node.firstElementChild);
     mutations.observe(node, { childList: true, subtree: true });
     restore();
-    return () => {
-      observer.disconnect();
-      mutations.disconnect();
-    };
-  }, [routeKey, scrolls]);
+    return finish;
+  }, [pathname, routeKey, scrolls, feedPositionKey]);
+  useEffect(() => {
+    if (pathname !== "/feed") return;
+    function saveFeedPosition() {
+      const node = scrollRef.current;
+      if (!node) return;
+      const frameTop = node.getBoundingClientRect().top;
+      const post = Array.from(
+        node.querySelectorAll<HTMLElement>("[data-post-key]"),
+      ).find((item) => item.getBoundingClientRect().bottom > frameTop);
+      try {
+        sessionStorage.setItem(
+          feedPositionKey,
+          JSON.stringify({
+            top: node.scrollTop,
+            post: post?.dataset.postKey,
+            offset: post ? post.getBoundingClientRect().top - frameTop : 0,
+          }),
+        );
+      } catch {
+        /* Scroll restoration is optional when storage is unavailable. */
+      }
+    }
+    window.addEventListener("pagehide", saveFeedPosition);
+    return () => window.removeEventListener("pagehide", saveFeedPosition);
+  }, [pathname, feedPositionKey]);
   useEffect(() => {
     const capture = () => {
       if (!navigating.current && scrollRef.current)

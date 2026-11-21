@@ -32,14 +32,15 @@ export function proxy(request: NextRequest) {
   }
   const hasSession = SESSION_COOKIES.some((name) => request.cookies.has(name));
   const publisherHome = path === "/" && !hasSession;
-  if (publisherHome || path === "/changelog") {
+  const publisherFeed = path === "/feed" && hasSession;
+  if (publisherHome || publisherFeed || path === "/changelog") {
     const forwarded = new Headers(request.headers);
     forwarded.delete("x-publisher-nonce");
     const live =
       process.env.NODE_ENV === "production" &&
       request.headers.get("host") === "pickle-balls.com";
     const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-    const policy = `default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; frame-src https:; connect-src 'self' https:; font-src 'self' data: https:; worker-src 'self' blob:`;
+    const policy = `default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; frame-src https:;${publisherFeed ? " media-src 'self' blob: https:;" : ""} connect-src 'self' https:${publisherFeed ? " wss://pickle-balls.com" : ""}; font-src 'self' data: https:; worker-src 'self' blob:`;
     if (live) {
       forwarded.set("x-publisher-nonce", nonce);
       forwarded.set("content-security-policy", policy);

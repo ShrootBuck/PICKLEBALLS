@@ -3,6 +3,7 @@ import { siteClassName } from "@/app/site-design";
 import { GlobalBanners } from "@/components/layout/global-banners";
 import { VisualViewportSync } from "@/components/layout/visual-viewport";
 import { RegisterSw } from "@/components/pwa/register-sw";
+import { adsenseScript } from "@/lib/adsense";
 import { bannerSnapshot } from "@/lib/banners";
 import "../globals.css";
 
@@ -21,7 +22,7 @@ export default async function PublisherLayout({ children }: LayoutProps<"/">) {
             async
             nonce={nonce}
             crossOrigin="anonymous"
-            src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8155668136254247"
+            src={adsenseScript}
           />
         )}
       </head>

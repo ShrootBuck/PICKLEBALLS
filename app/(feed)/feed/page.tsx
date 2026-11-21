@@ -1,7 +1,9 @@
 import { ArrowRight, CheckCheck, Users } from "lucide-react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Feed } from "@/components/social/feed";
+import { FeedAd } from "@/components/social/feed-ad";
 import { FeedPrompt } from "@/components/social/feed-prompt";
 import { buttonVariants } from "@/components/ui/button";
 import { requirePageMembership } from "@/lib/request";
@@ -11,6 +13,7 @@ export const metadata: Metadata = { title: "Feed" };
 
 export default async function FeedPage() {
   const { session, membership } = await requirePageMembership();
+  const nonce = (await headers()).get("x-publisher-nonce");
   const context = { viewerId: session.user.id, circleId: membership.circleId };
   const [feed, verdicts] = await Promise.all([
     getFeedPage({ ...context, timelineOnly: true }),
@@ -50,7 +53,11 @@ export default async function FeedPage() {
           <ArrowRight className="size-4 shrink-0" />
         </Link>
       )}
-      <Feed initial={feed} timelineOnly />
+      <Feed
+        initial={feed}
+        timelineOnly
+        ad={nonce ? <FeedAd key="feed-ad" nonce={nonce} /> : null}
+      />
     </>
   );
 }

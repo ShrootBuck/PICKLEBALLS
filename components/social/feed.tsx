@@ -25,11 +25,13 @@ export function Feed({
   memberId,
   reviewOnly = false,
   timelineOnly = false,
+  ad,
 }: {
   initial: FeedPage;
   memberId?: string;
   reviewOnly?: boolean;
   timelineOnly?: boolean;
+  ad?: React.ReactElement | null;
 }) {
   const { feeds, openComposer, postRevision, solo } = useSocial();
   const key = reviewOnly
@@ -173,9 +175,33 @@ export function Feed({
     return () => observer.disconnect();
   }, [page.nextCursor, error, busy]);
 
+  const cards = page.items.map((post) => (
+    <PostCard
+      key={postKey(post)}
+      post={post}
+      onChange={(patch) =>
+        setPage((current) => ({
+          ...current,
+          items:
+            reviewOnly && "canReview" in patch && patch.canReview === false
+              ? current.items.filter((item) => postKey(item) !== postKey(post))
+              : current.items.map((item) =>
+                  postKey(item) === postKey(post)
+                    ? ({ ...item, ...patch } as FeedPost)
+                    : item,
+                ),
+        }))
+      }
+    />
+  ));
+  if (ad && cards.length >= 2) {
+    cards.splice(Math.min(3, Math.floor(cards.length / 2)), 0, ad);
+  }
+
   return (
     <section
       className="feed-stream"
+      data-feed-has-more={Boolean(page.nextCursor && !error)}
       aria-label={
         reviewOnly
           ? "Proofs needing your verdict"
@@ -219,29 +245,7 @@ export function Feed({
         </Alert>
       )}
       {page.items.length ? (
-        page.items.map((post) => (
-          <PostCard
-            key={postKey(post)}
-            post={post}
-            onChange={(patch) =>
-              setPage((current) => ({
-                ...current,
-                items:
-                  reviewOnly &&
-                  "canReview" in patch &&
-                  patch.canReview === false
-                    ? current.items.filter(
-                        (item) => postKey(item) !== postKey(post),
-                      )
-                    : current.items.map((item) =>
-                        postKey(item) === postKey(post)
-                          ? ({ ...item, ...patch } as FeedPost)
-                          : item,
-                      ),
-              }))
-            }
-          />
-        ))
+        cards
       ) : (
         <Empty className="py-12">
           <EmptyHeader>

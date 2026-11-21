@@ -100,12 +100,14 @@ export default function PrivacyPage() {
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Advertising on the website</h2>
         <p>
-          The public homepage and changelog use Google AdSense. Google and its
-          advertising partners may collect your IP address, browser and device
-          details, and ad interactions. They may use cookies to serve and
-          measure ads, including ads personalized using visits to this and other
-          sites. Your private circle activity and sign-in profile are not used
-          for advertising.
+          The homepage, changelog, and signed-in circle feed can show Google
+          AdSense ads. Google and its advertising partners may collect your IP
+          address, browser and device details, and ad interactions. They may use
+          cookies to serve and measure ads, including ads personalized using
+          visits to this and other sites. Google’s ad code runs on pages that
+          show ads and may use page content to select them. Pickle Balls does
+          not send your profile, circle ID, or post text as ad targeting
+          parameters.
         </p>
         <p>
           Manage personalized ads in{" "}

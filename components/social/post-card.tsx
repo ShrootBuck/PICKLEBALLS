@@ -11,7 +11,7 @@ import {
 import { PostTimestamp } from "@/components/social/post-timestamp";
 import { useSocial } from "@/components/social/social-provider";
 import { memberHref, postHref } from "@/lib/navigation";
-import type { FeedPost } from "@/lib/social-types";
+import { type FeedPost, postKey } from "@/lib/social-types";
 
 const postNoun = {
   proof: "proof",
@@ -43,6 +43,7 @@ export function PostCard({
   return (
     <article
       className="social-post"
+      data-post-key={postKey(post)}
       aria-label={`${post.author.name}’s ${postNoun[post.kind]}`}
     >
       <header className="social-post-header">
