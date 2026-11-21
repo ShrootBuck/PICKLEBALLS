@@ -31,12 +31,12 @@ export function FeedAd({ nonce }: { nonce: string }) {
       <span className="mb-2 hidden text-center text-xs text-muted-foreground group-has-[[data-ad-status=filled]]:block">
         Advertisement
       </span>
+      {/* Auto sizing rewrites ancestor heights and disables the feed scroller. */}
       <ins
-        className="adsbygoogle block"
+        className="adsbygoogle"
+        style={{ display: "block", width: "100%", height: 250 }}
         data-ad-client={adsenseClient}
         data-ad-slot="6685279419"
-        data-ad-format="auto"
-        data-full-width-responsive="true"
       />
     </aside>
   );
