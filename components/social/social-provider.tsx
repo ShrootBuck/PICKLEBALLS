@@ -10,7 +10,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { PendingMediaPosts } from "@/components/media/pending-media-posts";
 import type {
   ComposerDraft,
   ComposerRequest,
@@ -171,7 +170,6 @@ export function SocialProvider({
         },
       }}
     >
-      <PendingMediaPosts key={circleId} circleId={circleId} />
       {children}
       {composer && (
         <Suspense

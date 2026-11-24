@@ -116,12 +116,34 @@ export function videoFilters(info: VideoInfo) {
   return filters.join(",");
 }
 
-export type Rendition = { short: number; maxrate: string; bufsize: string };
+export type Rendition = { short: number };
 
-// Resolution, frame rate and frame timing pass through. x264 chooses quality,
-// profile, level and keyframes itself within a 10 Mbps video ceiling. A
-// rendition instead scales the short side down and caps playback at 60 fps so
-// phones can decode it.
+// Quality comes first, then file size, then encoding time. CRF sets the
+// quality every frame aims for; the slow preset spends more time to reach it in
+// fewer bits.
+const quality = { crf: "20", preset: "slow" };
+
+// The ceiling only binds on footage that is hard to compress, like timelapses,
+// where each frame differs from the last. It scales with pixels per second
+// (roughly YouTube's high-quality upload rates) so 4K and 60 fps get a budget
+// that fits them. Published files never fall below the earlier flat 10 Mbps.
+export function videoCeiling(
+  size: { width: number; height: number },
+  fps: number,
+  rendition?: Rendition,
+) {
+  const scale = rendition
+    ? rendition.short / Math.min(size.width, size.height)
+    : 1;
+  const pixels = size.width * size.height * scale * scale;
+  const floor = rendition ? 4_000_000 : 10_000_000;
+  const rate = pixels * Math.min(Math.max(fps, 1), 60) * 0.14;
+  return Math.round(Math.min(50_000_000, Math.max(floor, rate)));
+}
+
+// Resolution, frame rate and frame timing pass through. A keyframe every two
+// seconds keeps seeking quick. A rendition instead scales the short side down
+// and caps playback at 60 fps so phones can decode it.
 export function encodeVideo(
   input: string,
   output: string,
@@ -131,13 +153,16 @@ export function encodeVideo(
   rendition?: Rendition,
 ) {
   const filters = [videoFilters(info)];
+  const capped = Boolean(rendition) && info.fps > 61;
   if (rendition) {
     const { short } = rendition;
     filters.push(
       `scale=w='if(gt(iw,ih),-2,${short})':h='if(gt(iw,ih),${short},-2)'`,
     );
-    if (info.fps > 61) filters.push("fps=60");
+    if (capped) filters.push("fps=60");
   }
+  const fps = capped ? 60 : info.fps;
+  const ceiling = videoCeiling(info, fps, rendition);
   const child = background(
     spawn(
       /*turbopackIgnore: true*/ process.env.FFMPEG_PATH || "ffmpeg",
@@ -159,13 +184,19 @@ export function encodeVideo(
         "-1",
         "-vf",
         filters.join(","),
-        ...(rendition && info.fps > 61 ? [] : ["-fps_mode", "passthrough"]),
+        ...(capped ? [] : ["-fps_mode", "passthrough"]),
         "-c:v",
         "libx264",
+        "-preset",
+        quality.preset,
+        "-crf",
+        quality.crf,
         "-maxrate",
-        rendition?.maxrate ?? "10M",
+        String(ceiling),
         "-bufsize",
-        rendition?.bufsize ?? "20M",
+        String(ceiling * 2),
+        "-g",
+        String(Math.max(1, Math.round(fps * 2))),
         "-c:a",
         "aac",
         "-b:a",

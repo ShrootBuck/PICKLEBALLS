@@ -13,9 +13,10 @@ import {
   Trash2,
   UserPlus,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  Animated,
+  Easing,
   Pressable,
   ScrollView,
   useWindowDimensions,
@@ -54,6 +55,7 @@ import {
   T,
   Tick,
   useAccent,
+  useTheme,
 } from "../ui/kit";
 import { LogForm } from "./streaks";
 import { TimelapseAttach } from "./timelapse";
@@ -1081,6 +1083,10 @@ export function Today({ initialTask }: { initialTask?: string }) {
   );
 }
 
+// Photos usually finish in a moment. Only work that takes longer than this
+// earns a status card; anything quicker just appears in the feed.
+const quietMs = 1500;
+
 function PendingProofs() {
   const { data } = useResource<{
     pending: {
@@ -1091,6 +1097,8 @@ function PendingProofs() {
     }[];
   }>("/api/media/pending");
   const action = useAction();
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const processing = data?.pending.some((item) => !item.proofId && !item.error);
   // Only this list is polled while a video is processing.
   useEffect(() => {
@@ -1098,19 +1106,31 @@ function PendingProofs() {
     const timer = setInterval(() => invalidatePath("/api/media/pending"), 4000);
     return () => clearInterval(timer);
   }, [processing]);
+  useEffect(() => {
+    for (const item of data?.pending ?? [])
+      if (!item.proofId && !item.error && !timers.current.has(item.id))
+        timers.current.set(
+          item.id,
+          setTimeout(
+            () => setShown((current) => new Set(current).add(item.id)),
+            quietMs,
+          ),
+        );
+  }, [data]);
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const timer of pending.values()) clearTimeout(timer);
+    };
+  }, []);
   return (
     <>
       {data?.pending
-        .filter((item) => !item.proofId)
-        .map((item) => (
-          <Card key={item.id}>
-            <View style={[layout.row, { gap: 12 }]}>
-              {!item.error && <ActivityIndicator color={c.muted} />}
-              <T style={layout.flex} color={item.error ? c.danger : c.text}>
-                {item.error ?? `Preparing your proof, ${item.progress}%`}
-              </T>
-            </View>
-            {item.error && (
+        .filter((item) => !item.proofId && (item.error || shown.has(item.id)))
+        .map((item) =>
+          item.error ? (
+            <Card key={item.id}>
+              <T color={c.danger}>{item.error}</T>
               <View style={layout.wrap}>
                 {["retry", "dismiss"].map((kind) => (
                   <Button
@@ -1130,10 +1150,99 @@ function PendingProofs() {
                   />
                 ))}
               </View>
-            )}
-          </Card>
-        ))}
+            </Card>
+          ) : (
+            <Card key={item.id}>
+              <View style={[layout.row, { gap: 12 }]}>
+                <T style={layout.flex} weight="600">
+                  Posting your proof
+                </T>
+                {item.progress > 0 && (
+                  <T
+                    size={13}
+                    color={c.muted}
+                    style={{ fontVariant: ["tabular-nums"] }}
+                  >
+                    {item.progress}%
+                  </T>
+                )}
+              </View>
+              <ProofProgress value={item.progress} />
+            </Card>
+          ),
+        )}
       <Notice message={action.error} />
     </>
+  );
+}
+
+/** Real progress for videos; a gliding segment while the amount is unknown. */
+function ProofProgress({ value }: { value: number }) {
+  const accent = useAccent();
+  const { reduceMotion } = useTheme();
+  const [width, setWidth] = useState(0);
+  const sweep = useRef(new Animated.Value(0)).current;
+  const unknown = !(value > 0);
+  useEffect(() => {
+    if (!unknown || reduceMotion || !width) return;
+    const loop = Animated.loop(
+      Animated.timing(sweep, {
+        toValue: 1,
+        duration: 1600,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+      sweep.setValue(0);
+    };
+  }, [unknown, reduceMotion, width, sweep]);
+  const segment = width / 3;
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel="Posting your proof"
+      accessibilityValue={
+        unknown ? undefined : { min: 0, max: 100, now: value }
+      }
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      style={{
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: "rgba(255,255,255,0.08)",
+        overflow: "hidden",
+      }}
+    >
+      {unknown ? (
+        <Animated.View
+          style={{
+            width: reduceMotion ? "100%" : segment,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: accent,
+            opacity: reduceMotion ? 0.4 : 1,
+            transform: [
+              {
+                translateX: sweep.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [-segment, width],
+                }),
+              },
+            ],
+          }}
+        />
+      ) : (
+        <View
+          style={{
+            width: `${Math.min(100, value)}%`,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: accent,
+          }}
+        />
+      )}
+    </View>
   );
 }

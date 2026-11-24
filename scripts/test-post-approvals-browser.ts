@@ -85,7 +85,7 @@ try {
   const card = page
     .locator("article")
     .filter({ has: page.locator(`a[href*="/posts/check-in/${post.id}"]`) });
-  await card.getByText("0/2 approvals", { exact: true }).waitFor();
+  await card.getByText("0/3 approvals", { exact: true }).waitFor();
   await card.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${output}/review-desktop.png` });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -184,7 +184,7 @@ try {
   await page.unroute("**/api/post-reviews/media");
   await card.waitFor({ state: "hidden" });
   await page.goto(`http://localhost:3317/posts/check-in/${post.id}`);
-  await page.getByText("1/2 approvals", { exact: true }).waitFor();
+  await page.getByText("1/3 approvals", { exact: true }).waitFor();
   assert.equal(
     await page
       .getByRole("button", { name: "Review post", exact: true })
@@ -220,7 +220,7 @@ try {
     1,
   );
   await page.reload();
-  await page.getByText("1/2 approvals", { exact: true }).waitFor();
+  await page.getByText("1/3 approvals", { exact: true }).waitFor();
   await approvalComment.getByText("Approved", { exact: true }).waitFor();
   for (const [name, width, height] of [
     ["desktop", 1440, 1000],
@@ -256,12 +256,25 @@ try {
     .locator('div[id^="reply-"]:not([id^="reply-thread-"])')
     .filter({ hasText: "Glad the practice went well." })
     .waitFor();
+  // Every other member must approve, so two of three is not verified yet.
+  await page.getByText("2/3 approvals", { exact: true }).waitFor();
+  await context.request.get("http://localhost:3318/login?user=jules");
+  await page.goto(`http://localhost:3317/posts/check-in/${post.id}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Review post", exact: true }).click();
+  await dialog.getByRole("textbox").fill("Looks like a solid day.");
+  await dialog.getByRole("button", { name: "Approve & comment" }).click();
+  await dialog
+    .locator('div[id^="reply-"]:not([id^="reply-thread-"])')
+    .filter({ hasText: "Looks like a solid day." })
+    .waitFor();
+  await page.keyboard.press("Escape");
   await page.getByText("Verified", { exact: true }).waitFor();
   assert.equal(
     await db.postApproval.count({
       where: { state: { checkInUpdateId: post.id }, active: true },
     }),
-    2,
+    3,
   );
   await context.request.get("http://localhost:3318/login");
   const challengedPost = await db.checkInUpdate.create({

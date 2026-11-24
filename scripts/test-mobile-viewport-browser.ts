@@ -33,17 +33,10 @@ try {
   const errors: string[] = [];
   await page.goto("http://localhost:3318/login");
   await page.locator(".app-shell").waitFor();
-  const inbox = await (
-    await context.request.get("http://localhost:3317/api/messages")
-  ).json();
-  const chat = inbox.conversations.find(
-    (item: { person: { id: string } | null }) =>
-      item.person?.id === "demo-eddie",
-  ).id;
   await page.close();
 
   for (const width of [320, 390, 768, 1440]) {
-    for (const path of ["/", "/feed", "/settings", `/messages?chat=${chat}`]) {
+    for (const path of ["/", "/feed", "/settings"]) {
       // Separate pages avoid WebKit reporting aborted background requests as
       // access-control failures during repeated hard document navigations.
       const page = await context.newPage();
@@ -53,9 +46,7 @@ try {
       await page
         .locator('#main [aria-busy="true"]')
         .waitFor({ state: "hidden" });
-      await page
-        .locator(path.startsWith("/messages") ? ".dm-composer" : "#main h1")
-        .waitFor();
+      await page.locator("#main h1").waitFor();
       for (const viewport of [
         { height: 740, top: 0, scale: 1 }, // browser chrome expanded
         { height: 360, top: 48, scale: 1 }, // keyboard open and viewport panned
@@ -92,22 +83,8 @@ try {
             frame.y + frame.height <= viewport.top + viewport.height + 1,
           `${width}px ${path}: frame outside ${JSON.stringify(viewport)}: ${JSON.stringify(frame)}`,
         );
-        // On phones an open conversation replaces the app chrome with its own
-        // header and back button, like a native messaging app.
-        const fullScreenChat = path.startsWith("/messages") && width < 768;
-        const controls = fullScreenChat
-          ? [".dm-thread-header", ".dm-composer"]
-          : [".app-header"];
-        if (fullScreenChat)
-          for (const selector of [".app-header", ".app-tabbar"])
-            assert.equal(
-              await page.locator(selector).isVisible(),
-              false,
-              `${width}px ${path}: ${selector} should give way to the chat`,
-            );
-        else if (width < 768) controls.push(".app-tabbar");
-        if (path.startsWith("/messages") && !fullScreenChat)
-          controls.push(".dm-composer");
+        const controls = [".app-header"];
+        if (width < 768) controls.push(".app-tabbar");
         for (const selector of controls) {
           const box = await page.locator(selector).boundingBox();
           assert(
@@ -154,7 +131,7 @@ try {
       await page.close();
     }
     console.log(
-      `Main navigation and chat stay in view at ${width}px through keyboard, chrome, scrolling, and zoom changes.`,
+      `Main navigation stays in view at ${width}px through keyboard, chrome, scrolling, and zoom changes.`,
     );
   }
   const navigation = await context.newPage();

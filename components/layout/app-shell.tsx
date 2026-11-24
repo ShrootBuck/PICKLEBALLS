@@ -21,6 +21,7 @@ import {
 } from "@/components/layout/circle-switcher";
 import { RealtimeNotice } from "@/components/layout/realtime-provider";
 import { TodayPanel } from "@/components/layout/today-panel";
+import { PendingMediaPosts } from "@/components/media/pending-media-posts";
 import { useSocial } from "@/components/social/social-provider";
 import {
   activeNavItem,
@@ -78,9 +79,11 @@ export function AppShell({
         const nav = performance.getEntriesByType("navigation")[0] as
           | PerformanceNavigationTiming
           | undefined;
+        // Read without removing: this effect can run again for the same
+        // document (React re-runs effects in development), and the next
+        // pagehide replaces the entry anyway.
         if (nav?.type === "back_forward" || nav?.type === "reload")
           saved = JSON.parse(sessionStorage.getItem(feedPositionKey) ?? "null");
-        sessionStorage.removeItem(feedPositionKey);
       } catch {
         /* The browser can disable session storage. */
       }
@@ -268,6 +271,7 @@ export function AppShell({
           counts={counts}
           onReselect={scrollToTop}
         />
+        <PendingMediaPosts key={circleId} circleId={circleId} />
         {screenTimeReminder}
         <div
           ref={scrollRef}

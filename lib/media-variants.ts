@@ -11,10 +11,7 @@ export type MediaVariant = {
 export const photoMasterEdge = 4096;
 export const photoWidths = [480, 1280];
 // Smaller video copies by short side. The published file keeps source resolution.
-export const videoRenditions = [
-  { short: 1080, maxrate: "6M", bufsize: "12M" },
-  { short: 720, maxrate: "3M", bufsize: "6M" },
-];
+export const videoRenditions = [{ short: 1080 }, { short: 720 }];
 export const maxVariantAttempts = 3;
 
 export function mediaVariants(value: unknown): MediaVariant[] {

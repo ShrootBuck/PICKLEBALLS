@@ -10,6 +10,7 @@ import {
   type SavedMessageFile,
 } from "@/lib/message-file-policy";
 import { prepareProofPhoto } from "@/lib/proof-upload";
+import { watchRealtime } from "@/lib/watch-realtime";
 
 type UploadState = {
   scope?: string;
@@ -22,6 +23,12 @@ type UploadState = {
 };
 // A retry in this tab reuses completed chunks, including when the composer closes and reopens.
 const uploads = new WeakMap<File, UploadState>();
+
+// Several files, and several chunks of one large video, travel at once so a
+// single slow request or round trip never leaves the connection idle.
+const fileConcurrency = 3;
+const partConcurrency = 3;
+const maxAttempts = 5;
 
 async function jsonRequest(
   url: string,
@@ -115,20 +122,139 @@ function isFatalUploadError(error: unknown) {
     message,
   );
 }
-async function checkMediaReady(id: string) {
-  const response = await fetch(
-    `/api/media/status?id=${encodeURIComponent(id)}`,
-    { cache: "no-store" },
+
+// Run `task` over every item, at most `limit` at a time, and stop starting new
+// ones once the signal aborts.
+async function inParallel<T>(
+  items: T[],
+  limit: number,
+  signal: AbortSignal,
+  task: (item: T, index: number) => Promise<void>,
+) {
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        signal.throwIfAborted();
+        const index = next++;
+        await task(items[index], index);
+      }
+    }),
   );
-  if (!response.ok)
-    throw new Error("Could not check video processing. Try again.");
-  const media = (await response.json()).media?.[0];
-  if (!media) throw new Error("Upload no longer available.");
-  if (media.processingError) throw new Error(media.processingError);
-  if (!media.ready)
-    throw new Error(
-      "Your video is still processing. Try posting again shortly. Your upload is saved.",
+}
+
+// Retry transient failures with jittered backoff; `retrying` lets the caller
+// say so while the progress bar holds still.
+async function withRetries<T>(
+  run: () => Promise<T>,
+  signal: AbortSignal,
+  retrying: () => void,
+) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (signal.aborted || isFatalUploadError(error) || attempt >= maxAttempts)
+        throw error;
+      retrying();
+      await new Promise((resolve) =>
+        setTimeout(
+          resolve,
+          Math.min(1000 * 2 ** attempt, 10_000) +
+            Math.floor(Math.random() * 500),
+        ),
+      );
+    }
+  }
+}
+
+// Canvas conversion holds a full-size bitmap; one at a time keeps several
+// large HEIC photos from exhausting a phone browser's memory.
+let conversion = Promise.resolve();
+function convertPhoto(file: File) {
+  const result = conversion.then(() => prepareProofPhoto(file));
+  conversion = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
+
+function describe(files: File[], generic: boolean) {
+  const videos = files.filter((file) =>
+    mediaMimeType(file).startsWith("video/"),
+  ).length;
+  const noun = generic
+    ? "file"
+    : videos === files.length
+      ? "video"
+      : videos
+        ? "file"
+        : "photo";
+  return files.length === 1
+    ? `your ${noun}`
+    : `${files.length} ${noun === "file" ? "files" : `${noun}s`}`;
+}
+
+// Wait for videos to finish encoding, reporting their progress. Realtime
+// events fire on every progress write, so there is no polling.
+function waitForProcessing(
+  ids: string[],
+  onProgress: ((message: string, percent?: number) => void) | undefined,
+  signal?: AbortSignal,
+) {
+  const label = ids.length > 1 ? "Processing videos" : "Processing your video";
+  onProgress?.(label);
+  return new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      live.dispose();
+      signal?.removeEventListener("abort", aborted);
+      if (error) reject(error);
+      else resolve();
+    };
+    const aborted = () =>
+      finish(signal?.reason ?? new Error("Upload cancelled."));
+    const live = watchRealtime(
+      async () => {
+        if (settled) return;
+        const query = ids.map((id) => `id=${encodeURIComponent(id)}`).join("&");
+        // A failed read is retried with backoff by watchRealtime.
+        const response = await fetch(`/api/media/status?${query}`, {
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error("Could not check video processing.");
+        const { media } = (await response.json()) as {
+          media: {
+            ready: boolean;
+            progress: number;
+            processingError: string | null;
+          }[];
+        };
+        if (settled) return;
+        if (media.length !== ids.length)
+          return finish(new Error("Upload no longer available."));
+        const failed = media.find((item) => item.processingError);
+        if (failed?.processingError)
+          return finish(new Error(failed.processingError));
+        if (media.every((item) => item.ready)) return finish();
+        onProgress?.(
+          label,
+          Math.floor(
+            media.reduce(
+              (sum, item) => sum + (item.ready ? 100 : item.progress),
+              0,
+            ) / media.length,
+          ),
+        );
+      },
+      (event) => event.type === "media",
     );
+    if (signal?.aborted) aborted();
+    else signal?.addEventListener("abort", aborted, { once: true });
+  });
 }
 
 export async function uploadMedia(
@@ -147,6 +273,11 @@ export async function uploadMedia(
     event.returnValue = "";
   };
   window.addEventListener("beforeunload", warn);
+  // One failure stops the rest; anything already uploaded is kept for a retry.
+  const stop = new AbortController();
+  const signal = options?.signal
+    ? AbortSignal.any([options.signal, stop.signal])
+    : stop.signal;
   try {
     if (
       !files.length ||
@@ -154,53 +285,72 @@ export async function uploadMedia(
         (options?.directConversationId ? maxMessageFiles : maxMediaCount)
     )
       throw new Error("Choose one to six photos or videos.");
+    const scope = options?.directConversationId;
+    const label = `Uploading ${describe(files, Boolean(scope))}`;
+    // One bar for the whole batch, weighted by size, that never moves back.
+    const weights = files.map((file) => Math.max(1, file.size));
+    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+    const sent = files.map(() => 0);
+    const finished = files.map(() => false);
+    let shown = 0;
+    const report = (message = label) => {
+      if (signal.aborted) return;
+      const percent = Math.floor(
+        (sent.reduce((sum, part, index) => sum + part * weights[index], 0) /
+          totalWeight) *
+          100,
+      );
+      shown = Math.max(shown, Math.min(100, percent));
+      // Every byte is up; the server is still settling the last files. Once
+      // all are settled, the next stage reports itself.
+      if (shown < 100) onProgress?.(message, shown);
+      else if (finished.includes(false)) onProgress?.("Finishing up…");
+    };
+    const retrying = () => report("Connection dropped. Retrying…");
     const ids: string[] = [];
-    for (const [index, source] of files.entries()) {
-      options?.signal?.throwIfAborted();
+    report();
+
+    await inParallel(files, fileConcurrency, signal, async (source, index) => {
       let state = uploads.get(source);
       if (
-        state?.scope !== options?.directConversationId ||
+        state?.scope !== scope ||
         (options?.savedFiles?.[index] &&
           !state?.id.endsWith(options.savedFiles[index].uploadKey))
       )
         state = undefined;
+      const resumed = Boolean(state?.finalized);
       if (!state) {
-        onProgress?.(`Preparing ${index + 1} of ${files.length}…`);
         const file =
-          !options?.directConversationId && source.type.startsWith("image/")
-            ? await prepareProofPhoto(source)
+          !scope && source.type.startsWith("image/")
+            ? await convertPhoto(source)
             : source;
-        const mimeType = options?.directConversationId
-          ? file.type
-          : mediaMimeType(file);
-        const input = options?.directConversationId
+        signal.throwIfAborted();
+        const mimeType = scope ? file.type : mediaMimeType(file);
+        const input = scope
           ? messageUploadSchema.safeParse({
               mimeType,
               sizeBytes: file.size,
               fileName: source.name,
-              directConversationId: options.directConversationId,
+              directConversationId: scope,
               uploadKey:
-                options.savedFiles?.[index]?.uploadKey ?? crypto.randomUUID(),
+                options?.savedFiles?.[index]?.uploadKey ?? crypto.randomUUID(),
             })
           : uploadTicketSchema.safeParse({ mimeType, sizeBytes: file.size });
         if (!input.success)
           throw new Error(
-            options?.directConversationId
+            scope
               ? "Attach up to 10 nonempty files, each at most 1 GB."
               : "Use a supported photo up to 100 MB or video up to 5 GB.",
           );
         const ticket = await jsonRequest(
           "/api/media",
           "POST",
-          {
-            ...input.data,
-            directConversationId: options?.directConversationId,
-          },
-          options?.signal,
+          { ...input.data, directConversationId: scope },
+          signal,
         );
         state = {
           ...ticket,
-          scope: options?.directConversationId,
+          scope,
           file,
           parts: new Set(),
           finalized: ticket.finalized ?? false,
@@ -208,163 +358,117 @@ export async function uploadMedia(
         uploads.set(source, state as UploadState);
       }
       const current = state as UploadState;
-      if (
-        options?.directConversationId &&
-        current.partSize &&
-        !current.finalized
-      ) {
-        const resumed = await jsonRequest(
+      const size = current.file.size || 1;
+      if (scope && current.partSize && !current.finalized) {
+        const progress = await jsonRequest(
           `/api/media/${current.id}`,
           "PATCH",
           { resume: true },
-          options.signal,
+          signal,
         );
-        current.parts = new Set<number>(resumed.parts);
-        current.finalized = resumed.finalized;
+        current.parts = new Set<number>(progress.parts);
+        current.finalized = progress.finalized;
       }
-      const reportBytes = (loaded: number) => {
-        onProgress?.(
-          `Uploading ${index + 1} of ${files.length}: ${source.name}`,
-          Math.min(100, Math.floor((loaded / current.file.size) * 100)),
-        );
-      };
       if (!current.finalized) {
-        reportBytes(
-          current.partSize
-            ? [...current.parts].reduce(
-                (total, part) =>
-                  total +
-                  Math.min(
-                    current.partSize as number,
-                    current.file.size -
-                      (part - 1) * (current.partSize as number),
-                  ),
-                0,
-              )
-            : 0,
-        );
         if (current.partSize) {
           const partSize = current.partSize;
-          for (
-            let part = 1;
-            part <= Math.ceil(current.file.size / partSize);
-            part++
-          ) {
-            if (current.parts.has(part)) continue;
+          const partBytes = (part: number) =>
+            Math.min(partSize, current.file.size - (part - 1) * partSize);
+          const inFlight = new Map<number, number>();
+          const update = () => {
+            let bytes = 0;
+            for (const part of current.parts) bytes += partBytes(part);
+            for (const loaded of inFlight.values()) bytes += loaded;
+            sent[index] = Math.max(sent[index], Math.min(1, bytes / size));
+            report();
+          };
+          update();
+          const remaining = Array.from(
+            { length: Math.ceil(current.file.size / partSize) },
+            (_, offset) => offset + 1,
+          ).filter((part) => !current.parts.has(part));
+          await inParallel(remaining, partConcurrency, signal, async (part) => {
             const start = (part - 1) * partSize;
-            const chunk = current.file.slice(
-              start,
-              Math.min(start + partSize, current.file.size),
-            );
-            for (let attempt = 0; ; attempt++) {
-              try {
+            const chunk = current.file.slice(start, start + partBytes(part));
+            await withRetries(
+              async () => {
+                inFlight.set(part, 0);
                 const { url } = await jsonRequest(
                   `/api/media/${current.id}`,
                   "PATCH",
                   { part },
-                  options?.signal,
+                  signal,
                 );
                 await putChunk(
                   url,
                   chunk,
                   null,
-                  (loaded) =>
-                    reportBytes(
-                      [...current.parts].reduce(
-                        (total, n) =>
-                          total +
-                          Math.min(
-                            partSize,
-                            current.file.size - (n - 1) * partSize,
-                          ),
-                        0,
-                      ) + loaded,
-                    ),
-                  options?.signal,
+                  (loaded) => {
+                    inFlight.set(part, loaded);
+                    update();
+                  },
+                  signal,
                 );
-                current.parts.add(part);
-                break;
-              } catch (error) {
-                if (
-                  options?.signal?.aborted ||
-                  isFatalUploadError(error) ||
-                  attempt >= 5
-                )
-                  throw error;
-                onProgress?.(
-                  `Connection interrupted. Retrying ${source.name} (attempt ${attempt + 1} of 5). Your progress is saved.`,
-                );
-                await new Promise((resolve) =>
-                  setTimeout(
-                    resolve,
-                    Math.min(1000 * 2 ** attempt, 10_000) +
-                      Math.floor(Math.random() * 500),
-                  ),
-                );
-              }
-            }
-          }
+              },
+              signal,
+              retrying,
+            );
+            inFlight.delete(part);
+            current.parts.add(part);
+            update();
+          });
         } else {
-          for (let attempt = 0; ; attempt++) {
-            try {
-              await putChunk(
+          await withRetries(
+            () =>
+              putChunk(
                 current.url as string,
                 current.file,
                 current.file.type,
-                reportBytes,
-                options?.signal,
-              );
-              break;
-            } catch (error) {
-              if (
-                options?.signal?.aborted ||
-                isFatalUploadError(error) ||
-                attempt >= 5
-              )
-                throw error;
-              onProgress?.(
-                `Connection interrupted. Retrying ${source.name} (attempt ${attempt + 1} of 5)…`,
-              );
-              await new Promise((resolve) =>
-                setTimeout(
-                  resolve,
-                  Math.min(1000 * 2 ** attempt, 10_000) +
-                    Math.floor(Math.random() * 500),
-                ),
-              );
-            }
-          }
+                (loaded) => {
+                  sent[index] = Math.max(sent[index], loaded / size);
+                  report();
+                },
+                signal,
+              ),
+            signal,
+            retrying,
+          );
         }
-        onProgress?.(
-          `Finishing ${index + 1} of ${files.length}: ${source.name}…`,
-        );
+        sent[index] = 1;
+        report();
         await jsonRequest(
           `/api/media/${current.id}`,
           "POST",
           undefined,
-          options?.signal,
+          signal,
         );
         current.finalized = true;
-      }
-      if (
-        current.finalized &&
+      } else if (
+        resumed &&
         current.id.startsWith("v_") &&
         !options?.deferProcessing
-      )
+      ) {
+        // A retry after a failed encode starts processing again.
         await jsonRequest(
           `/api/media/${current.id}`,
           "POST",
           undefined,
-          options?.signal,
+          signal,
         );
-      ids.push(current.id);
-    }
-    window.removeEventListener("beforeunload", warn);
-    if (!options?.deferProcessing)
-      for (const id of ids.filter((id) => id.startsWith("v_")))
-        await checkMediaReady(id);
+      }
+      sent[index] = 1;
+      finished[index] = true;
+      ids[index] = current.id;
+      report();
+    });
+    const videos = ids.filter((id) => id.startsWith("v_"));
+    if (!options?.deferProcessing && videos.length)
+      await waitForProcessing(videos, onProgress, signal);
     onProgress?.("Posting…");
     return ids;
+  } catch (error) {
+    stop.abort(error);
+    throw error;
   } finally {
     window.removeEventListener("beforeunload", warn);
     release();

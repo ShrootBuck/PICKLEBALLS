@@ -450,7 +450,7 @@ export function MoodCheckInSheet({ onClose }: { onClose: () => void }) {
             disabled={pending}
             onClick={() => (step === 3 ? share() : go((step + 1) as Step))}
           >
-            {pending && <Spinner data-icon="inline-start" />}
+            {pending && !uploadStatus && <Spinner data-icon="inline-start" />}
             {step === 3
               ? pending
                 ? "Sharing…"

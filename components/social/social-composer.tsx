@@ -313,7 +313,7 @@ function ComposerForm({
         window.dispatchEvent(new Event("pb:media-pending"));
         toast.add({
           title: "Upload complete",
-          description: "Preparing your proof. We’ll post it when it’s ready.",
+          description: "Your proof posts as soon as the video is processed.",
           type: "info",
         });
         router.push("/");
@@ -575,7 +575,9 @@ function ComposerForm({
           </Alert>
         )}
         {pending && (
-          <UploadStatus status={uploadStatus} percent={uploadPercent} />
+          <div className="mt-4">
+            <UploadStatus status={uploadStatus} percent={uploadPercent} />
+          </div>
         )}
       </form>
       {mode !== "choose" && (
@@ -616,7 +618,10 @@ function ComposerForm({
               type="submit"
               disabled={pending}
             >
-              {pending && <Spinner data-icon="inline-start" />}
+              {/* Posting proof shows a progress bar; a spinner would repeat it. */}
+              {pending && mode !== "proof" && (
+                <Spinner data-icon="inline-start" />
+              )}
               {mode === "task"
                 ? pending
                   ? "Saving task…"

@@ -632,7 +632,7 @@ export function Row({
 }) {
   const { accent, soft } = useTheme();
   const tone = danger ? c.danger : (color ?? accent);
-  const body = (
+  const lead = (
     <>
       {left}
       {Icon && (
@@ -659,11 +659,46 @@ export function Row({
           </T>
         )}
       </View>
+    </>
+  );
+  const body = (
+    <>
+      {lead}
       {right}
       {onPress && chevron && <ChevronRight color={c.quiet} size={16} />}
     </>
   );
   const style = { ...layout.row, gap: 12, minHeight: 52, paddingVertical: 10 };
+  // A control in `right` must not sit inside the row's own button: screen
+  // readers could not reach it, and the web cannot nest buttons. The row's
+  // press area and that control become siblings in the same order instead.
+  if (onPress && right)
+    return (
+      <View style={[layout.row, { gap: 12 }]}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onPress}
+          style={({ pressed }) => [
+            style,
+            { flex: 1, opacity: pressed ? 0.6 : 1 },
+          ]}
+        >
+          {lead}
+        </Pressable>
+        {/* Buttons align themselves to the start; the wrapper centers them. */}
+        <View>{right}</View>
+        {chevron && (
+          <Pressable
+            onPress={onPress}
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+            style={{ minHeight: 52, justifyContent: "center" }}
+          >
+            <ChevronRight color={c.quiet} size={16} />
+          </Pressable>
+        )}
+      </View>
+    );
   return onPress ? (
     <Pressable
       accessibilityRole="button"

@@ -122,6 +122,28 @@ for (const fixture of [
     expect(Number(frames.stdout.toString().trim())).toBe(
       Math.round(info.duration * fixture.rate),
     );
+    // A keyframe at least every two seconds keeps seeking quick.
+    const keyframes = spawnSync("ffprobe", [
+      "-v",
+      "error",
+      "-select_streams",
+      "v:0",
+      "-show_entries",
+      "packet=pts_time,flags",
+      "-of",
+      "csv=p=0",
+      output,
+    ])
+      .stdout.toString()
+      .trim()
+      .split("\n")
+      .map((line) => line.split(","))
+      .filter(([, flags]) => flags?.includes("K"))
+      .map(([time]) => Number(time))
+      .sort((a, b) => a - b);
+    expect(keyframes[0]).toBeLessThan(0.01);
+    for (const [index, time] of [...keyframes, result.duration].entries())
+      if (index) expect(time - keyframes[index - 1]).toBeLessThan(2.05);
     // Faststart: the index precedes the media so browsers can seek immediately.
     expect(bytes.indexOf(Buffer.from("moov"))).toBeLessThan(
       bytes.indexOf(Buffer.from("mdat")),
@@ -191,7 +213,7 @@ for (const fixture of [
       info,
       new AbortController().signal,
       () => {},
-      { short: 720, maxrate: "3M", bufsize: "6M" },
+      { short: 720 },
     );
     const result = await probeVideo(output);
     expect([result.width, result.height]).toEqual(fixture.output);

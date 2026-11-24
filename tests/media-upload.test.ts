@@ -6,35 +6,71 @@ import {
 } from "@/lib/media-policy";
 import { uploadMedia } from "@/lib/media-upload";
 
-test("processing video checks once and a manual retry reuses the uploaded file", async () => {
-  const savedFetch = globalThis.fetch;
-  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
-  const savedXhr = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "XMLHttpRequest",
+type Progress = [message: string, percent?: number];
+
+// Fake browser globals for one test; returns a restore function.
+function fakeBrowser(
+  send: (request: {
+    url: string;
+    loaded: (bytes: number) => void;
+    done: () => void;
+  }) => void,
+) {
+  const saved = ["window", "document", "navigator", "XMLHttpRequest"].map(
+    (name) =>
+      [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
   );
-  let ready = false;
-  let tickets = 0;
-  let uploads = 0;
-  let statusReads = 0;
+  const savedFetch = globalThis.fetch;
   class UploadRequest {
-    upload = {};
+    upload: { onprogress?: (event: { loaded: number }) => void } = {};
     status = 200;
+    url = "";
     onload?: () => void;
-    open() {}
+    open(_method: string, url: string) {
+      this.url = url;
+    }
     setRequestHeader() {}
     send() {
-      uploads++;
-      queueMicrotask(() => this.onload?.());
+      send({
+        url: this.url,
+        loaded: (bytes) => this.upload.onprogress?.({ loaded: bytes }),
+        done: () => this.onload?.(),
+      });
     }
   }
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: new EventTarget(),
   });
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { visibilityState: "visible" },
+  });
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { onLine: true },
+  });
   Object.defineProperty(globalThis, "XMLHttpRequest", {
     configurable: true,
     value: UploadRequest,
+  });
+  return () => {
+    globalThis.fetch = savedFetch;
+    for (const [name, descriptor] of saved)
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+  };
+}
+
+test("a processing video waits for realtime progress, and a retry reuses the upload", async () => {
+  let ready = false;
+  let failed = false;
+  let tickets = 0;
+  let uploads = 0;
+  let starts = 0;
+  const restore = fakeBrowser(({ done }) => {
+    uploads++;
+    queueMicrotask(done);
   });
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = String(input);
@@ -42,27 +78,97 @@ test("processing video checks once and a manual retry reuses the uploaded file",
       tickets++;
       return Response.json({ id: "v_test", url: "https://upload.example" });
     }
-    if (url.startsWith("/api/media/status?")) {
-      statusReads++;
-      return Response.json({ media: [{ ready, progress: 25 }] });
-    }
+    if (url.startsWith("/api/media/status?"))
+      return Response.json({
+        media: [
+          {
+            ready,
+            progress: 25,
+            processingError: failed ? "Video processing failed." : null,
+          },
+        ],
+      });
+    starts++;
     return Response.json({ id: "v_test", ready });
   }) as typeof fetch;
   try {
     const file = new File(["video"], "test.mp4", { type: "video/mp4" });
-    await expect(uploadMedia([file])).rejects.toThrow("still processing");
-    expect(statusReads).toBe(1);
+    const progress: Progress[] = [];
+    const first = uploadMedia([file], (...update) => {
+      progress.push(update);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(progress).toContainEqual(["Processing your video", 25]);
+    failed = true;
+    window.dispatchEvent(
+      new CustomEvent("pb:realtime", { detail: { type: "media" } }),
+    );
+    await expect(first).rejects.toThrow("Video processing failed.");
+    failed = false;
     ready = true;
     expect(await uploadMedia([file])).toEqual(["v_test"]);
-    expect(statusReads).toBe(2);
     expect(tickets).toBe(1);
     expect(uploads).toBe(1);
+    // Finalized once, then restarted once by the retry.
+    expect(starts).toBe(2);
   } finally {
-    globalThis.fetch = savedFetch;
-    if (savedWindow) Object.defineProperty(globalThis, "window", savedWindow);
-    else Reflect.deleteProperty(globalThis, "window");
-    if (savedXhr) Object.defineProperty(globalThis, "XMLHttpRequest", savedXhr);
-    else Reflect.deleteProperty(globalThis, "XMLHttpRequest");
+    restore();
+  }
+});
+
+test("files upload together under one bar that only moves forward", async () => {
+  const pending: {
+    url: string;
+    loaded: (bytes: number) => void;
+    done: () => void;
+  }[] = [];
+  const restore = fakeBrowser((request) => pending.push(request));
+  let ticket = 0;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url === "/api/media")
+      return Response.json({
+        id: `i_${++ticket}`,
+        url: `https://upload.example/${ticket}`,
+      });
+    return Response.json({ ready: true });
+  }) as typeof fetch;
+  try {
+    const files = [100, 300].map(
+      (size, index) =>
+        new File([new Uint8Array(size)], `${index}.jpg`, {
+          type: "image/jpeg",
+        }),
+    );
+    const progress: Progress[] = [];
+    const upload = uploadMedia(files, (...update) => {
+      progress.push(update);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(pending.map((request) => request.url).sort()).toEqual([
+      "https://upload.example/1",
+      "https://upload.example/2",
+    ]);
+    const [small, large] = [...pending].sort((a, b) =>
+      a.url.localeCompare(b.url),
+    );
+    large.loaded(150);
+    small.loaded(100);
+    small.done();
+    large.loaded(100);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    large.loaded(300);
+    large.done();
+    expect(await upload).toEqual(["i_1", "i_2"]);
+    const percents = progress
+      .filter(([message]) => message === "Uploading 2 photos")
+      .map(([, percent]) => percent as number);
+    expect(percents).toContain(37);
+    expect(percents).toContain(62);
+    expect(percents).toEqual([...percents].sort((a, b) => a - b));
+    expect(progress.at(-1)).toEqual(["Posting…"]);
+  } finally {
+    restore();
   }
 });
 

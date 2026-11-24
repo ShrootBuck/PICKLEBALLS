@@ -85,7 +85,6 @@ try {
     "/streaks",
     "/settings",
     "/admin",
-    "/changelog",
     "/",
   ];
   // Compile the fixture's routes before testing client transitions. Webpack's
@@ -96,6 +95,21 @@ try {
   }
   console.log("Warmed the development fixture's route modules.");
   for (const href of destinations) await navigate(href);
+  // Product updates are a public page with their own document, outside the
+  // app shell. The account menu still leads there.
+  await page.getByRole("button", { name: "Your account menu" }).click();
+  await page.getByRole("menu").locator('a[href="/changelog"]').click();
+  await page.waitForURL(`${origin}/changelog`);
+  await page.locator("h1").first().waitFor();
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth,
+    ),
+    false,
+    "/changelog overflows",
+  );
+  await page.goto(`${origin}/`);
+  await ready();
   // Hard-load both timestamp-heavy pages to catch server/client formatting drift.
   await page.goto(`${origin}/feed`);
   await ready();
@@ -242,8 +256,15 @@ try {
   await sheet.waitFor({ state: "hidden" });
   await tabs.locator('a[href="/squad"]').click();
   await ready();
-  await page.getByRole("button", { name: "More circle pages" }).click();
-  await page.getByRole("menuitem", { name: /Screen time/ }).click();
+  // Circle pages fit as tabs, so there is no overflow menu at 320px.
+  assert.equal(
+    await page.getByRole("button", { name: "More circle pages" }).count(),
+    0,
+  );
+  await page
+    .getByRole("navigation", { name: "Section pages" })
+    .getByRole("link", { name: "Screen time", exact: true })
+    .click();
   await page.waitForURL(`${origin}/screen-time`);
   await ready();
   await page.getByRole("button", { name: "Browse all pages" }).click();

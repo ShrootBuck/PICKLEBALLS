@@ -3620,6 +3620,15 @@ section:first-child > .mood-group-label {
     translate: 100% 0;
   }
 }
+/* An unknown amount of work: a short segment glides across the track. */
+@keyframes progress-sweep {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 300% 0;
+  }
+}
 
 /* Pages settle in with a short stagger on navigation. */
 .app-content > * {

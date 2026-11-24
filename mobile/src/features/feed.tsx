@@ -282,10 +282,18 @@ function weekRange(start: string) {
   };
   return `${day(0)} to ${day(6)}`;
 }
-function PostContent({ post }: { post: FeedPost }) {
+// `onOpen` makes the words open the conversation. Media keeps its own
+// controls, so it stays outside that button.
+function PostContent({
+  post,
+  onOpen,
+}: {
+  post: FeedPost;
+  onOpen?: () => void;
+}) {
   const accent = useAccent();
-  return (
-    <View style={{ gap: 10 }}>
+  const words = (
+    <>
       {post.kind === "proof" && (
         <T size={17} weight="600">
           {post.title}
@@ -318,6 +326,25 @@ function PostContent({ post }: { post: FeedPost }) {
         </T>
       )}
       {post.body && <T size={15}>{post.body}</T>}
+    </>
+  );
+  const hasWords =
+    post.kind !== "check-in" || post.valence != null || Boolean(post.body);
+  return (
+    <View style={{ gap: 10 }}>
+      {hasWords &&
+        (onOpen ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Opens the conversation"
+            onPress={onOpen}
+            style={{ gap: 10 }}
+          >
+            {words}
+          </Pressable>
+        ) : (
+          words
+        ))}
       {post.kind === "proof" && !post.mediaIds.length ? (
         <Attachment id={post.id} legacyProof />
       ) : post.kind === "proof" || post.kind === "check-in" ? (
@@ -519,60 +546,63 @@ export function Post({
             label: `${post.approvalCount}/${post.requiredApprovals} approvals`,
             color: c.amber,
           };
-  const body = (
+  // Controls sit beside the parts that open the conversation, never inside
+  // them, so each stays reachable on its own.
+  const meta = (
     <>
-      <View style={[layout.row, { gap: 12 }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${post.author.name}'s profile`}
-          onPress={() => go(`/members/${post.author.id}`)}
-        >
-          <Avatar person={post.author} size={40} />
-        </Pressable>
-        <View style={layout.flex}>
-          <T size={15} weight="600" lines={1}>
-            {post.author.name}
+      <T size={15} weight="600" lines={1}>
+        {post.author.name}
+      </T>
+      <T size={13} color={c.muted} lines={1}>
+        {relative(post.createdAt)} · {kindLabel(post.kind)}
+        {status && (
+          <T size={13} color={status.color}>
+            {" "}
+            · {status.label}
           </T>
-          <T size={13} color={c.muted} lines={1}>
-            {relative(post.createdAt)} · {kindLabel(post.kind)}
-            {status && (
-              <T size={13} color={status.color}>
-                {" "}
-                · {status.label}
-              </T>
-            )}
-          </T>
-        </View>
-        {(!mine || post.kind !== "streak") && (
-          <View style={{ marginRight: -10 }}>
-            <IconButton
-              icon={MoreHorizontal}
-              color={c.muted}
-              label={mine ? "Post options" : "Report or block"}
-              onPress={() =>
-                mine ? setRemove(true) : go(safetyHref(post.kind, post.id))
-              }
-            />
-          </View>
         )}
-      </View>
-      <PostContent post={post} />
+      </T>
     </>
   );
-  return (
-    <Card>
+  const header = (
+    <View style={[layout.row, { gap: 12 }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${post.author.name}'s profile`}
+        onPress={() => go(`/members/${post.author.id}`)}
+      >
+        <Avatar person={post.author} size={40} />
+      </Pressable>
       {detail ? (
-        body
+        <View style={layout.flex}>{meta}</View>
       ) : (
         <Pressable
           accessibilityRole="button"
           accessibilityHint="Opens the conversation"
           onPress={open}
-          style={{ gap: 14 }}
+          style={layout.flex}
         >
-          {body}
+          {meta}
         </Pressable>
       )}
+      {(!mine || post.kind !== "streak") && (
+        <View style={{ marginRight: -10 }}>
+          <IconButton
+            icon={MoreHorizontal}
+            color={c.muted}
+            label={mine ? "Post options" : "Report or block"}
+            onPress={() =>
+              mine ? setRemove(true) : go(safetyHref(post.kind, post.id))
+            }
+          />
+        </View>
+      )}
+    </View>
+  );
+  return (
+    <Card>
+      {header}
+      <PostContent post={post} onOpen={detail ? undefined : open} />
       <View
         style={[
           layout.row,

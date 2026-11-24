@@ -341,7 +341,7 @@ try {
   await page
     .getByRole("textbox", { name: "Message Eddie", exact: true })
     .fill("The plan and measurements are attached too.");
-  const output = join(process.cwd(), "artifacts/message-files");
+  const output = "/private/tmp/pb-message-files";
   await mkdir(output, { recursive: true });
   await page.screenshot({ path: join(output, "desktop.png"), fullPage: true });
   const mobileContext = await browser.newContext({

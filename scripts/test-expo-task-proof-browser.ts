@@ -10,7 +10,8 @@ const metroPort = Number(process.env.EXPO_FIXTURE_PORT || 8097);
 const metro = `http://localhost:${metroPort}`;
 const circleId = `workflow-${randomUUID()}`;
 const db = new Client({ connectionString: fixtureEnvironment.DATABASE_URL });
-const shots = "artifacts/app-review";
+// Screenshots stay outside the repository.
+const shots = "/private/tmp/pb-app-review";
 await db.connect();
 const browser = await launchFixtureBrowser();
 let active: Page | undefined;
@@ -64,10 +65,7 @@ try {
   const owner = await enter("you");
   active = owner;
   await owner.goto(app);
-  await owner
-    .getByRole("button", { name: "Add task", exact: true })
-    .first()
-    .click();
+  await owner.getByRole("button", { name: "Add", exact: true }).click();
   await owner
     .getByRole("textbox", { name: "Task", exact: true })
     .fill("Finish the pink glass study");
@@ -75,21 +73,18 @@ try {
     (r) =>
       r.url().endsWith("/api/commitments") && r.request().method() === "POST",
   );
-  await owner
-    .getByRole("button", { name: "Add task", exact: true })
-    .last()
-    .click();
+  await owner.getByRole("button", { name: "Add task", exact: true }).click();
   assert.ok((await createResponse).ok());
   await owner
     .getByText("Finish the pink glass study", { exact: true })
     .first()
     .click();
   const chooser = owner.waitForEvent("filechooser");
-  await owner.getByRole("button", { name: "Attach photos or video" }).click();
+  await owner.getByRole("button", { name: "Library", exact: true }).click();
   await (await chooser).setFiles("mobile/assets/rose-glass.jpg");
   await owner.getByRole("button", { name: /1 attached/ }).waitFor();
   await owner
-    .getByRole("textbox", { name: "Proof note" })
+    .getByRole("textbox", { name: "Note (optional)" })
     .fill("The highlight and shadow passes are complete.");
   await owner.screenshot({ path: `${shots}/expo-task-proof-phone.png` });
   const submitResponse = owner.waitForResponse(
@@ -102,17 +97,17 @@ try {
   await peer.goto(app);
   await peer.getByText("1 post needs your verdict", { exact: true }).click();
   await peer
-    .getByRole("button", { name: "Review post", exact: true })
+    .getByRole("button", { name: "Review", exact: true })
     .first()
     .click();
   await peer.getByRole("radio", { name: "Approve", exact: true }).click();
   await peer
-    .getByRole("textbox", { name: "Your verdict" })
+    .getByRole("textbox", { name: "Why it checks out" })
     .fill("Both passes are visible in the submitted image.");
   const verdict = peer.waitForResponse(
     (r) => r.url().includes("/review/media") && r.request().method() === "POST",
   );
-  await peer.getByRole("button", { name: "Submit verdict" }).click();
+  await peer.getByRole("button", { name: "Approve post", exact: true }).click();
   assert.ok((await verdict).ok());
   const persisted = await db.query(
     'SELECT t.status, p."mediaIds", r."reviewerId", r.decision FROM "Commitment" t JOIN "TaskProof" p ON p."commitmentId"=t.id JOIN "TaskProofReview" r ON r."proofId"=p.id WHERE t."circleId"=$1',
