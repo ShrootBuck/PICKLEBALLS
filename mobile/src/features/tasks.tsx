@@ -1168,6 +1168,11 @@ function PendingProofs() {
                 )}
               </View>
               <ProofProgress value={item.progress} />
+              <T size={13} color={c.muted}>
+                Your upload is done and we're finishing up on our end. Feel free
+                to leave or close the app; your post will show up in the feed
+                when it's ready.
+              </T>
             </Card>
           ),
         )}

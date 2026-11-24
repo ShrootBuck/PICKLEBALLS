@@ -178,6 +178,11 @@ export function PendingMediaPosts({ circleId }: { circleId: string }) {
               <ProgressLabel>Posting your proof</ProgressLabel>
               {post.progress > 0 && <ProgressValue />}
             </Progress>
+            <p className="mt-2 text-muted-foreground text-xs">
+              Your upload is done and we're finishing up on our end. Feel free
+              to leave this page; your post will show up in the feed when it's
+              ready.
+            </p>
           </div>
         ),
       )}
