@@ -3,7 +3,12 @@ import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { encodeVideo, probeVideo, videoPoster } from "@/lib/video-encoding";
+import {
+  encodeVideo,
+  probeVideo,
+  smallerVideo,
+  videoPoster,
+} from "@/lib/video-encoding";
 
 const available =
   spawnSync("ffmpeg", ["-version"]).status === 0 &&
@@ -225,6 +230,90 @@ for (const fixture of [
       bytes.indexOf(Buffer.from("mdat")),
     );
   }, 120_000);
+
+async function lowBitrateSource(name: string, extra: string[] = []) {
+  const input = join(directory, `${name}.mov`);
+  expect(
+    spawnSync("ffmpeg", [
+      "-y",
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "testsrc2=size=640x360:rate=30",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=440:sample_rate=48000",
+      "-t",
+      "6",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "ultrafast",
+      "-crf",
+      "45",
+      "-pix_fmt",
+      "yuv420p",
+      "-g",
+      "30",
+      ...extra,
+      "-c:a",
+      "aac",
+      "-b:a",
+      "32k",
+      "-metadata",
+      "location=+40.7128-074.0060/",
+      "-metadata",
+      "comment=secret-location",
+      input,
+    ]).status,
+  ).toBe(0);
+  return input;
+}
+
+test("publishes an already playable upload when re-encoding would make it larger", async () => {
+  const input = await lowBitrateSource("kept");
+  const info = await probeVideo(input);
+  const encoded = join(directory, "kept-encoded.mp4");
+  const signal = new AbortController().signal;
+  await encodeVideo(input, encoded, info, signal, () => {});
+  const chosen = await smallerVideo(input, encoded, signal);
+  expect(chosen).not.toBe(encoded);
+  const [kept, original, reencoded] = await Promise.all(
+    [chosen, input, encoded].map((path) => readFile(path)),
+  );
+  expect(kept.length).toBeLessThan(reencoded.length);
+  // A rewrap, not an encode: about the size of the upload.
+  expect(kept.length).toBeLessThan(original.length * 1.05);
+  expect(kept.includes(Buffer.from("secret-location"))).toBe(false);
+  expect(kept.includes(Buffer.from("+40.7128"))).toBe(false);
+  expect(kept.indexOf(Buffer.from("moov"))).toBeLessThan(
+    kept.indexOf(Buffer.from("mdat")),
+  );
+  const result = await probeVideo(chosen);
+  expect(Math.abs(result.duration - info.duration)).toBeLessThan(0.3);
+  expect([result.width, result.height]).toEqual([640, 360]);
+}, 120_000);
+
+test("keeps the encode when the upload would not play or seek well everywhere", async () => {
+  const signal = new AbortController().signal;
+  for (const [name, extra] of [
+    // A keyframe only at the start makes seeking slow.
+    ["sparse-keyframes", ["-g", "600"]],
+    ["ten-bit", ["-pix_fmt", "yuv420p10le", "-profile:v", "high10"]],
+  ] as const) {
+    const input = await lowBitrateSource(name, [...extra]);
+    const info = await probeVideo(input);
+    const encoded = join(directory, `${name}-encoded.mp4`);
+    await encodeVideo(input, encoded, info, signal, () => {});
+    expect((await readFile(encoded)).length).toBeGreaterThan(
+      (await readFile(input)).length,
+    );
+    expect(await smallerVideo(input, encoded, signal)).toBe(encoded);
+  }
+}, 120_000);
 
 test("rejects invalid video data without exposing input URLs", async () => {
   const invalid = join(directory, "invalid.mp4");

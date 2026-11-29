@@ -26,7 +26,12 @@ import {
   r2,
 } from "@/lib/r2";
 import { serializable } from "@/lib/transaction";
-import { encodeVideo, probeVideo, videoPoster } from "@/lib/video-encoding";
+import {
+  encodeVideo,
+  probeVideo,
+  smallerVideo,
+  videoPoster,
+} from "@/lib/video-encoding";
 
 const missing = (error: unknown) =>
   ["NoSuchKey", "NotFound"].includes((error as Error)?.name) ||
@@ -126,7 +131,8 @@ export async function processVideoMedia(id: string, signal: AbortSignal) {
       reportProgress(Math.floor(progress * 0.9)),
     );
     reportProgress(90);
-    const sizeBytes = await uploadVideo(output, key, signal);
+    const chosen = await smallerVideo(source, output, signal);
+    const sizeBytes = await uploadVideo(chosen, key, signal);
     // Read the uploaded result before switching the DB pointer or archiving the source.
     const verified = await probeVideo(
       await mediaDownloadUrl(key, "video/mp4", 24 * 3600, true),
@@ -229,7 +235,7 @@ export async function processImageMedia(id: string) {
   const run = randomUUID();
   // Never serve the writable staging key. Fresh immutable keys also make
   // concurrent finalization safe.
-  const key = `media/${id}/${run}/photo.webp`;
+  const key = `media/${id}/${run}/photo.${photo.master.extension}`;
   const originalKey = `originals/${id}/${run}`;
   const variants = photo.variants.map((item) => ({
     key: `media/${id}/${run}/w${item.width}.webp`,
@@ -242,7 +248,7 @@ export async function processImageMedia(id: string) {
   let published = false;
   try {
     await putMedia(originalKey, bytes, media.mimeType);
-    await putMedia(key, photo.master.data, "image/webp");
+    await putMedia(key, photo.master.data, photo.master.mimeType);
     for (const item of variants)
       await putMedia(item.key, item.data, "image/webp");
     const saved = await prisma.mediaUpload.updateMany({
@@ -250,7 +256,7 @@ export async function processImageMedia(id: string) {
       data: {
         ready: true,
         objectKey: key,
-        mimeType: "image/webp",
+        mimeType: photo.master.mimeType,
         sizeBytes: photo.master.data.length,
         uploadId: null,
         width: photo.master.width,

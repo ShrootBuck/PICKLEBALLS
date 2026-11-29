@@ -1,7 +1,12 @@
 import "server-only";
 
-import sharp from "sharp";
+import sharp, { type Metadata } from "sharp";
 import { DomainError } from "@/lib/errors";
+import {
+  type KeepableFormat,
+  keepableMimeTypes,
+  stripImageMetadata,
+} from "@/lib/image-metadata";
 import { maxPhotoBytes } from "@/lib/media-policy";
 import {
   animatedPhotoEdge,
@@ -81,6 +86,11 @@ export type RenderedPhoto = {
   height: number;
 };
 
+export type PublishedPhoto = RenderedPhoto & {
+  mimeType: string;
+  extension: string;
+};
+
 // The smaller copies feeds load, made from an already sanitized photo.
 export async function photoVariants(photo: Uint8Array, width: number) {
   const animated = await isAnimated(photo);
@@ -114,9 +124,7 @@ async function isAnimated(photo: Uint8Array) {
 export async function renderPhoto(input: Uint8Array, mimeType: string) {
   if (!attachmentMimeTypes.has(mimeType.toLowerCase()))
     throw new DomainError("Use a PNG, JPEG, WebP, HEIC, or GIF image.");
-  let metadata:
-    | { format?: string; width?: number; height?: number; pages?: number }
-    | undefined;
+  let metadata: Metadata | undefined;
   try {
     metadata = await sharp(input, {
       failOn: "error",
@@ -156,15 +164,75 @@ export async function renderPhoto(input: Uint8Array, mimeType: string) {
     const height = info.pageHeight ?? info.height;
     if (!info.width || !height)
       throw new DomainError("Could not decode image.");
-    const master: RenderedPhoto = {
+    const encoded: PublishedPhoto = {
       data: new Uint8Array(data),
       width: info.width,
       height,
+      mimeType: "image/webp",
+      extension: "webp",
     };
+    const kept = keptOriginal(input, metadata, edge, data.length);
+    const master = kept && (await decodesWhole(kept)) ? kept : encoded;
     return { master, variants: await photoVariants(master.data, info.width) };
   } catch (error) {
     if (error instanceof DomainError) throw error;
     throw new DomainError("Could not process that image. Try another file.");
+  }
+}
+
+// Re-encoding cannot improve on its source. When the upload is already a
+// format every browser shows, needs no rotation or resizing, and is smaller
+// than the WebP, it is published as-is with its metadata removed.
+function keptOriginal(
+  input: Uint8Array,
+  metadata: Metadata,
+  edge: number,
+  encodedBytes: number,
+): PublishedPhoto | null {
+  const format = metadata.format as KeepableFormat;
+  const width = metadata.width ?? 0;
+  const height = metadata.pageHeight ?? metadata.height ?? 0;
+  if (
+    !Object.hasOwn(keepableMimeTypes, format) ||
+    input.length >= encodedBytes ||
+    (metadata.orientation ?? 1) !== 1 ||
+    metadata.space === "cmyk" ||
+    !width ||
+    !height ||
+    width > edge ||
+    height > edge
+  )
+    return null;
+  const data = stripImageMetadata(input, format);
+  if (!data || data.length >= encodedBytes) return null;
+  return {
+    data,
+    width,
+    height,
+    mimeType: keepableMimeTypes[format],
+    extension: format === "jpeg" ? "jpg" : format,
+  };
+}
+
+// The kept file must still decode completely, at the size recorded for it.
+async function decodesWhole(photo: PublishedPhoto) {
+  try {
+    const { pages } = await sharp(photo.data, {
+      limitInputPixels: false,
+    }).metadata();
+    const { info } = await sharp(photo.data, {
+      animated: (pages ?? 1) > 1,
+      failOn: "error",
+      limitInputPixels: false,
+    })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    return (
+      info.width === photo.width &&
+      (info.pageHeight ?? info.height) === photo.height
+    );
+  } catch {
+    return false;
   }
 }
 

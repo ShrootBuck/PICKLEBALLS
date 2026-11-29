@@ -8,6 +8,7 @@ Everything runs on the home server: the browser uploads to Garage (S3-compatible
 | -------------------------------------------------- | ------------------------------- | ------- |
 | Original, exactly as uploaded                      | `originals/<id>/…`              | Never   |
 | Photo, full size (WebP, up to 4096 px, quality 90) | `media/<id>/<run>/photo.webp`   | Viewer  |
+| Or the upload itself, metadata removed (see below) | `media/<id>/<run>/photo.jpg` …  | Viewer  |
 | Photo copies (480 and 1280 px wide)                | `media/<id>/<run>/w480.webp` …  | Feeds   |
 | Video, source quality (H.264/AAC MP4)              | `media/<id>/<run>/video.mp4`    | Player  |
 | Video renditions (1080p and 720p)                  | `media/<id>/<uuid>/1080p.mp4` … | Player  |
@@ -21,6 +22,8 @@ Originals are kept so a future change to quality, codecs or sizes can be re-run 
 
 The browser uploads to a staging key and calls `POST /api/media/<id>`. The web server queues a `process-image` job and holds the request until the worker has published the photo, so clients see the same synchronous answer as before. The worker decodes the upload once, writes the original, the full-size WebP and the smaller copies, then switches the database row and removes the staging object.
 
+A re-encode can never look better than its source, so the full-size photo is the upload itself when that is smaller than the WebP and already fits: a JPEG, PNG, GIF or WebP that needs no rotation or resizing and is not CMYK. Its metadata (EXIF, XMP, IPTC, comments, embedded thumbnails and anything after the image data, such as gain maps) is removed without touching the pixels, and the result must decode at the recorded size. JPEG color profiles are kept. Anything the stripper does not fully understand, such as arithmetic-coded JPEG, falls back to the WebP. The smaller copies are always WebP. See `lib/image-metadata.ts`.
+
 If the worker does not pick the job up within 20 seconds (it is restarting, mid-deploy, or not configured locally), the web server processes the photo itself. Both paths run the same code and only one can publish.
 
 The gallery asks for `/api/media/<id>?w=480` or `?w=1280` through `srcset`; the route returns the smallest copy at least that wide, or the full photo. The full-screen viewer loads `/api/media/<id>`.
@@ -31,13 +34,14 @@ The browser uploads in 8 MiB parts and finalizes; the worker's `process-media` j
 
 1. Downloads the upload to local disk once.
 2. Takes a poster about one second in.
-3. Encodes one H.264/AAC MP4 at source resolution, frame rate and frame timing (`-fps_mode passthrough`), so 4K, 120/240 fps and variable-frame-rate time-lapses keep every frame. The only rate control is a 10 Mbps peak (`-maxrate 10M -bufsize 20M`) around x264's default quality (CRF 23). Rotation is applied, pixels are made square, HDR is tone-mapped to SDR and metadata such as location is stripped. The index is at the front (`+faststart`).
-4. Uploads the result, probes it, and only then switches the database row. A failed attempt keeps the upload for retry and removes its own outputs.
-5. Copies the upload to `originals/` and deletes the staging object.
+3. Encodes one H.264/AAC MP4 at source resolution, frame rate and frame timing (`-fps_mode passthrough`), so 4K, 120/240 fps and variable-frame-rate time-lapses keep every frame. Quality is CRF 20 with the slow preset. A peak bitrate ceiling (`-maxrate`, twice that as `-bufsize`) only binds on footage that is hard to compress; it scales with pixels per second, never below 10 Mbps or above 50 Mbps. Keyframes are two seconds apart. Rotation is applied, pixels are made square, HDR is tone-mapped to SDR and metadata such as location is stripped. The index is at the front (`+faststart`).
+4. Keeps the smaller file. If the encode is larger than the upload and the upload already plays everywhere (8-bit 4:2:0 H.264 in Baseline, Main or High profile, square pixels, even dimensions, no rotation, no HDR, progressive, silent or mono/stereo AAC-LC audio, keyframes at most five seconds apart), the upload is rewrapped into MP4 without re-encoding (`-c copy`, metadata and chapters dropped, `+faststart`) and published instead. Uploads that were already compressed elsewhere, like clips saved from messaging apps, are the usual case.
+5. Uploads the result, probes it, and only then switches the database row. A failed attempt keeps the upload for retry and removes its own outputs.
+6. Copies the upload to `originals/` and deletes the staging object.
 
 The post is published when this full-quality file is ready. There is no quick preview encode.
 
-Afterwards a background `process-media` job makes 1080p and 720p renditions for videos large enough to benefit (short side at least 1.2 times the rendition's). Renditions are capped at 60 fps and 6 or 3 Mbps so phones can decode them, which the source-quality file cannot promise (4K at 120 fps needs H.264 level 6.x). They are encoded from the original.
+Afterwards a background `process-media` job makes 1080p and 720p renditions for videos large enough to benefit (short side at least 1.2 times the rendition's). Renditions are capped at 60 fps, with a bitrate ceiling scaled to their size (at least 4 Mbps), so phones can decode them, which the source-quality file cannot promise (4K at 120 fps needs H.264 level 6.x). They are encoded from the original.
 
 The player fetches a ticket from `/api/media/<id>?playback=1` listing every playable file with its size, and loads the smallest one that fills the player on that screen (the smallest of all with Data Saver or a very slow connection). Entering fullscreen switches up to a sharper file if one is needed. Until renditions exist, or for a video too small to need them, it plays the full-quality file.
 
@@ -62,7 +66,7 @@ Photos work with no worker: the web server processes them itself. Videos need th
 
 ## Verification
 
-- `bun run test` covers size selection and playback tickets.
-- `bun run test:media` encodes landscape, 240 fps, portrait and rotated sources and the 720p renditions, and checks resolution, frame count, duration, faststart layout, seeking, posters and cancellation.
+- `bun run test` covers size selection, playback tickets, lossless metadata removal for each kept photo format, and when a photo upload is kept or re-encoded.
+- `bun run test:media` encodes landscape, 240 fps, portrait and rotated sources and the 720p renditions, and checks resolution, frame count, duration, faststart layout, seeking, posters and cancellation. It also checks that an already playable upload is rewrapped without its metadata when that is smaller, and that sparse keyframes or 10-bit video keep the encode.
 - `bun scripts/test-integration.ts --media-only` runs multipart upload, video publication, kept originals, renditions, photo processing and cleanup-failure regressions against disposable Postgres and storage.
 - `bun run test:fixture --video` serves a browser fixture at `http://localhost:3318/login`; `bun run test:browser media` (add `--webkit` for Safari's engine) asserts playback, looping, seeking, authorization and recovery.
