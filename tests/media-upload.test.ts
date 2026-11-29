@@ -195,3 +195,16 @@ test("video limits accept 5 GB exactly and normalize common camera/container ext
     mediaMimeType({ name: "Eddie.MKV", type: "application/octet-stream" }),
   ).toBe("video/x-matroska");
 });
+
+test("GIFs upload as photos, under the photo size limit", () => {
+  expect(
+    uploadTicketSchema.safeParse({ mimeType: "image/gif", sizeBytes: 1024 })
+      .success,
+  ).toBe(true);
+  expect(
+    uploadTicketSchema.safeParse({
+      mimeType: "image/gif",
+      sizeBytes: maxVideoBytes,
+    }).success,
+  ).toBe(false);
+});

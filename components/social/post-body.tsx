@@ -146,94 +146,60 @@ function ScreenTimeBody({ post }: { post: ScreenTimePost }) {
   );
 }
 
+export function PostStatus({ post }: { post: InteractivePost }) {
+  const expired = post.kind === "proof" && post.expired;
+  return (
+    <Badge
+      variant={
+        expired || post.reviewStatus === "CHALLENGED"
+          ? "destructive"
+          : post.reviewStatus === "APPROVED"
+            ? "success"
+            : "secondary"
+      }
+      className="shrink-0 tabular-nums"
+    >
+      {expired ? (
+        "Expired"
+      ) : post.reviewStatus === "APPROVED" ? (
+        <>
+          <BadgeCheck data-icon="inline-start" />{" "}
+          {post.autoApprovedAt ? "Auto-approved" : "Verified"}
+        </>
+      ) : post.reviewStatus === "CHALLENGED" ? (
+        "Challenged"
+      ) : (
+        `${post.approvalCount}/${post.requiredApprovals} approvals`
+      )}
+    </Badge>
+  );
+}
+
+/** The post's content. Its review status renders separately with PostStatus. */
 export function PostBody({ post }: { post: InteractivePost }) {
-  if (post.kind !== "proof")
-    return (
-      <>
-        <div className="mb-3 flex justify-end">
-          <Badge
-            variant={
-              post.reviewStatus === "CHALLENGED"
-                ? "destructive"
-                : post.reviewStatus === "APPROVED"
-                  ? "success"
-                  : "secondary"
-            }
-          >
-            {post.reviewStatus === "APPROVED" ? (
-              <>
-                <BadgeCheck data-icon="inline-start" />{" "}
-                {post.autoApprovedAt ? "Auto-approved" : "Verified"}
-              </>
-            ) : post.reviewStatus === "CHALLENGED" ? (
-              "Challenged"
-            ) : (
-              `${post.approvalCount}/${post.requiredApprovals} approvals`
-            )}
-          </Badge>
-        </div>
-        {post.kind === "streak" ? (
-          <StreakBody post={post} />
-        ) : post.kind === "screen-time" ? (
-          <ScreenTimeBody post={post} />
-        ) : (
-          <CheckInBody post={post} />
-        )}
-      </>
-    );
-  const href = postHref(post.circleId, post.kind, post.id);
+  if (post.kind === "streak") return <StreakBody post={post} />;
+  if (post.kind === "screen-time") return <ScreenTimeBody post={post} />;
+  if (post.kind !== "proof") return <CheckInBody post={post} />;
   return (
     <>
-      {post.kind === "proof" ? (
-        <>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <Link
-              href={href}
-              className="text-[17px] font-semibold tracking-tight"
-            >
-              {post.title}
-            </Link>
-            <Badge
-              variant={
-                post.expired
-                  ? "destructive"
-                  : post.reviewStatus === "APPROVED"
-                    ? "success"
-                    : post.reviewStatus === "CHALLENGED"
-                      ? "destructive"
-                      : "secondary"
-              }
-            >
-              {post.expired ? (
-                "Expired"
-              ) : post.reviewStatus === "APPROVED" ? (
-                <>
-                  <BadgeCheck data-icon="inline-start" />{" "}
-                  {post.autoApprovedAt ? "Auto-approved" : "Verified"}
-                </>
-              ) : post.reviewStatus === "CHALLENGED" ? (
-                "Challenged"
-              ) : (
-                `${post.approvalCount}/${post.requiredApprovals} approvals`
-              )}
-            </Badge>
-          </div>
-          <div className="feed-media">
-            <MediaGallery ids={post.mediaIds} legacyProofId={post.id} />
-          </div>
-          {post.body && (
-            <p className="social-post-caption">
-              <MentionText>{post.body}</MentionText>
-            </p>
-          )}
-          {post.verifiedBy && post.reviewStatus === "APPROVED" && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Verified by {post.verifiedBy}
-            </p>
-          )}
-        </>
-      ) : (
-        <CheckInBody post={post} />
+      <Link
+        href={postHref(post.circleId, post.kind, post.id)}
+        className="mb-3 block w-fit text-[17px] font-semibold tracking-tight"
+      >
+        {post.title}
+      </Link>
+      <div className="feed-media">
+        <MediaGallery ids={post.mediaIds} legacyProofId={post.id} />
+      </div>
+      {post.body && (
+        <p className="social-post-caption">
+          <MentionText>{post.body}</MentionText>
+        </p>
+      )}
+      {post.verifiedBy && post.reviewStatus === "APPROVED" && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Verified by {post.verifiedBy}
+        </p>
       )}
     </>
   );

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { allowedCommunityText } from "@/lib/community-text";
 import type { SocialAuthor } from "@/lib/social-types";
 import { dateKey, dayStart, parseDateKey, shiftDateKey } from "@/lib/time";
 import { timeZoneSchema } from "@/lib/time-zone-schema";
@@ -562,11 +561,7 @@ const streakDetails = z.object({
     .string()
     .trim()
     .min(1, "Name your streak.")
-    .max(80, "Keep the name to 80 characters.")
-    .refine(
-      allowedCommunityText,
-      "Choose a name without threats or harassment.",
-    ),
+    .max(80, "Keep the name to 80 characters."),
   dailyCostCents: amount.nullable().default(null),
   dailyUnits: amount.nullable().default(null),
   unitLabel: z

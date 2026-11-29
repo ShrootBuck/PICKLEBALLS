@@ -22,6 +22,7 @@ export function LikedBy({
   count,
   label,
   disabled = false,
+  size = "sm",
 }: {
   targetType:
     | "PROOF"
@@ -34,6 +35,7 @@ export function LikedBy({
   count: number;
   label: string;
   disabled?: boolean;
+  size?: "sm" | "xs";
 }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<PostLikesPage | null>(null);
@@ -107,7 +109,8 @@ export function LikedBy({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size={size}
+            className={size === "xs" ? "text-muted-foreground" : undefined}
             disabled={disabled}
             aria-label={`See who liked ${label}`}
             title="See who liked this"

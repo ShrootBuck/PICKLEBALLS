@@ -3,9 +3,11 @@
 import {
   Check,
   ChevronDown,
+  Flag,
   Heart,
   MessageCircle,
   MessageSquareWarning,
+  MoreHorizontal,
   Paperclip,
   Pencil,
   Send,
@@ -28,6 +30,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Field,
   FieldDescription,
@@ -226,10 +235,14 @@ function ReplyItem({
     }
   }
 
+  const deletable = !reply.verdict && mine;
+  const reportable = !mine && reply.author.id !== "deleted";
+  const kind = reply.verdict ? "review" : "comment";
+
   return (
     <div
       id={reply.verdict ? `verdict-${reply.id}` : `reply-${reply.id}`}
-      className="flex scroll-mt-6 gap-2.5"
+      className="reply-item flex scroll-mt-6 gap-3"
     >
       <Avatar className="size-7 shrink-0">
         <AvatarImage
@@ -242,74 +255,82 @@ function ReplyItem({
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <span className="break-words text-[13px] font-medium">
-            {reply.author.name}
-          </span>
-          {decision && (
-            <Badge
-              variant={decision === "APPROVED" ? "success" : "destructive"}
-            >
-              {decision === "APPROVED" ? "Approved" : "Challenged"}
-            </Badge>
-          )}
-          <time
-            dateTime={reply.createdAt}
-            className="shrink-0 text-[11px] text-muted-foreground tabular-nums"
-          >
-            {formatReplyTime(reply.createdAt, timeZone)}
-            {edited ? " · edited" : ""}
-          </time>
-          {!mine && reply.author.id !== "deleted" && (
-            <a
-              href={safetyHref(reply.verdict ? "review" : "reply", reply.id)}
-              className="ml-auto text-xs text-muted-foreground underline"
-            >
-              Report or block
-            </a>
-          )}
-          {!reply.verdict && mine && !editing ? (
-            <span className="ml-auto flex basis-full items-center justify-end gap-1 sm:basis-auto">
-              {editable && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 min-h-0 px-1.5 text-[11px]"
-                  onClick={() => {
-                    setDraft(reply.body);
-                    setEditing(true);
-                  }}
-                >
-                  <Pencil data-icon="inline-start" />
-                  Edit
-                </Button>
-              )}
-              {confirmingDelete ? (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  className="h-7 min-h-0 px-1.5 text-[11px]"
-                  disabled={busy}
-                  onClick={remove}
-                >
-                  {busy ? <Spinner data-icon="inline-start" /> : null}
-                  Sure?
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 min-h-0 px-1.5 text-[11px]"
-                  onClick={() => setConfirmingDelete(true)}
-                >
-                  <Trash2 data-icon="inline-start" />
-                  Delete
-                </Button>
-              )}
+        <div className="flex min-h-7 items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="break-words text-[13px] font-medium">
+              {reply.author.name}
             </span>
+            {decision && (
+              <Badge
+                variant={decision === "APPROVED" ? "success" : "destructive"}
+              >
+                {decision === "APPROVED" ? "Approved" : "Challenged"}
+              </Badge>
+            )}
+            <time
+              dateTime={reply.createdAt}
+              className="shrink-0 text-xs text-muted-foreground tabular-nums"
+            >
+              {formatReplyTime(reply.createdAt, timeZone)}
+              {edited ? " · edited" : ""}
+            </time>
+          </div>
+          {!editing && (editable || deletable || reportable) ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="reply-menu -my-2 text-muted-foreground"
+                    aria-label={`Options for ${reply.author.name}'s ${kind}`}
+                  />
+                }
+              >
+                <MoreHorizontal />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuGroup>
+                  {editable && (
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setDraft(reply.body);
+                        setConfirmingDelete(false);
+                        setEditing(true);
+                      }}
+                    >
+                      <Pencil />
+                      Edit
+                    </DropdownMenuItem>
+                  )}
+                  {deletable && (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => setConfirmingDelete(true)}
+                    >
+                      <Trash2 />
+                      Delete
+                    </DropdownMenuItem>
+                  )}
+                  {reportable && (
+                    <DropdownMenuItem
+                      render={
+                        <a
+                          href={safetyHref(
+                            reply.verdict ? "review" : "reply",
+                            reply.id,
+                          )}
+                        />
+                      }
+                    >
+                      <Flag />
+                      Report or block
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
         </div>
         {reply.replyContext && (
@@ -360,30 +381,56 @@ function ReplyItem({
         ) : (
           <CommentMarkdown className="mt-0.5">{reply.body}</CommentMarkdown>
         )}
-        {reply.mediaIds?.length ? <MediaGallery ids={reply.mediaIds} /> : null}
-        {!editing && (
-          <div className="mt-1 flex items-center gap-1">
+        {reply.mediaIds?.length ? (
+          <div className="mt-2 overflow-hidden rounded-lg">
+            <MediaGallery ids={reply.mediaIds} />
+          </div>
+        ) : null}
+        {confirmingDelete && !editing ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>Delete this comment?</span>
             <Button
               type="button"
-              variant={liked ? "secondary" : "ghost"}
-              size="sm"
+              variant="destructive"
+              size="xs"
+              disabled={busy}
+              onClick={remove}
+            >
+              {busy ? <Spinner data-icon="inline-start" /> : null}
+              Delete
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              disabled={busy}
+              onClick={() => setConfirmingDelete(false)}
+            >
+              Cancel
+            </Button>
+          </div>
+        ) : null}
+        {!editing && (
+          <div className="-ml-1.5 mt-1 flex items-center">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="like-button text-muted-foreground"
               aria-label={`${liked ? "Unlike" : "Like"} comment by ${reply.author.name}`}
               aria-pressed={liked}
               disabled={likePending}
               onClick={toggleLike}
             >
-              <Heart
-                data-icon="inline-start"
-                fill={liked ? "currentColor" : "none"}
-              />
-              {liked ? "Liked" : "Like"}
+              <Heart fill={liked ? "currentColor" : "none"} />
             </Button>
             <LikedBy
               targetType={reply.verdict ? "REVIEW" : "REPLY"}
               targetId={reply.id}
               count={likeCount}
-              label={`${reply.author.name}'s ${reply.verdict ? "review" : "comment"}`}
+              label={`${reply.author.name}'s ${kind}`}
               disabled={likePending}
+              size="xs"
             />
           </div>
         )}
@@ -806,7 +853,8 @@ export function SocialReplyThread({
           <div
             className={cn(
               "my-2 ml-1 flex min-w-0 flex-col gap-4 border-l-2 border-border pl-3 sm:pl-4",
-              contained && "my-0 h-full min-h-0",
+              contained &&
+                "my-0 ml-0 h-full min-h-0 border-l-0 pl-0 sm:pl-0 md:border-l md:pl-6",
             )}
           >
             <div
@@ -928,13 +976,15 @@ export function SocialReplyThread({
                     </Field>
                   )}
                   <Field data-invalid={Boolean(error)}>
-                    <FieldLabel htmlFor={inputId}>
-                      {contextLabel}
+                    <FieldLabel
+                      htmlFor={inputId}
+                      className={decision ? undefined : "sr-only"}
+                    >
                       {decision === "CHALLENGED"
-                        ? " · Reason required"
+                        ? "What needs fixing"
                         : decision === "APPROVED"
-                          ? " · Comment required"
-                          : ""}
+                          ? "Add a comment to approve"
+                          : contextLabel}
                     </FieldLabel>
                     <MentionTextarea
                       id={inputId}
@@ -959,7 +1009,7 @@ export function SocialReplyThread({
                         decision === "CHALLENGED"
                           ? "What is missing or incorrect?"
                           : decision === "APPROVED"
-                            ? "Add a comment with your approval…"
+                            ? "What did you think?"
                             : commenting
                               ? "Write a comment…"
                               : "Write a reply…"
@@ -1015,8 +1065,17 @@ export function SocialReplyThread({
                       <Paperclip data-icon="inline-start" />
                       {files.length ? `${files.length} attached` : "Attach"}
                     </Button>
-                    <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                      {body.trim().length}/500
+                    <span
+                      className={cn(
+                        "ml-auto min-w-0 truncate text-xs text-muted-foreground tabular-nums",
+                        body.trim().length < 400 && "max-sm:hidden",
+                      )}
+                    >
+                      {body.trim().length >= 400
+                        ? `${body.trim().length}/500`
+                        : composerVisible
+                          ? "Visible to your circle"
+                          : null}
                     </span>
                     {!composerVisible && (
                       <Button
@@ -1036,6 +1095,9 @@ export function SocialReplyThread({
                     <Button
                       type="submit"
                       size="sm"
+                      className={cn(
+                        body.trim().length < 400 && "max-sm:ml-auto",
+                      )}
                       disabled={
                         pending ||
                         (decision

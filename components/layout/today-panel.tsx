@@ -99,11 +99,11 @@ export function TodayPanel({ pendingVerdicts }: { pendingVerdicts: number }) {
           <Users className="size-5 shrink-0" />
           <span className="min-w-0">
             <strong className="block font-medium">
-              Your friends showed up.
+              {pendingVerdicts} post
+              {pendingVerdicts === 1 ? " needs" : "s need"} your verdict
             </strong>
             <span className="text-xs text-muted-foreground">
-              {pendingVerdicts} post
-              {pendingVerdicts === 1 ? " needs" : "s need"} a verdict.
+              Review your circle's proof
             </span>
           </span>
           <ArrowRight className="ml-auto size-4 shrink-0" />

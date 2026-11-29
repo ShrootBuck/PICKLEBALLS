@@ -13,7 +13,6 @@
 !/lib/privacy-disclosures.ts
 !/lib/task-policy.ts
 !/lib/moderation-types.ts
-!/lib/community-text.ts
 !/lib/mood.ts
 !/lib/sign-in-providers.ts
 !/lib/social-types.ts

@@ -119,7 +119,8 @@ try {
   const row = page.locator(`#reply-${reply.id}`);
   await row.locator(".mention-link").waitFor();
   assert.equal(await row.locator("strong").innerText(), "Nice work");
-  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  await row.getByRole("button", { name: /^Options for / }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   const edit = row.getByRole("textbox", { name: "Edit reply" });
   assert.equal(await edit.inputValue(), "**Nice work**, @Eddie");
   await edit.fill(`${await edit.inputValue()}. What about you, @Sa`);

@@ -82,9 +82,11 @@ test("new check-ins start at zero; approvals are authorized, unique, commented, 
   await expect(
     approvePost(f.users[1], f.circleId, { ...f.input, note: "  " }),
   ).rejects.toThrow("comment");
+  const note = 'The villain says "I’ll kill you" in the last scene.';
+  const approval = { ...f.input, note };
   const results = await Promise.allSettled([
-    approvePost(f.users[1], f.circleId, f.input),
-    approvePost(f.users[1], f.circleId, f.input),
+    approvePost(f.users[1], f.circleId, approval),
+    approvePost(f.users[1], f.circleId, approval),
   ]);
   expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
   expect(await db.postApproval.count({ where: { stateId: state.id } })).toBe(1);
@@ -93,7 +95,7 @@ test("new check-ins start at zero; approvals are authorized, unique, commented, 
   ).toBe(1);
   expect(
     await db.socialReply.findFirst({ where: { checkInUpdateId: f.post.id } }),
-  ).toMatchObject({ reviewDecision: "APPROVED" });
+  ).toMatchObject({ reviewDecision: "APPROVED", body: note });
   expect((await feed(f.users[1], { pendingOnly: true })).items).toHaveLength(0);
   expect(
     (await feed(f.users[1], { timelineOnly: true })).items[0],

@@ -118,7 +118,7 @@ function putChunk(
 
 function isFatalUploadError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
-  return /closed|invalid upload part|upload not found|expired|no longer available|sign in|size limit|supported photo/i.test(
+  return /closed|invalid upload part|upload not found|expired|no longer available|sign in|size limit|supported photo|photo or GIF/i.test(
     message,
   );
 }
@@ -340,7 +340,7 @@ export async function uploadMedia(
           throw new Error(
             scope
               ? "Attach up to 10 nonempty files, each at most 1 GB."
-              : "Use a supported photo up to 100 MB or video up to 5 GB.",
+              : "Use a photo or GIF up to 100 MB, or a video up to 5 GB.",
           );
         const ticket = await jsonRequest(
           "/api/media",

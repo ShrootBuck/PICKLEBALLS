@@ -43,6 +43,13 @@ export function MediaGallery({
       : [];
   const scroller = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0);
+  // Slides take the first attachment's shape, so a wide video is not boxed
+  // into a tall frame. Clamped between 4:5 portrait and 2:1 landscape.
+  const [ratio, setRatio] = useState<number | null>(null);
+  const measure = (index: number, width: number, height: number) => {
+    if (index === 0 && width > 0 && height > 0)
+      setRatio(Math.min(2, Math.max(0.8, width / height)));
+  };
   const [selected, setSelected] = useState(0);
   const index = Math.min(selected, Math.max(0, items.length - 1));
   const hasVideo = items.some((item) => item.video);
@@ -101,7 +108,10 @@ export function MediaGallery({
             <div
               key={item.id}
               className="media-slide"
-              style={compact ? { maxHeight: 300 } : undefined}
+              style={{
+                ...(ratio ? { aspectRatio: String(ratio) } : {}),
+                ...(compact ? { maxHeight: 300 } : {}),
+              }}
             >
               {item.video ? (
                 <>
@@ -110,6 +120,7 @@ export function MediaGallery({
                     slide={i}
                     active={slide === i}
                     label={`Video ${i + 1} of ${items.length}`}
+                    onSize={(size) => measure(i, size.width, size.height)}
                   />
                   <DialogTrigger
                     render={
@@ -153,6 +164,18 @@ export function MediaGallery({
                     }
                     loading="lazy"
                     decoding="async"
+                    // An image can finish loading before hydration attaches onLoad.
+                    ref={(node) => {
+                      if (node?.complete && node.naturalWidth)
+                        measure(i, node.naturalWidth, node.naturalHeight);
+                    }}
+                    onLoad={(event) =>
+                      measure(
+                        i,
+                        event.currentTarget.naturalWidth,
+                        event.currentTarget.naturalHeight,
+                      )
+                    }
                     alt={`Proof attachment ${i + 1}`}
                   />
                 </DialogTrigger>

@@ -114,7 +114,7 @@ export function toProofCard(
 const TASK_STATUS_LABELS: Record<string, string> = {
   CANCELLED: "Cancelled",
   OPEN: "Open",
-  AWAITING_REVIEW: "Needs verdict",
+  AWAITING_REVIEW: "In review",
   VERIFIED: "Verified",
   MISSED: "Missed",
   RENEGOTIATED: "Renegotiated",

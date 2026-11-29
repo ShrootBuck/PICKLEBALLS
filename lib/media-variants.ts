@@ -9,6 +9,8 @@ export type MediaVariant = {
 
 // The full-size photo members open, and the smaller copies feeds load.
 export const photoMasterEdge = 4096;
+// Animated photos (GIFs) keep every frame, so their full size stays smaller.
+export const animatedPhotoEdge = 1280;
 export const photoWidths = [480, 1280];
 // Smaller video copies by short side. The published file keeps source resolution.
 export const videoRenditions = [{ short: 1080 }, { short: 720 }];

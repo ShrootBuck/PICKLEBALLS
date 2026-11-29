@@ -1,4 +1,4 @@
-import { History, List } from "lucide-react";
+import { ChevronRight, Circle, History, List } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HistoryNav } from "@/components/history/history-nav";
@@ -343,15 +343,19 @@ export default async function HistoryPage({
                       );
                     }
                     return (
-                      <div key={task.id} className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium">
-                          {task.title}
-                        </span>
+                      <div key={task.id} className="flex items-center gap-3">
+                        <Circle
+                          className="size-4 shrink-0 text-muted-foreground"
+                          aria-hidden
+                        />
+                        <span className="truncate text-sm">{task.title}</span>
                         <Badge
                           variant={taskStatusVariant(task.status)}
                           className="ml-auto shrink-0"
                         >
-                          {taskStatusLabel(task.status)}
+                          {task.status === "OPEN"
+                            ? "No proof"
+                            : taskStatusLabel(task.status)}
                         </Badge>
                       </div>
                     );
@@ -372,9 +376,7 @@ export default async function HistoryPage({
                             }
                           >
                             <div className="flex items-center gap-2">
-                              {valence == null ? (
-                                <Badge variant="secondary">Check-in</Badge>
-                              ) : (
+                              {valence != null && (
                                 <MoodBadge valence={valence} />
                               )}
                               <span className="ml-auto text-[11px] text-muted-foreground tabular-nums">
@@ -403,7 +405,7 @@ export default async function HistoryPage({
                               </p>
                             ) : null}
                             <Link
-                              className="mt-1 inline-flex min-h-11 items-center text-xs font-medium text-muted-foreground hover:text-foreground"
+                              className="-mb-1 inline-flex min-h-9 w-fit items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                               href={
                                 userUpdates.length
                                   ? postHref(
@@ -414,7 +416,8 @@ export default async function HistoryPage({
                                   : squadHref(membership.circleId, item.id)
                               }
                             >
-                              Open check-in and discussion
+                              View discussion
+                              <ChevronRight className="size-3.5" />
                             </Link>
                           </div>
                         );

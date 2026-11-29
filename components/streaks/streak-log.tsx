@@ -46,10 +46,12 @@ function logButtonLabel(streak: StreakView) {
 export function StreakLogButton({
   streak,
   size = "sm",
+  variant,
   className,
 }: {
   streak: StreakView;
   size?: ComponentProps<typeof Button>["size"];
+  variant?: ComponentProps<typeof Button>["variant"];
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -61,7 +63,7 @@ export function StreakLogButton({
     <>
       <Button
         size={size}
-        variant={quiet ? "outline" : "default"}
+        variant={variant ?? (quiet ? "outline" : "default")}
         className={className}
         onClick={() => setOpen(true)}
       >

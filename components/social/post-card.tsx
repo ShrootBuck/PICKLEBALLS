@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { PostAvatar } from "@/components/social/post-avatar";
-import { PostBody } from "@/components/social/post-body";
+import { PostBody, PostStatus } from "@/components/social/post-body";
 import {
   PostInteractions,
   PostMenu,
@@ -67,6 +67,7 @@ export function PostCard({
                   : " · Retired streak")}
           </p>
         </div>
+        <PostStatus post={post} />
         <PostMenu post={post} detail={detail} />
       </header>
       <PostBody post={post} />

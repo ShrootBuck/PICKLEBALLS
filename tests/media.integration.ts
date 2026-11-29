@@ -436,6 +436,40 @@ test("a photo is published full size with smaller copies and its original kept",
   expect(objects.size).toBe(count);
 });
 
+test("a GIF stays animated, at a capped size, in the full photo and its copies", async () => {
+  const path = join(directory, `${randomUUID()}.gif`);
+  const made = spawnSync("ffmpeg", [
+    "-loglevel",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "testsrc=size=1600x900:rate=10:duration=1",
+    path,
+  ]);
+  expect(made.status).toBe(0);
+  const content = new Uint8Array(await readFile(path));
+  const media = await photoTicket(content, "image/gif");
+  await processImageMedia(media.id);
+  const ready = await prisma.mediaUpload.findUniqueOrThrow({
+    where: { id: media.id },
+  });
+  expect(ready.mimeType).toBe("image/webp");
+  expect([ready.width, ready.height]).toEqual([1280, 720]);
+  const variants = mediaVariants(ready.variants);
+  expect(variants.map((item) => [item.width, item.height])).toEqual([
+    [480, 270],
+  ]);
+  for (const item of [ready.objectKey, ...variants.map((v) => v.key)]) {
+    const metadata = await sharp(objects.get(`/media/${item}`)?.bytes, {
+      animated: true,
+    }).metadata();
+    expect(metadata.format).toBe("webp");
+    expect(metadata.pages).toBe(10);
+  }
+  expect(objects.get(`/media/${ready.originalKey}`)?.type).toBe("image/gif");
+});
+
 test("an unreadable photo is refused and leaves nothing published", async () => {
   const media = await photoTicket(new TextEncoder().encode("not a photo"));
   await expect(processImageMedia(media.id)).rejects.toThrow(

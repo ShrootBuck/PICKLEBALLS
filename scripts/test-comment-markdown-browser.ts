@@ -84,7 +84,8 @@ try {
   await row.locator("del").waitFor();
   assert.equal(await row.locator("strong").innerText(), "Looks good");
   assert.equal(await row.locator("li").count(), 2);
-  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  await row.getByRole("button", { name: /^Options for / }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   assert.equal(await row.getByRole("textbox").inputValue(), body);
   await row.getByRole("textbox").fill(`${body}\n\n**Edited**`);
   await row.getByRole("button", { name: "Save", exact: true }).click();

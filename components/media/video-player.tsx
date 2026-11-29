@@ -22,14 +22,19 @@ export function VideoPlayer({
   slide,
   active = true,
   eager = false,
+  onSize,
 }: {
   src: string;
   label: string;
   slide?: number;
   active?: boolean;
   eager?: boolean;
+  /** Reports the video's frame size as soon as it is known, before playback. */
+  onSize?: (size: { width: number; height: number }) => void;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const reportSize = useRef(onSize);
+  reportSize.current = onSize;
   const position = useRef(0);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -53,6 +58,13 @@ export function VideoPlayer({
       connection?.saveData ||
       ["slow-2g", "2g"].includes(connection?.effectiveType ?? "");
     const alive = () => !controller.signal.aborted;
+    const measured = () => {
+      if (video.videoWidth && video.videoHeight)
+        reportSize.current?.({
+          width: video.videoWidth,
+          height: video.videoHeight,
+        });
+    };
     const restore = () => {
       if (position.current > 0 && Number.isFinite(video.duration))
         video.currentTime = Math.min(
@@ -95,6 +107,8 @@ export function VideoPlayer({
         if (!alive()) return;
         playback = ticket;
         setTimelapse(ticket.timelapse ?? null);
+        const full = ticket.sources?.[0];
+        if (full) reportSize.current?.(full);
         load(ticket, choose(ticket));
       } catch {
         if (alive()) setFailed(true);
@@ -140,6 +154,7 @@ export function VideoPlayer({
     );
     observer.observe(video);
     video.addEventListener("loadedmetadata", restore);
+    video.addEventListener("loadedmetadata", measured);
     video.addEventListener("play", play);
     video.addEventListener("seeking", seek);
     video.addEventListener("error", error);
@@ -153,6 +168,7 @@ export function VideoPlayer({
       document.removeEventListener("fullscreenchange", fullscreen);
       document.removeEventListener("visibilitychange", visibility);
       video.removeEventListener("loadedmetadata", restore);
+      video.removeEventListener("loadedmetadata", measured);
       video.removeEventListener("play", play);
       video.removeEventListener("seeking", seek);
       video.removeEventListener("error", error);

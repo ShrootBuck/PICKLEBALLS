@@ -1,6 +1,7 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Image as ImageIcon,
   Smartphone,
   Trophy,
   Upload,
@@ -235,19 +236,25 @@ export default async function ScreenTimePage({
                     </Avatar>
                   </Link>
                   <div className="min-w-0 flex-1">
-                    <Link
-                      href={memberHref(circleId, row.userId)}
-                      className="text-sm font-semibold"
-                    >
-                      {row.name}
-                      {row.userId === session.user.id ? " (you)" : ""}
-                    </Link>
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <Link
+                        href={memberHref(circleId, row.userId)}
+                        className="text-sm font-medium"
+                      >
+                        {row.name}
+                        {row.userId === session.user.id ? " (you)" : ""}
+                      </Link>
+                      {bestImprovement > 0 &&
+                        row.improvement === bestImprovement && (
+                          <Badge variant="secondary">Most improved</Badge>
+                        )}
+                    </p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {row.improvement === null
                         ? "No previous week to compare"
                         : row.improvement === 0
                           ? "Same as last week"
-                          : `${formatScreenTime(Math.abs(row.improvement))} ${row.improvement > 0 ? "less" : "more"} / day`}
+                          : `${formatScreenTime(Math.abs(row.improvement))}/day ${row.improvement > 0 ? "less" : "more"} than last week`}
                     </p>
                     {topAppsLabel && (
                       <p
@@ -257,15 +264,9 @@ export default async function ScreenTimePage({
                         {topAppsLabel}
                       </p>
                     )}
-                    {bestImprovement > 0 &&
-                      row.improvement === bestImprovement && (
-                        <Badge variant="secondary" className="mt-2">
-                          Most improved
-                        </Badge>
-                      )}
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <p className="text-sm font-semibold tabular-nums">
+                  <div className="flex shrink-0 items-center gap-1">
+                    <p className="text-sm font-medium tabular-nums">
                       {row.dailyAverageMinutes === null
                         ? "Not submitted"
                         : formatScreenTime(row.dailyAverageMinutes)}
@@ -275,17 +276,26 @@ export default async function ScreenTimePage({
                         href={`/api/media/${row.mediaId}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-xs text-muted-foreground underline underline-offset-4"
+                        className={buttonVariants({
+                          variant: "ghost",
+                          size: "icon-sm",
+                          className: "text-muted-foreground",
+                        })}
                         aria-label={`View ${row.name}’s screenshot`}
+                        title="View screenshot"
                       >
-                        Screenshot
+                        <ImageIcon />
                       </a>
                     ) : (
                       row.userId === session.user.id &&
                       week === latest && (
                         <Link
                           href="#upload"
-                          className="text-xs text-primary underline"
+                          className={buttonVariants({
+                            variant: "outline",
+                            size: "xs",
+                            className: "ml-1",
+                          })}
                         >
                           Add yours
                         </Link>

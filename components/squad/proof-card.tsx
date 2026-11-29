@@ -49,11 +49,18 @@ export type ProofCardData = {
   replies: ThreadReply[];
 };
 
-function statusBadge(status: ProofCardData["reviewStatus"]) {
-  if (status === "APPROVED") return <Badge variant="success">Verified</Badge>;
-  if (status === "CHALLENGED")
+function statusBadge(proof: ProofCardData) {
+  if (proof.reviewStatus === "APPROVED")
+    return <Badge variant="success">Verified</Badge>;
+  if (proof.reviewStatus === "CHALLENGED")
     return <Badge variant="destructive">Challenged</Badge>;
-  return <Badge variant="secondary">Needs verdict</Badge>;
+  return (
+    <Badge variant="secondary" className="tabular-nums">
+      {proof.requiredApprovals === 0
+        ? "Solo circle"
+        : `${proof.approvals}/${proof.requiredApprovals} approvals`}
+    </Badge>
+  );
 }
 
 export function ProofCard({
@@ -79,9 +86,6 @@ export function ProofCard({
   const meta = [
     ...(compact ? [] : [proof.ownerName]),
     proof.isLate ? "Late" : "On time",
-    proof.requiredApprovals === 0
-      ? "Solo circle"
-      : `${proof.approvals}/${proof.requiredApprovals} approvals`,
   ].join(" · ");
 
   return (
@@ -113,7 +117,7 @@ export function ProofCard({
               {proof.expired ? (
                 <Badge variant="destructive">Expired</Badge>
               ) : (
-                statusBadge(proof.reviewStatus)
+                statusBadge(proof)
               )}
             </CardAction>
           </CardHeader>
@@ -135,23 +139,19 @@ export function ProofCard({
             ) : null}
             {!proof.expired && proof.reviewStatus === "PENDING" ? (
               proof.ownerId === viewerId ? (
-                <Badge variant="secondary" className="w-fit">
-                  Your proof. Friends decide
-                </Badge>
+                <p className="text-xs text-muted-foreground">
+                  Waiting for your circle to review it
+                </p>
               ) : proof.alreadyReviewed ? (
                 <div className="flex min-w-0 flex-col gap-2">
-                  <Badge variant="outline" className="w-fit">
-                    You already voted
-                  </Badge>
+                  <p className="text-xs text-muted-foreground">
+                    You already reviewed this
+                  </p>
                   {proof.myReview?.note ? (
                     <CommentMarkdown>{proof.myReview.note}</CommentMarkdown>
                   ) : null}
                 </div>
-              ) : (
-                <Badge variant="secondary" className="w-fit">
-                  Waiting for your review
-                </Badge>
-              )
+              ) : null
             ) : null}
             <Separator />
             <SocialReplyThread

@@ -3600,6 +3600,17 @@ section:first-child > .mood-group-label {
 .like-button[aria-pressed="true"] {
   color: var(--like);
 }
+/* Comment options stay out of the way until a row is hovered or focused.
+   Touch screens have no hover, so they always show the menu. */
+@media (hover: hover) {
+  .reply-item .reply-menu:not([data-popup-open]) {
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  .reply-item:is(:hover, :focus-within) .reply-menu {
+    opacity: 1;
+  }
+}
 .like-button svg[data-pop] {
   animation: pop-in 0.55s var(--ease-bounce);
 }
@@ -4205,19 +4216,13 @@ section:first-child > .mood-group-label {
 }
 .streak-today-row {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  align-items: start;
-  gap: 10px 12px;
-  padding-block: 14px;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
 }
 .streak-today-row + .streak-today-row {
   border-top: 1px solid var(--border);
-}
-.streak-today-action {
-  grid-column: 2;
-}
-.streak-today-action > [data-slot="button"] {
-  width: 100%;
 }
 .feed-prompt-top {
   display: flex;

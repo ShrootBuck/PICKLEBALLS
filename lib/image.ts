@@ -3,7 +3,11 @@ import "server-only";
 import sharp from "sharp";
 import { DomainError } from "@/lib/errors";
 import { maxPhotoBytes } from "@/lib/media-policy";
-import { photoMasterEdge, photoWidthsFor } from "@/lib/media-variants";
+import {
+  animatedPhotoEdge,
+  photoMasterEdge,
+  photoWidthsFor,
+} from "@/lib/media-variants";
 
 const allowedFormats = new Set(["jpeg", "png", "webp", "heif"]);
 const allowedMimeTypes = new Set([
@@ -13,6 +17,10 @@ const allowedMimeTypes = new Set([
   "image/heic",
   "image/heif",
 ]);
+// Attachments also accept GIFs, which stay animated as animated WebP.
+const attachmentFormats = new Set([...allowedFormats, "gif"]);
+const attachmentMimeTypes = new Set([...allowedMimeTypes, "image/gif"]);
+const pixelLimit = 100_000_000;
 export const maxUploadBytes = maxPhotoBytes;
 
 export async function sanitizeImage(file: File) {
@@ -28,7 +36,7 @@ export async function sanitizeImage(file: File) {
   try {
     metadata = await sharp(input, {
       failOn: "error",
-      limitInputPixels: 100_000_000,
+      limitInputPixels: pixelLimit,
     }).metadata();
   } catch {
     throw new DomainError("Could not read that image. Try another file.");
@@ -40,7 +48,7 @@ export async function sanitizeImage(file: File) {
   try {
     const { data, info } = await sharp(input, {
       failOn: "error",
-      limitInputPixels: 100_000_000,
+      limitInputPixels: pixelLimit,
     })
       .rotate()
       .resize({
@@ -75,56 +83,83 @@ export type RenderedPhoto = {
 
 // The smaller copies feeds load, made from an already sanitized photo.
 export async function photoVariants(photo: Uint8Array, width: number) {
+  const animated = await isAnimated(photo);
   const variants: RenderedPhoto[] = [];
   for (const target of photoWidthsFor(width)) {
-    const { data, info } = await sharp(photo, { limitInputPixels: 100_000_000 })
+    const { data, info } = await sharp(photo, {
+      animated,
+      limitInputPixels: pixelLimit,
+    })
       .resize({ width: target, withoutEnlargement: true })
       .webp({ quality: 80, effort: 4 })
       .toBuffer({ resolveWithObject: true });
     variants.push({
       data: new Uint8Array(data),
       width: info.width,
-      height: info.height,
+      // Animated output stacks every frame; keep one frame's height.
+      height: info.pageHeight ?? info.height,
     });
   }
   return variants;
 }
 
+async function isAnimated(photo: Uint8Array) {
+  const { pages } = await sharp(photo, {
+    limitInputPixels: pixelLimit,
+  }).metadata();
+  return (pages ?? 1) > 1;
+}
+
 // One decode of the upload yields the full-size photo; copies derive from it.
 export async function renderPhoto(input: Uint8Array, mimeType: string) {
-  if (!allowedMimeTypes.has(mimeType.toLowerCase()))
-    throw new DomainError("Use a PNG, JPEG, WebP, or HEIC image.");
-  let metadata: { format?: string } | undefined;
+  if (!attachmentMimeTypes.has(mimeType.toLowerCase()))
+    throw new DomainError("Use a PNG, JPEG, WebP, HEIC, or GIF image.");
+  let metadata:
+    | { format?: string; width?: number; height?: number; pages?: number }
+    | undefined;
   try {
     metadata = await sharp(input, {
       failOn: "error",
-      limitInputPixels: 100_000_000,
+      limitInputPixels: pixelLimit,
     }).metadata();
   } catch {
     throw new DomainError("Could not read that image. Try another file.");
   }
-  if (!metadata.format || !allowedFormats.has(metadata.format))
-    throw new DomainError("Use a real PNG, JPEG, WebP, or HEIC image.");
+  if (!metadata.format || !attachmentFormats.has(metadata.format))
+    throw new DomainError("Use a real PNG, JPEG, WebP, HEIC, or GIF image.");
+  const pages = metadata.pages ?? 1;
+  const animated = pages > 1;
+  // Every frame is decoded, so the pixel budget covers the whole animation.
+  if (
+    animated &&
+    (metadata.width ?? 0) * (metadata.height ?? 0) * pages > pixelLimit
+  )
+    throw new DomainError(
+      "That GIF is too long or too large. Try a shorter one.",
+    );
+  const edge = animated ? animatedPhotoEdge : photoMasterEdge;
   try {
     const { data, info } = await sharp(input, {
+      animated,
       failOn: "error",
-      limitInputPixels: 100_000_000,
+      limitInputPixels: animated ? false : pixelLimit,
     })
       .rotate()
       .resize({
-        width: photoMasterEdge,
-        height: photoMasterEdge,
+        width: edge,
+        height: edge,
         fit: "inside",
         withoutEnlargement: true,
       })
-      .webp({ quality: 90, effort: 4 })
+      .webp({ quality: animated ? 82 : 90, effort: 4 })
       .toBuffer({ resolveWithObject: true });
-    if (!info.width || !info.height)
+    const height = info.pageHeight ?? info.height;
+    if (!info.width || !height)
       throw new DomainError("Could not decode image.");
     const master: RenderedPhoto = {
       data: new Uint8Array(data),
       width: info.width,
-      height: info.height,
+      height,
     };
     return { master, variants: await photoVariants(master.data, info.width) };
   } catch (error) {
@@ -135,7 +170,7 @@ export async function renderPhoto(input: Uint8Array, mimeType: string) {
 
 export async function photoSize(photo: Uint8Array) {
   const { width, height } = await sharp(photo, {
-    limitInputPixels: 100_000_000,
+    limitInputPixels: pixelLimit,
   }).metadata();
   if (!width || !height) throw new Error("Could not measure photo.");
   return { width, height };

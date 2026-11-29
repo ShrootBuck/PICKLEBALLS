@@ -30,7 +30,6 @@ const { POST: reply } = await import("@/app/api/replies/route");
 const { getFeedPage } = await import("@/lib/social-data");
 const { isBlockedPair, notificationContentHidden, notificationVisibility } =
   await import("@/lib/moderation");
-const { allowedCommunityText } = await import("@/lib/community-text");
 let first = "",
   second = "";
 async function post(user: string, body: object, origin = "http://localhost") {
@@ -210,11 +209,4 @@ test("blocking prevents interaction in both directions and can be undone", async
   );
   expect(await isBlockedPair(writer, reader)).toBe(false);
   expect(await feed(reader)).toContain(second);
-});
-test("text screening rejects explicit harassment and accepts ordinary circle conversation", () => {
-  expect(allowedCommunityText("GO KiLL yourself")).toBe(false);
-  expect(allowedCommunityText("I’ll kill you")).toBe(false);
-  expect(allowedCommunityText("I will finish this workout tomorrow")).toBe(
-    true,
-  );
 });

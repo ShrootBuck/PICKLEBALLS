@@ -15,7 +15,7 @@ import {
 import type { StreakView } from "@/lib/streak-policy";
 
 function hint(view: StreakView) {
-  return `${view.summary.current} ${countLabel(view.kind, view.summary.current)}. Log today.`;
+  return `${view.summary.current} ${countLabel(view.kind, view.summary.current)}`;
 }
 
 export function StreakToday({ streaks }: { streaks: StreakView[] }) {
@@ -57,7 +57,7 @@ export function StreakToday({ streaks }: { streaks: StreakView[] }) {
                 <p className="text-xs text-muted-foreground">{hint(view)}</p>
               </div>
               <div className="streak-today-action">
-                <StreakLogButton streak={view} />
+                <StreakLogButton streak={view} variant="outline" />
               </div>
             </li>
           ))}

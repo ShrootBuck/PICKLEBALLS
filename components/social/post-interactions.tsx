@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { DeleteAction } from "@/components/settings/delete-action";
 import { LikedBy } from "@/components/social/liked-by";
-import { PostBody } from "@/components/social/post-body";
+import { PostBody, PostStatus } from "@/components/social/post-body";
 import { useSocial } from "@/components/social/social-provider";
 import {
   SocialReplyThread,
@@ -395,24 +395,20 @@ function PostComments({
                   ? "Screen time and comments"
                   : "Check-in and comments"}
           </DialogTitle>
-          <DialogDescription>
-            {post.author.name} ·{" "}
-            {post.kind === "proof"
-              ? post.title
-              : post.kind === "streak"
-                ? post.streakTitle
-                : post.kind === "screen-time"
-                  ? screenTimeWeekLabel(post.weekStart)
-                  : "Check-in"}
-            {snapshot.reviewStatus === "PENDING" &&
-              snapshot.requiredApprovals > 0 && (
-                <>
-                  {" · "}
-                  {snapshot.approvalCount}/{snapshot.requiredApprovals}{" "}
-                  approvals
-                </>
-              )}
-          </DialogDescription>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <DialogDescription>
+              {post.author.name} ·{" "}
+              {post.kind === "proof"
+                ? post.title
+                : post.kind === "streak"
+                  ? post.streakTitle
+                  : post.kind === "screen-time"
+                    ? screenTimeWeekLabel(post.weekStart)
+                    : "Check-in"}
+            </DialogDescription>
+            {(snapshot.reviewStatus !== "PENDING" ||
+              snapshot.requiredApprovals > 0) && <PostStatus post={snapshot} />}
+          </div>
         </DialogHeader>
         <div className="post-discussion-layout">
           <div className="post-discussion-post">

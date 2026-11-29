@@ -47,7 +47,11 @@ import { formatReplyTime } from "@/lib/time";
 export function AddTaskButton() {
   const { openComposer } = useSocial();
   return (
-    <Button size="sm" onClick={() => openComposer({ mode: "task" })}>
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={() => openComposer({ mode: "task" })}
+    >
       <Plus data-icon="inline-start" /> Add task
     </Button>
   );
@@ -196,6 +200,11 @@ export function TaskList({
 }) {
   const timeZone = useTimeZone();
   const { circleId, openComposer } = useSocial();
+  // Only name the circle's time zone when it differs from this device's.
+  const [localZone, setLocalZone] = useState<string | null>(null);
+  useEffect(() => {
+    setLocalZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  }, []);
   useEffect(() => {
     if (focusId)
       document
@@ -244,8 +253,8 @@ export function TaskList({
                   <Circle className="size-5" />
                 )}
               </span>
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <h3 className="text-base font-semibold leading-snug">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <h3 className="text-base font-medium leading-snug">
                   {task.proof ? (
                     <Link href={postHref(circleId, "proof", task.proof.id)}>
                       {task.title}
@@ -254,28 +263,34 @@ export function TaskList({
                     task.title
                   )}
                 </h3>
-                <p className="text-xs text-muted-foreground">
-                  Proof due {formatReplyTime(task.dueAt, timeZone)} ·{" "}
-                  {timeZone.replaceAll("_", " ")}
-                </p>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    Proof due {formatReplyTime(task.dueAt, timeZone)}
+                    {localZone && localZone !== timeZone
+                      ? ` · ${timeZone.replaceAll("_", " ")}`
+                      : null}
+                  </p>
+                  {task.status !== "OPEN" ||
+                  task.proof?.reviewStatus === "CHALLENGED" ? (
+                    <Badge
+                      variant={
+                        task.proof?.reviewStatus === "CHALLENGED"
+                          ? "destructive"
+                          : taskStatusVariant(task.status)
+                      }
+                    >
+                      {task.proof?.reviewStatus === "CHALLENGED"
+                        ? "Challenged"
+                        : taskStatusLabel(task.status)}
+                    </Badge>
+                  ) : null}
+                </div>
                 {task.repeat && (
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Repeat className="size-3.5 shrink-0" />
                     {repeatLabel(task.repeat.weekdays)}
                   </p>
                 )}
-                <Badge
-                  variant={
-                    task.proof?.reviewStatus === "CHALLENGED"
-                      ? "destructive"
-                      : taskStatusVariant(task.status)
-                  }
-                  className="mt-1 w-fit"
-                >
-                  {task.proof?.reviewStatus === "CHALLENGED"
-                    ? "Challenged"
-                    : taskStatusLabel(task.status)}
-                </Badge>
               </div>
               {mine &&
                 !["VERIFIED", "MISSED", "CANCELLED"].includes(task.status) && (

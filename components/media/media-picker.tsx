@@ -57,7 +57,7 @@ export function MediaPicker({
         }).success
       ) {
         problems.push(
-          `${file.name}: choose a supported photo up to 100 MB or video up to 5 GB. Empty files cannot be attached.`,
+          `${file.name} can't be attached. Use a photo or GIF up to 100 MB, or a video up to 5 GB.`,
         );
       } else if (next.length >= maxMediaCount) {
         problems.push(
@@ -134,7 +134,7 @@ export function MediaPicker({
           multiple
           className="sr-only"
           tabIndex={-1}
-          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,video/mp4,video/webm,video/quicktime,.mkv,.avi,.m4v,.mpg,.mpeg,.ts"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif,.heic,.heif,.gif,video/mp4,video/webm,video/quicktime,.mkv,.avi,.m4v,.mpg,.mpeg,.ts"
           disabled={disabled}
           aria-invalid={Boolean(error)}
           aria-describedby={`${id}-help`}
