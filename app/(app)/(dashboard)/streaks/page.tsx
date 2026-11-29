@@ -94,7 +94,7 @@ export default async function StreaksPage({
                   </Avatar>
                   {member.name}
                 </Link>
-                <div className="flex flex-col gap-[18px]">
+                <div className="flex flex-col gap-5">
                   {streaks.map((view) => (
                     <StreakCard key={view.id} view={view} />
                   ))}

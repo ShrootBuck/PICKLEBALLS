@@ -8,30 +8,35 @@ import {
   LockKeyhole,
   MessageCircle,
   Paperclip,
-  Plus,
   Users,
 } from "lucide-react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 
 const features = [
   {
     icon: ListTodo,
-    title: "A plan for today.",
+    title: "A plan for today",
     description:
       "Get your tasks out of your head. Set deadlines, share proof of what you finish, and let your circle hold you to it.",
     detail: "Daily tasks · Proof of progress · Circle reviews",
   },
   {
     icon: Flame,
-    title: "Habits that add up.",
+    title: "Habits that add up",
     description:
       "Keep a streak going and check in on your week. Compare screen time with your circle when you need a little perspective.",
     detail: "Streaks · Check-ins · Weekly screen time",
   },
   {
     icon: Users,
-    title: "Your people, in on it.",
+    title: "Your people, in on it",
     description:
       "Share progress, cheer on a friend, and weigh in on each other's proof. Everyone can see who showed up today.",
     detail: "Circle feed · Comments · Peer reviews",
@@ -77,7 +82,7 @@ function DayPreview() {
   return (
     <figure className="landing-preview">
       <figcaption className="landing-preview-caption">
-        <span>A LITTLE LOOK INSIDE</span>
+        <span>A little look inside</span>
         <span>Example day</span>
       </figcaption>
       <div className="landing-app-preview">
@@ -96,7 +101,7 @@ function DayPreview() {
         <div className="landing-preview-body">
           <div className="flex items-end justify-between gap-3">
             <div>
-              <p className="landing-eyebrow">YOUR DAY, AT A GLANCE</p>
+              <p className="landing-eyebrow">Your day, at a glance</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight">
                 Good afternoon.
               </h2>
@@ -109,8 +114,8 @@ function DayPreview() {
           </div>
           <div className="landing-proof">
             <div className="flex items-center gap-2 text-xs font-medium">
-              <Paperclip className="size-4" aria-hidden="true" /> PROOF OF
-              PROGRESS
+              <Paperclip className="size-4" aria-hidden="true" /> Proof of
+              progress
               <span className="ml-auto flex items-center gap-1.5">
                 <span className="landing-status-dot" /> Shared
               </span>
@@ -164,9 +169,7 @@ function DayPreview() {
           <div className="landing-preview-streak">
             <Flame className="size-5 text-primary" aria-hidden="true" />
             <div>
-              <p className="text-sm font-medium">
-                A little reading, every day.
-              </p>
+              <p className="text-sm font-medium">A little reading, every day</p>
               <p className="mt-1 text-xs text-muted-foreground">7-day streak</p>
             </div>
             <div
@@ -241,8 +244,8 @@ export function LandingPage() {
         >
           <div className="landing-hero-copy">
             <p className="landing-eyebrow flex items-center gap-2">
-              <span className="landing-status-dot" /> PRODUCTIVITY FOR STUDENT
-              GROUPS
+              <span className="landing-status-dot" /> Productivity for student
+              groups
             </p>
             <h1 id="landing-title">
               Make
@@ -269,7 +272,7 @@ export function LandingPage() {
                 <ArrowDown data-icon="inline-end" />
               </a>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">Free to use.</p>
+            <p className="mt-4 text-xs text-muted-foreground">Free to use</p>
           </div>
           <DayPreview />
         </section>
@@ -280,7 +283,7 @@ export function LandingPage() {
         >
           <div className="landing-section-heading">
             <div>
-              <p className="landing-eyebrow">A PLACE TO GET GOING</p>
+              <p className="landing-eyebrow">A place to get going</p>
               <h2 id="features-title">
                 Less "I'll do it later."
                 <br />
@@ -322,10 +325,10 @@ export function LandingPage() {
             <span className="landing-orbit-person landing-person-four">E</span>
             <span className="landing-circle-center">p.</span>
             <span className="landing-orbit-label">
-              <Flame className="size-4" /> Day 12 of reading.
+              <Flame className="size-4" /> Day 12 of reading
             </span>
             <span className="landing-orbit-label landing-orbit-label-bottom">
-              <CheckCheck className="size-4" /> Proof approved.
+              <CheckCheck className="size-4" /> Proof approved
             </span>
           </div>
           <div className="landing-circle-copy">
@@ -348,21 +351,21 @@ export function LandingPage() {
                   className="size-4 shrink-0 text-primary"
                   aria-hidden="true"
                 />{" "}
-                Share the work you actually finished.
+                Share the work you actually finished
               </li>
               <li className="flex items-center gap-3">
                 <MessageCircle
                   className="size-4 shrink-0 text-primary"
                   aria-hidden="true"
                 />{" "}
-                Catch up in your circle's feed.
+                Catch up in your circle's feed
               </li>
               <li className="flex items-center gap-3">
                 <Flame
                   className="size-4 shrink-0 text-primary"
                   aria-hidden="true"
                 />{" "}
-                Keep each other's streaks alive.
+                Keep each other's streaks alive
               </li>
             </ul>
           </div>
@@ -373,23 +376,23 @@ export function LandingPage() {
         >
           <div className="landing-section-heading">
             <div>
-              <p className="landing-eyebrow">BRING YOUR FRIENDS</p>
+              <p className="landing-eyebrow">Bring your friends</p>
               <h2 id="start-title">Start small. Start together.</h2>
             </div>
             <StartLink />
           </div>
           <ol className="landing-steps">
             {[
-              ["01", "Make it yours.", "Sign in and create your circle."],
+              ["01", "Make it yours", "Sign in and create your circle"],
               [
                 "02",
-                "Send the invite.",
-                "Share your circle's link with your friends.",
+                "Send the invite",
+                "Share your circle's link with your friends",
               ],
               [
                 "03",
-                "Pick one thing.",
-                "Add a task, start a habit, or make a plan together.",
+                "Pick one thing",
+                "Add a task, start a habit, or make a plan together",
               ],
             ].map(([number, title, body]) => (
               <li key={number}>
@@ -408,31 +411,30 @@ export function LandingPage() {
           aria-labelledby="faq-title"
         >
           <div>
-            <p className="landing-eyebrow">BEFORE YOU JUMP IN</p>
+            <p className="landing-eyebrow">Before you jump in</p>
             <h2 id="faq-title">
               A few good
               <br />
               questions.
             </h2>
           </div>
-          <div>
+          <Accordion multiple className="landing-questions">
             {questions.map(([question, answer]) => (
-              <details key={question} className="landing-question">
-                <summary>
-                  {question}
-                  <Plus className="size-4 shrink-0" aria-hidden="true" />
-                </summary>
-                <p>{answer}</p>
-              </details>
+              <AccordionItem key={question} value={question}>
+                <AccordionTrigger>{question}</AccordionTrigger>
+                <AccordionContent>
+                  <p>{answer}</p>
+                </AccordionContent>
+              </AccordionItem>
             ))}
-          </div>
+          </Accordion>
         </section>
         <section
           className="landing-final landing-container"
           aria-labelledby="final-title"
         >
           <div className="landing-final-inner">
-            <p className="landing-eyebrow">YOUR NEXT GOOD DAY STARTS HERE</p>
+            <p className="landing-eyebrow">Your next good day starts here</p>
             <h2 id="final-title">
               Got things to do?
               <br />
@@ -452,7 +454,7 @@ export function LandingPage() {
           </span>{" "}
           Pickle Balls
         </a>
-        <p>Made for the things you want to do.</p>
+        <p>Made for the things you want to do</p>
         <nav aria-label="Footer navigation">
           <a href="/changelog">What's new</a>
           <a href="/privacy">Privacy</a>

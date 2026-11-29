@@ -1,6 +1,6 @@
 "use client";
 import { MessageCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useSocial } from "@/components/social/social-provider";
 import {
   SocialReplyThread,
@@ -16,7 +16,10 @@ export function TaskDiscussion({
   taskId,
   title,
   focused,
+  actions,
 }: {
+  /** Task actions shown at the end of the discussion toggle's row. */
+  actions?: ReactNode;
   taskId: string;
   title: string;
   focused?: boolean;
@@ -66,17 +69,20 @@ export function TaskDiscussion({
     };
   }, [taskId, open, attempt]);
   return (
-    <div className="mt-2">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="-ml-2"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-      >
-        <MessageCircle data-icon="inline-start" />
-        {open ? "Hide discussion" : "Discuss task"}
-      </Button>
+    <div>
+      <div className="task-actions">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-2 mr-auto"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+        >
+          <MessageCircle data-icon="inline-start" />
+          {open ? "Hide discussion" : "Discuss task"}
+        </Button>
+        {actions}
+      </div>
       {open && (
         <div className="mt-3">
           {error ? (

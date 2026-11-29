@@ -5,6 +5,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSocial } from "@/components/social/social-provider";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
@@ -155,24 +163,27 @@ export function SoloInviteCard() {
   const { solo } = useSocial();
   if (!solo) return null;
   return (
-    <section
+    <Card
+      role="region"
       aria-labelledby="today-solo-invite"
-      className="today-card today-solo-invite"
+      className="today-panel"
     >
-      <div className="today-card-header">
-        <h2 id="today-solo-invite" className="today-card-title">
-          It's just you in here
-        </h2>
-        <UserPlus className="size-4 text-muted-foreground" />
-      </div>
-      <div className="flex flex-col gap-3 px-[18px] pb-[18px]">
+      <CardHeader>
+        <CardTitle>
+          <h2 id="today-solo-invite">It's just you in here</h2>
+        </CardTitle>
+        <CardAction>
+          <UserPlus className="size-4 text-muted-foreground" />
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
         <p className="text-sm leading-relaxed text-muted-foreground">
           Pickle Balls works best with friends keeping each other honest. Until
           then, you can mark tasks done without posting proof.
         </p>
         <SoloInviteActions />
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -187,14 +198,16 @@ export function SoloInviteNotice({
   const { solo } = useSocial();
   if (!solo) return null;
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-5">
-      <div className="flex flex-col gap-1">
-        <p className="text-sm font-semibold">{title}</p>
-        <p className="text-sm leading-relaxed text-muted-foreground">
+    <Card>
+      <CardHeader>
+        <CardTitle className="font-semibold">{title}</CardTitle>
+        <CardDescription className="leading-relaxed">
           {children}
-        </p>
-      </div>
-      <SoloInviteActions />
-    </div>
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <SoloInviteActions />
+      </CardContent>
+    </Card>
   );
 }

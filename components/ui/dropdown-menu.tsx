@@ -174,7 +174,7 @@ function DropdownMenuCheckboxItem({
         className="pointer-events-none absolute right-2 flex items-center justify-center"
         data-slot="dropdown-menu-checkbox-item-indicator"
       >
-        <MenuPrimitive.CheckboxItemIndicator className="animate-in duration-300 ease-bounce zoom-in-50">
+        <MenuPrimitive.CheckboxItemIndicator className="animate-in duration-150 ease-settle zoom-in-75">
           <CheckIcon />
         </MenuPrimitive.CheckboxItemIndicator>
       </span>
@@ -214,7 +214,7 @@ function DropdownMenuRadioItem({
         className="pointer-events-none absolute right-2 flex items-center justify-center"
         data-slot="dropdown-menu-radio-item-indicator"
       >
-        <MenuPrimitive.RadioItemIndicator className="animate-in duration-300 ease-bounce zoom-in-50">
+        <MenuPrimitive.RadioItemIndicator className="animate-in duration-150 ease-settle zoom-in-75">
           <CheckIcon />
         </MenuPrimitive.RadioItemIndicator>
       </span>
@@ -244,7 +244,7 @@ function DropdownMenuShortcut({
     <span
       data-slot="dropdown-menu-shortcut"
       className={cn(
-        "ml-auto text-xs tracking-widest text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground",
+        "ml-auto font-mono text-xs text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground",
         className,
       )}
       {...props}

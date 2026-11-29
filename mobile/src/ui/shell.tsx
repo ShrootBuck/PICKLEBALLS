@@ -175,7 +175,7 @@ function RootBar() {
   );
 }
 
-/** Soft accent light behind the content, so the bars have something to bend. */
+/** Faint accent light behind the content, so the bars have something to bend. */
 export function Backdrop({ scrolling = false }: { scrolling?: boolean }) {
   const { accent } = useTheme();
   // Inside a scroll view the light starts above the content, under the bar,
@@ -194,7 +194,7 @@ export function Backdrop({ scrolling = false }: { scrolling?: boolean }) {
       }}
     >
       <LinearGradient
-        colors={[alpha(accent, 0.3), alpha(accent, 0.07), "transparent"]}
+        colors={[alpha(accent, 0.12), alpha(accent, 0.03), "transparent"]}
         locations={[0, 0.5, 1]}
         start={{ x: 0.1, y: 0 }}
         end={{ x: 0.9, y: 1 }}

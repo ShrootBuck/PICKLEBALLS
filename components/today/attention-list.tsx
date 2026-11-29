@@ -1,5 +1,20 @@
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item";
 
 export type AttentionItem = {
   key: string;
@@ -12,36 +27,41 @@ export type AttentionItem = {
 export function AttentionList({ items }: { items: AttentionItem[] }) {
   if (!items.length) return null;
   return (
-    <section
+    <Card
+      role="region"
       aria-labelledby="today-attention"
-      className="today-card today-attention"
+      className="today-panel"
     >
-      <div className="today-card-header">
-        <h2 id="today-attention" className="today-card-title">
-          Needs your attention
-        </h2>
-        <span className="text-xs tabular-nums text-muted-foreground">
+      <CardHeader>
+        <CardTitle>
+          <h2 id="today-attention">Needs your attention</h2>
+        </CardTitle>
+        <CardAction className="font-mono text-xs tabular-nums text-muted-foreground">
           {items.length}
-        </span>
-      </div>
-      <ul className="flex flex-col">
-        {items.map((item) => (
-          <li key={item.key}>
-            <Link href={item.href} className="attention-row">
-              <span className="attention-icon">
-                <item.icon className="size-[18px]" />
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-sm font-semibold">{item.title}</span>
-                <span className="text-xs leading-relaxed text-muted-foreground">
-                  {item.description}
-                </span>
-              </span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="px-2">
+        <ul className="flex flex-col gap-1">
+          {items.map((item) => (
+            <li key={item.key}>
+              <Item render={<Link href={item.href} />}>
+                <ItemMedia variant="icon" className="attention-icon">
+                  <item.icon />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle>{item.title}</ItemTitle>
+                  <ItemDescription className="text-xs">
+                    {item.description}
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                </ItemActions>
+              </Item>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }

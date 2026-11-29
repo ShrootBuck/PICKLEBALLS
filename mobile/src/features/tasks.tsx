@@ -823,7 +823,7 @@ function Progress({ tasks }: { tasks: SocialTask[] }) {
       <View style={[layout.row, { alignItems: "baseline", gap: 6 }]}>
         <T
           size={34}
-          weight="700"
+          weight="600"
           style={{ lineHeight: 38, fontVariant: ["tabular-nums"] }}
         >
           {done}
@@ -912,7 +912,7 @@ export function Today({ initialTask }: { initialTask?: string }) {
           {date}
         </T>
         <T size={15} color={c.muted}>
-          {greeting}, {boot?.viewer?.name.split(" ")[0]}.
+          {greeting}, {boot?.viewer?.name.split(" ")[0]}
         </T>
       </View>
       {data.tasks.length > 0 && <Progress tasks={data.tasks} />}

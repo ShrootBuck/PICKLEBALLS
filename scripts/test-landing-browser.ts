@@ -85,12 +85,12 @@ try {
   );
   await page.getByRole("link", { name: "Take a look" }).click();
   await page.waitForURL(`${app}/#how-it-works`);
-  const question = page
-    .locator("summary")
-    .filter({ hasText: "What do I need to get started?" });
+  const question = page.getByRole("button", {
+    name: "What do I need to get started?",
+  });
   await question.focus();
   await page.keyboard.press("Enter");
-  assert.equal(await question.locator("..").getAttribute("open"), "");
+  assert.equal(await question.getAttribute("aria-expanded"), "true");
   assert.ok(
     await page
       .getByText("Sign in, create a circle, and send your friends an invite.", {

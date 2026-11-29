@@ -35,20 +35,6 @@ export async function generateMetadata(): Promise<Metadata> {
       };
 }
 
-function greeting(now: Date, timeZone: string) {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      hour: "numeric",
-      hourCycle: "h23",
-    }).format(now),
-  );
-  if (hour < 5) return "Up late";
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
 export default async function TodayPage({
   searchParams,
 }: {
@@ -134,10 +120,7 @@ export default async function TodayPage({
           </AlertDescription>
         </Alert>
       ) : null}
-      <TodaySummary
-        greeting={greeting(new Date(), membership.circle.timeZone)}
-        date={formatDayLong(day).replace(/, \d{4}$/, "")}
-      />
+      <TodaySummary date={formatDayLong(day).replace(/, \d{4}$/, "")} />
       <div className="today-grid">
         <div className="today-column">
           <div className="today-slot">

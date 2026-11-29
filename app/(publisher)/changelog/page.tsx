@@ -98,7 +98,7 @@ export default async function ChangelogPage() {
           {groups.map((group) => (
             <section key={group.key} aria-label={group.label}>
               <div className="mb-3 flex items-center gap-3">
-                <h2 className="shrink-0 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <h2 className="shrink-0 text-xs font-medium text-muted-foreground">
                   {group.label}
                 </h2>
                 <div aria-hidden="true" className="h-px flex-1 bg-border" />

@@ -218,7 +218,7 @@ export function T({
           fontWeight: weight,
           fontFamily: fontFamily(weight),
           letterSpacing:
-            size * (size >= 24 ? -0.035 : size >= 16 ? -0.02 : -0.011),
+            size * (size >= 24 ? -0.02 : size >= 16 ? -0.01 : 0),
         },
         style,
       ]}
@@ -239,12 +239,10 @@ export function Kicker({
       style={{
         fontSize: 11,
         lineHeight: 16,
-        fontWeight: "600",
-        fontFamily: fontFamily("600"),
+        fontWeight: "500",
+        fontFamily: fontFamily("500"),
         flexShrink: 1,
-        letterSpacing: 0.9,
         color,
-        textTransform: "uppercase",
       }}
     >
       {children}
@@ -279,7 +277,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
         </Text>
       </View>
       {!compact && (
-        <T weight="600" size={17} style={{ letterSpacing: -0.7 }}>
+        <T weight="600" size={17} style={{ letterSpacing: -0.2 }}>
           pickle balls
         </T>
       )}
@@ -1065,7 +1063,7 @@ export function Sheet({
               },
             ]}
           >
-            <T size={20} weight="700" style={layout.flex} lines={2}>
+            <T size={20} weight="600" style={layout.flex} lines={2}>
               {title}
             </T>
             <Pressable

@@ -4,6 +4,15 @@ import { useState } from "react";
 import { useSocial } from "@/components/social/social-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { appFetch } from "@/lib/app-refresh";
 import {
   type ModerationKind,
@@ -58,18 +67,31 @@ export function Safety({
             <CardTitle>Report or block</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col items-start gap-3">
-            <label className="flex flex-col gap-2 text-sm">
-              Reason for reporting
-              <select
-                className="rounded-md border bg-background p-2 text-foreground"
+            <Field className="max-w-xs">
+              <FieldLabel htmlFor="report-reason">
+                Reason for reporting
+              </FieldLabel>
+              <Select
+                items={reportReasons.map((r) => ({ value: r, label: r }))}
                 value={reason}
-                onChange={(e) => setReason(e.target.value)}
+                onValueChange={(value) => {
+                  if (value !== null) setReason(value);
+                }}
               >
-                {reportReasons.map((r) => (
-                  <option key={r}>{r}</option>
-                ))}
-              </select>
-            </label>
+                <SelectTrigger id="report-reason" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectGroup>
+                    {reportReasons.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {r}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
             <Button
               disabled={busy}
               onClick={() =>

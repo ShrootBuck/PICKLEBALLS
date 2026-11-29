@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Link2, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Link2, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -249,12 +254,20 @@ export function GroupInvitePanel({
           </ul>
         ) : null}
         {links.length ? (
-          <details>
-            <summary className="cursor-pointer py-2 text-sm font-medium">
+          <Collapsible className="flex flex-col items-start gap-2">
+            <CollapsibleTrigger
+              render={<Button variant="ghost" size="sm" className="-ml-2" />}
+            >
               Create another link
-            </summary>
-            {createForm}
-          </details>
+              <ChevronDown
+                data-icon="inline-end"
+                className="transition-transform in-data-[panel-open]:rotate-180"
+              />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="w-full">
+              {createForm}
+            </CollapsibleContent>
+          </Collapsible>
         ) : (
           createForm
         )}

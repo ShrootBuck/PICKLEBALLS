@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -11,6 +12,11 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { groupInviteView } from "@/lib/group-invites";
 import { getPrisma } from "@/lib/prisma";
 import { requirePageMembership } from "@/lib/request";
@@ -75,12 +81,20 @@ export default async function AdminPage({
         circleId={membership.circleId}
         initial={inviteLinks}
       />
-      <details className="min-w-0">
-        <summary className="cursor-pointer py-3 text-sm font-medium">
+      <Collapsible className="flex min-w-0 flex-col items-start gap-2">
+        <CollapsibleTrigger
+          render={<Button variant="ghost" size="sm" className="-ml-2" />}
+        >
           Invite just one person instead
-        </summary>
-        <InvitePanel />
-      </details>
+          <ChevronDown
+            data-icon="inline-end"
+            className="transition-transform in-data-[panel-open]:rotate-180"
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="w-full">
+          <InvitePanel />
+        </CollapsibleContent>
+      </Collapsible>
       <Card>
         <CardHeader>
           <CardTitle>

@@ -60,9 +60,7 @@ function ChangelogPre({
     <div className="changelog-codeblock overflow-hidden rounded-lg border">
       <div className="flex items-center justify-between gap-2 border-b bg-muted/60 px-3 py-1.5 font-mono text-xs text-muted-foreground">
         <span className="truncate">{filename}</span>
-        {language ? (
-          <span className="shrink-0 uppercase">{language}</span>
-        ) : null}
+        {language ? <span className="shrink-0">{language}</span> : null}
       </div>
       <pre className={cn(className, "changelog-codeblock-pre")}>{children}</pre>
     </div>

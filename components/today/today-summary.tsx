@@ -4,14 +4,8 @@ import { useSocial } from "@/components/social/social-provider";
 import { Progress } from "@/components/ui/progress";
 import { isCurrentDayTask } from "@/lib/task-policy";
 
-export function TodaySummary({
-  greeting,
-  date,
-}: {
-  greeting: string;
-  date: string;
-}) {
-  const { viewer, day, tasks: allTasks } = useSocial();
+export function TodaySummary({ date }: { date: string }) {
+  const { day, tasks: allTasks } = useSocial();
   const tasks = allTasks.filter((task) => isCurrentDayTask(task, day));
   const verified = tasks.filter((task) => task.status === "VERIFIED").length;
   const reviewing = tasks.filter(
@@ -20,16 +14,10 @@ export function TodaySummary({
   const open = tasks.filter(
     (task) => task.status === "OPEN" || task.status === "RENEGOTIATED",
   ).length;
-  const firstName = viewer.name.trim().split(/\s+/)[0] || viewer.name;
   return (
     <header className="today-overview">
       <div className="today-heading">
-        <div className="flex min-w-0 flex-col gap-2">
-          <p className="page-eyebrow">{date}</p>
-          <h1 className="page-title">
-            {greeting}, {firstName}
-          </h1>
-        </div>
+        <h1 className="page-title">{date}</h1>
       </div>
       <section aria-label="Today at a glance" className="today-stats">
         <div>

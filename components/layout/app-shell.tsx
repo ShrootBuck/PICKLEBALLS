@@ -24,6 +24,13 @@ import { TodayPanel } from "@/components/layout/today-panel";
 import { PendingMediaPosts } from "@/components/media/pending-media-posts";
 import { useSocial } from "@/components/social/social-provider";
 import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import {
   activeNavItem,
   navItems,
   navSectionOf,
@@ -249,19 +256,27 @@ export function AppShell({
               variant="header"
             />
           </div>
-          <p className="app-breadcrumb">
-            {sectionLabel && activeItem && sectionLabel !== activeItem.label ? (
-              <>
-                <span className="text-muted-foreground">{sectionLabel}</span>
-                <span aria-hidden="true" className="text-muted-foreground/50">
-                  /
-                </span>
-                <span>{activeItem.label}</span>
-              </>
-            ) : (
-              <span>{activeItem?.label ?? sectionLabel ?? ""}</span>
-            )}
-          </p>
+          <Breadcrumb className="app-breadcrumb">
+            <BreadcrumbList className="flex-nowrap text-[13px]">
+              {sectionLabel &&
+              activeItem &&
+              sectionLabel !== activeItem.label ? (
+                <>
+                  <BreadcrumbItem>{sectionLabel}</BreadcrumbItem>
+                  <BreadcrumbSeparator>/</BreadcrumbSeparator>
+                  <BreadcrumbItem>
+                    <BreadcrumbPage>{activeItem.label}</BreadcrumbPage>
+                  </BreadcrumbItem>
+                </>
+              ) : (
+                <BreadcrumbItem>
+                  <BreadcrumbPage>
+                    {activeItem?.label ?? sectionLabel ?? ""}
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              )}
+            </BreadcrumbList>
+          </Breadcrumb>
           <div className="ml-auto flex shrink-0 items-center gap-1">{bell}</div>
         </header>
         <RealtimeNotice />

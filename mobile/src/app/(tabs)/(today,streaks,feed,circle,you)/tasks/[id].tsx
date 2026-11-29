@@ -42,7 +42,7 @@ export default function Page() {
               }
             />
             <View style={[layout.flex, { gap: 2 }]}>
-              <T size={22} weight="700">
+              <T size={22} weight="600">
                 {task.title}
               </T>
               <T size={14} color={c.muted}>

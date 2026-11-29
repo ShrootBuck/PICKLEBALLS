@@ -244,7 +244,7 @@ export function Circles({
       {standalone ? (
         <View style={{ gap: 6, paddingHorizontal: 4 }}>
           <Brand />
-          <T size={30} weight="700" style={{ marginTop: 12 }}>
+          <T size={30} weight="600" style={{ marginTop: 12 }}>
             Your circles
           </T>
           <T size={15} color={c.muted}>
@@ -378,7 +378,7 @@ export function Profile({ id }: { id?: string }) {
       <View style={[layout.row, { gap: 16, paddingHorizontal: 4 }]}>
         <Avatar person={member} size={64} />
         <View style={[layout.flex, { gap: 2 }]}>
-          <T size={22} weight="700">
+          <T size={22} weight="600">
             {member.name}
           </T>
           <T color={c.muted}>

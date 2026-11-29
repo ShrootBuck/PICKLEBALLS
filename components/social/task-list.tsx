@@ -282,26 +282,29 @@ export function TaskList({
                   <TaskMenu task={task} editable={editable} />
                 )}
             </div>
-            <div className="task-actions">
-              {mine && <div className="mr-auto"></div>}
-              {task.proof && (
-                <Button
-                  nativeButton={false}
-                  variant="ghost"
-                  size="sm"
-                  render={
-                    <Link href={postHref(circleId, "proof", task.proof.id)} />
-                  }
-                >
-                  <ArrowUpRight data-icon="inline-start" /> View proof
-                </Button>
-              )}
-              {mine && <TaskProofButton task={task} />}
-            </div>
             <TaskDiscussion
               taskId={task.id}
               title={task.title}
               focused={focusId === task.id}
+              actions={
+                <>
+                  {task.proof && (
+                    <Button
+                      nativeButton={false}
+                      variant="ghost"
+                      size="sm"
+                      render={
+                        <Link
+                          href={postHref(circleId, "proof", task.proof.id)}
+                        />
+                      }
+                    >
+                      <ArrowUpRight data-icon="inline-start" /> View proof
+                    </Button>
+                  )}
+                  {mine && <TaskProofButton task={task} />}
+                </>
+              }
             />
           </article>
         );
