@@ -164,7 +164,7 @@ try {
   }
   assert.deepEqual(attempts, ["google", "discord"]);
   await page.goto(`${app}/sign-in`);
-  await page.getByRole("heading", { name: "Welcome back." }).waitFor();
+  await page.getByRole("heading", { name: "Sign in to your circle" }).waitFor();
   await checkTitle("Sign in · Pickle Balls");
   await render("sign-in");
   await page.goto(`${app}/sign-in?error=oauth`);

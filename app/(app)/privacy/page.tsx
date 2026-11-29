@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         Pickle Balls
       </Link>
       <header className="flex flex-col gap-3">
-        <p className="landing-eyebrow">YOUR INFORMATION</p>
+        <p className="landing-eyebrow">Your information</p>
         <h1 className="text-4xl font-semibold tracking-tight">
           Privacy policy
         </h1>

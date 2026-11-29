@@ -443,7 +443,7 @@ export function StreakHeatmap({
   return (
     <figure className="flex w-full max-w-xl flex-col gap-2">
       <div
-        className="grid gap-[3px] text-[10px] text-muted-foreground"
+        className="grid gap-[3px] text-[11px] text-muted-foreground"
         style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}
         aria-hidden="true"
       >

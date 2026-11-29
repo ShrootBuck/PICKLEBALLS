@@ -21,9 +21,9 @@ export default async function SignInPage({
     <AuthScreen>
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <p className="landing-eyebrow mb-2">BACK TO YOUR PEOPLE</p>
+          <p className="landing-eyebrow mb-2">Back to your people</p>
           <h2 className="text-3xl font-semibold tracking-tight">
-            Welcome back.
+            Sign in to your circle
           </h2>
           <p className="text-sm text-muted-foreground">
             Sign in to pick up where you left off. New here? This creates your
