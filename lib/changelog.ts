@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1796019821197,
+    title: "Pickle Balls is open source",
+    description:
+      "The code for the web app, iPhone app, and server is now public [on GitHub](https://github.com/ShrootBuck/PICKLEBALLS). Read how your data is handled, run your own copy, or suggest a fix. Links live on the homepage, in Settings, and on your profile in the iPhone app.",
+  },
+  {
     timestamp: 1795241566838,
     title: "Everyone signs off again",
     description:

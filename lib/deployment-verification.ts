@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { sourceRepositoryUrl } from "@/lib/source-code";
 
 export type DeploymentResult = {
   status: "verified" | "failed";
@@ -181,7 +182,7 @@ export async function notifyDeployment(
               inline: true,
             },
           ],
-          url: `https://github.com/ShrootBuck/PICKLEBALLS/commit/${result.commit}`,
+          url: `${sourceRepositoryUrl}/commit/${result.commit}`,
         },
       ],
     }),

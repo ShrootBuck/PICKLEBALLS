@@ -30,9 +30,11 @@ import {
   providerNames,
 } from "../../../lib/sign-in-providers";
 import type { SocialMember } from "../../../lib/social-types";
+import { sourceRepositoryUrl } from "../../../lib/source-code";
 import { auth, localPath } from "../data/api";
 import { useAction, useApp, useResource } from "../data/state";
 import { timelapseSupported } from "../data/timelapses";
+import { GithubMark } from "../ui/github-mark";
 import {
   Avatar,
   Badge,
@@ -435,6 +437,12 @@ export function Profile({ id }: { id?: string }) {
               icon={ScrollText}
               title="What's new"
               onPress={() => go("/changelog")}
+            />
+            <Row
+              icon={GithubMark}
+              title="Source code"
+              detail="Pickle Balls is open source on GitHub."
+              onPress={() => void Linking.openURL(sourceRepositoryUrl)}
             />
           </Card>
         </>

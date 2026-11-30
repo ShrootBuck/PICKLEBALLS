@@ -9,6 +9,7 @@ import {
 } from "lucide-react-native";
 import {
   Children,
+  type ComponentType,
   createContext,
   type ReactNode,
   useContext,
@@ -217,8 +218,7 @@ export function T({
           color,
           fontWeight: weight,
           fontFamily: fontFamily(weight),
-          letterSpacing:
-            size * (size >= 24 ? -0.02 : size >= 16 ? -0.01 : 0),
+          letterSpacing: size * (size >= 24 ? -0.02 : size >= 16 ? -0.01 : 0),
         },
         style,
       ]}
@@ -620,7 +620,8 @@ export function Row({
   title: string;
   detail?: string | null;
   onPress?: () => void;
-  icon?: LucideIcon;
+  /** A Lucide icon, or a brand mark with the same size and color props. */
+  icon?: ComponentType<{ size?: number | string; color?: string }>;
   color?: string;
   right?: ReactNode;
   left?: ReactNode;

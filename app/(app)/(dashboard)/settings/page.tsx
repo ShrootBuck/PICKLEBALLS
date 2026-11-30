@@ -1,8 +1,16 @@
-import { ArrowRight, Bell, Palette, ScrollText, UserRound } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bell,
+  Palette,
+  ScrollText,
+  UserRound,
+} from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { CircleSettings } from "@/components/circles/circle-settings";
+import { GithubMark } from "@/components/github-mark";
 import { PageHeader } from "@/components/layout/page-header";
 import { NotificationPreferences } from "@/components/notifications/notification-preferences";
 import { PushToggle } from "@/components/notifications/push-toggle";
@@ -12,6 +20,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { appleSignInEnabled, auth, googleSignInEnabled } from "@/lib/auth";
 import { requirePageMembership } from "@/lib/request";
+import { sourceRepositoryUrl } from "@/lib/source-code";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -98,7 +107,7 @@ export default async function SettingsPage({
               }
             />
           </section>
-          <div className="flex max-w-2xl">
+          <div className="flex max-w-2xl flex-wrap gap-2">
             <Link
               href="/changelog"
               className={buttonVariants({ variant: "ghost" })}
@@ -107,6 +116,14 @@ export default async function SettingsPage({
               What's new
               <ArrowRight data-icon="inline-end" />
             </Link>
+            <a
+              href={sourceRepositoryUrl}
+              className={buttonVariants({ variant: "ghost" })}
+            >
+              <GithubMark data-icon="inline-start" />
+              Source on GitHub
+              <ArrowUpRight data-icon="inline-end" />
+            </a>
           </div>
         </div>
       </div>

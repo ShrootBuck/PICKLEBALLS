@@ -1,6 +1,8 @@
 import { ArrowLeft, Check, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { GithubMark } from "@/components/github-mark";
+import { sourceRepositoryUrl } from "@/lib/source-code";
 
 export function AuthScreen({ children }: { children: ReactNode }) {
   return (
@@ -49,7 +51,15 @@ export function AuthScreen({ children }: { children: ReactNode }) {
             <Link href="/" className="flex items-center gap-1.5">
               <ArrowLeft className="size-3" aria-hidden="true" /> Back to home
             </Link>
-            <Link href="/privacy">Privacy</Link>
+            <span className="flex items-center gap-4">
+              <Link href="/privacy">Privacy</Link>
+              <a
+                href={sourceRepositoryUrl}
+                className="flex items-center gap-1.5"
+              >
+                <GithubMark className="size-3" /> GitHub
+              </a>
+            </span>
           </div>
         </div>
       </section>

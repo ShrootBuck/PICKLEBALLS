@@ -10,6 +10,8 @@ import {
   Paperclip,
   Users,
 } from "lucide-react";
+import type { ReactNode } from "react";
+import { GithubMark } from "@/components/github-mark";
 import {
   Accordion,
   AccordionContent,
@@ -18,6 +20,7 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { sourceRepositoryUrl } from "@/lib/source-code";
 
 const features = [
   {
@@ -42,7 +45,7 @@ const features = [
     detail: "Circle feed · Comments · Peer reviews",
   },
 ];
-const questions = [
+const questions: [string, ReactNode][] = [
   [
     "Wait, is this a pickleball app?",
     "Only if playing pickleball is on your to-do list. Pickle Balls is a productivity app for student groups: tasks, habits, and time with your friends.",
@@ -62,6 +65,14 @@ const questions = [
   [
     "Can I use it on my phone?",
     "Yes. Pickle Balls works in your phone's browser and on desktop. You can also add it to your home screen for quick access.",
+  ],
+  [
+    "Is it open source?",
+    <>
+      Yes. The web app, iPhone app, and server all live in one public repo. Read
+      the code, see how your data is handled, or suggest a fix{" "}
+      <a href={sourceRepositoryUrl}>on GitHub</a>.
+    </>,
   ],
 ];
 
@@ -229,6 +240,19 @@ export function LandingPage() {
           </a>
           <a
             data-slot="button"
+            className={buttonVariants({
+              variant: "ghost",
+              size: "icon",
+              className: "landing-nav-source",
+            })}
+            href={sourceRepositoryUrl}
+            aria-label="Pickle Balls on GitHub"
+            title="Pickle Balls on GitHub"
+          >
+            <GithubMark />
+          </a>
+          <a
+            data-slot="button"
             className={buttonVariants({ variant: "ghost" })}
             href="/sign-in"
           >
@@ -272,7 +296,13 @@ export function LandingPage() {
                 <ArrowDown data-icon="inline-end" />
               </a>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">Free to use</p>
+            <p className="mt-4 text-xs text-muted-foreground">
+              Free to use, and{" "}
+              <a href={sourceRepositoryUrl} className="landing-source-link">
+                <GithubMark />
+                open source
+              </a>
+            </p>
           </div>
           <DayPreview />
         </section>
@@ -458,6 +488,10 @@ export function LandingPage() {
         <nav aria-label="Footer navigation">
           <a href="/changelog">What's new</a>
           <a href="/privacy">Privacy</a>
+          <a href={sourceRepositoryUrl} className="landing-source-link">
+            <GithubMark />
+            GitHub
+          </a>
           <a href="/sign-in">Sign in</a>
         </nav>
       </footer>

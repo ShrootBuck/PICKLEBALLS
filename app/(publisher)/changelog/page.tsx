@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/empty";
 import { type ChangelogEntry, changelogEntries } from "@/lib/changelog";
 import { getRequestMembership } from "@/lib/request";
+import { sourceRepositoryUrl } from "@/lib/source-code";
 import { dateKey, formatHistoryTime, shiftDateKey } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Changelog" };
@@ -137,6 +138,7 @@ export default async function ChangelogPage() {
       >
         <a href="/">Back to home</a>
         <a href="/privacy">Privacy</a>
+        <a href={sourceRepositoryUrl}>Source on GitHub</a>
       </nav>
     </main>
   );

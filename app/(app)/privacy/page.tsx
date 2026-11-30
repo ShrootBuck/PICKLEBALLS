@@ -5,6 +5,7 @@ import {
   moderationPrivacy,
   screenTimeSharing,
 } from "@/lib/privacy-disclosures";
+import { sourceRepositoryUrl } from "@/lib/source-code";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -163,6 +164,17 @@ export default function PrivacyPage() {
             zayd@zaydkrunz.com
           </a>
           . Updates to these practices will be reflected on this page.
+        </p>
+        <p>
+          Pickle Balls is open source, so you can read the code that handles
+          your information{" "}
+          <a
+            href={sourceRepositoryUrl}
+            className="underline underline-offset-4"
+          >
+            on GitHub
+          </a>
+          .
         </p>
       </section>
       <Link href="/" className="w-fit text-sm underline underline-offset-4">

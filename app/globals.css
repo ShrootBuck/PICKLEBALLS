@@ -2156,9 +2156,29 @@
 .landing-nav-section {
   color: var(--muted-foreground);
 }
+/* Sits beside Sign in rather than spaced like the section links. */
+.landing-nav-source {
+  margin-right: -24px;
+}
 .landing-nav-section:hover,
-.landing-footer a:hover {
+.landing-footer a:hover,
+.landing-source-link:hover,
+.landing-questions a:hover {
   color: var(--primary);
+}
+.landing-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.landing-source-link svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.landing-hero .landing-source-link,
+.landing-questions a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .landing-hero {
   display: grid;
