@@ -1,6 +1,7 @@
 import { chromium, webkit } from "playwright";
+import { fixturePaths } from "./fixture-paths";
 
-const environmentFile = Bun.file("/private/tmp/pb-social-test-env.json");
+const environmentFile = Bun.file(fixturePaths.environment);
 if (!(await environmentFile.exists())) {
   throw new Error("Start bun run test:fixture before running browser checks.");
 }

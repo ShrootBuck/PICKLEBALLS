@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { getPrisma } from "@/lib/prisma";
 import { latestScreenTimeWeek } from "@/lib/screen-time";
 import { dateKey, dayDueAt, requireDateKey, shiftDateKey } from "@/lib/time";
+import { fixturePaths } from "./fixture-paths";
 
 if (
   process.env.PB_TEST_DATABASE !== "disposable-docker" ||
@@ -23,7 +24,7 @@ const proofImage = await sharp(
 )
   .png()
   .toBuffer();
-await Bun.write("/private/tmp/pb-proof-fixture.png", proofImage);
+await Bun.write(fixturePaths.proofImage, proofImage);
 await prisma.circle.createMany({
   data: [
     { id: "demo-circle", slug: "after-school", name: "After school" },

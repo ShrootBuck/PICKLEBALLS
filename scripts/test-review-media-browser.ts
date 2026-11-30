@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { fixtureEnvironment, launchFixtureBrowser } from "./browser-fixture";
+import { fixturePaths } from "./fixture-paths";
 
 const db = new Client({ connectionString: fixtureEnvironment.DATABASE_URL });
 await db.connect();
@@ -32,9 +33,7 @@ try {
   const file = {
     name: "physics-solution.png",
     mimeType: "image/png",
-    buffer: Buffer.from(
-      await Bun.file("/private/tmp/pb-proof-fixture.png").arrayBuffer(),
-    ),
+    buffer: Buffer.from(await Bun.file(fixturePaths.proofImage).arrayBuffer()),
   };
   let uploads = 0;
   for (const [index, id] of proofIds.entries()) {

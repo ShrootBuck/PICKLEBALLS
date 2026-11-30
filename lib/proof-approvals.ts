@@ -40,11 +40,12 @@ export async function reconcileProofApprovalsInTransaction(
     },
     include: { commitment: true, reviews: true },
   });
+  const memberIds = members.map((member) => member.userId);
   let verified = 0;
   for (const proof of proofs) {
     const progress = proofApprovalProgress(
       proof.ownerId,
-      members.map((member) => member.userId),
+      memberIds,
       proof.reviews,
       proof.commitment.requiredApprovals,
     );

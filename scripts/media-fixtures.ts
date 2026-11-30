@@ -3,13 +3,14 @@ import { randomUUID } from "node:crypto";
 import { stat, writeFile } from "node:fs/promises";
 import { getPrisma } from "@/lib/prisma";
 import { encodeVideo, probeVideo, videoPoster } from "@/lib/video-encoding";
+import { fixturePaths } from "./fixture-paths";
 
 if (
   process.env.PB_TEST_DATABASE !== "disposable-docker" ||
   new URL(process.env.DATABASE_URL || "").hostname !== "127.0.0.1"
 )
   throw new Error("Disposable fixtures only.");
-const input = "/private/tmp/pb-video-fixture-source.mp4";
+const input = fixturePaths.sourceVideo;
 const result = spawnSync("ffmpeg", [
   "-y",
   "-v",
@@ -32,16 +33,17 @@ const result = spawnSync("ffmpeg", [
   "aac",
   input,
 ]);
-if (result.status)
+if (result.error) throw result.error;
+if (result.status !== 0)
   throw new Error("Install ffmpeg to generate video fixtures.");
 const info = await probeVideo(input);
 const controller = new AbortController();
-const output = "/private/tmp/pb-video-fixture.mp4";
+const output = fixturePaths.video;
 await encodeVideo(input, output, info, controller.signal, () => {});
 const { size } = await stat(output);
 const encoded = await probeVideo(output);
 await writeFile(
-  "/private/tmp/pb-video-fixture.webp",
+  fixturePaths.poster,
   await videoPoster(input, info, controller.signal),
 );
 const prisma = getPrisma();

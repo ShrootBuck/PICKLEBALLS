@@ -8,6 +8,7 @@ import { mkdir } from "node:fs/promises";
 import { ACTIVE_CIRCLE_COOKIE } from "../lib/circle-cookie";
 import { zedPerson, zedUserId } from "../lib/zed";
 import { fixtureEnvironment, launchFixtureBrowser } from "./browser-fixture";
+import { fixturePaths } from "./fixture-paths";
 
 const key = process.env.OPENROUTER_API_KEY;
 if (!key) throw new Error("Set OPENROUTER_API_KEY to opt into live inference.");
@@ -144,7 +145,7 @@ try {
         ownerId: "demo-you",
         circleId: circle.id,
         mimeType: "image/png",
-        sizeBytes: Bun.file("/private/tmp/pb-proof-fixture.png").size,
+        sizeBytes: Bun.file(fixturePaths.proofImage).size,
         objectKey: `fixture-screen-zed-${randomUUID()}`,
         ready: true,
         claimed: true,

@@ -4,6 +4,7 @@ import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
+import { fixturePaths } from "./fixture-paths";
 import { multipartFixture } from "./multipart-fixture";
 
 const args = process.argv.slice(2);
@@ -276,8 +277,8 @@ try {
               data: new Uint8Array(
                 await Bun.file(
                   url.pathname.endsWith("poster")
-                    ? "/private/tmp/pb-video-fixture.webp"
-                    : "/private/tmp/pb-video-fixture.mp4",
+                    ? fixturePaths.poster
+                    : fixturePaths.video,
                 ).arrayBuffer(),
               ),
               type: url.pathname.endsWith("poster")
@@ -287,9 +288,7 @@ try {
           : url.pathname.startsWith("/media/fixture-screen-")
             ? {
                 data: new Uint8Array(
-                  await Bun.file(
-                    "/private/tmp/pb-proof-fixture.png",
-                  ).arrayBuffer(),
+                  await Bun.file(fixturePaths.proofImage).arrayBuffer(),
                 ),
                 type: "image/png",
               }
@@ -344,7 +343,7 @@ try {
       { env, cwd: root, stdout: "inherit", stderr: "inherit" },
     );
     await writeFile(
-      "/private/tmp/pb-social-test-env.json",
+      fixturePaths.environment,
       JSON.stringify(
         Object.fromEntries(
           Object.entries(env).filter(
@@ -368,6 +367,5 @@ try {
   fixture?.stop(true);
   if (containerStarted) await run(["docker", "rm", "-f", name]);
   await rm(temporary, { recursive: true, force: true });
-  if (wroteFixtureEnv)
-    await rm("/private/tmp/pb-social-test-env.json", { force: true });
+  if (wroteFixtureEnv) await rm(fixturePaths.environment, { force: true });
 }

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import sharp from "sharp";
 import { fixtureEnvironment, launchFixtureBrowser } from "./browser-fixture";
+import { fixturePaths } from "./fixture-paths";
 
 const browser = await launchFixtureBrowser();
 const app = "http://localhost:3317";
@@ -250,7 +251,7 @@ try {
     .waitFor({ timeout: 15_000 });
 
   // Reuse the fixture's encoded video to exercise DM playback, posters and ranges.
-  const videoFile = Bun.file("/private/tmp/pb-video-fixture.mp4");
+  const videoFile = Bun.file(fixturePaths.video);
   assert.ok(await videoFile.exists(), "Start the fixture with --video.");
   const videoId = `v_${randomUUID()}`;
   const videoKey = `fixture-video-dm-${randomUUID()}`;

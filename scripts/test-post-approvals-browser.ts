@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { fixtureEnvironment, launchFixtureBrowser } from "./browser-fixture";
+import { fixturePaths } from "./fixture-paths";
 
 Object.assign(process.env, fixtureEnvironment);
 const { getPrisma } = await import("../lib/prisma");
@@ -154,9 +155,7 @@ try {
   await dialog.locator('input[type="file"][multiple]').setInputFiles({
     name: "physics.png",
     mimeType: "image/png",
-    buffer: Buffer.from(
-      await Bun.file("/private/tmp/pb-proof-fixture.png").arrayBuffer(),
-    ),
+    buffer: Buffer.from(await Bun.file(fixturePaths.proofImage).arrayBuffer()),
   });
   await dialog.getByText("1 of 6 attachments selected").waitFor();
   let attempts = 0;
@@ -361,7 +360,7 @@ try {
     },
   });
   const screenImage = Buffer.from(
-    await Bun.file("/private/tmp/pb-proof-fixture.png").arrayBuffer(),
+    await Bun.file(fixturePaths.proofImage).arrayBuffer(),
   );
   await page.route(`**/api/media/${screenMedia}`, (route) =>
     route.fulfill({
