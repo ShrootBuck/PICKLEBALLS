@@ -17,6 +17,8 @@ const noise = (width = 640, height = 480) =>
       width,
       height,
       channels: 3,
+      // Required by the types; sharp ignores it when noise is set.
+      background: "#000",
       noise: { type: "gaussian", mean: 128, sigma: 40 },
     },
   });
