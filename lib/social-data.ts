@@ -22,7 +22,9 @@ import type {
   SocialTask,
 } from "@/lib/social-types";
 import {
+  agedProofTarget,
   currentTaskFilter,
+  pendingRequiredApprovals,
   proofApprovalProgress,
   reviewableCommitmentFilter,
   shouldMarkMissed,
@@ -334,6 +336,7 @@ async function readPosts({
       select: {
         id: true,
         submittedAt: true,
+        isLate: true,
         ownerNote: true,
         commitmentId: true,
         mediaIds: true,
@@ -552,7 +555,15 @@ async function readPosts({
           p.ownerId,
           members.map((m) => m.userId),
           p.reviews,
-          p.commitment.requiredApprovals,
+          p.reviewStatus === "PENDING" && !p.isLate && !p.replacedById
+            ? agedProofTarget(
+                pendingRequiredApprovals(
+                  p.commitment.requiredApprovals,
+                  members.length,
+                ),
+                p.submittedAt,
+              )
+            : p.commitment.requiredApprovals,
         ),
         verifiedBy:
           p.reviews

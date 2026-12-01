@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import {
+  agedProofTarget,
   proofApprovalProgress,
   requiredApprovalsForCircle,
 } from "@/lib/task-policy";
@@ -12,6 +13,7 @@ import { serializable } from "@/lib/transaction";
 export async function reconcileProofApprovalsInTransaction(
   tx: Prisma.TransactionClient,
   circleId: string,
+  now = new Date(),
 ) {
   const members = await tx.membership.findMany({
     where: { circleId },
@@ -47,16 +49,29 @@ export async function reconcileProofApprovalsInTransaction(
       proof.ownerId,
       memberIds,
       proof.reviews,
-      proof.commitment.requiredApprovals,
+      agedProofTarget(
+        proof.commitment.requiredApprovals ?? needed,
+        proof.submittedAt,
+        now,
+      ),
     );
     if (progress.approvalCount < progress.requiredApprovals) continue;
     await tx.taskProof.update({
       where: { id: proof.id },
-      data: { reviewStatus: "APPROVED" },
+      data: {
+        reviewStatus: "APPROVED",
+        ...(progress.approvalCount <
+          (proof.commitment.requiredApprovals ?? needed) && {
+          autoApprovedAt: now,
+        }),
+      },
     });
     await tx.commitment.update({
       where: { id: proof.commitmentId },
-      data: { status: "VERIFIED" },
+      data: {
+        status: "VERIFIED",
+        requiredApprovals: progress.requiredApprovals,
+      },
     });
     await tx.activityEvent.create({
       data: {
@@ -72,8 +87,8 @@ export async function reconcileProofApprovalsInTransaction(
   return { verified };
 }
 
-export function reconcileProofApprovals(circleId: string) {
+export function reconcileProofApprovals(circleId: string, now = new Date()) {
   return serializable((tx) =>
-    reconcileProofApprovalsInTransaction(tx, circleId),
+    reconcileProofApprovalsInTransaction(tx, circleId, now),
   );
 }

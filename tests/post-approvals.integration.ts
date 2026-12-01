@@ -462,12 +462,10 @@ test("seven-day auto approval respects the boundary, challenges, votes, and repe
 });
 
 test("auto approval verifies only current on-time pending task proof, without invented votes", async () => {
-  const { autoApprovePendingPosts, autoApprovalDelayMs } = await import(
-    "@/lib/auto-approvals"
-  );
+  const { reconcileProofApprovals } = await import("@/lib/proof-approvals");
   const f = await fixture();
   const now = new Date();
-  const cutoff = new Date(now.getTime() - autoApprovalDelayMs);
+  const cutoff = new Date(now.getTime() - 2 * 86_400_000);
   const make = async (
     reviewStatus: "PENDING" | "CHALLENGED",
     status: "AWAITING_REVIEW" | "CANCELLED" = "AWAITING_REVIEW",
@@ -524,7 +522,7 @@ test("auto approval verifies only current on-time pending task proof, without in
     data: { replacedById: replacement.id },
   });
   excluded.push(replaced, replacement);
-  await autoApprovePendingPosts(now);
+  await reconcileProofApprovals(f.circleId, now);
   expect(
     await db.taskProof.findUnique({
       where: { id: eligible.id },

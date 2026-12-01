@@ -1556,7 +1556,7 @@ test("inactive challenges leave current tasks after seven days, retaining histor
     "@/lib/task-policy"
   );
   const { getSocialMembers } = await import("@/lib/social-data");
-  const created = new Date(now.getTime() - 30 * 86400000);
+  const created = new Date(now.getTime() - 7 * 86400000 - 60_000);
   const challenged = new Date(now.getTime() - 7 * 86400000);
   const commitment = await task(ids.owner, ids.circle, created);
   const posted = await submitProof(
@@ -1571,8 +1571,8 @@ test("inactive challenges leave current tasks after seven days, retaining histor
     !!(await prisma.commitment.findFirst({
       where: { id: commitment.id, ...currentTaskFilter(at) },
     }));
-  // Pending review never expires, even after the original submission deadline.
-  expect(await visible()).toBe(true);
+  // The proof is visible while a reviewer can still challenge it.
+  expect(await visible(challenged)).toBe(true);
   const review = await reviewProof(
     posted.id,
     ids.peer,
@@ -1789,7 +1789,7 @@ test("hourly reconciliation misses only tasks without an accepted submission", a
     (await prisma.commitment.findUniqueOrThrow({ where: { id: fresh.id } }))
       .status,
   ).toBe("OPEN");
-  const muchLater = new Date(now.getTime() + 365 * 86_400_000);
+  const reviewTime = new Date(now.getTime() + 60_000);
   expect(
     (
       await reviewProof(
@@ -1797,7 +1797,7 @@ test("hourly reconciliation misses only tasks without an accepted submission", a
         ids.peer,
         circle.id,
         { decision: "APPROVED", note: "Looks good." },
-        muchLater,
+        reviewTime,
       )
     ).proofStatus,
   ).toBe("APPROVED");
@@ -1821,7 +1821,7 @@ test("hourly reconciliation misses only tasks without an accepted submission", a
         ids.peer,
         circle.id,
         { decision: "APPROVED", note: "Looks good." },
-        muchLater,
+        reviewTime,
       )
     ).proofStatus,
   ).toBe("APPROVED");
@@ -2025,7 +2025,7 @@ test("a late challenge reopens an on-time task and permits replacement proof", a
         ids.peer,
         ids.circle,
         { decision: "CHALLENGED", note: "Need a clearer photo" },
-        later,
+        new Date(posted.submittedAt.getTime() + 23 * 3_600_000),
       )
     ).proofStatus,
   ).toBe("CHALLENGED");
@@ -2062,7 +2062,7 @@ test("a late challenge reopens an on-time task and permits replacement proof", a
         ids.peer,
         ids.circle,
         { decision: "APPROVED", note: "Looks good." },
-        later,
+        replacement.submittedAt,
       )
     ).proofStatus,
   ).toBe("APPROVED");

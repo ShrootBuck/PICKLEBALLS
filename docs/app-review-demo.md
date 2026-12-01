@@ -14,7 +14,7 @@ This guided circle covers the task and peer-review flow. For review of live feat
 
 ## Private live review invitation
 
-After deploying this release, run the command below from the repository root in the worker's environment. The worker image includes the script, image, and database connection. The output path must be new and private. Generate the invitation shortly before submission. Invites expire after seven days, and the ordinary seven-day proof auto-approval rule also applies.
+After deploying this release, run the command below from the repository root in the worker's environment. The worker image includes the script, image, and database connection. The output path must be new and private. Generate the invitation shortly before submission. Invites expire after seven days, and pending task proof needs one fewer approval for each full day since submission.
 
 ```sh
 bun --conditions=react-server scripts/app-review-circle.ts create /tmp/app-review-notes.txt

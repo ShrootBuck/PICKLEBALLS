@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1796167479561,
+    title: "Fewer approvals as proof gets older",
+    description:
+      "Pending task proof needs one fewer approval every 24 hours after submission. Your circle’s votes still count, so proof can pass while someone is away. If nobody votes, it passes when the requirement reaches zero.",
+  },
+  {
     timestamp: 1796019821197,
     title: "Pickle Balls is open source",
     description:

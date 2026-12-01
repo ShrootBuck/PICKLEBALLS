@@ -18,7 +18,10 @@ import {
   withNotifications,
 } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
-import { reconcileProofApprovals } from "@/lib/proof-approvals";
+import {
+  reconcileProofApprovals,
+  reconcileProofApprovalsInTransaction,
+} from "@/lib/proof-approvals";
 import { putMedia } from "@/lib/r2";
 import { scheduleRecurringTasks } from "@/lib/recurring-tasks";
 import {
@@ -27,6 +30,7 @@ import {
   proofReviewSchema,
 } from "@/lib/schemas";
 import {
+  agedProofTarget,
   canEditTask,
   canSubmitProof,
   isLateProof,
@@ -46,7 +50,7 @@ export async function reconcileMissedTasks(circleId: string, now = new Date()) {
   // not opened the app, so a skipped day still counts.
   await scheduleRecurringTasks(circleId, now);
   // Also repairs pending requirements left behind by older app versions.
-  await reconcileProofApprovals(circleId);
+  await reconcileProofApprovals(circleId, now);
   const candidates = await getPrisma().commitment.findMany({
     where: {
       circleId,
@@ -465,148 +469,174 @@ export async function reviewProof(
     );
 
   try {
-    return await withNotifications(async (transaction, notifications) => {
-      await assertInteractionVisible(
-        reviewerId,
-        circleId,
-        "PROOF",
-        proofId,
-        transaction,
-        "Proof not found.",
-      );
-      const proof = await transaction.taskProof.findFirst({
-        where: { id: proofId, circleId, replacedById: null },
-        include: { commitment: true, reviews: true },
-      });
-      if (!proof) throw new DomainError("Proof not found.", 404);
-      if (proof.ownerId === reviewerId)
-        throw new DomainError(
-          "You cannot review your own homework. Nice try.",
-          403,
-        );
-      if (
-        proof.commitment.status === "CANCELLED" ||
-        proof.commitment.status === "MISSED" ||
-        proof.isLate
-      )
-        throw new DomainError(
-          "This task did not receive proof before its submission deadline.",
-          409,
-        );
-      if (proof.reviewStatus !== "PENDING") {
-        throw new DomainError("This proof already has a verdict.", 409);
-      }
-      if (proof.reviews.some((r) => r.reviewerId === reviewerId)) {
-        throw new DomainError("You already reviewed this proof.", 409);
-      }
-      const members = await transaction.membership.findMany({
-        where: { circleId },
-        select: { userId: true },
-      });
-      if (!members.some((member) => member.userId === reviewerId))
-        throw new DomainError("You are no longer in this circle.", 403);
-      const progress = proofApprovalProgress(
-        proof.ownerId,
-        members.map((m) => m.userId),
-        [...proof.reviews, { reviewerId, decision: parsed.data.decision }],
-        pendingRequiredApprovals(
-          proof.commitment.requiredApprovals,
-          members.length,
-        ),
-      );
-      if (proof.commitment.requiredApprovals !== progress.requiredApprovals)
-        await transaction.commitment.update({
-          where: { id: proof.commitmentId },
-          data: { requiredApprovals: progress.requiredApprovals },
-        });
-      const isChallenge = parsed.data.decision === "CHALLENGED";
-
-      await claimMedia(transaction, parsed.data.mediaIds, reviewerId, circleId);
-      const review = await transaction.taskProofReview.create({
-        data: {
-          proofId,
+    const result = await withNotifications(
+      async (transaction, notifications) => {
+        await assertInteractionVisible(
           reviewerId,
           circleId,
-          decision: parsed.data.decision,
-          note: parsed.data.note
-            ? await normalizeMentions(
-                parsed.data.note,
-                reviewerId,
-                { circleId },
-                transaction,
-                500,
-              )
-            : null,
-          mediaIds: parsed.data.mediaIds,
-          createdAt: now,
-        },
-      });
-
-      await notifyProofReviewed(
-        { reviewId: review.id, reviewerId, circleId },
-        notifications,
-      );
-
-      if (isChallenge) {
-        await transaction.taskProof.update({
-          where: { id: proofId },
-          data: { reviewStatus: "CHALLENGED" },
+          "PROOF",
+          proofId,
+          transaction,
+          "Proof not found.",
+        );
+        const proof = await transaction.taskProof.findFirst({
+          where: { id: proofId, circleId, replacedById: null },
+          include: { commitment: true, reviews: true },
         });
-        await transaction.commitment.update({
-          where: { id: proof.commitmentId },
-          data: { status: "OPEN" },
+        if (!proof) throw new DomainError("Proof not found.", 404);
+        if (proof.ownerId === reviewerId)
+          throw new DomainError(
+            "You cannot review your own homework. Nice try.",
+            403,
+          );
+        if (
+          proof.commitment.status === "CANCELLED" ||
+          proof.commitment.status === "MISSED" ||
+          proof.isLate
+        )
+          throw new DomainError(
+            "This task did not receive proof before its submission deadline.",
+            409,
+          );
+        if (proof.reviewStatus !== "PENDING") {
+          throw new DomainError("This proof already has a verdict.", 409);
+        }
+        if (proof.reviews.some((r) => r.reviewerId === reviewerId)) {
+          throw new DomainError("You already reviewed this proof.", 409);
+        }
+        const members = await transaction.membership.findMany({
+          where: { circleId },
+          select: { userId: true },
         });
-        await transaction.activityEvent.create({
-          data: {
+        if (!members.some((member) => member.userId === reviewerId))
+          throw new DomainError("You are no longer in this circle.", 403);
+        const base = pendingRequiredApprovals(
+          proof.commitment.requiredApprovals,
+          members.length,
+        );
+        const target = agedProofTarget(base, proof.submittedAt, now);
+        const memberIds = members.map((member) => member.userId);
+        if (
+          target < base &&
+          proofApprovalProgress(proof.ownerId, memberIds, proof.reviews, target)
+            .approvalCount >= target
+        ) {
+          await reconcileProofApprovalsInTransaction(
+            transaction,
             circleId,
-            actorId: reviewerId,
-            kind: "PROOF_CHALLENGED",
-            entityId: proofId,
-            summary: `challenged proof for “${proof.commitment.title}”`,
+            now,
+          );
+          return null;
+        }
+        const progress = proofApprovalProgress(
+          proof.ownerId,
+          memberIds,
+          [...proof.reviews, { reviewerId, decision: parsed.data.decision }],
+          target,
+        );
+        if (proof.commitment.requiredApprovals !== base)
+          await transaction.commitment.update({
+            where: { id: proof.commitmentId },
+            data: { requiredApprovals: base },
+          });
+        const isChallenge = parsed.data.decision === "CHALLENGED";
+
+        await claimMedia(
+          transaction,
+          parsed.data.mediaIds,
+          reviewerId,
+          circleId,
+        );
+        const review = await transaction.taskProofReview.create({
+          data: {
+            proofId,
+            reviewerId,
+            circleId,
+            decision: parsed.data.decision,
+            note: parsed.data.note
+              ? await normalizeMentions(
+                  parsed.data.note,
+                  reviewerId,
+                  { circleId },
+                  transaction,
+                  500,
+                )
+              : null,
+            mediaIds: parsed.data.mediaIds,
+            createdAt: now,
           },
         });
-        return { ...review, ...progress, proofStatus: "CHALLENGED" as const };
-      }
 
-      const { approvalCount: approvals, requiredApprovals: needed } = progress;
+        await notifyProofReviewed(
+          { reviewId: review.id, reviewerId, circleId },
+          notifications,
+        );
 
-      if (approvals >= needed) {
-        await transaction.taskProof.update({
-          where: { id: proofId },
-          data: { reviewStatus: "APPROVED" },
-        });
-        await transaction.commitment.update({
-          where: { id: proof.commitmentId },
-          data: { status: "VERIFIED" },
-        });
-        await transaction.activityEvent.create({
-          data: {
-            circleId,
-            actorId: reviewerId,
-            kind: "PROOF_APPROVED",
-            entityId: proofId,
-            summary: `approved proof for “${proof.commitment.title}” (${approvals}/${needed})`,
-          },
-        });
-      } else {
-        // Keep pending, still needs more approvals
-        await transaction.activityEvent.create({
-          data: {
-            circleId,
-            actorId: reviewerId,
-            kind: "PROOF_APPROVED",
-            entityId: proofId,
-            summary: `approved proof for “${proof.commitment.title}” (${approvals}/${needed}); needs ${needed - approvals} more`,
-          },
-        });
-      }
-      return {
-        ...review,
-        ...progress,
-        proofStatus:
-          approvals >= needed ? ("APPROVED" as const) : ("PENDING" as const),
-      };
-    });
+        if (isChallenge) {
+          await transaction.taskProof.update({
+            where: { id: proofId },
+            data: { reviewStatus: "CHALLENGED" },
+          });
+          await transaction.commitment.update({
+            where: { id: proof.commitmentId },
+            data: { status: "OPEN" },
+          });
+          await transaction.activityEvent.create({
+            data: {
+              circleId,
+              actorId: reviewerId,
+              kind: "PROOF_CHALLENGED",
+              entityId: proofId,
+              summary: `challenged proof for “${proof.commitment.title}”`,
+            },
+          });
+          return { ...review, ...progress, proofStatus: "CHALLENGED" as const };
+        }
+
+        const { approvalCount: approvals, requiredApprovals: needed } =
+          progress;
+
+        if (approvals >= needed) {
+          await transaction.taskProof.update({
+            where: { id: proofId },
+            data: { reviewStatus: "APPROVED" },
+          });
+          await transaction.commitment.update({
+            where: { id: proof.commitmentId },
+            data: { status: "VERIFIED", requiredApprovals: needed },
+          });
+          await transaction.activityEvent.create({
+            data: {
+              circleId,
+              actorId: reviewerId,
+              kind: "PROOF_APPROVED",
+              entityId: proofId,
+              summary: `approved proof for “${proof.commitment.title}” (${approvals}/${needed})`,
+            },
+          });
+        } else {
+          // Keep pending, still needs more approvals
+          await transaction.activityEvent.create({
+            data: {
+              circleId,
+              actorId: reviewerId,
+              kind: "PROOF_APPROVED",
+              entityId: proofId,
+              summary: `approved proof for “${proof.commitment.title}” (${approvals}/${needed}); needs ${needed - approvals} more`,
+            },
+          });
+        }
+        return {
+          ...review,
+          ...progress,
+          proofStatus:
+            approvals >= needed ? ("APPROVED" as const) : ("PENDING" as const),
+        };
+      },
+    );
+    if (!result)
+      throw new DomainError("This proof already has a verdict.", 409);
+    return result;
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&

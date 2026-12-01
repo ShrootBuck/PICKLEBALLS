@@ -279,3 +279,50 @@ test("submission uses the smaller current target even before scheduled repair", 
   );
   expect(await state(proof.id)).toEqual(["APPROVED", "VERIFIED", 0]);
 });
+
+test("pending proof settles at full-day boundaries without a new review", async () => {
+  const f = await fixture(5);
+  for (const votes of [2, 0]) {
+    const { proof } = await evidence(f, votes);
+    const threshold = proof.submittedAt.getTime() + (4 - votes) * 86_400_000;
+    await reconcileProofApprovals(f.circleId, new Date(threshold - 1));
+    expect(await state(proof.id)).toEqual(["PENDING", "AWAITING_REVIEW", 4]);
+    await reconcileProofApprovals(f.circleId, new Date(threshold));
+    expect(await state(proof.id)).toEqual(["APPROVED", "VERIFIED", votes]);
+  }
+});
+
+test("reviews use the aged requirement between worker runs", async () => {
+  const f = await fixture(5);
+  const { proof } = await evidence(f, 1);
+  const now = new Date(proof.submittedAt.getTime() + 2 * 86_400_000);
+  await reviewProof(
+    proof.id,
+    f.users[2],
+    f.circleId,
+    {
+      decision: "APPROVED",
+      note: "Looks complete",
+    },
+    now,
+  );
+  expect(await state(proof.id)).toEqual(["APPROVED", "VERIFIED", 2]);
+
+  const eligible = await evidence(f, 2);
+  const eligibleAt = new Date(
+    eligible.proof.submittedAt.getTime() + 2 * 86_400_000,
+  );
+  await expect(
+    reviewProof(
+      eligible.proof.id,
+      f.users[3],
+      f.circleId,
+      {
+        decision: "CHALLENGED",
+        note: "Late challenge",
+      },
+      eligibleAt,
+    ),
+  ).rejects.toThrow("already has a verdict");
+  expect(await state(eligible.proof.id)).toEqual(["APPROVED", "VERIFIED", 2]);
+});

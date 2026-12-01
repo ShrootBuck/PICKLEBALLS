@@ -112,6 +112,18 @@ export function shouldMarkMissed(
   );
 }
 
+export function agedProofTarget(
+  base: number,
+  submittedAt: Date,
+  now = new Date(),
+) {
+  const days = Math.max(
+    0,
+    Math.floor((now.getTime() - submittedAt.getTime()) / 86_400_000),
+  );
+  return Math.max(0, base - days);
+}
+
 export function proofApprovalProgress(
   ownerId: string,
   memberIds: string[],
