@@ -7,6 +7,7 @@ import {
   Suspense,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -21,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
+import { holdDeployment } from "@/lib/deployment-client";
 import type {
   FeedPage,
   FeedPost,
@@ -29,7 +31,6 @@ import type {
   SocialTask,
 } from "@/lib/social-types";
 import { postKey } from "@/lib/social-types";
-import { useDeploymentBlocker } from "@/lib/use-deployment-blocker";
 
 const SocialComposer = lazy(() =>
   import("@/components/social/social-composer").then((module) => ({
@@ -102,8 +103,7 @@ export function SocialProvider({
   const [postRevision, setPostRevision] = useState(0);
   const drafts = useRef(new Map<string, ComposerDraft>());
   const unsavedDrafts = useRef(new Set<string>());
-  const [hasUnsavedDrafts, setHasUnsavedDrafts] = useState(false);
-  useDeploymentBlocker(hasUnsavedDrafts);
+  useEffect(() => holdDeployment(() => unsavedDrafts.current.size > 0), []);
   // Midnight updates the dashboard without remounting an unfinished form.
   const draftKey = `${composerDay}:${composer?.mode}:${composer?.task?.id ?? composer?.repeat?.id ?? "new"}`;
   const feeds = useRef(
@@ -183,19 +183,19 @@ export function SocialProvider({
               drafts.current.set(draftKey, draft);
               const unsaved =
                 composer.mode === "task"
-                  ? draft.title !==
+                  ? !!draft.dueDay ||
+                    !draft.startToday ||
+                    draft.title !==
                       (composer.repeat?.title ?? composer.task?.title ?? "") ||
                     draft.weekdays.join() !==
                       (composer.repeat?.weekdays ?? []).join()
                   : !!(draft.files.length || draft.note);
               if (unsaved) unsavedDrafts.current.add(draftKey);
               else unsavedDrafts.current.delete(draftKey);
-              setHasUnsavedDrafts(unsavedDrafts.current.size > 0);
             }}
             onDiscardDraft={() => {
               drafts.current.delete(draftKey);
               unsavedDrafts.current.delete(draftKey);
-              setHasUnsavedDrafts(unsavedDrafts.current.size > 0);
             }}
             onRequestChange={setComposer}
             tasks={tasks}

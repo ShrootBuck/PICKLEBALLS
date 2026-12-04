@@ -44,6 +44,7 @@ export function TimeZoneField({
       >
         <ComboboxInput
           id={id}
+          type="search"
           placeholder="Search a city or region"
           aria-describedby={`${id}-hint`}
           className="w-full"

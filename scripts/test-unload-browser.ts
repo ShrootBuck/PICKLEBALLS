@@ -32,7 +32,7 @@ try {
       contentType: path === "/" ? "text/html" : "text/javascript",
       body:
         path === "/"
-          ? '<input id="title"><div role="dialog"></div>'
+          ? '<form id="editor"><input id="title"></form><button form="editor" id="save">Save</button><div role="dialog"></div>'
           : (assets.get(path) ?? ""),
     });
   });
@@ -53,15 +53,20 @@ try {
     title.value = "My task";
     title.dispatchEvent(new Event("input", { bubbles: true }));
     results.dirtyDialog = warns();
-    window.dispatchEvent(
-      new CustomEvent("pb:form-saved", { detail: [[title, title.value]] }),
-    );
+    document.querySelector<HTMLButtonElement>("#save")?.focus();
+    await refresh.appFetch("/save", { method: "POST" });
     results.savedClosingDialog = warns();
     document.querySelector('[role="dialog"]')?.remove();
     results.savedPage = warns();
     const releaseDraft = deployment.holdDeployment();
     results.closedDraft = warns();
     releaseDraft();
+    let unsaved = true;
+    const stopTracking = deployment.holdDeployment(() => unsaved);
+    results.liveDraft = warns();
+    unsaved = false;
+    results.acceptedDraft = warns();
+    stopTracking();
     const releaseMutation = refresh.holdAppRefresh();
     results.pendingWrite = warns();
     releaseMutation();
@@ -75,6 +80,8 @@ try {
     savedClosingDialog: false,
     savedPage: false,
     closedDraft: true,
+    liveDraft: true,
+    acceptedDraft: false,
     pendingWrite: true,
     finishedWrite: false,
   });

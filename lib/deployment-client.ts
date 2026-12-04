@@ -10,7 +10,7 @@ import {
 export const deploymentChangedEvent = "pb:deployment-changed";
 let initialRelease: string | null = null;
 let pendingRelease: string | null = null;
-const blockers = new Set<symbol>();
+const blockers = new Set<() => boolean>();
 
 export function initializeDeployment(release: string | null) {
   initialRelease = release;
@@ -31,11 +31,10 @@ export function observeDeployment(release: string | null | undefined) {
 
 export const deploymentPending = () => pendingRelease !== null;
 
-export function holdDeployment() {
-  const key = Symbol();
-  blockers.add(key);
+export function holdDeployment(hasWork: () => boolean = () => true) {
+  blockers.add(hasWork);
   return () => {
-    blockers.delete(key);
+    blockers.delete(hasWork);
     window.dispatchEvent(new Event(refreshBusyEvent));
   };
 }
@@ -64,10 +63,15 @@ export function installDeploymentRecovery() {
     if (editable(event.target) && !dirty.has(event.target))
       baselines.set(event.target, value(event.target));
   };
+  const managedOrClosing = (element: Editable) =>
+    element.closest(
+      '[data-unload-managed], [role="dialog"][data-ending-style], [role="alertdialog"][data-ending-style]',
+    );
   const input = (event: Event) => {
     lastInteraction = Date.now();
     if (
       !editable(event.target) ||
+      managedOrClosing(event.target) ||
       event.target.type === "search" ||
       event.target.closest("[role=search]")
     )
@@ -76,7 +80,16 @@ export function installDeploymentRecovery() {
     if (!baselines.has(element))
       baselines.set(
         element,
-        element instanceof HTMLSelectElement ? "" : element.defaultValue,
+        element instanceof HTMLInputElement &&
+          ["checkbox", "radio"].includes(element.type)
+          ? String(element.defaultChecked)
+          : element instanceof HTMLSelectElement
+            ? ((
+                Array.from(element.options).find(
+                  (option) => option.defaultSelected,
+                ) ?? element.options[0]
+              )?.value ?? "")
+            : element.defaultValue,
       );
     if (value(element) === baselines.get(element)) dirty.delete(element);
     else dirty.add(element);
@@ -84,24 +97,28 @@ export function installDeploymentRecovery() {
   const saved = (event: Event) => {
     const snapshots = (event as CustomEvent<Array<[Editable, string]>>).detail;
     for (const [element, savedValue] of snapshots ?? []) {
+      baselines.set(element, savedValue);
       if (value(element) === savedValue) {
         dirty.delete(element);
-        baselines.set(element, savedValue);
       }
     }
   };
   const hasUnsavedWork = () => {
     for (const element of dirty) {
-      if (!element.isConnected || value(element) === baselines.get(element))
+      if (
+        !element.isConnected ||
+        managedOrClosing(element) ||
+        value(element) === baselines.get(element)
+      )
         dirty.delete(element);
     }
     return (
       activeMutations() > 0 ||
-      blockers.size > 0 ||
+      [...blockers].some((hasWork) => hasWork()) ||
       dirty.size > 0 ||
       [
         ...document.querySelectorAll<HTMLInputElement>('input[type="file"]'),
-      ].some((input) => !!input.files?.length)
+      ].some((input) => !managedOrClosing(input) && !!input.files?.length)
     );
   };
   // An open dialog delays automatic upgrades, but does not by itself mean

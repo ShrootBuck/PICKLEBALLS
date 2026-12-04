@@ -211,23 +211,33 @@ function ComposerForm({
     if (error) errorRef.current?.scrollIntoView({ block: "nearest" });
   }, [error]);
   const [uploadStatus, setUploadStatus, uploadPercent] = useUploadStatus();
-  const uploadedIds = useRef<string[] | null>(draft?.uploadedIds ?? null);
+  const [uploadedIds, setUploadedIds] = useState<string[] | null>(
+    draft?.uploadedIds ?? null,
+  );
   const submitted = useRef(false);
-  useEffect(() => {
-    return () => {
-      if (!submitted.current)
-        onSaveDraft({
-          title,
-          dueDay,
-          weekdays,
-          startToday,
-          files,
-          note,
-          step,
-          uploadedIds: uploadedIds.current,
-        });
-    };
-  }, [title, dueDay, weekdays, startToday, files, note, step, onSaveDraft]);
+  useLayoutEffect(() => {
+    if (!submitted.current)
+      onSaveDraft({
+        title,
+        dueDay,
+        weekdays,
+        startToday,
+        files,
+        note,
+        step,
+        uploadedIds,
+      });
+  }, [
+    title,
+    dueDay,
+    weekdays,
+    startToday,
+    files,
+    note,
+    step,
+    uploadedIds,
+    onSaveDraft,
+  ]);
   const eligible = tasks.filter(
     (item) =>
       item.status !== "MISSED" &&
@@ -289,11 +299,11 @@ function ComposerForm({
         if (!task || !files.length)
           throw new Error("Choose a task and attach your proof first.");
         const mediaIds =
-          uploadedIds.current ??
+          uploadedIds ??
           (await uploadMedia(files, setUploadStatus, {
             deferProcessing: true,
           }));
-        uploadedIds.current = mediaIds;
+        setUploadedIds(mediaIds);
         response = await appFetch(`/api/commitments/${task.id}/proof`, {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -306,9 +316,10 @@ function ComposerForm({
       const data = await response.json();
       if (!response.ok)
         throw new Error(data.error ?? "Could not save. Try again.");
+      submitted.current = true;
+      onDiscardDraft();
+      release();
       if (data.pending) {
-        submitted.current = true;
-        onDiscardDraft();
         onClose();
         window.dispatchEvent(new Event("pb:media-pending"));
         toast.add({
@@ -319,8 +330,6 @@ function ComposerForm({
         router.push("/");
         return;
       }
-      submitted.current = true;
-      onDiscardDraft();
       if (createAnother) onCreateAnother();
       else onClose();
       const firstDay =
@@ -362,6 +371,7 @@ function ComposerForm({
   return (
     <>
       <form
+        data-unload-managed
         ref={formRef}
         tabIndex={-1}
         id="social-composer-form"
@@ -535,7 +545,7 @@ function ComposerForm({
             files={files}
             onChange={(next) => {
               setFiles(next);
-              uploadedIds.current = null;
+              setUploadedIds(null);
             }}
             disabled={pending}
             required

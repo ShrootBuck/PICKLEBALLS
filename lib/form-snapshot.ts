@@ -16,8 +16,12 @@ export function fieldValue(element: Editable) {
     : element.value;
 }
 export function snapshotActiveForm() {
-  const form = document.activeElement?.closest("form");
-  return [
-    ...(form?.querySelectorAll<Editable>("input, textarea, select") ?? []),
-  ].map((element) => [element, fieldValue(element)] as const);
+  const active = document.activeElement;
+  const form =
+    active instanceof HTMLButtonElement || editable(active)
+      ? active.form
+      : active?.closest("form");
+  return [...(form?.elements ?? [])]
+    .filter(editable)
+    .map((element) => [element, fieldValue(element)] as const);
 }

@@ -25,7 +25,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { appFetch, holdAppRefresh } from "@/lib/app-refresh";
+import { appFetch } from "@/lib/app-refresh";
 import {
   formatStreakUnits,
   hundredthsToInput,
@@ -112,7 +112,6 @@ function StreakLogSheet({
   const [when, setWhen] = useState(() =>
     summary.todayState === "off" ? `${summary.yesterday}T21:00` : bounds.max,
   );
-  const releaseRefresh = useRef<(() => void) | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const loggedUnits = summary.week.find((item) => item.day === day)?.units ?? 0;
 
@@ -120,8 +119,6 @@ function StreakLogSheet({
     if (pending) return;
     setPending(true);
     setError(null);
-    // Keep the page still until the sheet has slid away.
-    const release = holdAppRefresh();
     try {
       const response = await appFetch(
         `/api/streaks/${encodeURIComponent(streak.id)}/entries`,
@@ -138,7 +135,6 @@ function StreakLogSheet({
       } = await response.json();
       if (!response.ok || !data.summary)
         throw new Error(data.error ?? "Could not save. Try again.");
-      releaseRefresh.current = release;
       setOpen(false);
       const next = data.summary;
       toast.add({
@@ -159,7 +155,6 @@ function StreakLogSheet({
             null,
         });
     } catch (cause) {
-      release();
       setError(
         cause instanceof Error
           ? cause.message
@@ -188,7 +183,6 @@ function StreakLogSheet({
       }}
       onOpenChangeComplete={(next) => {
         if (next) return;
-        releaseRefresh.current?.();
         onClose();
       }}
     >

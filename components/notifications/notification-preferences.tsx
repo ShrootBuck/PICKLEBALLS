@@ -120,7 +120,7 @@ export function NotificationPreferences() {
     }
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div data-unload-managed className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         Push alerts arrive when enabled on this device. Replies, proof verdicts,
         and streak nudges appear in your notification inbox. New banner

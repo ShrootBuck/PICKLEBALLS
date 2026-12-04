@@ -78,6 +78,7 @@ export function DeleteAction({
         throw new Error(result.error ?? "Could not finish. Try again.");
       setOpen(false);
       setConfirmation("");
+      release();
       onDeleted?.();
       if (redirectTo) window.location.assign(redirectTo);
       else {
@@ -131,6 +132,7 @@ export function DeleteAction({
               Type {confirmationText} to confirm
             </FieldLabel>
             <Input
+              data-unload-managed
               id={inputId}
               value={confirmation}
               onChange={(e) => setConfirmation(e.target.value)}

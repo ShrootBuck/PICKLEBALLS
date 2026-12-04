@@ -38,6 +38,7 @@ import {
 import { formatScreenTime, screenTimeWeekLabel } from "@/lib/screen-time";
 import { waitForScreenTimeRead } from "@/lib/screen-time-read-client";
 import { timeZoneLabel } from "@/lib/time";
+import { useDeploymentBlocker } from "@/lib/use-deployment-blocker";
 
 export function ScreenTimeUpload({
   weekStart,
@@ -107,6 +108,7 @@ export function ScreenTimeUpload({
     };
   }, [runId, storageKey]);
 
+  useDeploymentBlocker(!!file && !runId);
   const busy = pending || runId !== null;
 
   async function read() {
@@ -176,6 +178,7 @@ export function ScreenTimeUpload({
           </Alert>
         )}
         <form
+          data-unload-managed
           onSubmit={(event) => {
             event.preventDefault();
             void read();
