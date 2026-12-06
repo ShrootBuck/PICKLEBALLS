@@ -11,11 +11,14 @@
 !/lib/timelapse-policy.ts
 !/lib/mobile-types.ts
 !/lib/privacy-disclosures.ts
+!/lib/realtime-resources.ts
+!/lib/realtime-types.ts
 !/lib/task-policy.ts
 !/lib/moderation-types.ts
 !/lib/mood.ts
 !/lib/sign-in-providers.ts
 !/lib/social-types.ts
+!/lib/source-code.ts
 !/lib/streak-policy.ts
 !/lib/time.ts
 !/lib/time-zone-schema.ts
