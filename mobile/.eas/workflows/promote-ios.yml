@@ -1,0 +1,26 @@
+name: Promote a tested iOS update
+
+on:
+  workflow_dispatch:
+    inputs:
+      tested_group:
+        type: string
+        required: true
+        description: Preview update group ID tested on an iPhone
+      tested_backend:
+        type: string
+        required: true
+        description: Full web and worker Git SHA used for the device test
+
+concurrency:
+  group: ios-production-update
+
+jobs:
+  promote:
+    environment: production
+    env:
+      TESTED_GROUP: ${{ inputs.tested_group }}
+      TESTED_BACKEND: ${{ inputs.tested_backend }}
+    steps:
+      - uses: eas/checkout
+      - run: node scripts/promote-ios.mjs

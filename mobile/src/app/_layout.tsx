@@ -5,12 +5,15 @@ import { Geist_700Bold } from "@expo-google-fonts/geist/700Bold";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { markFirstRender } from "../data/observe";
 import { AppProvider } from "../data/state";
 import { PushEvents } from "../features/push";
 import { AppearanceProvider } from "../ui/kit";
 export default function Layout() {
+  useEffect(markFirstRender, []);
   const [fontsReady, fontError] = useFonts({
     Geist_400Regular,
     Geist_500Medium,

@@ -13,6 +13,18 @@
       "entitlements": {
         "com.apple.developer.applesignin": ["Default"]
       },
+      "privacyManifests": {
+        "NSPrivacyCollectedDataTypes": [
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeCoarseLocation",
+            "NSPrivacyCollectedDataTypeLinked": false,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAnalytics"
+            ]
+          }
+        ]
+      },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Pickle Balls uses the camera to record timelapses of your work sessions.",
@@ -33,7 +45,8 @@
       "expo-notifications",
       "expo-video",
       "expo-font",
-      "./modules/pickle-app-icon/app.plugin.js"
+      "./modules/pickle-app-icon/app.plugin.js",
+      "expo-observe"
     ],
     "backgroundColor": "#111014",
     "extra": {

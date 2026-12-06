@@ -1,3 +1,4 @@
+import { useIsFocused } from "expo-router";
 import {
   CheckCheck,
   ClipboardList,
@@ -32,6 +33,7 @@ import type {
 import type { StreakView } from "../../../lib/streak-policy";
 import { canSubmitProof } from "../../../lib/task-policy";
 import { pickMedia } from "../data/attachments";
+import { markTaskListInteractive } from "../data/observe";
 import { invalidatePath, useAction, useApp, useResource } from "../data/state";
 import { timelapseSupported } from "../data/timelapses";
 import {
@@ -882,6 +884,11 @@ export function Today({ initialTask }: { initialTask?: string }) {
   useEffect(() => setTask(initialTask), [initialTask]);
   const { width } = useWindowDimensions();
   const wide = width >= 980;
+  const focused = useIsFocused();
+  const ready = focused && Boolean(data && circle);
+  useEffect(() => {
+    if (ready) markTaskListInteractive();
+  }, [ready]);
   if (!data || !circle) return <Loading error={error} />;
   const task = data.tasks.find((t) => t.id === taskId);
   const hour = Number(

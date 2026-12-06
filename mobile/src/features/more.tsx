@@ -5,6 +5,7 @@ import type { Banner, BannerSnapshot } from "../../../lib/banner-types";
 import {
   deliveryPrivacy,
   moderationPrivacy,
+  observePrivacy,
   screenTimeConsent,
   screenTimeSharing,
 } from "../../../lib/privacy-disclosures";
@@ -854,7 +855,7 @@ export function ScreenTime() {
 export function Privacy() {
   return (
     <>
-      <Heading title="Privacy policy" detail="Updated November 17, 2026" />
+      <Heading title="Privacy policy" detail="Updated December 6, 2026" />
       <T color={c.muted}>
         Pickle Balls is a project operated by Zayd Krunz. The app uses account
         information and the content you share to provide tasks, habits, and
@@ -887,6 +888,7 @@ export function Privacy() {
         </T>
         <T color={c.muted}>{screenTimeSharing}</T>
         <T color={c.muted}>{deliveryPrivacy}</T>
+        <T color={c.muted}>{observePrivacy}</T>
         <T color={c.muted}>{moderationPrivacy}</T>
         <T color={c.muted}>
           Account information is used to operate the app. Personal information

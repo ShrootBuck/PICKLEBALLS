@@ -17,6 +17,7 @@ import {
   type RealtimeResource,
 } from "../../../lib/realtime-resources";
 import { apiOrigin, auth, credentials, request, savedCircle } from "./api";
+import { reportTaskListError } from "./observe";
 
 /**
  * One shared cache for every screen. A screen shows what it last loaded at
@@ -144,11 +145,13 @@ function load(path: string, circle: string | undefined) {
   put(key, { loading: true, stale: false });
   const task = request<unknown>(path, { circle }).then(
     (data) => put(key, { data, error: undefined, loading: false }),
-    (e) =>
+    (e) => {
+      if (path === "/api/mobile/today") reportTaskListError();
       put(key, {
         loading: false,
         error: e instanceof Error ? e.message : "Couldn't load this screen.",
-      }),
+      });
+    },
   );
   const tracked = task.finally(() => inFlight.delete(key));
   inFlight.set(key, tracked);

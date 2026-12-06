@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   deliveryPrivacy,
   moderationPrivacy,
+  observePrivacy,
   screenTimeSharing,
 } from "@/lib/privacy-disclosures";
 import { sourceRepositoryUrl } from "@/lib/source-code";
@@ -28,7 +29,7 @@ export default function PrivacyPage() {
           Privacy policy
         </h1>
         <p className="text-sm text-muted-foreground">
-          Updated November 21, 2026
+          Updated December 6, 2026
         </p>
         <p>
           Pickle Balls is a project operated by Zayd Krunz. This page explains
@@ -82,6 +83,7 @@ export default function PrivacyPage() {
         </p>
         <p>{screenTimeSharing}</p>
         <p>{deliveryPrivacy}</p>
+        <p>{observePrivacy}</p>
         <p>{moderationPrivacy}</p>
         <p>
           We use account information to operate the app, authenticate users, and

@@ -1,0 +1,109 @@
+name: iOS release candidate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - mobile/**
+      - '!mobile/**/*.md'
+      - .easignore
+      - scripts/check-ios-release.ts
+      - lib/banner-types.ts
+      - lib/feeling-vocabulary.ts
+      - lib/reviewer-demo.ts
+      - lib/feelings.ts
+      - lib/media-policy.ts
+      - lib/timelapse-policy.ts
+      - lib/mobile-types.ts
+      - lib/privacy-disclosures.ts
+      - lib/realtime-resources.ts
+      - lib/realtime-types.ts
+      - lib/task-policy.ts
+      - lib/moderation-types.ts
+      - lib/mood.ts
+      - lib/sign-in-providers.ts
+      - lib/social-types.ts
+      - lib/source-code.ts
+      - lib/streak-policy.ts
+      - lib/time.ts
+      - lib/time-zone-schema.ts
+
+concurrency:
+  group: ios-candidate
+
+defaults:
+  tools:
+    bun: 1.4.0
+
+jobs:
+  validate:
+    environment: production
+    steps:
+      - uses: eas/checkout
+      - name: Install locked dependencies and test the EAS archive
+        working_directory: ..
+        run: |
+          bun install --frozen-lockfile
+          npm ci --prefix mobile --include=dev --no-audit --no-fund
+          bun scripts/check-ios-release.ts
+
+  fingerprint:
+    type: fingerprint
+    environment: production
+    needs: [validate]
+
+  preview_binary:
+    type: get-build
+    needs: [fingerprint]
+    params:
+      platform: ios
+      profile: preview
+      channel: preview
+      distribution: internal
+      simulator: false
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  production_binary:
+    type: get-build
+    needs: [fingerprint]
+    params:
+      platform: ios
+      profile: production
+      channel: production
+      distribution: store
+      simulator: false
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  build_preview:
+    type: build
+    needs: [preview_binary]
+    if: ${{ !needs.preview_binary.outputs.build_id }}
+    params:
+      platform: ios
+      profile: preview
+      refresh_ad_hoc_provisioning_profile: true
+
+  publish_preview:
+    type: update
+    environment: production
+    needs: [fingerprint]
+    params:
+      platform: ios
+      channel: preview
+
+  build_candidate:
+    type: build
+    needs: [production_binary]
+    if: ${{ !needs.production_binary.outputs.build_id }}
+    params:
+      platform: ios
+      profile: production
+
+  upload_to_testflight:
+    type: submit
+    needs: [build_candidate]
+    params:
+      profile: production
+      build_id: ${{ needs.build_candidate.outputs.build_id }}
