@@ -14,6 +14,7 @@
         "com.apple.developer.applesignin": ["Default"]
       },
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Pickle Balls uses the camera to record timelapses of your work sessions.",
         "NSPhotoLibraryAddUsageDescription": "Pickle Balls saves your timelapses to Photos when you ask it to."
       }
