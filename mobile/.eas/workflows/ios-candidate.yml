@@ -43,6 +43,7 @@ jobs:
       - name: Install locked dependencies and test the EAS archive
         working_directory: ..
         run: |
+          npm install --global eas-cli@27.10.0 --no-audit --no-fund
           bun install --frozen-lockfile
           npm ci --prefix mobile --include=dev --no-audit --no-fund
           bun scripts/check-ios-release.ts

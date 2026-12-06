@@ -23,4 +23,6 @@ jobs:
       TESTED_BACKEND: ${{ inputs.tested_backend }}
     steps:
       - uses: eas/checkout
-      - run: node scripts/promote-ios.mjs
+      - run: |
+          npm install --global eas-cli@27.10.0 --no-audit --no-fund
+          node scripts/promote-ios.mjs
