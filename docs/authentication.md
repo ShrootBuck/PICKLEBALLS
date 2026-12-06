@@ -88,6 +88,5 @@ using Hide My Email should connect Apple from their existing account first.
 To check the expiry actually running in production, use
 `sh scripts/apple-sign-in-expiry.sh` from a machine with the deployment SSH
 access. It prints only UTC expiry timestamps. During a rolling deployment,
-use the earliest timestamp until both versions have converged. The scheduled
-Codex check alerts at 30 and 7 days remaining and follows the new expiry after
-rotation.
+use the earliest timestamp until both versions have converged. After rotating
+the secret, schedule two reminders for 30 and 7 days before its new expiry.
