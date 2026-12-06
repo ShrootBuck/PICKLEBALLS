@@ -110,12 +110,30 @@ try {
       upload && upload.y >= before.y + before.height - 1,
       `Upload anchor clears the banner at ${width}px: ${JSON.stringify({ before, upload, banner: await banner.boundingBox() })}`,
     );
+    await page.screenshot({ path: `${output}/picker-${width}.png` });
   }
-  await page.locator('input[type="file"]').setInputFiles({
+  const picker = page.locator("#upload");
+  const consent = picker.getByRole("checkbox");
+  const post = picker.getByRole("button", { name: "Post screenshot" });
+  const input = picker.locator('input[type="file"]');
+  await consent.check();
+  assert(await post.isDisabled(), "Consent alone cannot submit.");
+  const screenshot = {
     name: "report.png",
     mimeType: "image/png",
     buffer: Buffer.from("Unvalidated screenshot"),
-  });
+  };
+  await input.setInputFiles(screenshot);
+  assert(await consent.isChecked(), "First selection keeps consent.");
+  assert(await post.isEnabled());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await picker.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${output}/picker-selected-390.png` });
+  await input.setInputFiles({ ...screenshot, name: "replacement.png" });
+  assert(!(await consent.isChecked()), "A replacement needs fresh consent.");
+  assert(await post.isDisabled());
+  await consent.check();
+  assert(await post.isEnabled(), "Consent also works after selection.");
   assert(
     await banner.isVisible(),
     "Choosing a file does not clear the reminder.",
@@ -123,8 +141,8 @@ try {
 
   // Navigate away while missing. An accepted upload's refresh must update the
   // shared shell even when the active page does not display screen time.
-  await page.getByRole("link", { name: "Open messages", exact: true }).click();
-  await page.waitForURL(`${origin}/messages`);
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.waitForURL(`${origin}/history`);
   await page
     .locator('[data-realtime-connection="live"]')
     .waitFor({ state: "attached" });

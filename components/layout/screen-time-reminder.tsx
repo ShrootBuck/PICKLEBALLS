@@ -56,13 +56,10 @@ export function ScreenTimeReminder({
         <p className="screen-time-reminder-label">
           <Smartphone aria-hidden="true" /> Upload required
         </p>
-        <AlertTitle>Your screen time report is missing.</AlertTitle>
+        <AlertTitle>Weekly screenshot due</AlertTitle>
         <AlertDescription>
           <span className="screen-time-reminder-week">
             {screenTimeWeekLabel(weekStart)}
-          </span>
-          <span>
-            This banner stays until you submit last week's screenshot.
           </span>
         </AlertDescription>
       </div>

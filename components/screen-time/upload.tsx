@@ -1,12 +1,11 @@
 "use client";
 
-import { Check, ChevronDown, ImageUp, Upload } from "lucide-react";
+import { Check, ChevronDown, ImageUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   UploadStatus,
   useUploadStatus,
 } from "@/components/media/upload-status";
-import { useTimeZone } from "@/components/time-zone-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,28 +15,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { holdAppRefresh, requestAppRefresh } from "@/lib/app-refresh";
 import { uploadMedia } from "@/lib/media-upload";
-import {
-  screenTimeConsent,
-  screenTimeSharing,
-} from "@/lib/privacy-disclosures";
 import { formatScreenTime, screenTimeWeekLabel } from "@/lib/screen-time";
 import { waitForScreenTimeRead } from "@/lib/screen-time-read-client";
-import { timeZoneLabel } from "@/lib/time";
 import { useDeploymentBlocker } from "@/lib/use-deployment-blocker";
 
 export function ScreenTimeUpload({
@@ -51,7 +33,6 @@ export function ScreenTimeUpload({
   circleId: string;
   submittedAverage: number | null;
 }) {
-  const timeZone = useTimeZone();
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -87,6 +68,7 @@ export function ScreenTimeUpload({
         if ("reading" in result) {
           setSavedAverage(result.reading.dailyAverageMinutes);
           setFile(null);
+          setConsent(false);
           if (inputRef.current) inputRef.current.value = "";
           uploadedId.current = null;
           requestAppRefresh();
@@ -137,6 +119,7 @@ export function ScreenTimeUpload({
       } else {
         setSavedAverage(result.reading.dailyAverageMinutes);
         setFile(null);
+        setConsent(false);
         if (inputRef.current) inputRef.current.value = "";
         uploadedId.current = null;
         requestAppRefresh();
@@ -155,27 +138,15 @@ export function ScreenTimeUpload({
   return (
     <Card id="upload">
       <CardHeader>
-        <CardTitle>
-          {average === null
-            ? "Upload the completed week"
-            : "Your week is submitted"}
-        </CardTitle>
-        <CardDescription>
-          Entry for {screenTimeWeekLabel(weekStart)}
-        </CardDescription>
+        <CardTitle>Weekly screenshot</CardTitle>
+        <CardDescription>{screenTimeWeekLabel(weekStart)}</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-5">
+      <CardContent className="flex flex-col gap-4">
         {average !== null && (
-          <Alert>
-            <Check />
-            <AlertTitle>
-              {formatScreenTime(average)} per day submitted
-            </AlertTitle>
-            <AlertDescription>
-              You can replace it below. Your current entry stays until a new
-              screenshot passes validation.
-            </AlertDescription>
-          </Alert>
+          <p className="flex items-center gap-2 text-sm">
+            <Check className="size-4 text-primary" aria-hidden="true" />
+            Submitted · {formatScreenTime(average)} per day
+          </p>
         )}
         <form
           data-unload-managed
@@ -183,125 +154,105 @@ export function ScreenTimeUpload({
             event.preventDefault();
             void read();
           }}
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-4"
         >
-          <FieldGroup>
-            <Field data-invalid={Boolean(error)} data-disabled={busy}>
-              <FieldLabel htmlFor="screen-time-image">
-                Weekly screenshot
-              </FieldLabel>
-              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => inputRef.current?.click()}
-                >
-                  <ImageUp data-icon="inline-start" />
-                  {file ? "Choose another" : "Choose screenshot"}
-                </Button>
-                <span className="min-w-0 truncate text-sm text-muted-foreground">
-                  {file ? file.name : "No screenshot chosen"}
-                </span>
-              </div>
-              <Input
-                ref={inputRef}
-                id="screen-time-image"
-                type="file"
-                className="sr-only"
-                tabIndex={-1}
-                accept="image/png,image/jpeg,image/webp,image/heic,image/heif"
-                disabled={busy}
-                aria-invalid={Boolean(error)}
-                aria-describedby="screen-time-file-help"
-                onChange={(event) => {
-                  setConsent(false);
-                  setFile(event.target.files?.[0] ?? null);
-                  uploadedId.current = null;
-                  setError(null);
-                }}
-              />
-              <FieldDescription id="screen-time-file-help">
-                Use “Last Week’s Average” from iPhone Screen Time. PNG, JPEG,
-                WebP, or HEIC, up to 100 MB.
-              </FieldDescription>
-              <FieldDescription>{screenTimeSharing}</FieldDescription>
-            </Field>
-          </FieldGroup>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-input bg-muted/30 p-4 hover:bg-muted/60 focus-within:ring-2 focus-within:ring-ring has-[:disabled]:cursor-default has-[:disabled]:opacity-60">
             <input
-              type="checkbox"
-              checked={consent}
-              disabled={!file || busy}
-              onChange={(event) => setConsent(event.target.checked)}
+              ref={inputRef}
+              id="screen-time-image"
+              type="file"
+              className="sr-only"
+              accept="image/png,image/jpeg,image/webp,image/heic,image/heif"
+              disabled={busy}
+              aria-label={file ? "Change screenshot" : "Choose screenshot"}
+              aria-describedby="screen-time-file-help"
+              onChange={(event) => {
+                if (file) setConsent(false);
+                setFile(event.target.files?.[0] ?? null);
+                uploadedId.current = null;
+                setError(null);
+              }}
             />
-            {screenTimeConsent}
+            <ImageUp
+              className="size-6 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="font-medium">
+                {file ? "Change screenshot" : "Choose screenshot"}
+              </span>
+              <span
+                id="screen-time-file-help"
+                className="truncate text-xs text-muted-foreground"
+              >
+                {file ? file.name : "Last Week’s Average on your iPhone"}
+              </span>
+            </span>
           </label>
-          <Button
-            type="submit"
-            disabled={!file || !consent || busy}
-            className="self-start"
-          >
-            {busy ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <Upload data-icon="inline-start" />
-            )}
+
+          <div className="space-y-1">
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm font-medium">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 shrink-0 accent-primary"
+                checked={consent}
+                disabled={busy}
+                aria-describedby="screen-time-sharing"
+                onChange={(event) => setConsent(event.target.checked)}
+              />
+              Allow AI reading and circle sharing
+            </label>
+            <p
+              id="screen-time-sharing"
+              className="pl-6.5 text-xs leading-relaxed text-muted-foreground"
+            >
+              OpenRouter receives your full screenshot and account ID. A
+              DeepSeek provider reads your usage. Your circle sees the accepted
+              image and results.
+            </p>
+          </div>
+
+          <Button type="submit" disabled={!file || !consent || busy}>
+            {busy && <Spinner data-icon="inline-start" />}
             {runId
               ? "Reading screenshot…"
               : pending
                 ? "Uploading…"
-                : "Upload and post"}
+                : average !== null
+                  ? "Replace screenshot"
+                  : "Post screenshot"}
           </Button>
-          <div aria-live="polite" aria-atomic="true">
-            {status && !runId && (
-              <UploadStatus status={status} percent={uploadPercent} />
-            )}
-            {runId && (
-              <p className="text-sm text-muted-foreground">
-                {reconnecting
-                  ? "Connection interrupted. Reconnecting automatically."
-                  : takingLonger
-                    ? "This is taking longer than usual. Your screenshot is saved, and the result will appear here automatically."
-                    : "Checking your weekly average. Your result will appear here automatically."}
-              </p>
-            )}
-          </div>
-        </form>
-        <Collapsible>
-          <CollapsibleTrigger
-            render={
-              <Button
-                variant="ghost"
-                className="w-full justify-between whitespace-normal text-left"
-              />
-            }
-          >
-            How to get the right screenshot
-            <ChevronDown data-icon="inline-end" />
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <div className="flex flex-col gap-3 pt-3 text-sm">
-              <ol className="ml-5 list-decimal leading-relaxed text-muted-foreground">
-                <li>
-                  Open Settings → Screen Time → See All App &amp; Website
-                  Activity.
-                </li>
-                <li>Choose Week, then go back one week from This Week.</li>
-                <li>
-                  Screenshot “Last Week’s Average”. No calendar dates are
-                  needed.
-                </li>
-              </ol>
-              <p className="text-muted-foreground">
-                Use the same phone each week. Reporting weeks follow{" "}
-                {timeZoneLabel(timeZone)}. You can submit during the following
-                week. Your accepted screenshot and numbers are visible to this
-                circle.
-              </p>
+          {(status || runId) && (
+            <div aria-live="polite" aria-atomic="true">
+              {runId ? (
+                <p className="text-sm text-muted-foreground">
+                  {reconnecting
+                    ? "Connection interrupted. Reconnecting…"
+                    : takingLonger
+                      ? "Still reading. Your screenshot is saved."
+                      : "Checking your weekly average…"}
+                </p>
+              ) : (
+                <UploadStatus status={status} percent={uploadPercent} />
+              )}
             </div>
-          </CollapsibleContent>
-        </Collapsible>
+          )}
+        </form>
+        <details className="group border-t pt-3 text-xs text-muted-foreground">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-sm py-1 font-medium hover:text-foreground focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+            Where to find your screenshot
+            <ChevronDown
+              className="size-4 group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <p className="mt-2 leading-relaxed">
+            In Settings → Screen Time → See All App &amp; Website Activity,
+            select Week and go back one week. Capture “Last Week’s Average” with
+            the daily average visible.
+          </p>
+          <p className="mt-2">PNG, JPEG, WebP, or HEIC/HEIF · Up to 100 MB</p>
+        </details>
         {error && (
           <Alert variant="destructive">
             <AlertTitle>Could not finish</AlertTitle>

@@ -135,7 +135,7 @@ export default async function ScreenTimePage({
     <>
       <PageHeader
         title="Screen time"
-        description="Your circle’s weekly iPhone screen time, lowest daily average first."
+        description="Daily averages for your circle, lowest first."
         actions={
           week === latest ? (
             <a
@@ -249,13 +249,13 @@ export default async function ScreenTimePage({
                           <Badge variant="secondary">Most improved</Badge>
                         )}
                     </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {row.improvement === null
-                        ? "No previous week to compare"
-                        : row.improvement === 0
+                    {row.improvement !== null && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {row.improvement === 0
                           ? "Same as last week"
                           : `${formatScreenTime(Math.abs(row.improvement))}/day ${row.improvement > 0 ? "less" : "more"} than last week`}
-                    </p>
+                      </p>
+                    )}
                     {topAppsLabel && (
                       <p
                         className="mt-1 truncate text-xs text-muted-foreground"
@@ -305,9 +305,6 @@ export default async function ScreenTimePage({
                 </article>
               );
             })}
-            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-              Equal times share a rank. Missing submissions stay unranked.
-            </p>
           </section>
         </div>
         <div className="screen-time-sidebar">

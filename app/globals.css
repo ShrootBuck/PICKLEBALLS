@@ -841,6 +841,27 @@
     padding: 16px;
   }
 }
+.app-shell[data-page="screen-time"] .screen-time-reminder {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+}
+.app-shell[data-page="screen-time"] .screen-time-reminder-label {
+  display: none;
+}
+.app-shell[data-page="screen-time"] .screen-time-reminder-copy {
+  gap: 2px;
+}
+.app-shell[data-page="screen-time"]
+  .screen-time-reminder
+  [data-slot="alert-title"] {
+  font-size: 14px;
+}
+.app-shell[data-page="screen-time"] .screen-time-reminder-week {
+  font-size: 12px;
+  font-weight: 400;
+}
 .app-columns {
   display: flex;
   justify-content: center;
