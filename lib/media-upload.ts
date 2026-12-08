@@ -19,6 +19,7 @@ type UploadState = {
   partSize?: number;
   parts: Set<number>;
   file: File;
+  transferred?: boolean;
   finalized: boolean;
 };
 // A retry in this tab reuses completed chunks, including when the composer closes and reopens.
@@ -262,6 +263,7 @@ export async function uploadMedia(
   onProgress?: (message: string, percent?: number) => void,
   options?: {
     deferProcessing?: boolean;
+    transferOnly?: boolean;
     directConversationId?: string;
     savedFiles?: SavedMessageFile[];
     signal?: AbortSignal;
@@ -369,7 +371,7 @@ export async function uploadMedia(
         current.parts = new Set<number>(progress.parts);
         current.finalized = progress.finalized;
       }
-      if (!current.finalized) {
+      if (!current.finalized && !current.transferred) {
         if (current.partSize) {
           const partSize = current.partSize;
           const partBytes = (part: number) =>
@@ -436,6 +438,9 @@ export async function uploadMedia(
         }
         sent[index] = 1;
         report();
+        current.transferred = true;
+      }
+      if (!current.finalized && !options?.transferOnly) {
         await jsonRequest(
           `/api/media/${current.id}`,
           "POST",
@@ -446,7 +451,8 @@ export async function uploadMedia(
       } else if (
         resumed &&
         current.id.startsWith("v_") &&
-        !options?.deferProcessing
+        !options?.deferProcessing &&
+        !options?.transferOnly
       ) {
         // A retry after a failed encode starts processing again.
         await jsonRequest(
@@ -462,7 +468,7 @@ export async function uploadMedia(
       report();
     });
     const videos = ids.filter((id) => id.startsWith("v_"));
-    if (!options?.deferProcessing && videos.length)
+    if (!options?.deferProcessing && !options?.transferOnly && videos.length)
       await waitForProcessing(videos, onProgress, signal);
     onProgress?.("Posting…");
     return ids;

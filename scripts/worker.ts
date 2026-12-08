@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 
 import { registerDeploymentVerification } from "@/lib/deployment-verification-worker";
+import { markMediaPostFailed } from "@/lib/pending-media-post";
 import { getPrisma } from "@/lib/prisma";
 import { createQueueClient, type JobName, type JobPayloads } from "@/lib/queue";
 import { checkHealth } from "@/lib/readiness";
@@ -78,6 +79,7 @@ await register("read-screen-time");
 await register("reply-as-zed", 2);
 await register("recover-zed-replies");
 await register("publish-media-proof", 5);
+await register("publish-media-post", 3);
 await register("notification", 3);
 await register("message-notification", 3);
 await register("banner-notification", 3);
@@ -96,6 +98,15 @@ await boss.work<JobPayloads["process-media"]>("media-failures", async ([job]) =>
 await boss.work<JobPayloads["publish-media-proof"]>(
   "proof-failures",
   async ([job]) => markProofFailed(job.data),
+);
+await boss.work<JobPayloads["publish-media-post"]>(
+  "media-post-failures",
+  async ([job]) =>
+    markMediaPostFailed(
+      job.data.id,
+      job.data.attempt,
+      "Could not finish your post. Retry processing below.",
+    ),
 );
 if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
   await boss.schedule(

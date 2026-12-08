@@ -72,6 +72,13 @@ export function multipartFixture(
         return new Response(null, { status: 204, headers });
       }
     }
+    const copySource = request.headers.get("x-amz-copy-source");
+    if (request.method === "PUT" && copySource) {
+      const source = objects.get(`/${decodeURIComponent(copySource)}`);
+      if (!source) return xml("<Error><Code>NoSuchKey</Code></Error>", 404);
+      objects.set(key, source);
+      return xml('<CopyObjectResult><ETag>"copy"</ETag></CopyObjectResult>');
+    }
     if (request.method === "DELETE") {
       objects.delete(key);
       return new Response(null, { status: 204, headers });

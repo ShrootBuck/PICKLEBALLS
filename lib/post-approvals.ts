@@ -1,23 +1,13 @@
 import "server-only";
 
-import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/lib/errors";
 import { claimMedia } from "@/lib/media";
-import { mediaIdsSchema } from "@/lib/media-policy";
 import { normalizeMentions } from "@/lib/mention-access";
 import { assertInteractionVisible } from "@/lib/moderation";
 import { notifyReplyReceived, withNotifications } from "@/lib/notifications";
+import { postReviewSchema } from "@/lib/schemas";
 import { pendingRequiredApprovals } from "@/lib/task-policy";
-
-const approvalSchema = z.object({
-  kind: z.enum(["check-in", "screen-time", "streak"]),
-  id: z.string().min(1).max(100),
-  revision: z.number().int().nonnegative(),
-  note: z.string().trim().min(1).max(500),
-  decision: z.enum(["APPROVED", "CHALLENGED"]),
-  mediaIds: mediaIdsSchema.default([]),
-});
 
 export const postApprovalInclude = {
   approvals: {
@@ -73,7 +63,7 @@ export function approvePost(
   circleId: string,
   input: unknown,
 ) {
-  const approval = approvalSchema.omit({ decision: true }).safeParse(input);
+  const approval = postReviewSchema.omit({ decision: true }).safeParse(input);
   return reviewPost(
     reviewerId,
     circleId,
@@ -85,8 +75,9 @@ export async function reviewPost(
   reviewerId: string,
   circleId: string,
   input: unknown,
+  pendingPost?: { postId: string },
 ) {
-  const parsed = approvalSchema.safeParse(input);
+  const parsed = postReviewSchema.safeParse(input);
   if (!parsed.success)
     throw new DomainError(
       "Add a comment of 1 to 500 characters and refresh the post before reviewing.",
@@ -173,7 +164,13 @@ export async function reviewPost(
         where: { id: state.id },
         data: { requiredApprovals, approved, challenged },
       });
-      await claimMedia(tx, parsed.data.mediaIds, reviewerId, circleId);
+      await claimMedia(
+        tx,
+        parsed.data.mediaIds,
+        reviewerId,
+        circleId,
+        pendingPost,
+      );
       const reply = await tx.socialReply.create({
         data: {
           circleId,

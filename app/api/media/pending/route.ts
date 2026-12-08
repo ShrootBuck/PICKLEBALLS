@@ -1,6 +1,10 @@
 import { jsonError, readJson } from "@/lib/api";
 import { DomainError } from "@/lib/errors";
 import { startPendingProof } from "@/lib/media-dispatch";
+import {
+  pendingMediaPostStatus,
+  updatePendingMediaPost,
+} from "@/lib/pending-media-post";
 import { pendingProofStatus } from "@/lib/pending-proof";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 import { serializable } from "@/lib/transaction";
@@ -8,13 +12,15 @@ import { serializable } from "@/lib/transaction";
 async function handleGET(request: Request) {
   const auth = await getRequestMembership(request.headers);
   if (!auth) return Response.json({ error: "Sign in first." }, { status: 401 });
+  const ownerId = auth.session.user.id;
+  const circleId = auth.membership.circleId;
+  const includePosts = new URL(request.url).searchParams.get("posts") === "1";
+  const [pending, posts] = await Promise.all([
+    pendingProofStatus(ownerId, circleId),
+    includePosts ? pendingMediaPostStatus(ownerId, circleId) : undefined,
+  ]);
   return Response.json(
-    {
-      pending: await pendingProofStatus(
-        auth.session.user.id,
-        auth.membership.circleId,
-      ),
-    },
+    { pending, posts },
     { headers: { "cache-control": "private, no-store" } },
   );
 }
@@ -24,13 +30,26 @@ async function handlePOST(request: Request) {
   const auth = await getRequestMembership(request.headers);
   if (!auth) return Response.json({ error: "Sign in first." }, { status: 401 });
   try {
-    const input = (await readJson(request)) as { id?: string; action?: string };
+    const input = (await readJson(request)) as {
+      id?: string;
+      action?: string;
+      post?: boolean;
+    };
     if (
       typeof input?.id !== "string" ||
-      !["retry", "dismiss"].includes(input.action ?? "")
+      (input.action !== "retry" && input.action !== "dismiss")
     )
       throw new DomainError("Invalid action.");
     const id = input.id;
+    if (input.post === true) {
+      await updatePendingMediaPost(
+        id,
+        auth.session.user.id,
+        auth.membership.circleId,
+        input.action,
+      );
+      return Response.json({ ok: true });
+    }
     const pending = await serializable(async (tx) => {
       const pending = await tx.pendingProof.findFirst({
         where: {

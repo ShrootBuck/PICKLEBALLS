@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds a private table for video check-ins, replies, and reviews and a dedicated worker queue. Existing routes, proof jobs, and rows keep their behavior. Pending submissions reserve attachments with the existing claim guard, so older web processes also respect the reservation. Older workers ignore the new queue. If the web service updates first, the new worker recovers submissions accepted during the rollout. Application rollback leaves the new table and all accepted submissions intact so they can resume on roll forward."
+}

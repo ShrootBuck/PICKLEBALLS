@@ -23,6 +23,7 @@ export async function createSocialReply(
   authorId: string,
   circleId: string,
   input: unknown,
+  pendingPost?: { postId: string },
 ) {
   const parsed = socialReplySchema.safeParse(input);
   if (!parsed.success) {
@@ -56,7 +57,7 @@ export async function createSocialReply(
       transaction,
       500,
     );
-    await claimMedia(transaction, mediaIds, authorId, circleId);
+    await claimMedia(transaction, mediaIds, authorId, circleId, pendingPost);
     if (targetType === "COMMITMENT") {
       const task = await transaction.commitment.findFirst({
         where: { id: targetId, circleId },

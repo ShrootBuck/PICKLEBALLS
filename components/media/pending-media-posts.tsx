@@ -10,7 +10,8 @@ import {
   ProgressValue,
 } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
-import { requestAppRefresh } from "@/lib/app-refresh";
+import { appFetch, requestAppRefresh } from "@/lib/app-refresh";
+import type { MediaPost } from "@/lib/media-post-policy";
 import { postHref } from "@/lib/navigation";
 import { watchRealtime } from "@/lib/watch-realtime";
 
@@ -19,7 +20,36 @@ type PendingPost = {
   proofId: string | null;
   error: string | null;
   progress: number;
+  kind?: MediaPost["kind"];
+  published?: boolean;
 };
+
+const postLabels = {
+  "check-in": "check-in",
+  reply: "reply",
+  "proof-review": "review",
+  "post-review": "review",
+};
+
+export async function handoffVideoPost(post: MediaPost) {
+  const response = await appFetch("/api/media/publish", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(post),
+    keepalive: true,
+  });
+  const result = await response.json();
+  if (!response.ok || !result.pending?.id)
+    throw new Error(
+      result.error ?? "Could not save your submission. Try again.",
+    );
+  window.dispatchEvent(new Event("pb:media-pending"));
+  toast.add({
+    title: "Upload complete",
+    description: `You can leave now. We’ll post your ${postLabels[post.kind]} when the video is ready.`,
+    type: "info",
+  });
+}
 
 // Photos usually finish in a moment. Only work that takes longer than this
 // earns a status line; anything quicker just appears in the feed.
@@ -45,27 +75,39 @@ export function PendingMediaPosts({ circleId }: { circleId: string }) {
   useEffect(() => {
     const controller = new AbortController();
     let requestVersion = 0;
-    // A posted proof is announced once, then cleared so it never lingers here.
-    function announce(post: PendingPost & { proofId: string }) {
+    // Completed submissions are announced once, then cleared.
+    function announce(post: PendingPost) {
+      const { proofId } = post;
       requestAppRefresh();
       toast.add({
-        title: "Proof posted",
+        title: post.kind
+          ? `Your ${postLabels[post.kind]} was posted`
+          : "Proof posted",
         type: "success",
-        actionProps: {
-          children: "View",
-          onClick: () => router.push(postHref(circleId, "proof", post.proofId)),
-        },
+        ...(proofId
+          ? {
+              actionProps: {
+                children: "View",
+                onClick: () =>
+                  router.push(postHref(circleId, "proof", proofId)),
+              },
+            }
+          : {}),
       });
       void fetch("/api/media/pending", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: post.id, action: "dismiss" }),
+        body: JSON.stringify({
+          id: post.id,
+          action: "dismiss",
+          post: Boolean(post.kind),
+        }),
       }).catch(() => {});
     }
     async function refresh() {
       const version = ++requestVersion;
       try {
-        const response = await fetch("/api/media/pending", {
+        const response = await fetch("/api/media/pending?posts=1", {
           cache: "no-store",
           signal: AbortSignal.any([
             controller.signal,
@@ -73,13 +115,20 @@ export function PendingMediaPosts({ circleId }: { circleId: string }) {
           ]),
         });
         if (!response.ok) throw new Error("Could not load processing posts.");
-        const { pending } = (await response.json()) as {
+        const { pending, posts = [] } = (await response.json()) as {
           pending: PendingPost[];
+          posts?: Omit<PendingPost, "proofId">[];
         };
         if (controller.signal.aborted || version !== requestVersion) return;
-        setPosts(pending.filter((post) => !post.proofId));
-        for (const post of pending) {
-          if (post.proofId) {
+        const submissions = [
+          ...pending,
+          ...posts.map((post) => ({ ...post, proofId: null })),
+        ];
+        setPosts(
+          submissions.filter((post) => !post.proofId && !post.published),
+        );
+        for (const post of submissions) {
+          if (post.proofId || post.published) {
             if (announced.current.has(post.id)) continue;
             announced.current.add(post.id);
             announce({ ...post, proofId: post.proofId });
@@ -105,18 +154,18 @@ export function PendingMediaPosts({ circleId }: { circleId: string }) {
     };
   }, [pathname]);
 
-  async function act(id: string, action: "retry" | "dismiss") {
-    setBusy(id);
+  async function act(post: PendingPost, action: "retry" | "dismiss") {
+    setBusy(post.id);
     try {
       const response = await fetch("/api/media/pending", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, action }),
+        body: JSON.stringify({ id: post.id, action, post: Boolean(post.kind) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       if (action === "dismiss") {
-        setPosts((current) => current.filter((post) => post.id !== id));
+        setPosts((current) => current.filter((item) => item.id !== post.id));
       }
       window.dispatchEvent(new Event("pb:media-pending"));
     } catch (error) {
@@ -145,7 +194,9 @@ export function PendingMediaPosts({ circleId }: { circleId: string }) {
             variant="destructive"
             role="alert"
           >
-            <AlertTitle>Your proof needs attention</AlertTitle>
+            <AlertTitle>
+              Your {post.kind ? postLabels[post.kind] : "proof"} needs attention
+            </AlertTitle>
             <AlertDescription>
               {post.error}
               <div className="flex flex-wrap gap-2 pt-2">
@@ -153,7 +204,7 @@ export function PendingMediaPosts({ circleId }: { circleId: string }) {
                   size="sm"
                   variant="outline"
                   disabled={busy === post.id}
-                  onClick={() => void act(post.id, "retry")}
+                  onClick={() => void act(post, "retry")}
                 >
                   Retry processing
                 </Button>
@@ -161,7 +212,7 @@ export function PendingMediaPosts({ circleId }: { circleId: string }) {
                   size="sm"
                   variant="ghost"
                   disabled={busy === post.id}
-                  onClick={() => void act(post.id, "dismiss")}
+                  onClick={() => void act(post, "dismiss")}
                 >
                   Remove submission
                 </Button>
@@ -175,13 +226,14 @@ export function PendingMediaPosts({ circleId }: { circleId: string }) {
           >
             {/* Videos report real progress; photos and early steps sweep. */}
             <Progress value={post.progress > 0 ? post.progress : null}>
-              <ProgressLabel>Posting your proof</ProgressLabel>
+              <ProgressLabel>
+                Posting your {post.kind ? postLabels[post.kind] : "proof"}
+              </ProgressLabel>
               {post.progress > 0 && <ProgressValue />}
             </Progress>
             <p className="mt-2 text-muted-foreground text-xs">
-              Your upload is done and we're finishing up on our end. Feel free
-              to leave this page; your post will show up in the feed when it's
-              ready.
+              Upload complete. You can close this page. We’ll post it when the
+              video is ready.
             </p>
           </div>
         ),

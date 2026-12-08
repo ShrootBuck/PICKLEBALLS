@@ -461,6 +461,7 @@ export async function reviewProof(
   circleId: string,
   input: unknown,
   now = new Date(),
+  pendingPost?: { postId: string },
 ) {
   const parsed = proofReviewSchema.safeParse(input);
   if (!parsed.success)
@@ -546,6 +547,7 @@ export async function reviewProof(
           parsed.data.mediaIds,
           reviewerId,
           circleId,
+          pendingPost,
         );
         const review = await transaction.taskProofReview.create({
           data: {
@@ -655,6 +657,7 @@ export async function setCheckIn(
   blocker?: string,
   now = new Date(),
   wellbeing?: MoodCheckInInput,
+  pendingPost?: { postId: string },
 ) {
   const mood = wellbeing ?? null;
   const cleanBlocker = blocker?.trim() ? blocker.trim().slice(0, 500) : null;
@@ -680,7 +683,13 @@ export async function setCheckIn(
     const day = requireDateKey(
       dateKey(await circleTimeZone(circleId, transaction), now),
     );
-    await claimMedia(transaction, mood?.mediaIds ?? [], userId, circleId);
+    await claimMedia(
+      transaction,
+      mood?.mediaIds ?? [],
+      userId,
+      circleId,
+      pendingPost,
+    );
     const checkIn = await transaction.checkIn.upsert({
       where: { userId_circleId_day: { userId, circleId, day } },
       update: { signal, blocker: blockerText },

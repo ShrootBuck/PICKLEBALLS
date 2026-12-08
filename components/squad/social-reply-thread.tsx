@@ -25,6 +25,7 @@ import {
 import { flushSync } from "react-dom";
 import { MediaGallery } from "@/components/media/media-gallery";
 import { MediaPicker } from "@/components/media/media-picker";
+import { handoffVideoPost } from "@/components/media/pending-media-posts";
 import {
   UploadStatus,
   useUploadStatus,
@@ -55,6 +56,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { appFetch } from "@/lib/app-refresh";
+import { mediaMimeType } from "@/lib/media-policy";
 import { uploadMedia } from "@/lib/media-upload";
 import { safetyHref } from "@/lib/moderation-types";
 import type { InteractivePost } from "@/lib/social-types";
@@ -672,11 +674,54 @@ export function SocialReplyThread({
 
     setPending(true);
     setError(null);
+    const clearComposer = () => {
+      setBody("");
+      setFiles([]);
+      setShowAttachments(false);
+      uploadedIds.current = null;
+      setConfirmChallenge(false);
+    };
     try {
+      const background = files.some((file) =>
+        mediaMimeType(file).startsWith("video/"),
+      );
       const mediaIds =
         uploadedIds.current ??
-        (files.length ? await uploadMedia(files, setUploadStatus) : []);
+        (files.length
+          ? await uploadMedia(files, setUploadStatus, {
+              transferOnly: background,
+            })
+          : []);
       uploadedIds.current = mediaIds;
+      if (background) {
+        if (decision && review) {
+          const input = { decision, note: trimmedBody, mediaIds };
+          await handoffVideoPost(
+            review.kind === "proof"
+              ? {
+                  kind: "proof-review",
+                  input: { ...input, proofId: review.id },
+                }
+              : {
+                  kind: "post-review",
+                  input: {
+                    ...input,
+                    kind: review.kind,
+                    id: review.id,
+                    revision: review.approvalRevision,
+                  },
+                },
+          );
+          setReviewComplete(true);
+        } else {
+          await handoffVideoPost({
+            kind: "reply",
+            input: { targetType, targetId, body: trimmedBody, mediaIds },
+          });
+        }
+        clearComposer();
+        return;
+      }
       const reviewUrl = review
         ? review.kind === "proof"
           ? `/api/proofs/${review.id}/review${mediaIds.length ? "/media" : ""}`
@@ -784,11 +829,7 @@ export function SocialReplyThread({
         onReplyCountChange?.(1);
         setVisibleCount((count) => count + 1);
       }
-      setBody("");
-      setFiles([]);
-      setShowAttachments(false);
-      uploadedIds.current = null;
-      setConfirmChallenge(false);
+      clearComposer();
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "Could not post. Try again.",

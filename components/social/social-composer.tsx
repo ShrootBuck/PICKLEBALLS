@@ -307,6 +307,7 @@ function ComposerForm({
         response = await appFetch(`/api/commitments/${task.id}/proof`, {
           method: "POST",
           headers: { "content-type": "application/json" },
+          keepalive: true,
           body: JSON.stringify({
             mediaIds,
             note,
@@ -324,7 +325,8 @@ function ComposerForm({
         window.dispatchEvent(new Event("pb:media-pending"));
         toast.add({
           title: "Upload complete",
-          description: "Your proof posts as soon as the video is processed.",
+          description:
+            "You can leave now. We’ll post your proof when the video is ready.",
           type: "info",
         });
         router.push("/");

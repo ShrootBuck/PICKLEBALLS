@@ -80,6 +80,12 @@ export const proofReviewSchema = z.object({
   note: z.string().trim().min(1).max(500),
 });
 
+export const postReviewSchema = proofReviewSchema.extend({
+  kind: z.enum(["check-in", "screen-time", "streak"]),
+  id: z.string().min(1).max(100),
+  revision: z.number().int().nonnegative(),
+});
+
 export const bucketPlanSchema = z.object({
   timeZone: timeZoneSchema.optional(),
   scheduledFor: z.string().datetime(),

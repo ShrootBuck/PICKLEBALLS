@@ -14,6 +14,11 @@ import { maxVariantAttempts } from "@/lib/media-variants";
 
 import { checkNativePushReceipts } from "@/lib/native-push";
 import { deliverQueuedNotification } from "@/lib/notifications";
+import {
+  markMediaPostFailed,
+  publishMediaPost,
+  startPendingMediaPost,
+} from "@/lib/pending-media-post";
 import { getPrisma } from "@/lib/prisma";
 import { enqueueJob, type JobPayloads } from "@/lib/queue";
 import { pruneExpiredData } from "@/lib/retention";
@@ -138,6 +143,17 @@ export const handlers = {
       await setTimeout(5000, undefined, { signal });
     }
   },
+  "publish-media-post": async (
+    { id, attempt }: JobPayloads["publish-media-post"],
+    signal: AbortSignal,
+  ) => {
+    try {
+      await publishMediaPost(id, attempt, signal);
+    } catch (error) {
+      if (!(error instanceof DomainError) || error.status >= 500) throw error;
+      await markMediaPostFailed(id, attempt, error.message);
+    }
+  },
   notification: async ({ notificationId }: JobPayloads["notification"]) =>
     deliverQueuedNotification(notificationId),
   "reconcile-missed-tasks": async () => {
@@ -170,6 +186,19 @@ export const handlers = {
       take: 100,
     });
     for (const item of pending) await startPendingProof(item.id);
+    const pendingPosts = await prisma.pendingMediaPost.findMany({
+      where: {
+        publishedAt: null,
+        error: null,
+        dismissed: false,
+        createdAt: { lt: new Date(Date.now() - 60_000) },
+      },
+      select: { id: true, attempt: true },
+      orderBy: { createdAt: "asc" },
+      take: 100,
+    });
+    for (const item of pendingPosts)
+      await startPendingMediaPost(item.id, item.attempt);
     const cleanup = await prisma.mediaUpload.findMany({
       where: { ready: true, uploadId: { not: null } },
       select: { id: true },

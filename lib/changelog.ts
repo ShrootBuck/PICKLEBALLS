@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1796708880229,
+    title: "Video posts finish in the background",
+    description:
+      "Once your browser says the upload is complete, you can close the page. Pickle Balls finishes processing your video and posts your check-in, reply, or review automatically.",
+  },
+  {
     timestamp: 1796167479561,
     title: "Fewer approvals as proof gets older",
     description:

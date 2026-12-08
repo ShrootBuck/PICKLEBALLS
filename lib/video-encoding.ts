@@ -148,10 +148,8 @@ export function videoFilters(info: VideoInfo) {
 
 export type Rendition = { short: number };
 
-// Quality comes first, then file size, then encoding time. CRF sets the
-// quality every frame aims for; the slow preset spends more time to reach it in
-// fewer bits.
-const quality = { crf: "20", preset: "slow" };
+// Keep the CRF 20 quality target and use medium to reduce time in the video queue.
+const quality = { crf: "20", preset: "medium" };
 
 // The ceiling only binds on footage that is hard to compress, like timelapses,
 // where each frame differs from the last. It scales with pixels per second

@@ -164,6 +164,7 @@ model User {
   workSessions        WorkSession[] @ignore
   proofs              TaskProof[]
   proofReviews        TaskProofReview[]
+  pendingMediaPosts   PendingMediaPost[]
   checkIns            CheckIn[]
   checkInUpdates      CheckInUpdate[]
   activities          ActivityEvent[]
@@ -281,6 +282,7 @@ model Circle {
   workSessions  WorkSession[] @ignore
   proofs        TaskProof[]
   proofReviews  TaskProofReview[]
+  pendingMediaPosts PendingMediaPost[]
   checkIns      CheckIn[]
   checkInUpdates CheckInUpdate[]
   activities    ActivityEvent[]
@@ -1126,6 +1128,25 @@ model PendingProof {
   attempt Int @default(0)
   @@index([ownerId, circleId, dismissed])
   @@index([commitmentId])
+}
+
+model PendingMediaPost {
+  id          String    @id @default(cuid())
+  ownerId     String
+  circleId    String
+  kind        String
+  input       Json
+  mediaIds    String[]
+  createdAt   DateTime  @default(now())
+  publishedAt DateTime?
+  dismissed   Boolean   @default(false)
+  error       String?
+  attempt     Int       @default(0)
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  circle      Circle    @relation(fields: [circleId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, circleId, dismissed])
+  @@index([circleId])
 }
 
 // Immutable AI reads. Only the owner can see a draft; confirmation publishes it.

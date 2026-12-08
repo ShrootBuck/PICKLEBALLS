@@ -16,6 +16,7 @@ import {
   useState,
 } from "react";
 import { MediaPicker } from "@/components/media/media-picker";
+import { handoffVideoPost } from "@/components/media/pending-media-posts";
 import {
   UploadStatus,
   useUploadStatus,
@@ -44,6 +45,7 @@ import { toast } from "@/components/ui/toast";
 import { Toggle } from "@/components/ui/toggle";
 import { appFetch } from "@/lib/app-refresh";
 import { browseFeelings, feelingPageSize } from "@/lib/feelings";
+import { mediaMimeType } from "@/lib/media-policy";
 import { uploadMedia } from "@/lib/media-upload";
 import {
   formatFeelings,
@@ -163,28 +165,42 @@ export function MoodCheckInSheet({ onClose }: { onClose: () => void }) {
     setPending(true);
     setError(null);
     try {
+      const background = files.some((file) =>
+        mediaMimeType(file).startsWith("video/"),
+      );
       const mediaIds =
         uploadedIds.current ??
-        (files.length ? await uploadMedia(files, setUploadStatus) : []);
+        (files.length
+          ? await uploadMedia(files, setUploadStatus, {
+              transferOnly: background,
+            })
+          : []);
       uploadedIds.current = mediaIds;
-      const response = await appFetch("/api/mood", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          valence,
-          feelings: chosen,
-          impacts: chosenImpacts,
-          journal,
-          prompt: journal.trim() ? prompt : undefined,
-          mediaIds,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.error ?? "Could not share your check-in.");
+      const input = {
+        valence,
+        feelings: chosen,
+        impacts: chosenImpacts,
+        journal,
+        prompt: journal.trim() ? prompt : undefined,
+        mediaIds,
+      };
+      if (background) await handoffVideoPost({ kind: "check-in", input });
+      else {
+        const response = await appFetch("/api/mood", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(input),
+        });
+        const result = await response.json();
+        if (!response.ok)
+          throw new Error(result.error ?? "Could not share your check-in.");
+        toast.add({
+          title: "Check-in shared with your circle",
+          type: "success",
+        });
+      }
       shared.current = true;
       savedDraft = null;
-      toast.add({ title: "Check-in shared with your circle", type: "success" });
       setOpen(false);
     } catch (cause) {
       setError(

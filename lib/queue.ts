@@ -20,6 +20,7 @@ export type JobPayloads = {
   "process-media": { id: string; attempt: number; copies?: boolean };
   "process-image": { id: string };
   "publish-media-proof": { id: string; attempt: number };
+  "publish-media-post": { id: string; attempt: number };
   notification: { notificationId: string };
   "message-notification": { deliveryId: string };
   "banner-notification": { deliveryId: string };
@@ -47,6 +48,11 @@ export const queues: Record<JobName, Omit<Queue, "name">> = {
     policy: "exclusive",
     expireInSeconds: 86400,
     deadLetter: "proof-failures",
+  },
+  "publish-media-post": {
+    policy: "exclusive",
+    expireInSeconds: 86400,
+    deadLetter: "media-post-failures",
   },
   notification: { policy: "exclusive", expireInSeconds: 120 },
   "message-notification": {
@@ -100,7 +106,11 @@ export async function createQueueClient(worker = false) {
   try {
     await boss.start();
     if (worker) {
-      for (const name of ["media-failures", "proof-failures"])
+      for (const name of [
+        "media-failures",
+        "proof-failures",
+        "media-post-failures",
+      ])
         await boss.createQueue(name, {
           retryLimit: 10,
           retryDelay: 30,
