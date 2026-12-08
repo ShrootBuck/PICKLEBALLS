@@ -83,8 +83,16 @@ try {
             frame.y + frame.height <= viewport.top + viewport.height + 1,
           `${width}px ${path}: frame outside ${JSON.stringify(viewport)}: ${JSON.stringify(frame)}`,
         );
+        const keyboard = viewport.height < 844 - 150;
         const controls = [".app-header"];
-        if (width < 768) controls.push(".app-tabbar");
+        if (width < 768 && !keyboard) controls.push(".app-tabbar");
+        // Phone tabs step aside while the keyboard is open, like native apps.
+        if (width < 768 && keyboard)
+          assert.equal(
+            await page.locator(".app-tabbar").isVisible(),
+            false,
+            `${width}px ${path}: tab bar should hide behind the keyboard`,
+          );
         for (const selector of controls) {
           const box = await page.locator(selector).boundingBox();
           assert(

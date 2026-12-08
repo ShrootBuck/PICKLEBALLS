@@ -14,7 +14,14 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { MediaGallery } from "@/components/media/media-gallery";
 import { MediaPicker } from "@/components/media/media-picker";
@@ -545,6 +552,12 @@ export function SocialReplyThread({
     "APPROVED" | "COMMENT" | "CHALLENGED"
   >("APPROVED");
   const [confirmChallenge, setConfirmChallenge] = useState(false);
+  // On phones the warning lands under the pinned send button. Show it.
+  const revealConfirmation = useCallback(
+    (alert: HTMLDivElement | null) =>
+      alert?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+    [],
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: a different target needs a fresh verdict state
   useEffect(() => {
     setReviewComplete(false);
@@ -791,7 +804,7 @@ export function SocialReplyThread({
       id={`thread-${targetId}`}
       className={cn(
         "flex w-full min-w-0 scroll-mt-20 flex-col",
-        contained && "min-h-0 flex-1",
+        contained && "discussion-fill min-h-0 flex-1",
       )}
     >
       {!composerVisible && (
@@ -847,20 +860,20 @@ export function SocialReplyThread({
       <div
         id={threadId}
         hidden={!expanded}
-        className={cn(contained && "min-h-0 flex-1")}
+        className={cn(contained && "discussion-fill min-h-0 flex-1")}
       >
         {expanded ? (
           <div
             className={cn(
               "my-2 ml-1 flex min-w-0 flex-col gap-4 border-l-2 border-border pl-3 sm:pl-4",
               contained &&
-                "my-0 ml-0 h-full min-h-0 border-l-0 pl-0 sm:pl-0 md:border-l md:pl-6",
+                "discussion-fill my-0 ml-0 h-full min-h-0 border-l-0 pl-0 sm:pl-0 md:border-l md:pl-6",
             )}
           >
             <div
               className={cn(
                 "flex min-w-0 flex-col gap-4",
-                contained && "min-h-0 flex-1 overflow-y-auto",
+                contained && "discussion-fill min-h-0 flex-1 overflow-y-auto",
               )}
             >
               {!composing && !composerVisible ? (
@@ -1039,7 +1052,10 @@ export function SocialReplyThread({
                     />
                   ) : null}
                   {confirmChallenge && decision === "CHALLENGED" && (
-                    <Alert>
+                    <Alert
+                      className="discussion-confirm"
+                      ref={revealConfirmation}
+                    >
                       <MessageSquareWarning />
                       <AlertDescription>
                         {review?.kind === "proof"
@@ -1051,7 +1067,8 @@ export function SocialReplyThread({
                   <div
                     className={cn(
                       "flex flex-wrap items-center gap-2",
-                      contained && "sticky bottom-0 bg-popover pt-2",
+                      contained &&
+                        "discussion-actions sticky bottom-0 bg-popover pt-2",
                     )}
                   >
                     <Button

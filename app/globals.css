@@ -3011,6 +3011,45 @@
     flex-shrink: 0;
     gap: 12px;
   }
+  /* With the keyboard open, the discussion becomes one scrolling column so the
+     reply box is never squeezed into a clipped inner scroller. The send row
+     stays pinned to the bottom of the dialog, just above the keyboard. */
+  html[data-keyboard] .post-comments-dialog[data-slot="dialog-content"] {
+    display: block;
+    height: auto;
+    overflow-y: auto;
+  }
+  html[data-keyboard] .post-comments-dialog [data-slot="dialog-header"] {
+    margin-bottom: 16px;
+  }
+  html[data-keyboard]
+    .post-comments-dialog
+    :is(.post-discussion-post, .discussion-fill) {
+    flex: none;
+    height: auto;
+    max-height: none;
+    min-height: auto;
+    overflow: visible;
+  }
+  html[data-keyboard] .post-comments-dialog .post-discussion-body {
+    overflow: visible;
+  }
+  html[data-keyboard] .post-comments-dialog .post-discussion-comments form {
+    max-height: none;
+    overflow: visible;
+  }
+  html[data-keyboard] .post-comments-dialog .discussion-actions {
+    bottom: -1rem;
+    margin-inline: -1rem;
+    margin-bottom: -1rem;
+    padding: 0.5rem 1rem 1rem;
+    border-top: 1px solid var(--border);
+  }
+  html[data-keyboard]
+    .post-comments-dialog[data-slot="dialog-content"]
+    :is(textarea, .discussion-confirm) {
+    scroll-margin-bottom: 5rem;
+  }
   .post-discussion-post-toggle[data-slot="button"] {
     display: inline-flex;
     flex-shrink: 0;
@@ -3064,6 +3103,31 @@
   [data-slot="dialog-overlay"],
   [data-slot="sheet-overlay"] {
     backdrop-filter: none;
+  }
+}
+
+/* While a phone keyboard is open, give its neighbors' room to the field being
+   typed in: the tab bar steps aside, as in native apps, and nothing reserves
+   space for a home indicator the keyboard already covers. */
+@media (width < 48rem) {
+  html[data-keyboard] .app-tabbar {
+    display: none;
+  }
+  :is([data-slot="dialog-content"], [data-slot="sheet-content"], .app-scroll)
+    :is(input, textarea, select) {
+    scroll-margin-block: 12px;
+  }
+  html[data-keyboard] [data-slot="dialog-content"] {
+    max-height: calc(
+      var(--visual-viewport-height, 100dvh) -
+      max(12px, env(safe-area-inset-top, 0px)) -
+      12px
+    );
+  }
+  html[data-keyboard] [data-slot="sheet-content"]:not(.social-composer),
+  html[data-keyboard] .social-composer [data-slot="sheet-footer"],
+  html[data-keyboard] .social-composer[data-mode="choose"] form {
+    padding-bottom: 12px;
   }
 }
 
