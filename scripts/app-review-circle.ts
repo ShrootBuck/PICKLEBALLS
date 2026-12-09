@@ -39,7 +39,6 @@ try {
         [
           "Pickle Balls review access",
           "",
-          "On the signed-out screen, Explore demo circle opens a local sample without any account.",
           "To exercise the live app, sign in with Apple on the iPhone. Open Your circles, paste the private invite below into Have an invitation?, and choose Join circle.",
           `${origin.origin}/join/${review.token}`,
           `This single-use invite expires ${review.expiresAt.toISOString()}.`,

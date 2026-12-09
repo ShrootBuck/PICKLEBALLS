@@ -210,12 +210,6 @@ export function SignIn({ inviteToken }: { inviteToken?: string }) {
               <Button
                 compact
                 kind="plain"
-                label="Explore demo circle"
-                onPress={() => go("/demo")}
-              />
-              <Button
-                compact
-                kind="plain"
                 label="Privacy"
                 onPress={() => go("/privacy-policy")}
               />

@@ -2,8 +2,6 @@
 
 Pickle Balls is a private accountability app for groups of friends. Members set daily commitments, post photos or videos as proof, and review each other's progress. Each circle also has a shared feed, chat, a bucket list, and weekly screen-time check-ins.
 
-**[Try the demo circle](https://pickle-balls.com/demo)** to see how peer review works without an account. Create a task as Alex, attach a sample photo, then switch to Riley to review it.
-
 ## Explore the code
 
 The Next.js web app and Expo iPhone app share a PostgreSQL database through the server API. A separate Bun worker handles jobs that can outlive a request, including video encoding and reading screen-time screenshots.

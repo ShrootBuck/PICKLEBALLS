@@ -20,7 +20,7 @@ import {
 } from "@/lib/invites";
 import { getInitials as initials } from "@/lib/names";
 import { getPrisma } from "@/lib/prisma";
-import { reviewPeerPrefix } from "@/lib/reviewer-demo";
+import { reviewPeerPrefix } from "@/lib/review-peer";
 
 function oauthClaim(state: Awaited<ReturnType<typeof getOAuthState>>) {
   const context = state?.serverContext;

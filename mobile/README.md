@@ -84,7 +84,7 @@ five minutes after the initial 15-minute receipt delay.
    Use https://pickle-balls.com/support and https://pickle-balls.com/privacy.
 3. Select the processed production candidate in TestFlight. Run the
    locked-phone notification test, upload a photo and video, approve a peer's
-   proof, report and block a peer, try the signed-out demo, and delete a
+   proof, report and block a peer, and delete a
    disposable account. Check iPad layout as well as iPhone before capturing
    screenshots for the supported devices.
 4. Answer App Privacy using the actual release and third-party services.
@@ -96,7 +96,7 @@ five minutes after the initial 15-minute receipt delay.
    and the inference provider's current data practices. Complete the age
    rating, content rights, encryption/export questions, and distribution
    regions for this build. [Apple's data definitions](https://developer.apple.com/app-store/app-privacy-details/)
-5. Follow the [reviewer walkthrough](../docs/app-review-demo.md) to generate
+5. Follow the [reviewer walkthrough](../docs/app-review.md) to generate
    a fresh private review circle and prepare review notes. Supply a monitored
    contact, verify that the invitation still works, select the tested build,
    and submit for review. [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
@@ -109,11 +109,11 @@ Error reports use fixed labels for a failed Today request and unhandled JavaScri
 
 For the first iOS build containing Observe, add **Location → Coarse Location** in App Store Connect. Select **Analytics**, **not linked to the user**, and **not used for tracking**. Expo stores the connection IP and derives the country. The remaining applicable answers already published for version 1.0 build 2 are:
 
-| App Store data type | Purpose | Linked to user | Tracking |
-| --- | --- | --- | --- |
-| Device ID | App Functionality, Analytics | Yes, the app also associates push devices with accounts | No |
-| Performance Data, Other Diagnostic Data | App Functionality | Yes, the backend also records account-linked diagnostics | No |
-| Crash Data | App Functionality | No | No |
-| Product Interaction | App Functionality | Yes, task and circle actions are linked to accounts | No |
+| App Store data type                     | Purpose                      | Linked to user                                           | Tracking |
+| --------------------------------------- | ---------------------------- | -------------------------------------------------------- | -------- |
+| Device ID                               | App Functionality, Analytics | Yes, the app also associates push devices with accounts  | No       |
+| Performance Data, Other Diagnostic Data | App Functionality            | Yes, the backend also records account-linked diagnostics | No       |
+| Crash Data                              | App Functionality            | No                                                       | No       |
+| Product Interaction                     | App Functionality            | Yes, task and circle actions are linked to accounts      | No       |
 
 The Observe integration sends no navigation or custom product-interaction events. Publish the coarse-location change when rolling out the Observe-enabled binary. The earlier build 2 does not include this SDK. [Expo's store privacy guidance](https://docs.expo.dev/eas/observe/reference/store-privacy-declarations/)

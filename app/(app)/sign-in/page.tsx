@@ -52,12 +52,6 @@ export default async function SignInPage({
           appleEnabled={appleSignInEnabled}
           googleEnabled={googleSignInEnabled}
         />
-        <Link
-          href="/demo"
-          className="text-center text-sm font-medium underline underline-offset-4"
-        >
-          Explore demo circle
-        </Link>
         <p className="text-xs leading-relaxed text-muted-foreground">
           Already use a different login? Sign in with it first, then connect
           another sign-in method in Settings to keep the same account.

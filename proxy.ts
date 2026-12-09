@@ -53,7 +53,6 @@ export function proxy(request: NextRequest) {
   // layout and Today page branch on the session themselves.
   if (
     request.nextUrl.pathname === "/" ||
-    path === "/demo" ||
     path === "/sign-in" ||
     path === "/sign-up" ||
     path === "/support" ||

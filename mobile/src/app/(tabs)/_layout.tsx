@@ -3,7 +3,7 @@ import { ScrollView, View } from "react-native";
 import type { MobileToday } from "../../../../lib/mobile-types";
 import { useApp, useResource } from "../../data/state";
 import { Circles, SignIn } from "../../features/account";
-import { Button, c, go, Loading, useTheme } from "../../ui/kit";
+import { c, Loading, useTheme } from "../../ui/kit";
 import { Backdrop } from "../../ui/shell";
 
 export const unstable_settings = { anchor: "(today)" };
@@ -20,13 +20,6 @@ export default function Layout() {
         style={{ flex: 1, backgroundColor: c.bg, justifyContent: "center" }}
       >
         <Loading error={error} />
-        {!!error && (
-          <Button
-            label="Explore demo circle"
-            kind="outline"
-            onPress={() => go("/demo")}
-          />
-        )}
       </View>
     );
   if (!boot.viewer) return <SignIn />;

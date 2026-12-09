@@ -1,18 +1,8 @@
-# App Review demo
+# App Review access
 
-From the signed-out screen on iPhone or the website, select **Explore demo circle**. Sunday Studio contains two fictional members. Each visit starts a fresh session. The demo does not create an account, contact other members, upload photos, or send notifications.
+App Review gets a real, isolated circle in production: a reviewer account joins it through a single-use invite, alongside a sample peer and a pending proof. Never provide a personal account, development session cookie, or production administrative credential.
 
-Suggested review notes:
-
-1. Open **Explore demo circle**. As Alex, choose **Create task**, enter a title, and create it.
-2. In the selected task, choose **Attach sample photo**, enter an optional proof note, and choose **Submit proof**.
-3. Choose **Switch to Riley**, open the task if needed, enter a verdict, and choose **Approve proof**. Its status changes to **Verified**.
-4. To try a challenge, select Riley's seeded pending task as Alex, explain the verdict, and choose **Challenge proof**. Switch to Riley, attach a sample photo and resubmit. Alex can review the revised proof.
-5. **Exit demo** returns to the app. The demo keeps all changes in memory for this visit.
-
-This guided circle covers the task and peer-review flow. For review of live features such as invitations, real uploads, account deletion, moderation, push, or sign-in, also provide the reviewer with working access to a dedicated sample circle. Never provide a personal account, development session cookie, or production administrative credential.
-
-## Private live review invitation
+## Create a review invitation
 
 After deploying this release, run the command below from the repository root in the worker's environment. The worker image includes the script, image, and database connection. The output path must be new and private. Generate the invitation shortly before submission. Invites expire after seven days, and pending task proof needs one fewer approval for each full day since submission.
 

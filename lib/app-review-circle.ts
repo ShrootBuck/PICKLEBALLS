@@ -10,7 +10,7 @@ import {
   inviteLifetimeMs,
 } from "@/lib/invites";
 import { getPrisma } from "@/lib/prisma";
-import { reviewPeerPrefix } from "@/lib/reviewer-demo";
+import { reviewPeerPrefix } from "@/lib/review-peer";
 import { taskDeadline } from "@/lib/task-policy";
 import { dateKey, requireDateKey } from "@/lib/time";
 
