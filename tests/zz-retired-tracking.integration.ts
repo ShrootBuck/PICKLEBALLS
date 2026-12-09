@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { Client } from "pg";
 import { getPrisma } from "@/lib/prisma";
 import { checkReadiness } from "@/lib/readiness";
@@ -17,9 +16,7 @@ if (
 const db = getPrisma();
 afterAll(() => db.$disconnect());
 
-// This suite runs last: it advances the disposable database to the staged
-// contract shape and intentionally leaves it there until the runner removes it.
-test("generation 2 Prisma reads and proof writes work after the staged contract", async () => {
+test("Prisma reads and proof writes work after the time tracking cleanup", async () => {
   const suffix = crypto.randomUUID();
   const user = await db.user.create({
     data: { name: "Cleanup check", email: `${suffix}@example.invalid` },
@@ -62,18 +59,16 @@ test("generation 2 Prisma reads and proof writes work after the staged contract"
       mediaIds: ["retained-upload"],
     },
   });
+  // The cleanup migration already ran with the rest of the schema.
   const pg = new Client({ connectionString: url });
   await pg.connect();
   try {
-    await pg.query(
-      readFileSync(
-        new URL(
-          "../deploy/pending/retire-time-tracking/migration.sql",
-          import.meta.url,
-        ),
-        "utf8",
-      ),
-    );
+    expect(
+      (
+        await pg.query(`SELECT table_name FROM information_schema.tables
+          WHERE table_schema = 'public' AND table_name IN ('WorkSession', 'TimeblockChat', 'TimeblockChatAttachment')`)
+      ).rows,
+    ).toEqual([]);
     await checkReadiness();
     expect(
       (await db.user.findUniqueOrThrow({ where: { id: user.id } })).name,

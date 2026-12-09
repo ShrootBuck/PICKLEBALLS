@@ -32,6 +32,7 @@ BEGIN
 
   resources := CASE TG_TABLE_NAME
     WHEN 'Commitment' THEN ARRAY['tasks', 'feed']
+    WHEN 'Post' THEN ARRAY['tasks', 'feed', 'comments', 'streaks', 'screen-time']
     WHEN 'TaskProof' THEN ARRAY['tasks', 'feed', 'comments']
     WHEN 'TaskProofReview' THEN ARRAY['tasks', 'feed', 'comments']
     WHEN 'Notification' THEN ARRAY['notifications']

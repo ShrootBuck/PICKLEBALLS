@@ -1,0 +1,5 @@
+{
+  "kind": "contract",
+  "requiresGeneration": 4,
+  "reason": "Run only after generation 4 (unified posts) is live on both web and worker. First copies any comments, likes, proof reviews and verdicts an older process wrote to legacy columns during the rollout onto their posts, then drops the legacy target columns, PostApprovalState, TaskProofReview and the author, text, media and time columns that now live on Post. Retains every post, comment, like, approval and verdict."
+}

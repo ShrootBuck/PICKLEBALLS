@@ -3,11 +3,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 
 const migrations = new URL("../prisma/migrations/", import.meta.url);
+const target = "20261209060000_remove_time_tracking";
 const cleanup = readFileSync(
-  new URL(
-    "../deploy/pending/retire-time-tracking/migration.sql",
-    import.meta.url,
-  ),
+  new URL(`${target}/migration.sql`, migrations),
   "utf8",
 );
 
@@ -15,7 +13,7 @@ test("retired tracking cleanup is atomic and preserves all unrelated records", a
   const db = new PGlite();
   try {
     for (const name of readdirSync(migrations)
-      .filter((name) => /^\d/.test(name))
+      .filter((name) => /^\d/.test(name) && name < target)
       .sort())
       await db.exec(
         readFileSync(new URL(`${name}/migration.sql`, migrations), "utf8"),
