@@ -94,11 +94,11 @@ try {
   );
 
   // Comments share the picker, preserve Markdown, and retain IDs through edits/reloads.
-  const checkIn = await peer.request.post(`${app}/api/check-in`, {
+  const checkIn = await peer.request.post(`${app}/api/mood`, {
     headers: { origin: app },
     data: {
-      signal: "YAY",
-      blocker: "Finished the physics problem set. Ready for the weekend.",
+      valence: 60,
+      journal: "Finished the physics problem set. Ready for the weekend.",
     },
   });
   assert.equal(checkIn.status(), 200);

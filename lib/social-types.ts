@@ -6,11 +6,7 @@ export type SocialAuthor = {
 };
 
 export type PostKind = "proof" | "check-in" | "screen-time" | "streak";
-export type LikeTarget =
-  | "PROOF"
-  | "CHECK_IN_UPDATE"
-  | "STREAK_EVENT"
-  | "SCREEN_TIME";
+export type LikeTarget = "POST" | "REPLY";
 export type ProofStatus = "PENDING" | "APPROVED" | "CHALLENGED";
 export type TaskStatus =
   | "OPEN"
@@ -29,12 +25,14 @@ export type PostApprovalProgress = {
   approvalRevision: number;
 };
 
-type PostBase = {
+// Every post shares this: an author, text and media, likes, comments, review.
+type PostBase = PostApprovalProgress & {
   id: string;
   circleId: string;
   createdAt: string;
   author: SocialAuthor;
   body: string | null;
+  mediaIds: string[];
   likeCount: number;
   likedByMe: boolean;
   commentCount: number;
@@ -46,51 +44,40 @@ export type ProofPost = PostBase & {
   commitmentId: string;
   previousAttemptId?: string | null;
   replacementId?: string | null;
-  mediaIds: string[];
-  reviewStatus: ProofStatus;
-  autoApprovedAt?: string | null;
-  canReview: boolean;
   expired: boolean;
-  requiredApprovals: number;
-  approvalCount: number;
   verifiedBy: string | null;
 };
 
-export type CheckInPost = PostBase &
-  PostApprovalProgress & {
-    kind: "check-in";
-    mediaIds: string[];
-    signal: string;
-    valence?: number | null;
-    feelings?: string[];
-    impacts?: string[];
-    prompt?: string | null;
-    day: string;
-    checkInId: string;
-    legacyCommentCount: number;
-  };
+export type CheckInPost = PostBase & {
+  kind: "check-in";
+  signal: string;
+  valence?: number | null;
+  feelings?: string[];
+  impacts?: string[];
+  prompt?: string | null;
+  day: string;
+  checkInId: string;
+};
 
-export type StreakPost = PostBase &
-  PostApprovalProgress & {
-    kind: "streak";
-    event: "STARTED" | "MILESTONE" | "RETIRED";
-    streakId: string;
-    streakTitle: string;
-    streakKind: "QUIT" | "BUILD";
-    unitLabel: string | null;
-    // The milestone reached, or the final count when retired.
-    count: number;
-    costCents: number | null;
-    units: number | null;
-  };
+export type StreakPost = PostBase & {
+  kind: "streak";
+  event: "STARTED" | "MILESTONE" | "RETIRED";
+  streakId: string;
+  streakTitle: string;
+  streakKind: "QUIT" | "BUILD";
+  unitLabel: string | null;
+  // The milestone reached, or the final count when retired.
+  count: number;
+  costCents: number | null;
+  units: number | null;
+};
 
-export type ScreenTimePost = PostBase &
-  PostApprovalProgress & {
-    kind: "screen-time";
-    mediaId: string;
-    weekStart: string;
-    dailyAverageMinutes: number;
-  };
+// The screenshot is the post's only media.
+export type ScreenTimePost = PostBase & {
+  kind: "screen-time";
+  weekStart: string;
+  dailyAverageMinutes: number;
+};
 export type InteractivePost =
   | ProofPost
   | CheckInPost

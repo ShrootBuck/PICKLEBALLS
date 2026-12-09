@@ -52,8 +52,12 @@ try {
     [taskId, title],
   );
   await db.query(
-    `INSERT INTO "TaskProof" (id,"commitmentId","ownerId","circleId","isLate")
-     VALUES ($1,$2,'demo-eddie','demo-circle',false)`,
+    `WITH post AS (
+       INSERT INTO "Post" (id,kind,"circleId","authorId","requiredApprovals")
+       VALUES ($1,'PROOF','demo-circle','demo-eddie',1) RETURNING id
+     )
+     INSERT INTO "TaskProof" (id,"commitmentId","isLate")
+     SELECT id,$2,false FROM post`,
     [proofId, taskId],
   );
   const post = review.getByRole("article").filter({ hasText: title });
@@ -78,14 +82,14 @@ try {
   });
   const reply = await author.request.post(`${origin}/api/replies`, {
     headers: { origin },
-    data: { targetType: "PROOF", targetId: proofId, body: comment },
+    data: { targetType: "POST", targetId: proofId, body: comment },
   });
   assert.equal(reply.status(), 201, await reply.text());
   await dialog.getByText(comment, { exact: true }).waitFor({ timeout: 10_000 });
   assert.equal(await draft.inputValue(), "Keep this unfinished comment");
   assert.equal(await dialog.getByText("Could not load comments.").count(), 0);
   await page.unroute("**/api/replies?**");
-  await db.query('DELETE FROM "SocialReply" WHERE "proofId"=$1 AND body=$2', [
+  await db.query('DELETE FROM "SocialReply" WHERE "postId"=$1 AND body=$2', [
     proofId,
     comment,
   ]);
@@ -95,13 +99,15 @@ try {
   assert.equal(await draft.inputValue(), "Keep this unfinished comment");
   await page.keyboard.press("Escape");
 
-  const verdict = await context.request.post(
-    `${origin}/api/proofs/${proofId}/review`,
-    {
-      headers: { origin },
-      data: { decision: "APPROVED", note: "Checked the completed work." },
+  const verdict = await context.request.post(`${origin}/api/post-reviews`, {
+    headers: { origin },
+    data: {
+      id: proofId,
+      revision: 0,
+      decision: "APPROVED",
+      note: "Checked the completed work.",
     },
-  );
+  });
   assert.equal(verdict.status(), 201, await verdict.text());
   await post.waitFor({ state: "hidden", timeout: 10_000 });
 

@@ -10,14 +10,28 @@ if (
   );
 mock.module("server-only", () => ({}));
 const { getPrisma } = await import("@/lib/prisma");
-const { reconcileProofApprovals } = await import("@/lib/proof-approvals");
+const { settlePostApprovals: reconcileProofApprovals, reviewPost } =
+  await import("@/lib/post-approvals");
 const { removeCircleMember } = await import("@/lib/circles");
 const { changeCircleLifecycle, deleteOwnAccount } = await import(
   "@/lib/deletions"
 );
-const { reconcileMissedTasks, submitProof, reviewProof } = await import(
-  "@/lib/tasks"
-);
+const { reconcileMissedTasks, submitProof } = await import("@/lib/tasks");
+function reviewProof(
+  id: string,
+  reviewerId: string,
+  circleId: string,
+  input: { decision: "APPROVED" | "CHALLENGED"; note: string },
+  now?: Date,
+) {
+  return reviewPost(
+    reviewerId,
+    circleId,
+    { id, revision: 0, ...input },
+    undefined,
+    now,
+  );
+}
 const db = getPrisma();
 afterAll(() => db.$disconnect());
 
@@ -52,17 +66,18 @@ async function evidence(f: Awaited<ReturnType<typeof fixture>>, approvals = 3) {
       requiredApprovals: 4,
     },
   });
-  const proof = await db.taskProof.create({
+  const proof = await db.post.create({
     data: {
-      commitmentId: task.id,
-      ownerId: f.users[0],
+      kind: "PROOF",
+      authorId: f.users[0],
       circleId: f.circleId,
-      isLate: false,
-      reviews: {
+      requiredApprovals: 4,
+      proof: { create: { commitmentId: task.id, isLate: false } },
+      approvals: {
         create: f.users.slice(1, approvals + 1).map((reviewerId) => ({
           reviewerId,
-          circleId: f.circleId,
-          decision: "APPROVED",
+          revision: 0,
+          note: "",
         })),
       },
     },
@@ -71,14 +86,14 @@ async function evidence(f: Awaited<ReturnType<typeof fixture>>, approvals = 3) {
 }
 
 async function state(id: string) {
-  const proof = await db.taskProof.findUniqueOrThrow({
+  const post = await db.post.findUniqueOrThrow({
     where: { id },
-    include: { commitment: true },
+    include: { proof: { include: { commitment: true } } },
   });
   return [
-    proof.reviewStatus,
-    proof.commitment.status,
-    proof.commitment.requiredApprovals,
+    post.reviewStatus,
+    post.proof?.commitment.status,
+    post.proof?.commitment.requiredApprovals,
   ];
 }
 
@@ -88,7 +103,7 @@ test("scheduled repair lowers four to three in a four-person circle, preserves v
   const waiting = await evidence(f, 2);
   const stillWaiting = await evidence(f, 1);
   const approved = await evidence(f, 3);
-  await db.taskProof.update({
+  await db.post.update({
     where: { id: approved.proof.id },
     data: { reviewStatus: "APPROVED" },
   });
@@ -144,26 +159,29 @@ test("reconciliation never approves challenged, replaced, late, missed, cancelle
   ]) {
     const { task, proof } = await evidence(f);
     if (scenario === "challenged")
-      await db.taskProof.update({
+      await db.post.update({
         where: { id: proof.id },
         data: { reviewStatus: "CHALLENGED" },
       });
     if (scenario === "challenge-review")
-      await db.taskProofReview.create({
+      await db.postApproval.create({
         data: {
-          proofId: proof.id,
-          circleId: f.circleId,
+          postId: proof.id,
           reviewerId: f.users[4],
+          revision: 0,
+          note: "",
           decision: "CHALLENGED",
+          active: false,
         },
       });
     if (scenario === "replaced") {
-      const replacement = await db.taskProof.create({
+      const replacement = await db.post.create({
         data: {
-          commitmentId: task.id,
-          ownerId: f.users[0],
+          kind: "PROOF",
+          authorId: f.users[0],
           circleId: f.circleId,
-          isLate: false,
+          requiredApprovals: 4,
+          proof: { create: { commitmentId: task.id, isLate: false } },
         },
       });
       await db.taskProof.update({
@@ -212,8 +230,8 @@ test("leaving and deleting an approving account immediately settle remaining mem
     }
     expect(await state(proof.id)).toEqual(["APPROVED", "VERIFIED", 1]);
     expect(
-      await db.taskProofReview.count({
-        where: { proofId: proof.id, decision: "APPROVED" },
+      await db.postApproval.count({
+        where: { postId: proof.id, decision: "APPROVED" },
       }),
     ).toBe(1);
   }
@@ -224,9 +242,7 @@ test("shrinking to solo verifies pending proof without fabricating a review", as
   const { proof } = await evidence(f, 0);
   await removeCircleMember(f.users[1], f.circleId, f.users[0]);
   expect(await state(proof.id)).toEqual(["APPROVED", "VERIFIED", 0]);
-  expect(await db.taskProofReview.count({ where: { proofId: proof.id } })).toBe(
-    0,
-  );
+  expect(await db.postApproval.count({ where: { postId: proof.id } })).toBe(0);
 });
 
 test("concurrent reconciliation and a review produce one final verdict", async () => {
@@ -284,7 +300,7 @@ test("pending proof settles at full-day boundaries without a new review", async 
   const f = await fixture(5);
   for (const votes of [2, 0]) {
     const { proof } = await evidence(f, votes);
-    const threshold = proof.submittedAt.getTime() + (4 - votes) * 86_400_000;
+    const threshold = proof.createdAt.getTime() + (4 - votes) * 86_400_000;
     await reconcileProofApprovals(f.circleId, new Date(threshold - 1));
     expect(await state(proof.id)).toEqual(["PENDING", "AWAITING_REVIEW", 4]);
     await reconcileProofApprovals(f.circleId, new Date(threshold));
@@ -295,7 +311,7 @@ test("pending proof settles at full-day boundaries without a new review", async 
 test("reviews use the aged requirement between worker runs", async () => {
   const f = await fixture(5);
   const { proof } = await evidence(f, 1);
-  const now = new Date(proof.submittedAt.getTime() + 2 * 86_400_000);
+  const now = new Date(proof.createdAt.getTime() + 2 * 86_400_000);
   await reviewProof(
     proof.id,
     f.users[2],
@@ -310,7 +326,7 @@ test("reviews use the aged requirement between worker runs", async () => {
 
   const eligible = await evidence(f, 2);
   const eligibleAt = new Date(
-    eligible.proof.submittedAt.getTime() + 2 * 86_400_000,
+    eligible.proof.createdAt.getTime() + 2 * 86_400_000,
   );
   await expect(
     reviewProof(

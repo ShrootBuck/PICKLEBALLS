@@ -6,7 +6,6 @@ import {
   deliveryPrivacy,
   moderationPrivacy,
   observePrivacy,
-  screenTimeConsent,
   screenTimeSharing,
 } from "../../../lib/privacy-disclosures";
 import type { SocialMember } from "../../../lib/social-types";
@@ -656,15 +655,11 @@ type ReadResult = {
 };
 const minutesLabel = (minutes: number) =>
   `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-export function ScreenTime() {
+/** Posts last week's screenshot. The server reads it, then it joins the feed. */
+export function ScreenTimeForm({ close }: { close: () => void }) {
   const { circle } = useApp();
-  const [week, setWeek] = useState("");
-  const { data, error } = useResource<ScreenData>(
-    `/api/mobile/screen-time${week ? `?week=${week}` : ""}`,
-  );
+  const { data, error } = useResource<ScreenData>("/api/mobile/screen-time");
   const [ids, setIds] = useState<string[]>([]);
-  const [visibleScreenshot, setVisibleScreenshot] = useState<string>();
-  const [consent, setConsent] = useState(false);
   const [runId, setRunId] = useState<string>();
   const [reading, setReading] = useState<ReadResult["reading"]>();
   const [readError, setReadError] = useState("");
@@ -677,7 +672,6 @@ export function ScreenTime() {
     if (read.data?.reading) {
       setReading(read.data.reading);
       setIds([]);
-      setConsent(false);
       setRunId(undefined);
       invalidate(["screen-time", "feed"]);
     } else if (read.data?.error) {
@@ -694,6 +688,74 @@ export function ScreenTime() {
     );
     return () => clearInterval(interval);
   }, [runId]);
+  return (
+    <Sheet title="Post screen time" close={close}>
+      {!data ? (
+        <Loading error={error} />
+      ) : (
+        <>
+          <T size={13} color={c.muted}>
+            In Screen Time, choose Week and go back one week. Capture Last
+            Week’s Average.
+          </T>
+          <MediaPicker
+            value={ids}
+            onChange={(value) => {
+              setIds(value);
+              setReading(undefined);
+              setReadError("");
+            }}
+            photosOnly
+            multiple={false}
+          />
+          <Button
+            label={
+              runId
+                ? "Reading screenshot…"
+                : action.busy
+                  ? "Starting read…"
+                  : "Post screenshot"
+            }
+            kind="primary"
+            disabled={action.busy || !!runId || !ids.length}
+            onPress={() =>
+              action.run(async () => {
+                setReadError("");
+                const result = await action.mutate<ReadResult>(
+                  "/api/screen-time/read",
+                  "POST",
+                  {
+                    mediaId: ids[0],
+                    circleId: circle?.id,
+                    weekStart: data.latest,
+                  },
+                );
+                if (result.error) throw new Error(result.error);
+                setReading(result.reading);
+                if (result.reading) setIds([]);
+                setRunId(result.runId);
+              })
+            }
+          />
+          {reading && (
+            <T weight="600">
+              Posted to your circle: {minutesLabel(reading.dailyAverageMinutes)}{" "}
+              per day.
+            </T>
+          )}
+          <Notice message={action.error || readError || read.error} />
+        </>
+      )}
+    </Sheet>
+  );
+}
+export function ScreenTime() {
+  const [week, setWeek] = useState("");
+  const { data, error } = useResource<ScreenData>(
+    `/api/mobile/screen-time${week ? `?week=${week}` : ""}`,
+  );
+  const [visibleScreenshot, setVisibleScreenshot] = useState<string>();
+  const [posting, setPosting] = useState(false);
   if (!data) return <Loading error={error} />;
   return (
     <>
@@ -759,75 +821,14 @@ export function ScreenTime() {
         </Sheet>
       )}
       {data.week === data.latest && (
-        <Card title="Upload last week's screenshot">
-          <T size={13} color={c.muted}>
-            Choose the previous completed week in Screen Time.{" "}
-            {screenTimeSharing}
-          </T>
-          <MediaPicker
-            value={ids}
-            onChange={(value) => {
-              setConsent(false);
-              setIds(value);
-              setReading(undefined);
-              setReadError("");
-            }}
-            photosOnly
-            multiple={false}
-          />
-          <Row
-            title={screenTimeConsent}
-            right={
-              <Toggle
-                label={screenTimeConsent}
-                value={consent}
-                onValueChange={setConsent}
-                disabled={!ids.length || !!runId || action.busy}
-              />
-            }
-          />
-          <Button
-            label={
-              runId
-                ? "Reading screenshot…"
-                : action.busy
-                  ? "Starting read…"
-                  : "Read screenshot"
-            }
-            kind="primary"
-            disabled={action.busy || !!runId || !ids.length || !consent}
-            onPress={() =>
-              action.run(async () => {
-                setReadError("");
-                const result = await action.mutate<ReadResult>(
-                  "/api/screen-time/read",
-                  "POST",
-                  {
-                    consent,
-                    mediaId: ids[0],
-                    circleId: circle?.id,
-                    weekStart: data.latest,
-                  },
-                );
-                if (result.error) throw new Error(result.error);
-                setReading(result.reading);
-                if (result.reading) {
-                  setIds([]);
-                  setConsent(false);
-                }
-                setRunId(result.runId);
-              })
-            }
-          />
-          {reading && (
-            <T weight="600">
-              Posted to your circle: {minutesLabel(reading.dailyAverageMinutes)}{" "}
-              per day.
-            </T>
-          )}
-          <Notice message={action.error || readError || read.error} />
-        </Card>
+        <Button
+          kind="primary"
+          icon={Smartphone}
+          label="Post last week’s screenshot"
+          onPress={() => setPosting(true)}
+        />
       )}
+      {posting && <ScreenTimeForm close={() => setPosting(false)} />}
       <Section title="Your recent weeks">
         {data.history.length ? (
           <Card list>

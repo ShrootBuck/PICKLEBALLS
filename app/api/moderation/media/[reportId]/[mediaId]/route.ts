@@ -38,7 +38,7 @@ export async function GET(
       report.targetId,
     );
     if (!target?.mediaIds.includes(mediaId)) throw missing;
-    if (report.targetKind === "proof" && mediaId === legacyProofAttachment) {
+    if (report.targetKind === "post" && mediaId === legacyProofAttachment) {
       const image = await db.taskProofImage.findUnique({
         where: { proofId: report.targetId },
       });

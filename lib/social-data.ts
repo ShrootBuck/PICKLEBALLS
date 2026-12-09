@@ -1,19 +1,15 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import { circleTimeZone } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
 import {
-  compareFeedPosts,
   encodeFeedCursor,
   type FeedCursor,
-  feedBoundary,
   parseFeedCursor,
 } from "@/lib/feed-cursor";
 import { visibility } from "@/lib/moderation";
-import {
-  pendingPostApprovalFilter,
-  postApprovalInclude,
-  postApprovalSummary,
-} from "@/lib/post-approvals";
+import { awaitingReviewFrom, postReviewState } from "@/lib/post-approvals";
+import { visiblePost } from "@/lib/posts";
 import { getPrisma } from "@/lib/prisma";
 import type {
   FeedPage,
@@ -21,68 +17,27 @@ import type {
   SocialMember,
   SocialTask,
 } from "@/lib/social-types";
-import {
-  agedProofTarget,
-  currentTaskFilter,
-  pendingRequiredApprovals,
-  proofApprovalProgress,
-  reviewableCommitmentFilter,
-  shouldMarkMissed,
-} from "@/lib/task-policy";
+import { currentTaskFilter, shouldMarkMissed } from "@/lib/task-policy";
 import { dateKey, requireDateKey } from "@/lib/time";
 
+// Posts of every kind still waiting on this member's verdict.
 export async function countProofsAwaitingVerdict(
   circleId: string,
   userId: string,
 ) {
-  const prisma = getPrisma();
   const hidden = await visibility(userId, circleId);
-  const ownerId = { not: userId, notIn: hidden.users };
-  const [proofs, posts] = await Promise.all([
-    prisma.taskProof.count({
-      where: {
-        circleId,
-        reviewStatus: "PENDING",
-        commitment: reviewableCommitmentFilter(),
-        replacedById: null,
-        ownerId,
-        id: { notIn: hidden.ids("proof") },
-        reviews: { none: { reviewerId: userId } },
-      },
-    }),
-    prisma.postApprovalState.count({
-      where: {
-        circleId,
-        ...pendingPostApprovalFilter(userId),
-        ownerId,
-        AND: [
-          {
-            OR: [
-              { checkInUpdateId: null },
-              { checkInUpdateId: { notIn: hidden.ids("check-in") } },
-            ],
-          },
-          {
-            OR: [
-              { streakEventId: null },
-              { streakEventId: { notIn: hidden.ids("streak") } },
-            ],
-          },
-          {
-            OR: [
-              { screenTimeSubmissionId: null },
-              { screenTimeSubmissionId: { notIn: hidden.ids("screen-time") } },
-            ],
-          },
-        ],
-        OR: [
-          { streakEventId: null },
-          { streakEvent: { streak: { visibility: "CIRCLE" } } },
-        ],
-      },
-    }),
-  ]);
-  return proofs + posts;
+  return getPrisma().post.count({
+    where: {
+      circleId,
+      AND: [
+        awaitingReviewFrom(userId),
+        {
+          authorId: { notIn: hidden.users },
+          id: { notIn: hidden.ids("post") },
+        },
+      ],
+    },
+  });
 }
 
 export const socialAuthorSelect = {
@@ -94,9 +49,9 @@ export const socialAuthorSelect = {
 export const socialTaskInclude = {
   proofs: {
     where: { replacedById: null },
-    orderBy: { submittedAt: "desc" },
+    orderBy: { post: { createdAt: "desc" } },
     take: 1,
-    select: { id: true, reviewStatus: true },
+    select: { id: true, post: { select: { reviewStatus: true } } },
   },
   recurringTask: { select: { id: true, weekdays: true } },
 } as const;
@@ -116,7 +71,10 @@ export function toSocialTask(task: {
   dueAt: Date;
   proofSubmittedAt?: Date | null;
   status: SocialTask["status"];
-  proofs: NonNullable<SocialTask["proof"]>[];
+  proofs: {
+    id: string;
+    post: { reviewStatus: "PENDING" | "APPROVED" | "CHALLENGED" };
+  }[];
   recurringTask?: { id: string; weekdays: number[] } | null;
 }): SocialTask {
   return {
@@ -133,7 +91,12 @@ export function toSocialTask(task: {
     )
       ? "MISSED"
       : task.status,
-    proof: task.proofs[0] ?? null,
+    proof: task.proofs[0]
+      ? {
+          id: task.proofs[0].id,
+          reviewStatus: task.proofs[0].post.reviewStatus,
+        }
+      : null,
     repeat: task.recurringTask ?? null,
   };
 }
@@ -169,10 +132,10 @@ export async function getSocialMembers(
               signal: true,
               blocker: true,
               updates: {
-                where: { id: { notIn: hidden?.ids("check-in") ?? [] } },
-                orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+                where: { id: { notIn: hidden?.ids("post") ?? [] } },
+                orderBy: [{ post: { createdAt: "desc" } }, { id: "desc" }],
                 take: 1,
-                select: { valence: true, journal: true },
+                select: { valence: true, post: { select: { body: true } } },
               },
             },
           },
@@ -190,7 +153,7 @@ export async function getSocialMembers(
     tasks: user.commitments.map(toSocialTask),
     signal: user.checkIns[0]?.signal ?? null,
     note:
-      user.checkIns[0]?.updates[0]?.journal ??
+      user.checkIns[0]?.updates[0]?.post.body ??
       user.checkIns[0]?.blocker ??
       null,
     valence: user.checkIns[0]?.updates[0]?.valence ?? null,
@@ -203,10 +166,7 @@ export async function getFeedPage({
   cursor: rawCursor,
   memberId,
   limit = 20,
-  proofIds,
-  checkInIds,
-  streakEventIds,
-  screenTimeIds,
+  ids,
   includeReplaced = false,
   pendingOnly = false,
   timelineOnly = false,
@@ -216,10 +176,8 @@ export async function getFeedPage({
   cursor?: string;
   memberId?: string;
   limit?: number;
-  proofIds?: string[];
-  checkInIds?: string[];
-  streakEventIds?: string[];
-  screenTimeIds?: string[];
+  // Only these posts, of any kind.
+  ids?: string[];
   includeReplaced?: boolean;
   pendingOnly?: boolean;
   timelineOnly?: boolean;
@@ -227,13 +185,8 @@ export async function getFeedPage({
   await assertCircleMember(viewerId, circleId);
   if (memberId && memberId !== viewerId)
     await assertCircleMember(memberId, circleId);
-  const cursor = rawCursor
-    ? parseFeedCursor(
-        rawCursor,
-        circleId,
-        pendingOnly ? "!review" : timelineOnly ? "!timeline" : memberId,
-      )
-    : null;
+  const scope = pendingOnly ? "!review" : timelineOnly ? "!timeline" : memberId;
+  const cursor = rawCursor ? parseFeedCursor(rawCursor, circleId, scope) : null;
   if (rawCursor && !cursor) throw new DomainError("Invalid feed cursor.");
   const size = Math.max(1, Math.min(limit, 50));
   const items = await readPosts({
@@ -242,10 +195,7 @@ export async function getFeedPage({
     cursor,
     memberId,
     take: size + 1,
-    proofIds,
-    checkInIds,
-    streakEventIds,
-    screenTimeIds,
+    ids,
     includeReplaced,
     pendingOnly,
     timelineOnly,
@@ -255,377 +205,242 @@ export async function getFeedPage({
     items: page,
     nextCursor:
       items.length > size
-        ? encodeFeedCursor(
-            page[page.length - 1],
-            circleId,
-            pendingOnly ? "!review" : timelineOnly ? "!timeline" : memberId,
-          )
+        ? encodeFeedCursor(page[page.length - 1], circleId, scope)
         : null,
   };
 }
 
+// One query for every kind of post, newest first.
 async function readPosts({
   viewerId,
   circleId,
   cursor = null,
   memberId,
   take,
-  proofIds,
-  checkInIds,
-  streakEventIds,
-  screenTimeIds,
+  ids,
   includeReplaced = false,
   pendingOnly = false,
   timelineOnly = false,
-  since,
-  until,
 }: {
   viewerId: string;
   circleId: string;
   cursor?: FeedCursor | null;
   memberId?: string;
   take?: number;
-  proofIds?: string[];
-  checkInIds?: string[];
-  streakEventIds?: string[];
-  screenTimeIds?: string[];
+  ids?: string[];
   includeReplaced?: boolean;
   pendingOnly?: boolean;
   timelineOnly?: boolean;
-  since?: Date;
-  until?: Date;
 }): Promise<FeedPost[]> {
   const prisma = getPrisma();
   const hidden = await visibility(viewerId, circleId);
-  const [proofs, updates, screenTimes, streaks, members] = await Promise.all([
-    prisma.taskProof.findMany({
-      where: {
-        AND: [
-          {
-            ownerId: { notIn: hidden.users },
-            id: { notIn: hidden.ids("proof") },
-          },
-        ],
-        circleId,
-        ...(!includeReplaced ? { replacedById: null } : {}),
-        ...(timelineOnly
-          ? {
-              NOT: {
-                reviewStatus: "PENDING" as const,
-                commitment: reviewableCommitmentFilter(),
-                ownerId: { not: viewerId },
-                reviews: { none: { reviewerId: viewerId } },
-              },
-            }
-          : {}),
-        ...(pendingOnly
-          ? {
-              reviewStatus: "PENDING" as const,
-              commitment: reviewableCommitmentFilter(),
-              ownerId: { not: viewerId },
-              reviews: { none: { reviewerId: viewerId } },
-            }
-          : {}),
-        ...(memberId ? { ownerId: memberId } : {}),
-        ...(proofIds ? { id: { in: proofIds } } : {}),
-        ...feedBoundary("proof", "submittedAt", cursor),
-        ...(since ? { submittedAt: { gt: since, lte: until } } : {}),
-      },
-      orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+  const now = new Date();
+  const filters: Prisma.PostWhereInput[] = [
+    { authorId: { notIn: hidden.users }, id: { notIn: hidden.ids("post") } },
+    visiblePost,
+  ];
+  if (memberId) filters.push({ authorId: memberId });
+  if (ids) filters.push({ id: { in: ids } });
+  if (!includeReplaced)
+    filters.push({ NOT: { proof: { is: { replacedById: { not: null } } } } });
+  if (pendingOnly) filters.push(awaitingReviewFrom(viewerId));
+  if (timelineOnly) filters.push({ NOT: awaitingReviewFrom(viewerId) });
+  if (cursor) {
+    const time = new Date(cursor.time);
+    filters.push({
+      OR: [
+        { createdAt: { lt: time } },
+        { createdAt: time, id: { lt: cursor.id } },
+      ],
+    });
+  }
+  const [rows, memberCount] = await Promise.all([
+    prisma.post.findMany({
+      where: { circleId, AND: filters },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take,
+      include: feedPostInclude(viewerId, includeReplaced),
+    }),
+    prisma.membership.count({ where: { circleId } }),
+  ]);
+  const hiddenProofs = new Set(hidden.ids("post"));
+  return rows.map((row) =>
+    toFeedPost(row, viewerId, memberCount, now, hiddenProofs),
+  );
+}
+
+function feedPostInclude(viewerId: string, includeReplaced: boolean) {
+  return {
+    author: { select: socialAuthorSelect },
+    approvals: {
       select: {
-        id: true,
-        submittedAt: true,
-        isLate: true,
-        ownerNote: true,
+        reviewerId: true,
+        revision: true,
+        active: true,
+        decision: true,
+        reviewer: { select: { name: true } },
+      },
+      orderBy: { createdAt: "asc" },
+    },
+    likes: { where: { userId: viewerId }, select: { id: true }, take: 1 },
+    _count: { select: { likes: true, replies: true } },
+    proof: {
+      select: {
         commitmentId: true,
-        mediaIds: true,
-        reviewStatus: true,
-        autoApprovedAt: true,
+        isLate: true,
         replacedById: true,
         replaces: includeReplaced ? { select: { id: true } } : false,
-        ownerId: true,
-        owner: { select: socialAuthorSelect },
         commitment: {
           select: {
             title: true,
             dueAt: true,
             proofSubmittedAt: true,
-            requiredApprovals: true,
             status: true,
           },
         },
-        reviews: {
-          select: {
-            id: true,
-            reviewerId: true,
-            decision: true,
-            note: true,
-            _count: { select: { replies: true } },
-            reviewer: { select: { name: true } },
-          },
-          orderBy: { createdAt: "asc" },
-        },
-        likes: { where: { userId: viewerId }, select: { id: true }, take: 1 },
-        _count: { select: { likes: true, replies: true } },
       },
-    }),
-    prisma.checkInUpdate.findMany({
-      where: {
-        AND: [
-          {
-            userId: { notIn: hidden.users },
-            id: { notIn: hidden.ids("check-in") },
-          },
-        ],
-        circleId,
-        ...(memberId ? { userId: memberId } : {}),
-        ...(pendingOnly
-          ? { approvalState: { is: pendingPostApprovalFilter(viewerId) } }
-          : {}),
-        ...(timelineOnly
-          ? {
-              NOT: {
-                approvalState: { is: pendingPostApprovalFilter(viewerId) },
-              },
-            }
-          : {}),
-        ...(checkInIds ? { id: { in: checkInIds } } : {}),
-        ...feedBoundary("check-in", "createdAt", cursor),
-        ...(since ? { createdAt: { gt: since, lte: until } } : {}),
+    },
+    checkIn: {
+      select: {
+        checkInId: true,
+        day: true,
+        signal: true,
+        valence: true,
+        feelings: true,
+        impacts: true,
+        prompt: true,
       },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take,
-      include: {
-        approvalState: { include: postApprovalInclude },
-        user: { select: socialAuthorSelect },
-        checkIn: { select: { _count: { select: { replies: true } } } },
-        likes: { where: { userId: viewerId }, select: { id: true }, take: 1 },
-        _count: { select: { likes: true, replies: true } },
+    },
+    streakEvent: {
+      select: {
+        kind: true,
+        streakId: true,
+        count: true,
+        costCents: true,
+        units: true,
+        streak: { select: { title: true, kind: true, unitLabel: true } },
       },
-    }),
-    prisma.screenTimeSubmission.findMany({
-      where: {
-        AND: [
-          {
-            userId: { notIn: hidden.users },
-            id: { notIn: hidden.ids("screen-time") },
-          },
-        ],
-        circleId,
-        ...(memberId ? { userId: memberId } : {}),
-        ...(pendingOnly
-          ? { approvalState: { is: pendingPostApprovalFilter(viewerId) } }
-          : {}),
-        ...(timelineOnly
-          ? {
-              NOT: {
-                approvalState: { is: pendingPostApprovalFilter(viewerId) },
-              },
-            }
-          : {}),
-        ...(screenTimeIds
-          ? { id: { in: screenTimeIds } }
-          : proofIds || checkInIds || streakEventIds
-            ? { id: { in: [] } }
-            : {}),
-        ...feedBoundary("screen-time", "submittedAt", cursor),
+    },
+    screenTime: {
+      select: {
+        weekStart: true,
+        reading: { select: { dailyAverageMinutes: true } },
       },
-      orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
-      take,
-      include: {
-        approvalState: { include: postApprovalInclude },
-        user: { select: socialAuthorSelect },
-        reading: true,
-        likes: { where: { userId: viewerId }, select: { id: true }, take: 1 },
-        _count: { select: { likes: true, replies: true } },
-      },
-    }),
-    prisma.streakEvent.findMany({
-      where: {
-        AND: [
-          {
-            userId: { notIn: hidden.users },
-            id: { notIn: hidden.ids("streak") },
-          },
-        ],
-        circleId,
-        // Private streaks never post, but the feed must not depend on that.
-        streak: { visibility: "CIRCLE" },
-        ...(memberId ? { userId: memberId } : {}),
-        ...(pendingOnly
-          ? { approvalState: { is: pendingPostApprovalFilter(viewerId) } }
-          : {}),
-        ...(timelineOnly
-          ? {
-              NOT: {
-                approvalState: { is: pendingPostApprovalFilter(viewerId) },
-              },
-            }
-          : {}),
-        ...(streakEventIds
-          ? { id: { in: streakEventIds } }
-          : proofIds || checkInIds || screenTimeIds
-            ? { id: { in: [] } }
-            : {}),
-        ...feedBoundary("streak", "createdAt", cursor),
-        ...(since ? { createdAt: { gt: since, lte: until } } : {}),
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take,
-      include: {
-        approvalState: { include: postApprovalInclude },
-        user: { select: socialAuthorSelect },
-        streak: {
-          select: { title: true, kind: true, unitLabel: true },
-        },
-        likes: { where: { userId: viewerId }, select: { id: true }, take: 1 },
-        _count: { select: { likes: true, replies: true } },
-      },
-    }),
-    prisma.membership.findMany({
-      where: { circleId },
-      select: { userId: true },
-    }),
-  ]);
-  const items: FeedPost[] = [
-    ...screenTimes.map(
-      (submission): FeedPost => ({
-        kind: "screen-time",
-        ...postApprovalSummary(submission.approvalState, viewerId),
-        id: submission.id,
-        circleId,
-        createdAt: submission.submittedAt.toISOString(),
-        author: submission.user,
-        body: null,
-        likeCount: submission._count.likes,
-        likedByMe: submission.likes.length > 0,
-        commentCount: submission._count.replies,
-        mediaId: submission.reading.mediaId,
-        weekStart: submission.weekStart.toISOString().slice(0, 10),
-        dailyAverageMinutes: submission.reading.dailyAverageMinutes,
+    },
+  } satisfies Prisma.PostInclude;
+}
+
+type FeedRow = Prisma.PostGetPayload<{
+  include: ReturnType<typeof feedPostInclude>;
+}>;
+
+function toFeedPost(
+  row: FeedRow,
+  viewerId: string,
+  memberCount: number,
+  now: Date,
+  hidden: Set<string>,
+): FeedPost {
+  const base = {
+    id: row.id,
+    circleId: row.circleId,
+    createdAt: row.createdAt.toISOString(),
+    author: row.author,
+    body: row.body,
+    mediaIds: row.mediaIds,
+    likeCount: row._count.likes,
+    likedByMe: row.likes.length > 0,
+    commentCount: row._count.replies,
+    ...postReviewState(row, viewerId, memberCount, now),
+  };
+  if (row.proof) {
+    const { proof } = row;
+    const replaces =
+      "replaces" in proof
+        ? (proof.replaces as { id: string } | null | undefined)
+        : undefined;
+    return {
+      ...base,
+      kind: "proof",
+      title: proof.commitment.title,
+      commitmentId: proof.commitmentId,
+      ...(replaces !== undefined && {
+        previousAttemptId:
+          replaces && !hidden.has(replaces.id) ? replaces.id : null,
+        replacementId:
+          proof.replacedById && !hidden.has(proof.replacedById)
+            ? proof.replacedById
+            : null,
       }),
-    ),
-    ...proofs.map(
-      (p): FeedPost => ({
-        kind: "proof",
-        id: p.id,
-        circleId,
-        createdAt: p.submittedAt.toISOString(),
-        author: p.owner,
-        body: p.ownerNote,
-        commitmentId: p.commitmentId,
-        title: p.commitment.title,
-        mediaIds: p.mediaIds,
-        reviewStatus: p.reviewStatus,
-        ...(includeReplaced && {
-          previousAttemptId:
-            p.replaces && !hidden.ids("proof").includes(p.replaces.id)
-              ? p.replaces.id
-              : null,
-          replacementId:
-            p.replacedById && !hidden.ids("proof").includes(p.replacedById)
-              ? p.replacedById
-              : null,
-        }),
-        autoApprovedAt: p.autoApprovedAt?.toISOString() ?? null,
-        expired:
-          p.commitment.status === "MISSED" ||
-          shouldMarkMissed(
-            p.commitment.status,
-            p.commitment.dueAt,
-            new Date(),
-            p.commitment.proofSubmittedAt,
-          ),
-        canReview:
-          !shouldMarkMissed(
-            p.commitment.status,
-            p.commitment.dueAt,
-            new Date(),
-            p.commitment.proofSubmittedAt,
-          ) &&
-          p.commitment.status !== "CANCELLED" &&
-          p.commitment.status !== "MISSED" &&
-          p.commitment.status !== "VERIFIED" &&
-          p.replacedById === null &&
-          p.reviewStatus === "PENDING" &&
-          p.ownerId !== viewerId &&
-          !p.reviews.some((r) => r.reviewerId === viewerId),
-        ...proofApprovalProgress(
-          p.ownerId,
-          members.map((m) => m.userId),
-          p.reviews,
-          p.reviewStatus === "PENDING" && !p.isLate && !p.replacedById
-            ? agedProofTarget(
-                pendingRequiredApprovals(
-                  p.commitment.requiredApprovals,
-                  members.length,
-                ),
-                p.submittedAt,
-              )
-            : p.commitment.requiredApprovals,
+      expired:
+        proof.commitment.status === "MISSED" ||
+        shouldMarkMissed(
+          proof.commitment.status,
+          proof.commitment.dueAt,
+          now,
+          proof.commitment.proofSubmittedAt,
         ),
-        verifiedBy:
-          p.reviews
-            .filter((r) => r.decision === "APPROVED")
-            .map((r) => r.reviewer?.name ?? "Deleted member")
-            .join(", ") || null,
-        likeCount: p._count.likes,
-        likedByMe: p.likes.length > 0,
-        commentCount:
-          p._count.replies +
-          p.reviews.reduce(
-            (count, review) =>
-              count + (review.note ? 1 : 0) + review._count.replies,
-            0,
-          ),
-      }),
-    ),
-    ...updates.map(
-      (u): FeedPost => ({
-        kind: "check-in",
-        ...postApprovalSummary(u.approvalState, viewerId),
-        id: u.id,
-        circleId,
-        createdAt: u.createdAt.toISOString(),
-        author: u.user,
-        body: u.journal ?? u.blocker,
-        mediaIds: u.mediaIds,
-        valence: u.valence,
-        feelings: u.feelings,
-        impacts: u.impacts,
-        prompt: u.journal ? u.prompt : null,
-        signal: u.signal,
-        day: u.day.toISOString().slice(0, 10),
-        checkInId: u.checkInId,
-        legacyCommentCount: u.checkIn._count.replies,
-        likeCount: u._count.likes,
-        likedByMe: u.likes.length > 0,
-        commentCount: u._count.replies,
-      }),
-    ),
-    ...streaks.map(
-      (event): FeedPost => ({
-        kind: "streak",
-        ...postApprovalSummary(event.approvalState, viewerId),
-        id: event.id,
-        circleId,
-        createdAt: event.createdAt.toISOString(),
-        author: event.user,
-        body: null,
-        event: event.kind,
-        streakId: event.streakId,
-        streakTitle: event.streak.title,
-        streakKind: event.streak.kind,
-        unitLabel: event.streak.unitLabel,
-        count: event.count,
-        costCents: event.costCents,
-        units: event.units,
-        likeCount: event._count.likes,
-        likedByMe: event.likes.length > 0,
-        commentCount: event._count.replies,
-      }),
-    ),
-  ].sort(compareFeedPosts);
-  return items;
+      verifiedBy:
+        row.approvals
+          .filter(
+            (approval) =>
+              approval.active &&
+              approval.decision === "APPROVED" &&
+              approval.revision === row.revision,
+          )
+          .map((approval) => approval.reviewer?.name ?? "Deleted member")
+          .join(", ") || null,
+    };
+  }
+  if (row.checkIn)
+    return {
+      ...base,
+      kind: "check-in",
+      checkInId: row.checkIn.checkInId,
+      day: row.checkIn.day.toISOString().slice(0, 10),
+      signal: row.checkIn.signal,
+      valence: row.checkIn.valence,
+      feelings: row.checkIn.feelings,
+      impacts: row.checkIn.impacts,
+      prompt: row.body ? row.checkIn.prompt : null,
+    };
+  if (row.streakEvent)
+    return {
+      ...base,
+      kind: "streak",
+      event: row.streakEvent.kind,
+      streakId: row.streakEvent.streakId,
+      streakTitle: row.streakEvent.streak.title,
+      streakKind: row.streakEvent.streak.kind,
+      unitLabel: row.streakEvent.streak.unitLabel,
+      count: row.streakEvent.count,
+      costCents: row.streakEvent.costCents,
+      units: row.streakEvent.units,
+    };
+  if (row.screenTime)
+    return {
+      ...base,
+      kind: "screen-time",
+      weekStart: row.screenTime.weekStart.toISOString().slice(0, 10),
+      dailyAverageMinutes: row.screenTime.reading.dailyAverageMinutes,
+    };
+  throw new Error(`Post ${row.id} has no details.`);
+}
+
+// Posts of any kind by id, as the viewer sees them.
+export async function getPosts(
+  viewerId: string,
+  circleId: string,
+  ids: string[],
+) {
+  await assertCircleMember(viewerId, circleId);
+  const posts = ids.length
+    ? await readPosts({ viewerId, circleId, ids, includeReplaced: true })
+    : [];
+  return new Map(posts.map((post) => [post.id, post]));
+}
+
+// A single post of any kind, as the viewer sees it.
+export async function getPost(viewerId: string, circleId: string, id: string) {
+  return (await getPosts(viewerId, circleId, [id])).get(id) ?? null;
 }

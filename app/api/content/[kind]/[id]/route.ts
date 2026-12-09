@@ -8,14 +8,7 @@ import { DomainError } from "@/lib/errors";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
 
-const kinds = z.enum([
-  "reply",
-  "proof",
-  "check-in",
-  "screen-time",
-  "bucket-item",
-  "task",
-]);
+const kinds = z.enum(["reply", "post", "bucket-item", "task"]);
 async function handleDELETE(
   request: Request,
   { params }: { params: Promise<{ kind: string; id: string }> },

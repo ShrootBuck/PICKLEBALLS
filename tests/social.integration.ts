@@ -24,12 +24,28 @@ const {
   completeSoloTask,
   createCommitment,
   submitProof,
-  reviewProof,
   updateCommitment,
   setCheckIn,
   reconcileMissedTasks,
 } = await import("@/lib/tasks");
 const { resolveLegacyFocus } = await import("@/lib/social-routing");
+const { reviewPost } = await import("@/lib/post-approvals");
+// Proof reviews are post reviews of the first revision.
+function reviewProof(
+  id: string,
+  reviewerId: string,
+  circleId: string,
+  input: { decision: string; note?: string; mediaIds?: string[] },
+  at?: Date,
+) {
+  return reviewPost(
+    reviewerId,
+    circleId,
+    { id, revision: 0, ...input },
+    undefined,
+    at,
+  );
+}
 const { notifyReplyReceived } = await import("@/lib/notifications");
 const { confirmScreenTime } = await import("@/lib/screen-time-server");
 const { latestScreenTimeWeek } = await import("@/lib/screen-time");
@@ -112,8 +128,8 @@ afterAll(async () => {
 });
 
 test("migration backfills only missing updates, preserves timestamps and day discussions", async () => {
-  const updates = await prisma.checkInUpdate.findMany({
-    where: { circleId: "legacy-circle" },
+  const updates = await prisma.post.findMany({
+    where: { circleId: "legacy-circle", kind: "CHECK_IN" },
     orderBy: { createdAt: "asc" },
   });
   expect(updates.map((u) => u.id)).toEqual([
@@ -121,13 +137,13 @@ test("migration backfills only missing updates, preserves timestamps and day dis
     "existing-update",
   ]);
   expect(updates[0].createdAt.toISOString()).toBe("2026-08-01T18:12:34.123Z");
+  // Day-level comments moved onto that day's first check-in.
   const reply = await prisma.socialReply.findUniqueOrThrow({
     where: { id: "old-reply" },
   });
-  expect(reply.checkInId).toBe("old-day");
-  expect(reply.checkInUpdateId).toBeNull();
+  expect(reply.postId).toBe("legacy_old-day");
   expect(await resolveLegacyFocus("legacy-circle", "old-day")).toContain(
-    "discussion=legacy",
+    "/posts/check-in/legacy_old-day",
   );
 });
 
@@ -140,14 +156,15 @@ test("pagination visits every record exactly once across equal timestamps and ki
   });
   for (let i = 0; i < 27; i++) {
     const commitment = await task(ids.owner, circle.id);
-    await prisma.taskProof.create({
+    await prisma.post.create({
       data: {
         id: `equal-proof-${String(i).padStart(2, "0")}`,
-        ownerId: ids.owner,
+        kind: "PROOF",
+        authorId: ids.owner,
         circleId: circle.id,
-        commitmentId: commitment.id,
-        submittedAt: now,
-        isLate: false,
+        createdAt: now,
+        requiredApprovals: 0,
+        proof: { create: { commitmentId: commitment.id, isLate: false } },
       },
     });
   }
@@ -158,18 +175,27 @@ test("pagination visits every record exactly once across equal timestamps and ki
     "First",
     now,
   );
-  await prisma.checkInUpdate.deleteMany({ where: { circleId: circle.id } });
-  await prisma.checkInUpdate.createMany({
-    data: Array.from({ length: 24 }, (_, i) => ({
-      id: `equal-check-${String(i).padStart(2, "0")}`,
-      checkInId: checkIn.id,
-      userId: ids.owner,
-      circleId: circle.id,
-      day: requireDateKey("2026-09-08"),
-      signal: "YAY" as const,
-      createdAt: now,
-    })),
+  await prisma.post.deleteMany({
+    where: { circleId: circle.id, kind: "CHECK_IN" },
   });
+  for (let i = 0; i < 24; i++)
+    await prisma.post.create({
+      data: {
+        id: `equal-check-${String(i).padStart(2, "0")}`,
+        kind: "CHECK_IN",
+        authorId: ids.owner,
+        circleId: circle.id,
+        createdAt: now,
+        requiredApprovals: 0,
+        checkIn: {
+          create: {
+            checkInId: checkIn.id,
+            day: requireDateKey("2026-09-08"),
+            signal: "YAY",
+          },
+        },
+      },
+    });
   await prisma.screenTimeReading.createMany({
     data: Array.from({ length: 23 }, (_, i) => ({
       id: `equal-screen-reading-${i}`,
@@ -180,16 +206,26 @@ test("pagination visits every record exactly once across equal timestamps and ki
       weekStart: new Date(now.getTime() - i * 7 * 86400_000),
     })),
   });
-  await prisma.screenTimeSubmission.createMany({
-    data: Array.from({ length: 23 }, (_, i) => ({
-      id: `equal-screen-${String(i).padStart(2, "0")}`,
-      userId: ids.owner,
-      circleId: circle.id,
-      readingId: `equal-screen-reading-${i}`,
-      weekStart: new Date(now.getTime() - i * 7 * 86400_000),
-      submittedAt: now,
-    })),
-  });
+  for (let i = 0; i < 23; i++)
+    await prisma.post.create({
+      data: {
+        id: `equal-screen-${String(i).padStart(2, "0")}`,
+        kind: "SCREEN_TIME",
+        authorId: ids.owner,
+        circleId: circle.id,
+        createdAt: now,
+        requiredApprovals: 0,
+        mediaIds: [`equal-screen-media-${i}`],
+        screenTime: {
+          create: {
+            userId: ids.owner,
+            circleId: circle.id,
+            readingId: `equal-screen-reading-${i}`,
+            weekStart: new Date(now.getTime() - i * 7 * 86400_000),
+          },
+        },
+      },
+    });
   let cursor: string | undefined;
   const all: string[] = [];
   do {
@@ -243,7 +279,7 @@ test("pending proof is immediate; verdict updates its status without reordering"
 test("likes are idempotent, unique per target, isolated, and do not notify", async () => {
   const posted = await proof();
   const input = {
-    targetType: "PROOF" as const,
+    targetType: "POST" as const,
     targetId: posted.id,
     liked: true,
   };
@@ -282,7 +318,7 @@ test("likes are idempotent, unique per target, isolated, and do not notify", asy
 
 test("liked-by lists are private, paginated, and survive a removed cursor like", async () => {
   const posted = await proof();
-  const input = { targetType: "PROOF" as const, targetId: posted.id };
+  const input = { targetType: "POST" as const, targetId: posted.id };
   expect(await getPostLikes(ids.owner, ids.circle, input)).toEqual({
     people: [],
     nextCursor: null,
@@ -302,7 +338,7 @@ test("liked-by lists are private, paginated, and survive a removed cursor like",
       id: `like-${id}`,
       userId: id,
       circleId: ids.circle,
-      proofId: posted.id,
+      postId: posted.id,
     })),
   });
   const first = await getPostLikes(ids.owner, ids.circle, input);
@@ -339,10 +375,9 @@ test("liked-by lists are private, paginated, and survive a removed cursor like",
 });
 
 test("comment and verdict likes persist, isolate circles, and cascade on deletion", async () => {
-  const { getProofDiscussion } = await import("@/lib/proof-discussion");
   const posted = await proof();
   const reply = await createSocialReply(ids.owner, ids.circle, {
-    targetType: "PROOF",
+    targetType: "POST",
     targetId: posted.id,
     body: "A comment worth liking",
   });
@@ -353,11 +388,9 @@ test("comment and verdict likes persist, isolate circles, and cascade on deletio
     { decision: "APPROVED", note: "Looks good" },
     now,
   );
-  for (const [targetType, targetId] of [
-    ["REPLY", reply.id],
-    ["REVIEW", review.id],
-  ] as const) {
-    const input = { targetType, targetId, liked: true };
+  // A verdict is an ordinary comment that also carries the decision.
+  for (const targetId of [reply.id, review.replyId]) {
+    const input = { targetType: "REPLY" as const, targetId, liked: true };
     expect(
       await Promise.all([
         setPostLike(ids.peer, ids.circle, input),
@@ -393,39 +426,24 @@ test("comment and verdict likes persist, isolate circles, and cascade on deletio
       await setPostLike(ids.owner, ids.circle, { ...input, liked: false }),
     ).toEqual({ likeCount: 1, likedByMe: false });
   }
-  const peer = await getProofDiscussion(
-    ids.circle,
-    posted.id,
-    undefined,
-    ids.peer,
-  );
-  const owner = await getProofDiscussion(
-    ids.circle,
-    posted.id,
-    undefined,
-    ids.owner,
-  );
-  for (const rows of [peer.replies, peer.verdicts])
-    expect(rows[0]).toMatchObject({ likeCount: 1, likedByMe: true });
-  for (const rows of [owner.replies, owner.verdicts])
-    expect(rows[0]).toMatchObject({ likeCount: 1, likedByMe: false });
   await expect(
     Promise.resolve(
       prisma.postLike.create({
         data: {
           userId: ids.owner,
           circleId: ids.circle,
-          proofId: posted.id,
+          postId: posted.id,
           replyId: reply.id,
         },
       }),
     ),
   ).rejects.toThrow();
-  await prisma.socialReply.delete({ where: { id: reply.id } });
-  await prisma.taskProofReview.delete({ where: { id: review.id } });
+  await prisma.socialReply.deleteMany({
+    where: { id: { in: [reply.id, review.replyId] } },
+  });
   expect(
     await prisma.postLike.count({
-      where: { OR: [{ replyId: reply.id }, { reviewId: review.id }] },
+      where: { replyId: { in: [reply.id, review.replyId] } },
     }),
   ).toBe(0);
   await expect(
@@ -437,7 +455,7 @@ test("comment and verdict likes persist, isolate circles, and cascade on deletio
   ).rejects.toThrow("Post not found");
 });
 
-test("each check-in has independent comments and likes, while day comments stay intact", async () => {
+test("each check-in has independent comments and likes", async () => {
   const first = await setCheckIn(
     ids.owner,
     ids.circle,
@@ -453,25 +471,19 @@ test("each check-in has independent comments and likes, while day comments stay 
     now,
   );
   const a = await createSocialReply(ids.peer, ids.circle, {
-    targetType: "CHECK_IN_UPDATE",
+    targetType: "POST",
     targetId: first.update.id,
     body: "Good start",
     mediaIds: [],
   });
   await createSocialReply(ids.peer, ids.circle, {
-    targetType: "CHECK_IN_UPDATE",
+    targetType: "POST",
     targetId: second.update.id,
     body: "I can explain that one",
     mediaIds: [],
   });
-  await createSocialReply(ids.peer, ids.circle, {
-    targetType: "CHECK_IN",
-    targetId: first.checkIn.id,
-    body: "Day discussion",
-    mediaIds: [],
-  });
   await setPostLike(ids.peer, ids.circle, {
-    targetType: "CHECK_IN_UPDATE",
+    targetType: "POST",
     targetId: first.update.id,
     liked: true,
   });
@@ -479,26 +491,24 @@ test("each check-in has independent comments and likes, while day comments stay 
     await getFeedPage({ viewerId: ids.peer, circleId: ids.circle })
   ).items.filter((p) => p.kind === "check-in");
   expect(posts.find((p) => p.id === first.update.id)?.commentCount).toBe(1);
+  expect(posts.find((p) => p.id === first.update.id)?.likeCount).toBe(1);
   expect(posts.find((p) => p.id === second.update.id)?.likeCount).toBe(0);
-  expect(posts.find((p) => p.id === first.update.id)?.legacyCommentCount).toBe(
-    1,
-  );
   await expect(
     createSocialReply(ids.outsider, ids.other, {
-      targetType: "CHECK_IN_UPDATE",
+      targetType: "POST",
       targetId: first.update.id,
       body: "No access",
       mediaIds: [],
     }),
-  ).rejects.toThrow("Check-in not found");
+  ).rejects.toThrow("Post not found");
   await expect(
     Promise.resolve(
       prisma.socialReply.create({
         data: {
           authorId: ids.peer,
           circleId: ids.circle,
-          checkInId: first.checkIn.id,
-          checkInUpdateId: first.update.id,
+          postId: first.update.id,
+          commitmentId: (await task()).id,
           body: "Invalid",
         },
       }),
@@ -513,7 +523,7 @@ test("each check-in has independent comments and likes, while day comments stay 
     where: { recipientId: ids.owner, entityId: first.update.id },
   });
   expect(notice.data).toMatchObject({
-    url: `/posts/check-in/${first.update.id}?circle=${ids.circle}#comments`,
+    url: `/posts/check-in/${first.update.id}?circle=${ids.circle}#reply-${a.id}`,
     replyId: a.id,
   });
 });
@@ -549,7 +559,7 @@ test("challenge, deliberate replacement restrictions, and old URLs preserve proo
       { decision: "APPROVED", note: "Mine" },
       now,
     ),
-  ).rejects.toThrow("own homework");
+  ).rejects.toThrow("own post");
   await expect(
     submitProof(
       posted.commitmentId,
@@ -651,7 +661,7 @@ test("solo circles verify immediately; deadlines close first submissions but all
     canReview: false,
   });
   expect(
-    await prisma.taskProofReview.count({ where: { proofId: posted.id } }),
+    await prisma.postApproval.count({ where: { postId: posted.id } }),
   ).toBe(0);
   expect(
     await prisma.notification.count({ where: { circleId: ids.solo } }),
@@ -864,7 +874,7 @@ test("unready or wrong-circle media rolls back proof creation and preserves retr
     "Keep this caption",
     now,
   );
-  expect(posted.ownerNote).toBe("Keep this caption");
+  expect(posted.body).toBe("Keep this caption");
   await reviewProof(
     posted.id,
     ids.peer,
@@ -873,7 +883,7 @@ test("unready or wrong-circle media rolls back proof creation and preserves retr
     now,
   );
   expect(
-    (await prisma.taskProof.findUniqueOrThrow({ where: { id: posted.id } }))
+    (await prisma.post.findUniqueOrThrow({ where: { id: posted.id } }))
       .reviewStatus,
   ).toBe("APPROVED");
 });
@@ -920,7 +930,8 @@ test("screen-time readings stay private until confirmation and confirmation is i
   });
   expect(
     before.items.some(
-      (post) => post.kind === "screen-time" && post.mediaId === reading.mediaId,
+      (post) =>
+        post.kind === "screen-time" && post.mediaIds.includes(reading.mediaId),
     ),
   ).toBe(false);
   const first = await confirmScreenTime(ids.owner, ids.circle, reading.id);
@@ -940,13 +951,13 @@ test("screen-time readings stay private until confirmation and confirmation is i
 
   expect(
     await setPostLike(ids.peer, ids.circle, {
-      targetType: "SCREEN_TIME",
+      targetType: "POST",
       targetId: first.id,
       liked: true,
     }),
   ).toEqual({ likeCount: 1, likedByMe: true });
   await createSocialReply(ids.peer, ids.circle, {
-    targetType: "SCREEN_TIME",
+    targetType: "POST",
     targetId: first.id,
     body: "Nice drop this week",
   });
@@ -963,9 +974,7 @@ test("screen-time readings stay private until confirmation and confirmation is i
   const detail = await getFeedPage({
     viewerId: ids.peer,
     circleId: ids.circle,
-    proofIds: [],
-    checkInIds: [],
-    screenTimeIds: [first.id],
+    ids: [first.id],
   });
   expect(detail.items).toHaveLength(1);
   expect(detail.items[0]).toMatchObject({
@@ -1164,8 +1173,7 @@ test("mood posts preserve full journals and feelings in circle timelines without
   const feed = await getFeedPage({
     viewerId: ids.peer,
     circleId: ids.circle,
-    proofIds: [],
-    checkInIds: [update.id, later.update.id],
+    ids: [update.id, later.update.id],
   });
   expect(feed.items).toHaveLength(2);
   const saved = feed.items.find((post) => post.id === update.id);
@@ -1185,15 +1193,13 @@ test("mood posts preserve full journals and feelings in circle timelines without
   const first = await getFeedPage({
     viewerId: ids.peer,
     circleId: ids.circle,
-    proofIds: [],
-    checkInIds: [update.id, later.update.id],
+    ids: [update.id, later.update.id],
     limit: 1,
   });
   const second = await getFeedPage({
     viewerId: ids.peer,
     circleId: ids.circle,
-    proofIds: [],
-    checkInIds: [update.id, later.update.id],
+    ids: [update.id, later.update.id],
     limit: 1,
     cursor: first.nextCursor ?? undefined,
   });
@@ -1235,10 +1241,10 @@ test("everyone else must approve; partial approvals stay queued and concurrent f
   };
   await expect(
     reviewProof(posted.id, ids.owner, circleId, verdict, now),
-  ).rejects.toThrow("own homework");
+  ).rejects.toThrow("own post");
   const first = await reviewProof(posted.id, ids.peer, circleId, verdict, now);
   expect(first).toMatchObject({
-    proofStatus: "PENDING",
+    reviewStatus: "PENDING",
     approvalCount: 1,
     requiredApprovals: 3,
   });
@@ -1278,7 +1284,7 @@ test("everyone else must approve; partial approvals stay queued and concurrent f
   expect(
     results
       .map((result) =>
-        result.status === "fulfilled" ? result.value.proofStatus : "rejected",
+        result.status === "fulfilled" ? result.value.reviewStatus : "rejected",
       )
       .sort(),
   ).toEqual(["APPROVED", "PENDING"]);
@@ -1307,7 +1313,7 @@ test("everyone else must approve; partial approvals stay queued and concurrent f
   ).toMatchObject({
     id: posted.id,
     reviewStatus: "APPROVED",
-    createdAt: posted.submittedAt.toISOString(),
+    createdAt: posted.createdAt.toISOString(),
   });
   // New members never reopen an already verified proof.
   const extra = `extra-${randomUUID()}`;
@@ -1355,12 +1361,12 @@ test("removing a member lowers the threshold and verifies qualifying pending pro
       now,
     );
   expect(
-    (await prisma.taskProof.findUniqueOrThrow({ where: { id: posted.id } }))
+    (await prisma.post.findUniqueOrThrow({ where: { id: posted.id } }))
       .reviewStatus,
   ).toBe("PENDING");
   await removeCircleMember(ids.outsider, circleId, ids.owner);
   expect(
-    (await prisma.taskProof.findUniqueOrThrow({ where: { id: posted.id } }))
+    (await prisma.post.findUniqueOrThrow({ where: { id: posted.id } }))
       .reviewStatus,
   ).toBe("APPROVED");
   expect(
@@ -1381,16 +1387,18 @@ test("pending queue pagination is newest first and cannot reuse timeline cursors
     data: [ids.owner, ids.peer].map((userId) => ({ userId, circleId })),
   });
   const commitment = await task(ids.owner, circleId);
-  await prisma.taskProof.createMany({
-    data: Array.from({ length: 25 }, (_, i) => ({
-      id: `${circleId}-${String(i).padStart(2, "0")}`,
-      circleId,
-      ownerId: ids.owner,
-      commitmentId: commitment.id,
-      isLate: false,
-      submittedAt: new Date(now.getTime() + i * 1000),
-    })),
-  });
+  for (let i = 0; i < 25; i++)
+    await prisma.post.create({
+      data: {
+        id: `${circleId}-${String(i).padStart(2, "0")}`,
+        kind: "PROOF",
+        circleId,
+        authorId: ids.owner,
+        createdAt: new Date(now.getTime() + i * 1000),
+        requiredApprovals: 1,
+        proof: { create: { commitmentId: commitment.id, isLate: false } },
+      },
+    });
   expect(
     (await getFeedPage({ viewerId: ids.owner, circleId, pendingOnly: true }))
       .items,
@@ -1422,8 +1430,8 @@ test("pending queue pagination is newest first and cannot reuse timeline cursors
   ).rejects.toThrow("Invalid feed cursor");
 });
 
-test("proof discussion includes verdict conversations, paginates replies, and isolates circles", async () => {
-  const { getProofDiscussion } = await import("@/lib/proof-discussion");
+test("verdicts join the post's discussion and count as comments", async () => {
+  const { getPost } = await import("@/lib/social-data");
   const posted = await proof();
   const review = await reviewProof(
     posted.id,
@@ -1432,55 +1440,34 @@ test("proof discussion includes verdict conversations, paginates replies, and is
     { decision: "APPROVED", note: "Looks good." },
     now,
   );
-  expect(review.note).toBe("Looks good.");
-  const later = new Date(now.getTime() + 1000);
+  expect(
+    await prisma.socialReply.findUniqueOrThrow({
+      where: { id: review.replyId },
+    }),
+  ).toMatchObject({
+    postId: posted.id,
+    body: "Looks good.",
+    reviewDecision: "APPROVED",
+  });
   await prisma.socialReply.createMany({
     data: Array.from({ length: 55 }, (_, index) => ({
       id: `discussion-${posted.id}-${String(index).padStart(2, "0")}`,
       circleId: ids.circle,
       authorId: ids.owner,
       body: `Comment ${index}`,
-      ...(index % 2 ? { reviewId: review.id } : { proofId: posted.id }),
-      createdAt: later,
+      postId: posted.id,
+      createdAt: new Date(now.getTime() + 1000),
     })),
   });
-  const first = await getProofDiscussion(ids.circle, posted.id);
-  expect(first.replies).toHaveLength(50);
-  expect(first.hasMore).toBe(true);
-  expect(first.verdicts).toHaveLength(1);
-  expect(first.verdicts[0]).toMatchObject({
-    body: "Looks good.",
-    verdict: "APPROVED",
-  });
-  expect(first.replies.some((reply) => reply.replyContext)).toBe(true);
-  const second = await getProofDiscussion(
-    ids.circle,
-    posted.id,
-    first.replies.at(-1)?.id,
-  );
-  expect(second.replies).toHaveLength(5);
-  expect(second.hasMore).toBe(false);
-  expect(
-    new Set([...first.replies, ...second.replies].map((reply) => reply.id))
-      .size,
-  ).toBe(55);
-  const other = await getProofDiscussion(ids.other, posted.id);
-  expect(other.replies).toEqual([]);
-  expect(other.verdicts).toEqual([]);
-  await expect(
-    getProofDiscussion(ids.other, posted.id, first.replies[0].id),
-  ).rejects.toThrow("Reply not found");
-  const feed = await getFeedPage({
-    viewerId: ids.owner,
-    circleId: ids.circle,
-    proofIds: [posted.id],
-    checkInIds: [],
-  });
   // The approval's comment counts alongside the 55 replies.
-  expect(feed.items[0].commentCount).toBe(56);
-  expect(await resolveLegacyFocus(ids.circle, review.id)).toContain(
+  expect((await getPost(ids.owner, ids.circle, posted.id))?.commentCount).toBe(
+    56,
+  );
+  await expect(getPost(ids.outsider, ids.other, posted.id)).resolves.toBeNull();
+  expect(await resolveLegacyFocus(ids.circle, review.replyId)).toContain(
     "#comments",
   );
+  expect(await resolveLegacyFocus(ids.other, review.replyId)).toBeNull();
 });
 
 test("check-in media is claimed atomically and included in the feed", async () => {
@@ -1514,8 +1501,7 @@ test("check-in media is claimed atomically and included in the feed", async () =
   const feed = await getFeedPage({
     viewerId: ids.peer,
     circleId: ids.circle,
-    proofIds: [],
-    checkInIds: [update.id],
+    ids: [update.id],
   });
   expect(feed.items[0].kind === "check-in" && feed.items[0].mediaIds).toEqual([
     photo,
@@ -1606,10 +1592,10 @@ test("inactive challenges leave current tasks after seven days, retaining histor
   expect(canSubmitProof(stored, now)).toBe(true);
 
   // All three discussion entry points bring a challenge back to Unresolved.
+  expect(review.reviewStatus).toBe("CHALLENGED");
   for (const [targetType, targetId] of [
     ["COMMITMENT", commitment.id],
-    ["PROOF", posted.id],
-    ["REVIEW", review.id],
+    ["POST", posted.id],
   ] as const) {
     const reply = await createSocialReply(ids.owner, ids.circle, {
       targetType,
@@ -1639,11 +1625,11 @@ test("inactive challenges leave current tasks after seven days, retaining histor
   expect(await visible()).toBe(true);
   expect(await visible(new Date(now.getTime() + 30 * 86400000))).toBe(true);
   expect(
-    (await prisma.taskProof.findUniqueOrThrow({ where: { id: posted.id } }))
+    (await prisma.post.findUniqueOrThrow({ where: { id: posted.id } }))
       .reviewStatus,
   ).toBe("CHALLENGED");
   expect(
-    await prisma.taskProofReview.count({ where: { proofId: posted.id } }),
+    await prisma.postApproval.count({ where: { postId: posted.id } }),
   ).toBe(1);
   await reviewProof(
     replacement.id,
@@ -1799,7 +1785,7 @@ test("hourly reconciliation misses only tasks without an accepted submission", a
         { decision: "APPROVED", note: "Looks good." },
         reviewTime,
       )
-    ).proofStatus,
+    ).reviewStatus,
   ).toBe("APPROVED");
   const published = await submitProof(
     encoding.id,
@@ -1823,7 +1809,7 @@ test("hourly reconciliation misses only tasks without an accepted submission", a
         { decision: "APPROVED", note: "Looks good." },
         reviewTime,
       )
-    ).proofStatus,
+    ).reviewStatus,
   ).toBe("APPROVED");
   expect(
     await prisma.notification.count({
@@ -1891,12 +1877,12 @@ test("inbox rows commit with mutations and roll back with a failed transaction",
   expect(
     (
       await prisma.notification.findUnique({
-        where: { dedupeKey: `review:${review.id}:${ids.owner}` },
+        where: { dedupeKey: `reply:${review.replyId}:${ids.owner}` },
       })
     )?.kind,
   ).toBe("PROOF_APPROVED");
   const reply = await createSocialReply(ids.peer, ids.circle, {
-    targetType: "PROOF",
+    targetType: "POST",
     targetId: posted.id,
     body: "A comment with an inbox entry",
   });
@@ -2002,7 +1988,7 @@ test("task thresholds never grow and preserve departed reviewers' approvals", as
           { decision: "APPROVED", note: "Looks good." },
           now,
         )
-      ).proofStatus,
+      ).reviewStatus,
     ).toBe(status);
   await removeCircleMember(users[3], circleId, users[0]);
   expect(
@@ -2025,9 +2011,9 @@ test("a late challenge reopens an on-time task and permits replacement proof", a
         ids.peer,
         ids.circle,
         { decision: "CHALLENGED", note: "Need a clearer photo" },
-        new Date(posted.submittedAt.getTime() + 23 * 3_600_000),
+        new Date(posted.createdAt.getTime() + 23 * 3_600_000),
       )
-    ).proofStatus,
+    ).reviewStatus,
   ).toBe("CHALLENGED");
   await reconcileMissedTasks(ids.circle, later);
   expect(
@@ -2062,9 +2048,9 @@ test("a late challenge reopens an on-time task and permits replacement proof", a
         ids.peer,
         ids.circle,
         { decision: "APPROVED", note: "Looks good." },
-        replacement.submittedAt,
+        replacement.createdAt,
       )
-    ).proofStatus,
+    ).reviewStatus,
   ).toBe("APPROVED");
 });
 

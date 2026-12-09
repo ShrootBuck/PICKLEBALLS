@@ -28,6 +28,8 @@ test("retired tracking cleanup is atomic and preserves all unrelated records", a
       INSERT INTO "Membership" ("userId", "circleId") VALUES ('owner', 'circle'), ('peer', 'circle');
       INSERT INTO "Commitment" (id, "userId", "circleId", day, title, "dueAt", "updatedAt") VALUES
         ('task', 'owner', 'circle', CURRENT_DATE, 'Keep task', now() + interval '1 day', now());
+      INSERT INTO "Post" (id, kind, "circleId", "authorId", "requiredApprovals") VALUES
+        ('proof', 'PROOF', 'circle', 'owner', 1);
       INSERT INTO "TaskProof" (id, "commitmentId", "ownerId", "circleId", "isLate") VALUES
         ('proof', 'task', 'owner', 'circle', false);
       INSERT INTO "TaskProofReview" (id, "proofId", "reviewerId", "circleId", decision, note) VALUES
@@ -134,7 +136,8 @@ test("retired tracking cleanup is atomic and preserves all unrelated records", a
     expect(source).not.toMatch(/timeblock|WorkSession/i);
     await db.exec(`UPDATE "User" SET name = 'Still editable' WHERE id = 'owner';
       UPDATE "Commitment" SET title = 'Still editable' WHERE id = 'task';
-      INSERT INTO "TaskProof" (id, "commitmentId", "ownerId", "circleId", "isLate") VALUES ('new-proof', 'task', 'owner', 'circle', false);`);
+      INSERT INTO "Post" (id, kind, "circleId", "authorId", "requiredApprovals") VALUES ('new-proof', 'PROOF', 'circle', 'owner', 1);
+      INSERT INTO "TaskProof" (id, "commitmentId", "isLate") VALUES ('new-proof', 'task', false);`);
     expect((await db.query('SELECT id FROM "TaskProof"')).rows).toHaveLength(2);
   } finally {
     await db.close();

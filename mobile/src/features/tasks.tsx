@@ -59,6 +59,7 @@ import {
   useAccent,
   useTheme,
 } from "../ui/kit";
+import { ScreenTimeForm } from "./more";
 import { LogForm } from "./streaks";
 import { TimelapseAttach } from "./timelapse";
 
@@ -877,7 +878,7 @@ function Progress({ tasks }: { tasks: SocialTask[] }) {
 export function Today({ initialTask }: { initialTask?: string }) {
   const { boot, circle } = useApp();
   const { data, error } = useResource<MobileToday>("/api/mobile/today");
-  const [form, setForm] = useState<"new" | "mood" | null>(null),
+  const [form, setForm] = useState<"new" | "mood" | "screen-time" | null>(null),
     [taskId, setTask] = useState<string | undefined>(initialTask),
     [repeat, setRepeat] = useState<SocialRecurringTask>(),
     [log, setLog] = useState<StreakView>();
@@ -1055,8 +1056,8 @@ export function Today({ initialTask }: { initialTask?: string }) {
                 <Row
                   icon={Smartphone}
                   title="Weekly screen time is due"
-                  detail="Upload last week's screenshot."
-                  onPress={() => go("/screen-time")}
+                  detail="Post last week's screenshot."
+                  onPress={() => setForm("screen-time")}
                 />
               )}
               <Row
@@ -1075,6 +1076,7 @@ export function Today({ initialTask }: { initialTask?: string }) {
       </View>
       {form === "new" && <TaskForm close={() => setForm(null)} />}
       {form === "mood" && <MoodForm close={() => setForm(null)} />}
+      {form === "screen-time" && <ScreenTimeForm close={() => setForm(null)} />}
       {task && (
         <TaskDetail
           task={task}

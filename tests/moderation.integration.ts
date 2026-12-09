@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, mock, test } from "bun:test";
 import { randomUUID } from "node:crypto";
+import { createCheckInPost } from "../scripts/post-fixtures";
 
 if (
   process.env.PB_TEST_DATABASE !== "disposable-docker" ||
@@ -82,15 +83,13 @@ beforeAll(async () => {
     data: { circleId: circle, userId: writer, day, signal: "YAY" },
   });
   for (let i = 0; i < 2; i++) {
-    const u = await db.checkInUpdate.create({
-      data: {
-        circleId: circle,
-        userId: writer,
-        day,
-        signal: "YAY",
-        checkInId: entry.id,
-        journal: `Training log ${i}`,
-      },
+    const u = await createCheckInPost(db, {
+      circleId: circle,
+      userId: writer,
+      day,
+      signal: "YAY",
+      checkInId: entry.id,
+      journal: `Training log ${i}`,
     });
     if (!i) first = u.id;
     else second = u.id;
@@ -106,7 +105,7 @@ afterAll(async () => {
 test("reports isolate circles, conceal actual content, allow owner decisions and preserve other posts", async () => {
   const input = {
     action: "report",
-    kind: "check-in",
+    kind: "post",
     id: first,
     reason: "Privacy violation",
   };
@@ -147,8 +146,7 @@ test("reports isolate circles, conceal actual content, allow owner decisions and
 });
 test("blocking prevents interaction in both directions and can be undone", async () => {
   expect(
-    (await post(reader, { action: "block", kind: "check-in", id: second }))
-      .status,
+    (await post(reader, { action: "block", kind: "post", id: second })).status,
   ).toBe(200);
   expect(await isBlockedPair(writer, reader)).toBe(true);
   const reminder = {
@@ -197,7 +195,7 @@ test("blocking prevents interaction in both directions and can be undone", async
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        targetType: "CHECK_IN_UPDATE",
+        targetType: "POST",
         targetId: second,
         body: "test",
       }),

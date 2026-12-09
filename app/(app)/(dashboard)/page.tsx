@@ -51,13 +51,12 @@ export default async function TodayPage({
   const [latest, streaks, verdicts, screenTime] = await Promise.all([
     prisma.checkInUpdate.findFirst({
       where: {
-        userId,
-        circleId,
+        post: { circleId, authorId: userId },
         day: requireDateKey(day),
         valence: { not: null },
       },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: { valence: true, createdAt: true },
+      orderBy: [{ post: { createdAt: "desc" } }, { id: "desc" }],
+      select: { valence: true, post: { select: { createdAt: true } } },
     }),
     getStreaksNeedingLog(circleId, userId),
     countProofsAwaitingVerdict(circleId, userId),
@@ -85,10 +84,10 @@ export default async function TodayPage({
   if (!screenTime)
     attention.push({
       key: "screen-time",
-      href: "/screen-time#upload",
+      href: "/?compose=screen-time",
       icon: Smartphone,
       title: "Your weekly screen time is missing",
-      description: `Your ${screenTimeWeekLabel(screenWeek)} entry is due. In Screen Time, choose Week, go back one week, and screenshot the average.`,
+      description: `Your ${screenTimeWeekLabel(screenWeek)} entry is due. Post last week’s average from Screen Time.`,
     });
 
   return (
@@ -148,7 +147,7 @@ export default async function TodayPage({
                   ? {
                       valence: latest.valence,
                       time: formatHistoryTime(
-                        latest.createdAt,
+                        latest.post.createdAt,
                         membership.circle.timeZone,
                       ),
                     }

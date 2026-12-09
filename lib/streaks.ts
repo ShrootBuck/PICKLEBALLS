@@ -12,6 +12,7 @@ import {
   notifyMentions,
   withNotifications,
 } from "@/lib/notifications";
+import { createPost } from "@/lib/posts";
 import { getPrisma } from "@/lib/prisma";
 import { socialAuthorSelect } from "@/lib/social-data";
 import {
@@ -195,16 +196,14 @@ export async function createStreak(
       },
     });
     if (streak.visibility === "CIRCLE") {
-      await tx.streakEvent.create({
-        data: {
-          streakId: streak.id,
-          userId,
-          circleId,
-          kind: "STARTED",
-          count: 0,
-          dedupeKey: "started",
-          createdAt: now,
-        },
+      await createStreakPost(tx, {
+        streakId: streak.id,
+        userId,
+        circleId,
+        kind: "STARTED",
+        count: 0,
+        dedupeKey: "started",
+        createdAt: now,
       });
       await tx.activityEvent.create({
         data: {
@@ -328,18 +327,16 @@ export async function changeStreak(
       data: { status: "RETIRED", retiredAt: now, retiredTimeZone: timeZone },
     });
     if (streak.visibility === "CIRCLE") {
-      await tx.streakEvent.create({
-        data: {
-          streakId: streak.id,
-          userId,
-          circleId,
-          kind: "RETIRED",
-          count: summary.current,
-          costCents: summary.allTime.costCents || null,
-          units: summary.allTime.units || null,
-          dedupeKey: "retired",
-          createdAt: now,
-        },
+      await createStreakPost(tx, {
+        streakId: streak.id,
+        userId,
+        circleId,
+        kind: "RETIRED",
+        count: summary.current,
+        costCents: summary.allTime.costCents || null,
+        units: summary.allTime.units || null,
+        dedupeKey: "retired",
+        createdAt: now,
       });
       await tx.activityEvent.create({
         data: {
@@ -362,7 +359,9 @@ export async function deleteStreak(
 ) {
   return serializable(async (tx) => {
     const streak = await loadOwnStreak(tx, streakId, userId, circleId);
-    await queueReplyMedia(tx, { streakEvent: { streakId: streak.id } });
+    await queueReplyMedia(tx, {
+      post: { streakEvent: { is: { streakId: streak.id } } },
+    });
     const events = await tx.streakEvent.findMany({
       where: { streakId: streak.id },
       select: { id: true },
@@ -376,6 +375,40 @@ export async function deleteStreak(
     });
     await tx.streak.delete({ where: { id: streak.id } });
     return { id: streak.id };
+  });
+}
+
+// Circle streak starts, milestones and retirements are posts.
+async function createStreakPost(
+  tx: Prisma.TransactionClient,
+  event: {
+    streakId: string;
+    userId: string;
+    circleId: string;
+    kind: "STARTED" | "MILESTONE" | "RETIRED";
+    count: number;
+    costCents?: number | null;
+    units?: number | null;
+    dedupeKey: string;
+    createdAt: Date;
+  },
+) {
+  const post = await createPost(tx, {
+    kind: "STREAK",
+    circleId: event.circleId,
+    authorId: event.userId,
+    createdAt: event.createdAt,
+  });
+  return tx.streakEvent.create({
+    data: {
+      id: post.id,
+      streakId: event.streakId,
+      kind: event.kind,
+      count: event.count,
+      costCents: event.costCents ?? null,
+      units: event.units ?? null,
+      dedupeKey: event.dedupeKey,
+    },
   });
 }
 
@@ -413,18 +446,16 @@ async function postMilestones(
     );
     for (const [count, dedupeKey] of keys) {
       if (posted.has(dedupeKey)) continue;
-      await tx.streakEvent.create({
-        data: {
-          streakId: streak.id,
-          userId,
-          circleId,
-          kind: "MILESTONE",
-          count,
-          costCents: after.run.costCents || null,
-          units: after.run.units || null,
-          dedupeKey,
-          createdAt: now,
-        },
+      await createStreakPost(tx, {
+        streakId: streak.id,
+        userId,
+        circleId,
+        kind: "MILESTONE",
+        count,
+        costCents: after.run.costCents || null,
+        units: after.run.units || null,
+        dedupeKey,
+        createdAt: now,
       });
       await tx.activityEvent.create({
         data: {
@@ -778,13 +809,17 @@ export async function getStreakDetail(
       ...streakInclude(viewerId, now, timeZone),
       events: {
         where: { kind: { not: "STARTED" } },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        orderBy: [{ post: { createdAt: "desc" } }, { id: "desc" }],
         select: {
           id: true,
           kind: true,
           count: true,
-          createdAt: true,
-          _count: { select: { likes: true, replies: true } },
+          post: {
+            select: {
+              createdAt: true,
+              _count: { select: { likes: true, replies: true } },
+            },
+          },
         },
       },
     },
@@ -802,9 +837,9 @@ export async function getStreakDetail(
       id: event.id,
       kind: event.kind,
       count: event.count,
-      createdAt: event.createdAt.toISOString(),
-      likes: event._count.likes,
-      comments: event._count.replies,
+      createdAt: event.post.createdAt.toISOString(),
+      likes: event.post._count.likes,
+      comments: event.post._count.replies,
     })),
   };
 }

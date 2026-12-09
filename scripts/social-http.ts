@@ -49,7 +49,7 @@ async function put(body: unknown, session = mine, requestOrigin = origin) {
   });
 }
 const proof = await prisma.taskProof.findFirstOrThrow({
-  where: { circleId: "test-circle", replacedById: null },
+  where: { post: { circleId: "test-circle" }, replacedById: null },
 });
 assert.equal((await get("/api/feed", "")).status, 401);
 assert.equal((await get("/api/feed?memberId=test-outsider")).status, 404);
@@ -83,15 +83,15 @@ assert.equal(
   (await get("/api/proofs/demo-proof-0/image", outside)).status,
   404,
 );
-const like = { targetType: "PROOF", targetId: proof.id, liked: true };
+const like = { targetType: "POST", targetId: proof.id, liked: true };
 assert.equal((await put(like, mine, "https://untrusted.example")).status, 403);
 assert.equal((await put(like, outside)).status, 404);
 const once = await (await put(like)).json();
 const twice = await (await put(like)).json();
 assert.deepEqual(once, twice);
 assert(once.likedByMe);
-const checkIn = await prisma.checkInUpdate.findFirstOrThrow({
-  where: { circleId: "test-circle" },
+const checkIn = await prisma.post.findFirstOrThrow({
+  where: { circleId: "test-circle", kind: "CHECK_IN" },
 });
 const equal = new Date("2026-09-08T20:00:00Z");
 await prisma.socialReply.createMany({
@@ -100,7 +100,7 @@ await prisma.socialReply.createMany({
     id: `http-reply-${String(i).padStart(2, "0")}`,
     authorId: "test-peer",
     circleId: "test-circle",
-    checkInUpdateId: checkIn.id,
+    postId: checkIn.id,
     body: `Reply ${i}`,
     createdAt: equal,
   })),
@@ -124,7 +124,7 @@ assert.deepEqual(await (await put(commentLike)).json(), {
   likeCount: 1,
   likedByMe: true,
 });
-const query = `/api/replies?targetType=CHECK_IN_UPDATE&targetId=${checkIn.id}`;
+const query = `/api/replies?targetType=POST&targetId=${checkIn.id}`;
 const first = await (await get(query)).json();
 assert.equal(first.replies.length, 50);
 assert.equal(

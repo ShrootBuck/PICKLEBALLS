@@ -27,7 +27,6 @@ type PendingPost = {
 const postLabels = {
   "check-in": "check-in",
   reply: "reply",
-  "proof-review": "review",
   "post-review": "review",
 };
 

@@ -39,7 +39,7 @@ await db.query(
    SELECT unnest($1::text[]), $2, 'MEMBER'`,
   [["demo-you", ...Object.values(people)], circleId],
 );
-// The database trigger gives new check-ins the everyone-else target.
+// New posts need every other member's approval.
 const checkInId = randomUUID();
 await db.query(
   `INSERT INTO "CheckIn" (id, "userId", "circleId", day, signal, "updatedAt")
@@ -47,8 +47,12 @@ await db.query(
   [checkInId, people.morgan, circleId, dateKey(zone)],
 );
 await db.query(
-  `INSERT INTO "CheckInUpdate" (id, "checkInId", "userId", "circleId", day, signal, journal, "createdAt")
-   VALUES ($1, $2, $3, $4, $5, 'YAY', $6, now() - interval '5 minutes')`,
+  `WITH post AS (
+     INSERT INTO "Post" (id, kind, "circleId", "authorId", body, "requiredApprovals", "createdAt")
+     VALUES ($1, 'CHECK_IN', $4, $3, $6, 3, now() - interval '5 minutes') RETURNING id
+   )
+   INSERT INTO "CheckInUpdate" (id, "checkInId", day, signal)
+   SELECT id, $2, $5, 'YAY' FROM post`,
   [
     randomUUID(),
     checkInId,
@@ -58,11 +62,6 @@ await db.query(
     "Finished the problem set early and went for a walk.",
   ],
 );
-const { rows: checkInState } = await db.query(
-  `SELECT "requiredApprovals" FROM "PostApprovalState" WHERE "circleId" = $1`,
-  [circleId],
-);
-assert.deepEqual(checkInState, [{ requiredApprovals: 3 }]);
 
 async function pendingProof(title: string) {
   const taskId = randomUUID();
@@ -73,8 +72,12 @@ async function pendingProof(title: string) {
     [taskId, people.riley, circleId, dateKey(zone), title],
   );
   await db.query(
-    `INSERT INTO "TaskProof" (id, "commitmentId", "ownerId", "circleId", "ownerNote", "isLate")
-     VALUES ($1, $2, $3, $4, $5, false)`,
+    `WITH post AS (
+       INSERT INTO "Post" (id, kind, "circleId", "authorId", body, "requiredApprovals")
+       VALUES ($1, 'PROOF', $4, $3, $5, 3) RETURNING id
+     )
+     INSERT INTO "TaskProof" (id, "commitmentId", "isLate")
+     SELECT id, $2, false FROM post`,
     [proofId, taskId, people.riley, circleId, "Done and submitted."],
   );
   // Reuse the seeded demo proof photo so the card renders like real proof.
@@ -85,8 +88,13 @@ async function pendingProof(title: string) {
     [proofId],
   );
   await db.query(
-    `INSERT INTO "TaskProofReview" (id, "proofId", "reviewerId", "circleId", decision, note)
-     VALUES ($1, $2, $3, $4, 'APPROVED', 'Nice work')`,
+    `INSERT INTO "PostApproval" (id, "postId", "reviewerId", revision, decision, note)
+     VALUES ($1, $2, $3, 0, 'APPROVED', 'Nice work')`,
+    [randomUUID(), proofId, people.morgan],
+  );
+  await db.query(
+    `INSERT INTO "SocialReply" (id, "postId", "authorId", "circleId", body, "reviewDecision", "updatedAt")
+     VALUES ($1, $2, $3, $4, 'Nice work', 'APPROVED', now())`,
     [randomUUID(), proofId, people.morgan, circleId],
   );
   return proofId;
@@ -171,7 +179,7 @@ try {
         animations: "disabled",
       });
     const { rows } = await db.query(
-      `SELECT p."reviewStatus", c.status FROM "TaskProof" p JOIN "Commitment" c ON c.id = p."commitmentId" WHERE p.id = $1`,
+      `SELECT p."reviewStatus", c.status FROM "Post" p JOIN "TaskProof" t ON t.id = p.id JOIN "Commitment" c ON c.id = t."commitmentId" WHERE p.id = $1`,
       [proofId],
     );
     assert.deepEqual(rows[0], {

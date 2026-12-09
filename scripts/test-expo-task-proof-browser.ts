@@ -105,12 +105,14 @@ try {
     .getByRole("textbox", { name: "Why it checks out" })
     .fill("Both passes are visible in the submitted image.");
   const verdict = peer.waitForResponse(
-    (r) => r.url().includes("/review/media") && r.request().method() === "POST",
+    (r) =>
+      r.url().includes("/post-reviews/media") &&
+      r.request().method() === "POST",
   );
   await peer.getByRole("button", { name: "Approve post", exact: true }).click();
   assert.ok((await verdict).ok());
   const persisted = await db.query(
-    'SELECT t.status, p."mediaIds", r."reviewerId", r.decision FROM "Commitment" t JOIN "TaskProof" p ON p."commitmentId"=t.id JOIN "TaskProofReview" r ON r."proofId"=p.id WHERE t."circleId"=$1',
+    'SELECT t.status, p."mediaIds", r."reviewerId", r.decision FROM "Commitment" t JOIN "TaskProof" tp ON tp."commitmentId"=t.id JOIN "Post" p ON p.id=tp.id JOIN "PostApproval" r ON r."postId"=p.id WHERE t."circleId"=$1',
     [circleId],
   );
   assert.equal(persisted.rowCount, 1);

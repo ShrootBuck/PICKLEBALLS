@@ -4,7 +4,6 @@ import {
   currentTaskFilter,
   isCurrentDayTask,
   pendingRequiredApprovals,
-  proofApprovalProgress,
   requiredApprovalsForCircle,
   shouldMarkMissed,
   taskDeadline,
@@ -49,22 +48,6 @@ test("today separates old unresolved work while retaining overnight submission w
   ).toBe(false);
 });
 
-test("only distinct approvals from current peers count", () => {
-  expect(
-    proofApprovalProgress(
-      "owner",
-      ["owner", "a", "b", "c"],
-      [
-        { reviewerId: "owner", decision: "APPROVED" },
-        { reviewerId: "departed", decision: "APPROVED" },
-        { reviewerId: "a", decision: "APPROVED" },
-        { reviewerId: "a", decision: "APPROVED" },
-        { reviewerId: "b", decision: "CHALLENGED" },
-      ],
-    ),
-  ).toEqual({ approvalCount: 1, requiredApprovals: 3 });
-});
-
 test("late-night tasks keep their full 24 hours across midnight", () => {
   const created = new Date("2026-09-17T06:00:00Z"); // 11 pm Phoenix
   const due = taskDeadline(created);
@@ -104,11 +87,4 @@ test("on-time submissions and later challenges never expire", () => {
   expect(shouldMarkMissed("OPEN", due, later, new Date("2025-12-31"))).toBe(
     false,
   );
-});
-test("a fixed approval target survives joining and leaving, as do earned approvals", () => {
-  const reviews = [{ reviewerId: "departed", decision: "APPROVED" }];
-  expect(proofApprovalProgress("owner", ["owner", "new"], reviews, 4)).toEqual({
-    approvalCount: 1,
-    requiredApprovals: 4,
-  });
 });

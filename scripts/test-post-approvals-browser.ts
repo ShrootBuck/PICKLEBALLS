@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { fixtureEnvironment, launchFixtureBrowser } from "./browser-fixture";
 import { fixturePaths } from "./fixture-paths";
+import { createCheckInPost, createScreenTimePost } from "./post-fixtures";
 
 Object.assign(process.env, fixtureEnvironment);
 const { getPrisma } = await import("../lib/prisma");
@@ -27,33 +28,32 @@ const checkIn = await db.checkIn.upsert({
 const fixturePhoto = await db.mediaUpload.findFirstOrThrow({
   where: { objectKey: { startsWith: "fixture-screen-1-" } },
 });
-const post = await db.checkInUpdate.create({
-  data: {
-    checkInId: checkIn.id,
-    userId: "demo-eddie",
-    circleId: "demo-circle",
-    day: checkIn.day,
-    signal: "YAY",
-    valence: 65,
-    feelings: ["hopeful", "proud"],
-    mediaIds: [fixturePhoto.id],
-    journal:
-      "Finished my physics practice and made time for a walk. Feeling good about the progress today.",
-    createdAt: new Date(stamp),
-  },
+const post = await createCheckInPost(db, {
+  checkInId: checkIn.id,
+  userId: "demo-eddie",
+  circleId: "demo-circle",
+  day: checkIn.day,
+  signal: "YAY",
+  valence: 65,
+  feelings: ["hopeful", "proud"],
+  mediaIds: [fixturePhoto.id],
+  journal:
+    "Finished my physics practice and made time for a walk. Feeling good about the progress today.",
+  createdAt: new Date(stamp),
+  requiredApprovals: 3,
 });
 await db.socialReply.createMany({
   data: [
     {
       authorId: "demo-sam",
       circleId: "demo-circle",
-      checkInUpdateId: post.id,
+      postId: post.id,
       body: "Nice work getting the practice done!",
     },
     {
       authorId: "demo-jules",
       circleId: "demo-circle",
-      checkInUpdateId: post.id,
+      postId: post.id,
       body: "A walk sounds like a great way to finish the day.",
     },
   ],
@@ -108,7 +108,7 @@ try {
   await dialog.getByText("That sounds like a good day.").waitFor();
   assert.equal(
     await db.postApproval.count({
-      where: { state: { checkInUpdateId: post.id } },
+      where: { postId: post.id },
     }),
     0,
   );
@@ -191,7 +191,7 @@ try {
     0,
   );
   const approvalReply = await db.socialReply.findFirstOrThrow({
-    where: { checkInUpdateId: post.id, reviewDecision: "APPROVED" },
+    where: { postId: post.id, reviewDecision: "APPROVED" },
   });
   assert.deepEqual(approvalReply.mediaIds, firstIds);
   assert.equal(
@@ -230,7 +230,7 @@ try {
     await page.screenshot({ path: `${output}/approved-check-in-${name}.png` });
   }
   const repliesResponse = await page.request.get(
-    `http://localhost:3317/api/replies?targetType=CHECK_IN_UPDATE&targetId=${post.id}`,
+    `http://localhost:3317/api/replies?targetType=POST&targetId=${post.id}`,
   );
   assert.equal(
     (await repliesResponse.json()).replies.find(
@@ -271,21 +271,20 @@ try {
   await page.getByText("Verified", { exact: true }).waitFor();
   assert.equal(
     await db.postApproval.count({
-      where: { state: { checkInUpdateId: post.id }, active: true },
+      where: { postId: post.id, active: true },
     }),
     3,
   );
   await context.request.get("http://localhost:3318/login");
-  const challengedPost = await db.checkInUpdate.create({
-    data: {
-      checkInId: checkIn.id,
-      userId: "demo-eddie",
-      circleId: "demo-circle",
-      day: checkIn.day,
-      signal: "YAY",
-      journal: "Finished my physics practice and made time for a walk.",
-      createdAt: new Date(),
-    },
+  const challengedPost = await createCheckInPost(db, {
+    checkInId: checkIn.id,
+    userId: "demo-eddie",
+    circleId: "demo-circle",
+    day: checkIn.day,
+    signal: "YAY",
+    journal: "Finished my physics practice and made time for a walk.",
+    createdAt: new Date(),
+    requiredApprovals: 3,
   });
   await page.goto(`http://localhost:3317/posts/check-in/${challengedPost.id}`);
   await page.waitForLoadState("networkidle");
@@ -301,19 +300,14 @@ try {
     .getByRole("button", { name: "Challenge post", exact: true })
     .click();
   assert.equal(
-    (
-      await db.postApprovalState.findUniqueOrThrow({
-        where: { checkInUpdateId: challengedPost.id },
-      })
-    ).challenged,
-    false,
+    (await db.post.findUniqueOrThrow({ where: { id: challengedPost.id } }))
+      .reviewStatus,
+    "PENDING",
   );
   await dialog
     .getByRole("button", { name: "Confirm challenge", exact: true })
     .click();
-  await dialog
-    .getByText(/Challenged: Please add the missing context/)
-    .waitFor();
+  await dialog.getByText(/Please add the missing context/).waitFor();
   await page.keyboard.press("Escape");
   await page.reload();
   await page
@@ -351,13 +345,13 @@ try {
       dailyAverageMinutes: 120,
     },
   });
-  const screenTime = await db.screenTimeSubmission.create({
-    data: {
-      userId: "demo-eddie",
-      circleId: "demo-circle",
-      weekStart,
-      readingId: screenReading.id,
-    },
+  const screenTime = await createScreenTimePost(db, {
+    userId: "demo-eddie",
+    circleId: "demo-circle",
+    weekStart,
+    readingId: screenReading.id,
+    mediaId: screenMedia,
+    requiredApprovals: 3,
   });
   const screenImage = Buffer.from(
     await Bun.file(fixturePaths.proofImage).arrayBuffer(),
@@ -386,7 +380,7 @@ try {
   await page.keyboard.press("Escape");
   const screenReply = await db.socialReply.findFirstOrThrow({
     where: {
-      screenTimeSubmissionId: screenTime.id,
+      postId: screenTime.id,
       reviewDecision: "APPROVED",
     },
   });

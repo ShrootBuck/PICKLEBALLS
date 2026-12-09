@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import {
   createContext,
   lazy,
@@ -104,6 +105,17 @@ export function SocialProvider({
   const drafts = useRef(new Map<string, ComposerDraft>());
   const unsavedDrafts = useRef(new Set<string>());
   useEffect(() => holdDeployment(() => unsavedDrafts.current.size > 0), []);
+  // Reminders and notifications link straight to a composer step.
+  const searchParams = useSearchParams();
+  const compose = searchParams.get("compose");
+  useEffect(() => {
+    if (compose !== "screen-time") return;
+    setComposerDay(day);
+    setComposer({ mode: "screen-time" });
+    const url = new URL(window.location.href);
+    url.searchParams.delete("compose");
+    window.history.replaceState(window.history.state, "", url);
+  }, [compose, day]);
   // Midnight updates the dashboard without remounting an unfinished form.
   const draftKey = `${composerDay}:${composer?.mode}:${composer?.task?.id ?? composer?.repeat?.id ?? "new"}`;
   const feeds = useRef(

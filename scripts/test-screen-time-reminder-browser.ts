@@ -49,14 +49,13 @@ try {
     0,
     "Accepted current week hides the reminder.",
   );
-  await db.query('DELETE FROM "ScreenTimeSubmission" WHERE id = $1', [
-    saved.id,
-  ]);
+  // The submission shares its post's id and goes with it.
+  await db.query('DELETE FROM "Post" WHERE id = $1', [saved.id]);
   await banner.waitFor();
   assert((await banner.innerText()).includes(screenTimeWeekLabel(week)));
-  assert.equal(
-    await banner.getByRole("button").count(),
-    0,
+  assert.deepEqual(
+    await banner.getByRole("button").allInnerTexts(),
+    ["Post screen time"],
     "There is no dismiss button.",
   );
   // Previous weeks and other members' reports must not satisfy this reminder.
@@ -103,41 +102,34 @@ try {
       before.y,
       "Reminder stays pinned while content scrolls.",
     );
-    await banner.getByRole("link", { name: "Upload screen time" }).click();
-    await page.waitForURL(`${origin}/screen-time#upload`);
-    const upload = await page.locator("#upload").boundingBox();
-    assert(
-      upload && upload.y >= before.y + before.height - 1,
-      `Upload anchor clears the banner at ${width}px: ${JSON.stringify({ before, upload, banner: await banner.boundingBox() })}`,
-    );
+    await banner.getByRole("button", { name: "Post screen time" }).click();
+    const sheet = page.getByRole("dialog", { name: "Post screen time" });
+    await sheet.waitFor();
     await page.screenshot({ path: `${output}/picker-${width}.png` });
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
   }
-  const picker = page.locator("#upload");
-  const consent = picker.getByRole("checkbox");
+  // The composer's screen time step needs only the screenshot.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await banner.getByRole("button", { name: "Post screen time" }).click();
+  const picker = page.getByRole("dialog", { name: "Post screen time" });
   const post = picker.getByRole("button", { name: "Post screenshot" });
   const input = picker.locator('input[type="file"]');
-  await consent.check();
-  assert(await post.isDisabled(), "Consent alone cannot submit.");
-  const screenshot = {
+  assert(await post.isDisabled(), "A screenshot is required.");
+  assert.equal(await picker.getByRole("checkbox").count(), 0);
+  await input.setInputFiles({
     name: "report.png",
     mimeType: "image/png",
     buffer: Buffer.from("Unvalidated screenshot"),
-  };
-  await input.setInputFiles(screenshot);
-  assert(await consent.isChecked(), "First selection keeps consent.");
+  });
   assert(await post.isEnabled());
-  await page.setViewportSize({ width: 390, height: 844 });
-  await picker.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${output}/picker-selected-390.png` });
-  await input.setInputFiles({ ...screenshot, name: "replacement.png" });
-  assert(!(await consent.isChecked()), "A replacement needs fresh consent.");
-  assert(await post.isDisabled());
-  await consent.check();
-  assert(await post.isEnabled(), "Consent also works after selection.");
   assert(
     await banner.isVisible(),
     "Choosing a file does not clear the reminder.",
   );
+  await page.keyboard.press("Escape");
+  await picker.waitFor({ state: "detached" });
 
   // Navigate away while missing. An accepted upload's refresh must update the
   // shared shell even when the active page does not display screen time.
@@ -172,18 +164,22 @@ try {
   console.log(`Renders: ${output}`);
 } finally {
   // Restore the seeded submission if any assertion failed before acceptance.
-  await db.query(
-    'INSERT INTO "ScreenTimeSubmission" (id, "userId", "circleId", "weekStart", "readingId", "submittedAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT ("userId", "circleId", "weekStart") DO NOTHING',
-    [
-      saved.id,
-      saved.userId,
-      saved.circleId,
-      saved.weekStart,
-      saved.readingId,
-      saved.submittedAt,
-      saved.updatedAt,
-    ],
+  const restored = await db.query(
+    'SELECT 1 FROM "ScreenTimeSubmission" WHERE "userId" = $1 AND "circleId" = $2 AND "weekStart" = $3',
+    [userId, circleId, week],
   );
+  if (!restored.rowCount)
+    await db.query(
+      `WITH post AS (
+         INSERT INTO "Post" (id, kind, "circleId", "authorId", "mediaIds")
+         SELECT $1, 'SCREEN_TIME', $2, $3, ARRAY[r."mediaId"]
+         FROM "ScreenTimeReading" r WHERE r.id = $5
+         RETURNING id
+       )
+       INSERT INTO "ScreenTimeSubmission" (id, "userId", "circleId", "weekStart", "readingId", "updatedAt")
+       SELECT id, $3, $2, $4, $5, now() FROM post`,
+      [saved.id, circleId, userId, week, saved.readingId],
+    );
   await browser.close();
   await db.end();
 }

@@ -1,10 +1,9 @@
 "use client";
 
 import { Smartphone, Upload } from "lucide-react";
-import Link from "next/link";
 import { useEffect } from "react";
+import { PostScreenTimeButton } from "@/components/screen-time/post-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { buttonVariants } from "@/components/ui/button";
 import { requestAppRefresh } from "@/lib/app-refresh";
 import { screenTimeWeekLabel } from "@/lib/screen-time";
 
@@ -63,33 +62,10 @@ export function ScreenTimeReminder({
           </span>
         </AlertDescription>
       </div>
-      <Link
-        href="/screen-time#upload"
-        scroll={false}
-        className={buttonVariants({ variant: "outline", size: "lg" })}
-        onNavigate={(event) => {
-          // Repeated clicks on the same hash must still reveal the upload form
-          // after the member has scrolled away from it.
-          if (
-            window.location.pathname === "/screen-time" &&
-            !window.location.search
-          ) {
-            const upload = document.getElementById("upload");
-            const scroller = upload?.closest<HTMLElement>(
-              '[data-slot="app-scroll"]',
-            );
-            if (upload && scroller) {
-              if (window.location.hash === "#upload") event.preventDefault();
-              scroller.scrollTop +=
-                upload.getBoundingClientRect().top -
-                scroller.getBoundingClientRect().top;
-            }
-          }
-        }}
-      >
+      <PostScreenTimeButton average={null} variant="outline" size="lg">
         <Upload data-icon="inline-start" />
-        Upload screen time
-      </Link>
+        Post screen time
+      </PostScreenTimeButton>
     </Alert>
   );
 }

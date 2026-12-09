@@ -1,11 +1,5 @@
-export const moderationKinds = [
-  "proof",
-  "check-in",
-  "streak",
-  "screen-time",
-  "reply",
-  "review",
-] as const;
+// Every feed post is reported as a post; comments as replies.
+export const moderationKinds = ["post", "reply"] as const;
 export type ModerationKind = (typeof moderationKinds)[number];
 export const reportReasons = [
   "Harassment or threats",

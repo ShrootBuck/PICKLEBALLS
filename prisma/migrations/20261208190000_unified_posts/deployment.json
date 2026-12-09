@@ -1,0 +1,8 @@
+{
+  "kind": "expand",
+  "reason": "Adds the shared Post table and copies every proof, check-in, streak milestone and screen-time post into it, with comments, likes, approvals and proof reviews pointing at posts. Legacy columns and tables stay readable until the contract migration copies any rows written during the rollout. The two relaxed checks accept every previously valid row and also rows that name only a post. Old clients are not supported across this release.",
+  "relaxedChecks": [
+    { "table": "SocialReply", "constraint": "SocialReply_single_target" },
+    { "table": "PostLike", "constraint": "PostLike_single_target" }
+  ]
+}

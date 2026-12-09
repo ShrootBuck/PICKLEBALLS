@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - mobile/**
-      - '!mobile/**/*.md'
+      - "!mobile/**/*.md"
       - .easignore
       - scripts/check-ios-release.ts
       - lib/banner-types.ts

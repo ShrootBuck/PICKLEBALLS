@@ -11,7 +11,7 @@ import { reviewPost } from "@/lib/post-approvals";
 import { getPrisma } from "@/lib/prisma";
 import { enqueueJob, usesLocalWorker } from "@/lib/queue";
 import { createSocialReply } from "@/lib/social-replies";
-import { reviewProof, setCheckIn } from "@/lib/tasks";
+import { setCheckIn } from "@/lib/tasks";
 import { serializable } from "@/lib/transaction";
 
 export async function queueMediaPost(
@@ -164,16 +164,6 @@ export async function publishMediaPost(
           break;
         case "reply":
           await createSocialReply(ownerId, circleId, post.input, reservation);
-          break;
-        case "proof-review":
-          await reviewProof(
-            post.input.proofId,
-            ownerId,
-            circleId,
-            post.input,
-            new Date(),
-            reservation,
-          );
           break;
         case "post-review":
           await reviewPost(ownerId, circleId, post.input, reservation);

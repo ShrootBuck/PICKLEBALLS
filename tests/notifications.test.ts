@@ -261,35 +261,54 @@ test("retry after enqueue failure reuses the inbox row and the same push key", a
   expect(enqueuePush.mock.calls[0]).toEqual(enqueuePush.mock.calls[1]);
 });
 
-for (const [relation, field, target] of [
+const post = (kind: string, extra: object = {}) => ({
+  id: "target",
+  kind,
+  authorId: "owner",
+  circleId: "circle",
+  author: { name: "Owner" },
+  proof: null,
+  streakEvent: null,
+  ...extra,
+});
+for (const [name, relation, field, target, url] of [
   [
+    "task",
     "commitment",
     "commitmentId",
     { id: "target", userId: "owner", title: "Task" },
+    "/squad?circle=circle&focus=target",
   ],
-  ["checkIn", "checkInId", { id: "target", userId: "owner" }],
-  ["checkInUpdate", "checkInUpdateId", { id: "target", userId: "owner" }],
   [
     "proof",
-    "proofId",
-    { id: "target", ownerId: "owner", commitment: { title: "Task" } },
+    "post",
+    "postId",
+    post("PROOF", { proof: { commitment: { id: "task", title: "Task" } } }),
+    "/posts/proof/target?circle=circle",
   ],
   [
-    "review",
-    "reviewId",
-    {
-      id: "target",
-      reviewerId: "reviewer",
-      proof: { id: "proof", ownerId: "owner", commitment: { title: "Task" } },
-    },
+    "check-in",
+    "post",
+    "postId",
+    post("CHECK_IN"),
+    "/posts/check-in/target?circle=circle",
   ],
   [
+    "screen time",
+    "post",
+    "postId",
+    post("SCREEN_TIME"),
+    "/posts/screen-time/target?circle=circle",
+  ],
+  [
+    "bucket item",
     "bucketItem",
     "bucketItemId",
     { id: "target", proposerId: "owner", title: "Go skydiving" },
+    "/bucket-list/target?circle=circle",
   ],
 ] as const) {
-  test(`${relation} replies notify owners and participants once, excluding self and former members`, async () => {
+  test(`${name} replies notify owners and participants once, excluding self and former members`, async () => {
     const createdAt = new Date("2026-09-12T12:00:00Z");
     replyRow = {
       id: "reply",
@@ -297,6 +316,7 @@ for (const [relation, field, target] of [
       author: { name: "Alex" },
       body: "",
       createdAt,
+      reviewDecision: null,
       [relation]: target,
     };
     await notifyReplyReceived({
@@ -307,30 +327,15 @@ for (const [relation, field, target] of [
     expect(participantsFind).toHaveBeenCalledWith({
       where: {
         circleId: "circle",
-        ...(relation === "proof" || relation === "review"
-          ? {
-              OR: [
-                { proofId: relation === "proof" ? "target" : "proof" },
-                {
-                  review: {
-                    proofId: relation === "proof" ? "target" : "proof",
-                  },
-                },
-              ],
-            }
-          : { [field]: "target" }),
+        [field]: "target",
         createdAt: { lte: createdAt },
         authorId: { not: "actor" },
       },
       distinct: ["authorId"],
       select: { authorId: true },
     });
-    expect(upsert).toHaveBeenCalledTimes(
-      relation === "review" || relation === "proof" ? 3 : 2,
-    );
-    for (const recipientId of relation === "review" || relation === "proof"
-      ? ["owner", "reviewer", "participant"]
-      : ["owner", "participant"]) {
+    expect(upsert).toHaveBeenCalledTimes(2);
+    for (const recipientId of ["owner", "participant"])
       expect(upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           create: expect.objectContaining({
@@ -340,29 +345,51 @@ for (const [relation, field, target] of [
           }),
         }),
       );
-    }
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({
           recipientId: "participant",
           title: "Alex replied to a thread you’re participating in",
-          data: expect.objectContaining({
-            url:
-              relation === "proof"
-                ? "/posts/proof/target?circle=circle#comments"
-                : relation === "review"
-                  ? "/posts/proof/proof?circle=circle&focus=target#comments"
-                  : relation === "checkInUpdate"
-                    ? "/posts/check-in/target?circle=circle#comments"
-                    : relation === "bucketItem"
-                      ? "/bucket-list/target?circle=circle#comments"
-                      : "/squad?circle=circle&focus=target",
-          }),
+          data: expect.objectContaining({ url: `${url}#reply-reply` }),
         }),
       }),
     );
   });
 }
+
+test("verdicts reach the post author as approvals or challenges", async () => {
+  replyRow = {
+    id: "reply",
+    authorId: "actor",
+    author: { name: "Alex" },
+    body: "Needs the last page.",
+    createdAt: new Date("2026-09-12T12:00:00Z"),
+    reviewDecision: "CHALLENGED",
+    post: post("CHECK_IN"),
+  };
+  await notifyReplyReceived({
+    replyId: "reply",
+    authorId: "actor",
+    circleId: "circle",
+  });
+  expect(upsert).toHaveBeenCalledWith(
+    expect.objectContaining({
+      create: expect.objectContaining({
+        recipientId: "owner",
+        kind: "PROOF_CHALLENGED",
+        title: "Alex challenged your check-in",
+      }),
+    }),
+  );
+  expect(upsert).toHaveBeenCalledWith(
+    expect.objectContaining({
+      create: expect.objectContaining({
+        recipientId: "participant",
+        kind: "REPLY_POSTED",
+      }),
+    }),
+  );
+});
 
 test("deleted replies and mismatched authors produce no notifications", async () => {
   const payload = { replyId: "reply", authorId: "actor", circleId: "circle" };

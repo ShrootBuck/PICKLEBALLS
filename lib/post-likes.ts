@@ -7,14 +7,7 @@ import { serializable } from "@/lib/transaction";
 
 export const postLikeSchema = z
   .object({
-    targetType: z.enum([
-      "PROOF",
-      "CHECK_IN_UPDATE",
-      "REPLY",
-      "REVIEW",
-      "STREAK_EVENT",
-      "SCREEN_TIME",
-    ]),
+    targetType: z.enum(["POST", "REPLY"]),
     targetId: z.string().min(1).max(100),
     liked: z.boolean(),
   })
@@ -41,16 +34,10 @@ async function requireLikeTarget(
     where: { userId_circleId: { userId, circleId } },
   });
   if (!membership) throw new DomainError("Member not found.", 404);
-  const where = {
-    [{
-      PROOF: "proofId",
-      CHECK_IN_UPDATE: "checkInUpdateId",
-      REPLY: "replyId",
-      REVIEW: "reviewId",
-      STREAK_EVENT: "streakEventId",
-      SCREEN_TIME: "screenTimeSubmissionId",
-    }[input.targetType]]: input.targetId,
-  };
+  const where =
+    input.targetType === "POST"
+      ? { postId: input.targetId }
+      : { replyId: input.targetId };
   await assertInteractionVisible(
     userId,
     circleId,

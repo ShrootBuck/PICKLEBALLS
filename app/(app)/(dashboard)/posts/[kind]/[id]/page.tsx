@@ -1,4 +1,3 @@
-import { History } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,9 +13,8 @@ import { likeInclude } from "@/lib/like-summary";
 import { visibility } from "@/lib/moderation";
 import { postHref } from "@/lib/navigation";
 import { getPrisma } from "@/lib/prisma";
-import { getProofDiscussion } from "@/lib/proof-discussion";
 import { requirePageMembership } from "@/lib/request";
-import { getFeedPage, socialAuthorSelect } from "@/lib/social-data";
+import { getPost, socialAuthorSelect } from "@/lib/social-data";
 
 export const metadata: Metadata = { title: "Post" };
 
@@ -27,7 +25,6 @@ export default async function PostPage({
   params: Promise<{ kind: string; id: string }>;
   searchParams: Promise<{
     circle?: string;
-    discussion?: string;
     focus?: string;
   }>;
 }) {
@@ -67,7 +64,6 @@ export default async function PostPage({
     });
     if (!allowed) notFound();
     const destination = new URLSearchParams({ circle: query.circle });
-    if (query.discussion === "legacy") destination.set("discussion", "legacy");
     if (typeof query.focus === "string") destination.set("focus", query.focus);
     return (
       <CircleDestination
@@ -77,140 +73,22 @@ export default async function PostPage({
     );
   }
   const circleId = membership.circleId;
-  const feed = await getFeedPage({
-    viewerId: session.user.id,
-    circleId,
-    proofIds: kind === "proof" ? [id] : [],
-    checkInIds: kind === "check-in" ? [id] : [],
-    streakEventIds: kind === "streak" ? [id] : [],
-    screenTimeIds: kind === "screen-time" ? [id] : [],
-    includeReplaced: true,
-  });
-  const post = feed.items[0];
+  const post = await getPost(session.user.id, circleId, id);
   if (!post) notFound();
-  if (post.kind === "screen-time") {
-    const replies = await getPrisma().socialReply.findMany({
-      ...replyInclude,
-      where: { ...replyWhere, circleId, screenTimeSubmissionId: id },
-    });
-    return (
-      <>
-        <BackButton />
-        <h1 className="sr-only">{post.author.name}’s screen time</h1>
-        <PostCard post={post} detail />
-        <section id="comments" className="scroll-mt-6">
-          <h2 className="mb-4 text-base font-semibold">Comments</h2>
-          <SocialReplyThread
-            key={id}
-            targetType="SCREEN_TIME"
-            targetId={id}
-            initialReplies={replies.map(toThreadReply)}
-            currentUserId={session.user.id}
-            review={post.canReview ? post : undefined}
-            contextLabel={`Commenting on ${post.author.name}’s screen time`}
-            replyLabel="Add a comment"
-            defaultExpanded
-            composerVisible
-            scrollOnExpand={false}
-          />
-        </section>
-      </>
-    );
-  }
-  if (post.kind === "streak") {
-    const replies = await getPrisma().socialReply.findMany({
-      ...replyInclude,
-      where: { ...replyWhere, circleId, streakEventId: id },
-    });
-    return (
-      <>
-        <BackButton />
-        <h1 className="sr-only">{post.author.name}’s streak</h1>
-        <PostCard post={post} detail />
-        <section id="comments" className="scroll-mt-6">
-          <h2 className="mb-4 text-base font-semibold">Comments</h2>
-          <SocialReplyThread
-            key={id}
-            targetType="STREAK_EVENT"
-            targetId={id}
-            initialReplies={replies.map(toThreadReply)}
-            currentUserId={session.user.id}
-            review={post.canReview ? post : undefined}
-            contextLabel={`Commenting on ${post.author.name}’s streak`}
-            replyLabel="Add a comment"
-            defaultExpanded
-            composerVisible
-            scrollOnExpand={false}
-          />
-        </section>
-      </>
-    );
-  }
-  if (post.kind === "check-in") {
-    const update = await getPrisma().checkInUpdate.findFirst({
-      where: { id, circleId },
-      include: {
-        replies: replyInclude,
-        checkIn: { include: { replies: replyInclude } },
-      },
-    });
-    if (!update) notFound();
-    return (
-      <>
-        <BackButton />
-        <h1 className="sr-only">{post.author.name}’s check-in</h1>
-        <PostCard post={post} detail />
-        <section id="comments" className="scroll-mt-6">
-          <h2 className="mb-4 text-base font-semibold">Comments</h2>
-          <SocialReplyThread
-            key={id}
-            targetType="CHECK_IN_UPDATE"
-            targetId={id}
-            initialReplies={update.replies.map(toThreadReply)}
-            currentUserId={session.user.id}
-            review={post.canReview ? post : undefined}
-            contextLabel={`Commenting on ${post.author.name}’s check-in`}
-            replyLabel="Add a comment"
-            defaultExpanded
-            composerVisible
-            scrollOnExpand={false}
-          />
-        </section>
-        {update.checkIn.replies.length > 0 && (
-          <section id="legacy-discussion" className="post-detail-section">
-            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
-              <History className="size-4" />
-              Earlier daily discussion
-            </h2>
-            <p className="mb-4 text-sm text-muted-foreground">
-              These comments belonged to the whole day before check-ins had
-              separate discussions.
-            </p>
-            <SocialReplyThread
-              targetType="CHECK_IN"
-              targetId={update.checkInId}
-              initialReplies={update.checkIn.replies.map(toThreadReply)}
-              currentUserId={session.user.id}
-              contextLabel="Earlier daily discussion"
-              defaultExpanded={query.discussion === "legacy"}
-              scrollOnExpand={false}
-            />
-          </section>
-        )}
-      </>
-    );
-  }
-  const discussion = await getProofDiscussion(
-    circleId,
-    id,
-    undefined,
-    session.user.id,
-  );
+  const replies = await getPrisma().socialReply.findMany({
+    ...replyInclude,
+    take: 51,
+    where: { ...replyWhere, circleId, postId: id },
+  });
+  const subject =
+    post.kind === "proof"
+      ? post.title
+      : `${post.author.name}’s ${post.kind === "check-in" ? "check-in" : post.kind === "streak" ? "streak" : "screen time"}`;
   return (
     <>
       <BackButton />
-      <h1 className="sr-only">{post.title}</h1>
-      {post.replacementId && (
+      <h1 className="sr-only">{subject}</h1>
+      {post.kind === "proof" && post.replacementId && (
         <Alert>
           <AlertTitle>Earlier proof</AlertTitle>
           <AlertDescription>
@@ -229,22 +107,21 @@ export default async function PostPage({
         <h2 className="mb-4 text-base font-semibold">Comments</h2>
         <SocialReplyThread
           key={id}
-          targetType="PROOF"
+          targetType="POST"
           targetId={id}
-          initialReplies={discussion.replies}
-          initialVerdicts={discussion.verdicts}
-          initialHasMore={discussion.hasMore}
+          initialReplies={replies.slice(0, 50).map(toThreadReply)}
+          initialHasMore={replies.length > 50}
           focusId={typeof query.focus === "string" ? query.focus : undefined}
           currentUserId={session.user.id}
           review={post.canReview ? post : undefined}
-          contextLabel={`Commenting on ${post.title}`}
+          contextLabel={`Commenting on ${subject}`}
           replyLabel="Add a comment"
           defaultExpanded
           composerVisible
           scrollOnExpand={false}
         />
       </section>
-      {post.previousAttemptId && (
+      {post.kind === "proof" && post.previousAttemptId && (
         <section className="post-detail-section">
           <Button
             nativeButton={false}

@@ -1,5 +1,4 @@
 import { setTimeout } from "node:timers/promises";
-import { autoApprovePendingPosts } from "@/lib/auto-approvals";
 import { deliverBannerPush, recoverBannerPushes } from "@/lib/banner-push";
 import { drainObjectDeletions } from "@/lib/deletion-storage";
 import { DomainError } from "@/lib/errors";
@@ -11,7 +10,6 @@ import {
   processVideoMedia,
 } from "@/lib/media-processing";
 import { maxVariantAttempts } from "@/lib/media-variants";
-
 import { checkNativePushReceipts } from "@/lib/native-push";
 import { deliverQueuedNotification } from "@/lib/notifications";
 import {
@@ -19,6 +17,7 @@ import {
   publishMediaPost,
   startPendingMediaPost,
 } from "@/lib/pending-media-post";
+import { autoApprovePendingPosts } from "@/lib/post-approvals";
 import { getPrisma } from "@/lib/prisma";
 import { enqueueJob, type JobPayloads } from "@/lib/queue";
 import { pruneExpiredData } from "@/lib/retention";

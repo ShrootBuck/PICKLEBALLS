@@ -24,27 +24,19 @@ export function currentTaskFilter(now = new Date()) {
         OR: [
           {
             proofs: {
-              none: { replacedById: null, reviewStatus: "CHALLENGED" },
+              none: {
+                replacedById: null,
+                post: { reviewStatus: "CHALLENGED" },
+              },
             },
           },
           { replies: { some: recent } },
+          // Challenges are comments too, so a recent one keeps the task visible.
           {
             proofs: {
               some: {
                 replacedById: null,
-                OR: [
-                  { replies: { some: recent } },
-                  {
-                    reviews: {
-                      some: {
-                        OR: [
-                          { decision: "CHALLENGED", ...recent },
-                          { replies: { some: recent } },
-                        ],
-                      },
-                    },
-                  },
-                ],
+                post: { replies: { some: recent } },
               },
             },
           },
@@ -122,33 +114,6 @@ export function agedProofTarget(
     Math.floor((now.getTime() - submittedAt.getTime()) / 86_400_000),
   );
   return Math.max(0, base - days);
-}
-
-export function proofApprovalProgress(
-  ownerId: string,
-  memberIds: string[],
-  reviews: { id?: string; reviewerId: string | null; decision: string }[],
-  requiredApprovals?: number | null,
-) {
-  const peers = new Set(memberIds.filter((id) => id !== ownerId));
-  const approved = new Set(
-    reviews
-      .filter(
-        (review) =>
-          review.decision === "APPROVED" &&
-          review.reviewerId !== ownerId &&
-          (requiredApprovals != null ||
-            (review.reviewerId != null && peers.has(review.reviewerId))),
-      )
-      .map(
-        (review, index) => review.reviewerId ?? review.id ?? `deleted-${index}`,
-      ),
-  );
-  return {
-    approvalCount: approved.size,
-    requiredApprovals:
-      requiredApprovals ?? requiredApprovalsForCircle(new Set(memberIds).size),
-  };
 }
 
 export function canSubmitProof(

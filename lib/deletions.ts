@@ -9,7 +9,7 @@ import {
 } from "@/lib/deletion-storage";
 import { touchReplies } from "@/lib/direct-messages";
 import { DomainError } from "@/lib/errors";
-import { reconcileProofApprovalsInTransaction } from "@/lib/proof-approvals";
+import { settlePostApprovalsInTransaction } from "@/lib/post-approvals";
 import { serializable } from "@/lib/transaction";
 
 export async function deletionMembership(
@@ -24,43 +24,46 @@ export async function deletionMembership(
   return member;
 }
 
-async function proofFiles(
+// Removes everything stored for these posts outside their rows: attachments,
+// comment attachments, legacy proof images, activity and notifications.
+async function postFiles(
   tx: Prisma.TransactionClient,
-  where: Prisma.TaskProofWhereInput,
+  where: Prisma.PostWhereInput,
 ) {
-  const proofs = await tx.taskProof.findMany({
+  const posts = await tx.post.findMany({
     where,
-    include: {
-      image: { select: { objectKey: true } },
-      reviews: { select: { mediaIds: true } },
+    select: {
+      id: true,
+      mediaIds: true,
+      proof: { select: { image: { select: { objectKey: true } } } },
     },
   });
-  const ids = proofs.map((p) => p.id);
+  const ids = posts.map((p) => p.id);
   await tx.activityEvent.deleteMany({ where: { entityId: { in: ids } } });
   await tx.notification.deleteMany({ where: { entityId: { in: ids } } });
-  await deleteMediaRows(tx, {
-    id: {
-      in: proofs.flatMap((p) => [
-        ...p.mediaIds,
-        ...p.reviews.flatMap((r) => r.mediaIds),
-      ]),
-    },
-  });
-  await queueReplyMedia(tx, {
-    OR: [{ proofId: { in: ids } }, { review: { proofId: { in: ids } } }],
-  });
-  for (const proof of proofs)
-    if (proof.image?.objectKey)
-      await queueObjectDeletion(tx, proof.image.objectKey);
+  await deleteMediaRows(tx, { id: { in: posts.flatMap((p) => p.mediaIds) } });
+  await queueReplyMedia(tx, { postId: { in: ids } });
+  for (const post of posts)
+    if (post.proof?.image?.objectKey)
+      await queueObjectDeletion(tx, post.proof.image.objectKey);
 }
 
-export type DeletableContent =
-  | "reply"
-  | "proof"
-  | "check-in"
-  | "screen-time"
-  | "bucket-item"
-  | "task";
+// Removes a task's proof attempts and anything still processing.
+async function removeTaskProof(tx: Prisma.TransactionClient, taskId: string) {
+  await postFiles(tx, { proof: { is: { commitmentId: taskId } } });
+  const pending = await tx.pendingProof.findMany({
+    where: { commitmentId: taskId },
+  });
+  await deleteMediaRows(tx, {
+    id: { in: pending.flatMap((p) => p.mediaIds) },
+  });
+  await tx.pendingProof.deleteMany({ where: { commitmentId: taskId } });
+  await tx.post.deleteMany({
+    where: { proof: { is: { commitmentId: taskId } } },
+  });
+}
+
+export type DeletableContent = "reply" | "post" | "bucket-item" | "task";
 export async function deleteContent(
   kind: DeletableContent,
   id: string,
@@ -70,7 +73,6 @@ export async function deleteContent(
   return serializable(
     async (tx) => {
       const member = await deletionMembership(tx, userId, circleId);
-      const own = { id, userId, circleId };
       if (kind === "reply") {
         const reply = await tx.socialReply.findFirst({
           where: { id, authorId: userId, circleId },
@@ -81,35 +83,64 @@ export async function deleteContent(
         await tx.notification.deleteMany({
           where: { circleId, data: { path: ["replyId"], equals: id } },
         });
-      } else if (kind === "proof") {
-        const proof = await tx.taskProof.findFirst({
-          where: { id, ownerId: userId, circleId },
-          include: { commitment: true },
+      } else if (kind === "post") {
+        const post = await tx.post.findFirst({
+          where: { id, authorId: userId, circleId },
+          include: {
+            proof: { include: { commitment: true } },
+            checkIn: true,
+            screenTime: true,
+          },
         });
-        if (!proof) throw new DomainError("Proof not found.", 404);
-        // Keep the result and timing of a verified commitment. Unreviewed evidence
-        // cannot earn new approvals after it has been removed.
-        await proofFiles(tx, { commitmentId: proof.commitmentId });
-        const pending = await tx.pendingProof.findMany({
-          where: { commitmentId: proof.commitmentId },
-        });
-        await deleteMediaRows(tx, {
-          id: { in: pending.flatMap((p) => p.mediaIds) },
-        });
-        await tx.pendingProof.deleteMany({
-          where: { commitmentId: proof.commitmentId },
-        });
-        await tx.taskProof.deleteMany({
-          where: { commitmentId: proof.commitmentId },
-        });
-        if (proof.commitment.status === "AWAITING_REVIEW") {
-          await tx.commitment.update({
-            where: { id: proof.commitmentId },
-            data: { status: "OPEN" },
+        if (!post || post.kind === "STREAK")
+          throw new DomainError("Post not found.", 404);
+        if (post.proof) {
+          // Keep the result and timing of a verified commitment. Unreviewed
+          // evidence cannot earn new approvals after it has been removed.
+          const task = post.proof.commitment;
+          await removeTaskProof(tx, task.id);
+          if (task.status === "AWAITING_REVIEW")
+            await tx.commitment.update({
+              where: { id: task.id },
+              data: { status: "OPEN" },
+            });
+        } else if (post.checkIn) {
+          const { checkInId } = post.checkIn;
+          await postFiles(tx, { id });
+          await tx.post.delete({ where: { id } });
+          const latest = await tx.checkInUpdate.findFirst({
+            where: { checkInId },
+            orderBy: [{ post: { createdAt: "desc" } }, { id: "desc" }],
+            include: { post: { select: { body: true } } },
           });
+          if (latest)
+            await tx.checkIn.update({
+              where: { id: checkInId },
+              data: { signal: latest.signal, blocker: latest.post.body },
+            });
+          else await tx.checkIn.delete({ where: { id: checkInId } });
+        } else if (post.screenTime) {
+          await postFiles(tx, { id });
+          // Every screenshot read for that week goes with the post.
+          const readings = await tx.screenTimeReading.findMany({
+            where: {
+              userId,
+              circleId,
+              weekStart: post.screenTime.weekStart,
+            },
+          });
+          await deleteMediaRows(tx, {
+            id: { in: readings.map((r) => r.mediaId) },
+          });
+          await tx.screenTimeReading.deleteMany({
+            where: { id: { in: readings.map((r) => r.id) } },
+          });
+          await tx.post.deleteMany({ where: { id } });
         }
       } else if (kind === "task") {
-        const task = await tx.commitment.findFirst({ where: own });
+        const task = await tx.commitment.findFirst({
+          where: { id, userId, circleId },
+        });
         if (!task) throw new DomainError("Task not found.", 404);
         if (task.status === "VERIFIED" || task.status === "MISSED")
           throw new DomainError(
@@ -125,53 +156,10 @@ export async function deleteContent(
             "The deadline passed. A missed commitment cannot be cancelled.",
             409,
           );
-        await proofFiles(tx, { commitmentId: id });
-        const pending = await tx.pendingProof.findMany({
-          where: { commitmentId: id },
-        });
-        await deleteMediaRows(tx, {
-          id: { in: pending.flatMap((p) => p.mediaIds) },
-        });
-        await tx.pendingProof.deleteMany({ where: { commitmentId: id } });
-        await tx.taskProof.deleteMany({ where: { commitmentId: id } });
+        await removeTaskProof(tx, id);
         await tx.commitment.update({
           where: { id },
           data: { status: "CANCELLED" },
-        });
-      } else if (kind === "check-in") {
-        const update = await tx.checkInUpdate.findFirst({ where: own });
-        if (!update) throw new DomainError("Check-in not found.", 404);
-        await deleteMediaRows(tx, { id: { in: update.mediaIds } });
-        await queueReplyMedia(tx, { checkInUpdateId: id });
-        await tx.checkInUpdate.delete({ where: { id } });
-        const latest = await tx.checkInUpdate.findFirst({
-          where: { checkInId: update.checkInId },
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        });
-        if (latest)
-          await tx.checkIn.update({
-            where: { id: update.checkInId },
-            data: { signal: latest.signal, blocker: latest.blocker },
-          });
-        else {
-          await queueReplyMedia(tx, { checkInId: update.checkInId });
-          await tx.checkIn.delete({ where: { id: update.checkInId } });
-        }
-      } else if (kind === "screen-time") {
-        const submission = await tx.screenTimeSubmission.findFirst({
-          where: own,
-          include: { reading: true },
-        });
-        if (!submission) throw new DomainError("Screen time not found.", 404);
-        await queueReplyMedia(tx, { screenTimeSubmissionId: id });
-        const readings = await tx.screenTimeReading.findMany({
-          where: { userId, circleId, weekStart: submission.weekStart },
-        });
-        await deleteMediaRows(tx, {
-          id: { in: readings.map((r) => r.mediaId) },
-        });
-        await tx.screenTimeReading.deleteMany({
-          where: { id: { in: readings.map((r) => r.id) } },
         });
       } else {
         const item = await tx.bucketItem.findFirst({ where: { id, circleId } });
@@ -190,7 +178,7 @@ export async function deleteContent(
 }
 
 async function circleFiles(tx: Prisma.TransactionClient, circleId: string) {
-  await proofFiles(tx, { circleId });
+  await postFiles(tx, { circleId });
   await deleteMediaRows(tx, {
     OR: [{ circleId }, { directConversation: { circleId } }],
   });
@@ -224,7 +212,7 @@ export async function changeCircleLifecycle(
         await tx.notification.deleteMany({
           where: { recipientId: userId, circleId },
         });
-        await reconcileProofApprovalsInTransaction(tx, circleId);
+        await settlePostApprovalsInTransaction(tx, circleId);
       } else {
         if (member.role !== "OWNER")
           throw new DomainError("Only the circle owner can do this.", 403);
@@ -292,21 +280,10 @@ export async function deleteOwnAccount(
         where: { reviewerId: userId },
         data: { note: "" },
       });
-      await tx.taskProofReview.updateMany({
-        where: { reviewerId: userId },
-        data: { note: null, mediaIds: [] },
-      });
-      await proofFiles(tx, { ownerId: userId });
+      await postFiles(tx, { authorId: userId });
       // Include other people's attachments on posts that cascade with this account.
       await queueReplyMedia(tx, {
-        OR: [
-          { authorId: userId },
-          { commitment: { userId } },
-          { checkIn: { userId } },
-          { checkInUpdate: { userId } },
-          { streakEvent: { userId } },
-          { screenTimeSubmission: { userId } },
-        ],
+        OR: [{ authorId: userId }, { commitment: { userId } }],
       });
       // Conversations cascade with either account, including the other sender's files.
       await deleteMediaRows(tx, {
@@ -384,7 +361,7 @@ export async function deleteOwnAccount(
       for (const account of appleAccounts) await revokeAppleAccess(account);
       await tx.user.delete({ where: { id: userId } });
       for (const { circleId } of memberships)
-        await reconcileProofApprovalsInTransaction(tx, circleId);
+        await settlePostApprovalsInTransaction(tx, circleId);
       return { deleted: true };
     },
     { timeout: 60_000 },

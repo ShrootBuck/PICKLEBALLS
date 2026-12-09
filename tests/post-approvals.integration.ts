@@ -1,5 +1,6 @@
 import { afterAll, expect, mock, test } from "bun:test";
 import { randomUUID } from "node:crypto";
+import { createCheckInPost } from "../scripts/post-fixtures";
 
 if (
   process.env.PB_TEST_DATABASE !== "disposable-docker" ||
@@ -8,12 +9,38 @@ if (
   throw new Error("Use the disposable integration database.");
 mock.module("server-only", () => ({}));
 const { getPrisma } = await import("@/lib/prisma");
-const { approvePost, reviewPost } = await import("@/lib/post-approvals");
+const {
+  autoApprovalDelayMs,
+  autoApprovePendingPosts,
+  reviewPost,
+  settlePostApprovals,
+} = await import("@/lib/post-approvals");
+const { publishScreenTime } = await import("@/lib/screen-time-server");
+const { serializable } = await import("@/lib/transaction");
+const publishScreenTimeForTest = (
+  userId: string,
+  circleId: string,
+  readingId: string,
+) =>
+  serializable(async (tx) =>
+    publishScreenTime(
+      tx,
+      userId,
+      circleId,
+      await tx.screenTimeReading.findUniqueOrThrow({
+        where: { id: readingId },
+      }),
+    ),
+  );
 const { getFeedPage, countProofsAwaitingVerdict } = await import(
   "@/lib/social-data"
 );
 const db = getPrisma();
 afterAll(() => db.$disconnect());
+
+type Review = { id: string; revision: number; note?: string };
+const approvePost = (reviewerId: string, circleId: string, input: Review) =>
+  reviewPost(reviewerId, circleId, { ...input, decision: "APPROVED" });
 
 async function fixture(size = 4) {
   const users = Array.from({ length: size }, () => randomUUID());
@@ -34,32 +61,29 @@ async function fixture(size = 4) {
       signal: "YAY",
     },
   });
-  const post = await db.checkInUpdate.create({
-    data: {
-      checkInId: checkIn.id,
-      circleId: circle.id,
-      userId: users[0],
-      day: new Date(),
-      signal: "YAY",
-      journal: "A check-in without attachments",
-    },
+  const post = await createCheckInPost(db, {
+    checkInId: checkIn.id,
+    circleId: circle.id,
+    userId: users[0],
+    day: new Date(),
+    signal: "YAY",
+    journal: "A check-in without attachments",
+    requiredApprovals: size - 1,
   });
-  const input = {
-    kind: "check-in",
-    id: post.id,
-    revision: 0,
-    note: "Glad you shared this.",
-  };
+  const input = { id: post.id, revision: 0, note: "Glad you shared this." };
   return { users, circleId: circle.id, post, input };
 }
 
-test("new check-ins start at zero; approvals are authorized, unique, commented, and appear in the right feeds", async () => {
+const status = (id: string) =>
+  db.post.findUniqueOrThrow({ where: { id }, include: { approvals: true } });
+
+test("check-ins need everyone else; approvals are authorized, unique, commented, and appear in the right feeds", async () => {
   const f = await fixture();
-  const state = await db.postApprovalState.findUniqueOrThrow({
-    where: { checkInUpdateId: f.post.id },
-  });
   // Everyone else in the four-person circle has to approve.
-  expect(state).toMatchObject({ approved: false, requiredApprovals: 3 });
+  expect(await status(f.post.id)).toMatchObject({
+    reviewStatus: "PENDING",
+    requiredApprovals: 3,
+  });
   const feed = (viewerId: string, options = {}) =>
     getFeedPage({ viewerId, circleId: f.circleId, ...options });
   expect(
@@ -89,12 +113,10 @@ test("new check-ins start at zero; approvals are authorized, unique, commented, 
     approvePost(f.users[1], f.circleId, approval),
   ]);
   expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-  expect(await db.postApproval.count({ where: { stateId: state.id } })).toBe(1);
+  expect(await db.postApproval.count({ where: { postId: f.post.id } })).toBe(1);
+  expect(await db.socialReply.count({ where: { postId: f.post.id } })).toBe(1);
   expect(
-    await db.socialReply.count({ where: { checkInUpdateId: f.post.id } }),
-  ).toBe(1);
-  expect(
-    await db.socialReply.findFirst({ where: { checkInUpdateId: f.post.id } }),
+    await db.socialReply.findFirst({ where: { postId: f.post.id } }),
   ).toMatchObject({ reviewDecision: "APPROVED", body: note });
   expect((await feed(f.users[1], { pendingOnly: true })).items).toHaveLength(0);
   expect(
@@ -135,11 +157,9 @@ test("post review attachments are claimed with the verdict and roll back on inva
     await expect(reviewPost(f.users[2], f.circleId, input)).rejects.toThrow(
       "Attachments are unavailable",
     );
-    expect(
-      await db.postApproval.count({
-        where: { state: { checkInUpdateId: f.post.id } },
-      }),
-    ).toBe(0);
+    expect(await db.postApproval.count({ where: { postId: f.post.id } })).toBe(
+      0,
+    );
     expect(
       (await db.mediaUpload.findUniqueOrThrow({ where: { id: mediaId } }))
         .claimed,
@@ -147,9 +167,7 @@ test("post review attachments are claimed with the verdict and roll back on inva
 
     await reviewPost(f.users[1], f.circleId, input);
     expect(
-      await db.socialReply.findFirstOrThrow({
-        where: { checkInUpdateId: f.post.id },
-      }),
+      await db.socialReply.findFirstOrThrow({ where: { postId: f.post.id } }),
     ).toMatchObject({ reviewDecision: decision, mediaIds: [mediaId] });
     expect(
       (await db.mediaUpload.findUniqueOrThrow({ where: { id: mediaId } }))
@@ -165,14 +183,15 @@ test("departures lower targets and preserve earned approvals; growth never raise
   await db.membership.deleteMany({
     where: { circleId: f.circleId, userId: { in: f.users.slice(3) } },
   });
-  const state = await db.postApprovalState.findUniqueOrThrow({
-    where: { checkInUpdateId: f.post.id },
+  await settlePostApprovals(f.circleId);
+  expect(await status(f.post.id)).toMatchObject({
+    reviewStatus: "APPROVED",
+    requiredApprovals: 2,
   });
-  expect(state).toMatchObject({ approved: true, requiredApprovals: 2 });
   await db.user.delete({ where: { id: f.users[1] } });
   expect(
     await db.postApproval.findMany({
-      where: { stateId: state.id },
+      where: { postId: f.post.id },
       orderBy: { createdAt: "asc" },
       select: { reviewerId: true, active: true },
     }),
@@ -184,17 +203,18 @@ test("departures lower targets and preserve earned approvals; growth never raise
   await db.membership.deleteMany({
     where: { circleId: g.circleId, userId: g.users[3] },
   });
+  await settlePostApprovals(g.circleId);
   await db.membership.create({
     data: { circleId: g.circleId, userId: g.users[3] },
   });
-  expect(
-    await db.postApprovalState.findUnique({
-      where: { checkInUpdateId: g.post.id },
-    }),
-  ).toMatchObject({ requiredApprovals: 2, approved: false });
+  await settlePostApprovals(g.circleId);
+  expect(await status(g.post.id)).toMatchObject({
+    requiredApprovals: 2,
+    reviewStatus: "PENDING",
+  });
 });
 
-test("screen-time replacement archives old votes and rejects stale evidence, including older writers", async () => {
+test("screen-time replacement archives old votes and rejects stale evidence", async () => {
   const f = await fixture();
   const weekStart = new Date("2026-10-19");
   const reading = async () => {
@@ -222,51 +242,45 @@ test("screen-time replacement archives old votes and rejects stale evidence, inc
     });
   };
   const a = await reading();
-  const post = await db.screenTimeSubmission.create({
-    data: {
-      userId: f.users[0],
-      circleId: f.circleId,
-      weekStart,
-      readingId: a.id,
-    },
+  const submission = await publishScreenTimeForTest(
+    f.users[0],
+    f.circleId,
+    a.id,
+  );
+  const post = await status(submission.id);
+  expect(post).toMatchObject({
+    kind: "SCREEN_TIME",
+    mediaIds: [a.mediaId],
+    requiredApprovals: 3,
   });
   const input = {
-    kind: "screen-time",
-    id: post.id,
+    id: submission.id,
     revision: 0,
     note: "The dates and average match.",
   };
   await approvePost(f.users[1], f.circleId, input);
   expect(
-    await db.socialReply.findFirst({
-      where: { screenTimeSubmissionId: post.id },
-    }),
+    await db.socialReply.findFirst({ where: { postId: submission.id } }),
   ).toMatchObject({ reviewDecision: "APPROVED" });
   const b = await reading();
-  await db.screenTimeSubmission.update({
-    where: { id: post.id },
-    data: { readingId: b.id },
-  });
+  await publishScreenTimeForTest(f.users[0], f.circleId, b.id);
   await expect(approvePost(f.users[2], f.circleId, input)).rejects.toThrow(
     "changed",
   );
-  const state = await db.postApprovalState.findUniqueOrThrow({
-    where: { screenTimeSubmissionId: post.id },
-    include: { approvals: true },
+  const replaced = await status(submission.id);
+  expect(replaced).toMatchObject({
+    revision: 1,
+    reviewStatus: "PENDING",
+    mediaIds: [b.mediaId],
   });
-  expect(state).toMatchObject({ revision: 1, approved: false });
-  expect(state.approvals).toHaveLength(1);
-  expect(state.approvals[0].active).toBe(false);
+  expect(replaced.approvals).toHaveLength(1);
+  expect(replaced.approvals[0].active).toBe(false);
   expect(
     await approvePost(f.users[1], f.circleId, { ...input, revision: 1 }),
   ).toMatchObject({ approvalCount: 1 });
-  await db.screenTimeSubmission.update({
-    where: { id: post.id },
-    data: { readingId: b.id },
-  });
-  expect(
-    await db.postApprovalState.findUnique({ where: { id: state.id } }),
-  ).toMatchObject({ revision: 1 });
+  // Republishing the same read is not a new revision.
+  await publishScreenTimeForTest(f.users[0], f.circleId, b.id);
+  expect(await status(submission.id)).toMatchObject({ revision: 1 });
 });
 
 test("circle streak posts require approval while private streak events stay inaccessible", async () => {
@@ -280,22 +294,23 @@ test("circle streak posts require approval while private streak events stay inac
       visibility: "CIRCLE",
     },
   });
-  const event = await db.streakEvent.create({
+  const event = await db.post.create({
     data: {
-      userId: f.users[0],
+      kind: "STREAK",
+      authorId: f.users[0],
       circleId: f.circleId,
-      streakId: streak.id,
-      kind: "STARTED",
-      count: 0,
-      dedupeKey: "start",
+      requiredApprovals: 3,
+      streakEvent: {
+        create: {
+          streakId: streak.id,
+          kind: "STARTED",
+          count: 0,
+          dedupeKey: "start",
+        },
+      },
     },
   });
-  const input = {
-    kind: "streak",
-    id: event.id,
-    revision: 0,
-    note: "Let's do it.",
-  };
+  const input = { id: event.id, revision: 0, note: "Let's do it." };
   expect(
     (
       await getFeedPage({
@@ -363,25 +378,23 @@ test("challenges preserve votes and discussion, leave Review, and block verifica
       })
     ).items[0],
   ).toMatchObject({ reviewStatus: "CHALLENGED", canReview: false });
+  // The decision shows as a badge, so the comment keeps the reviewer's words.
   expect(
     await db.socialReply.findFirst({
-      where: { checkInUpdateId: f.post.id, authorId: f.users[2] },
+      where: { postId: f.post.id, authorId: f.users[2] },
     }),
-  ).toMatchObject({ body: "Challenged: This needs more detail." });
-  const state = await db.postApprovalState.findUniqueOrThrow({
-    where: { checkInUpdateId: f.post.id },
-    include: { approvals: true },
-  });
-  expect(state.approvals).toHaveLength(2);
+  ).toMatchObject({ body: challenge.note, reviewDecision: "CHALLENGED" });
+  const post = await status(f.post.id);
+  expect(post.approvals).toHaveLength(2);
   expect(
-    state.approvals.find((vote) => vote.decision === "CHALLENGED"),
+    post.approvals.find((vote) => vote.decision === "CHALLENGED"),
   ).toMatchObject({ active: false, note: challenge.note });
-  // Older app writers cannot bypass the settled verdict.
+  // Direct writers cannot bypass the settled verdict.
   await expect(
     Promise.resolve(
       db.postApproval.create({
         data: {
-          stateId: state.id,
+          postId: f.post.id,
           reviewerId: f.users[3],
           revision: 0,
           note: "Old client",
@@ -392,41 +405,28 @@ test("challenges preserve votes and discussion, leave Review, and block verifica
   await db.membership.deleteMany({
     where: { circleId: f.circleId, userId: { in: f.users.slice(3) } },
   });
-  expect(
-    await db.postApprovalState.findUnique({ where: { id: state.id } }),
-  ).toMatchObject({ challenged: true, approved: false });
+  await settlePostApprovals(f.circleId);
+  expect(await status(f.post.id)).toMatchObject({ reviewStatus: "CHALLENGED" });
 });
 
 test("seven-day auto approval respects the boundary, challenges, votes, and repeat runs", async () => {
-  const { autoApprovePendingPosts, autoApprovalDelayMs } = await import(
-    "@/lib/auto-approvals"
-  );
   const f = await fixture();
   const now = new Date();
   const cutoff = new Date(now.getTime() - autoApprovalDelayMs);
-  await db.postApprovalState.update({
-    where: { checkInUpdateId: f.post.id },
+  await db.post.update({
+    where: { id: f.post.id },
     data: { reviewStartedAt: new Date(cutoff.getTime() + 1) },
   });
   await autoApprovePendingPosts(now);
-  expect(
-    await db.postApprovalState.findUnique({
-      where: { checkInUpdateId: f.post.id },
-    }),
-  ).toMatchObject({ approved: false });
+  expect(await status(f.post.id)).toMatchObject({ reviewStatus: "PENDING" });
   await approvePost(f.users[1], f.circleId, f.input);
-  await db.postApprovalState.update({
-    where: { checkInUpdateId: f.post.id },
+  await db.post.update({
+    where: { id: f.post.id },
     data: { reviewStartedAt: cutoff },
   });
   await autoApprovePendingPosts(now);
-  expect(
-    await db.postApprovalState.findUnique({
-      where: { checkInUpdateId: f.post.id },
-      include: { approvals: true },
-    }),
-  ).toMatchObject({
-    approved: true,
+  expect(await status(f.post.id)).toMatchObject({
+    reviewStatus: "APPROVED",
     autoApprovedAt: now,
     approvals: [{ reviewerId: f.users[1] }],
   });
@@ -448,29 +448,27 @@ test("seven-day auto approval respects the boundary, challenges, votes, and repe
     ...challenged.input,
     decision: "CHALLENGED",
   });
-  await db.postApprovalState.update({
-    where: { checkInUpdateId: challenged.post.id },
+  await db.post.update({
+    where: { id: challenged.post.id },
     data: { reviewStartedAt: cutoff },
   });
   await autoApprovePendingPosts(now);
-  expect(
-    await db.postApprovalState.findUnique({
-      where: { checkInUpdateId: challenged.post.id },
-    }),
-  ).toMatchObject({ approved: false, challenged: true, autoApprovedAt: null });
+  expect(await status(challenged.post.id)).toMatchObject({
+    reviewStatus: "CHALLENGED",
+    autoApprovedAt: null,
+  });
   expect(await autoApprovePendingPosts(now)).toEqual({ approved: 0 });
 });
 
-test("auto approval verifies only current on-time pending task proof, without invented votes", async () => {
-  const { reconcileProofApprovals } = await import("@/lib/proof-approvals");
+test("aged proof targets verify only current on-time pending task proof, without invented votes", async () => {
   const f = await fixture();
   const now = new Date();
   const cutoff = new Date(now.getTime() - 2 * 86_400_000);
   const make = async (
     reviewStatus: "PENDING" | "CHALLENGED",
-    status: "AWAITING_REVIEW" | "CANCELLED" = "AWAITING_REVIEW",
+    taskStatus: "AWAITING_REVIEW" | "CANCELLED" = "AWAITING_REVIEW",
     isLate = false,
-    submittedAt = cutoff,
+    createdAt = cutoff,
   ) => {
     const task = await db.commitment.create({
       data: {
@@ -479,20 +477,22 @@ test("auto approval verifies only current on-time pending task proof, without in
         day: cutoff,
         title: "Practice",
         dueAt: cutoff,
-        status,
+        status: taskStatus,
         proofSubmittedAt: cutoff,
         requiredApprovals: 2,
       },
     });
-    return db.taskProof.create({
+    return db.post.create({
       data: {
-        commitmentId: task.id,
-        ownerId: f.users[0],
+        kind: "PROOF",
+        authorId: f.users[0],
         circleId: f.circleId,
-        isLate,
-        submittedAt,
+        createdAt,
         reviewStatus,
+        requiredApprovals: 2,
+        proof: { create: { commitmentId: task.id, isLate } },
       },
+      include: { proof: true },
     });
   };
   const eligible = await make("PENDING");
@@ -508,34 +508,41 @@ test("auto approval verifies only current on-time pending task proof, without in
     ),
   ];
   const replaced = await make("PENDING");
-  const replacement = await db.taskProof.create({
+  const replacement = await db.post.create({
     data: {
-      commitmentId: replaced.commitmentId,
-      ownerId: f.users[0],
+      kind: "PROOF",
+      authorId: f.users[0],
       circleId: f.circleId,
-      isLate: false,
-      submittedAt: now,
+      createdAt: now,
+      requiredApprovals: 2,
+      proof: {
+        create: {
+          commitmentId: replaced.proof?.commitmentId ?? "",
+          isLate: false,
+        },
+      },
     },
   });
   await db.taskProof.update({
     where: { id: replaced.id },
     data: { replacedById: replacement.id },
   });
-  excluded.push(replaced, replacement);
-  await reconcileProofApprovals(f.circleId, now);
+  excluded.push(replaced, { ...replacement, proof: null });
+  await settlePostApprovals(f.circleId, now);
   expect(
-    await db.taskProof.findUnique({
+    await db.post.findUnique({
       where: { id: eligible.id },
-      include: { commitment: true, reviews: true },
+      include: { proof: { include: { commitment: true } }, approvals: true },
     }),
   ).toMatchObject({
     reviewStatus: "APPROVED",
     autoApprovedAt: now,
-    commitment: { status: "VERIFIED" },
-    reviews: [],
+    proof: { commitment: { status: "VERIFIED" } },
+    approvals: [],
   });
-  for (const proof of excluded)
-    expect(
-      await db.taskProof.findUnique({ where: { id: proof.id } }),
-    ).toMatchObject({ reviewStatus: proof.reviewStatus, autoApprovedAt: null });
+  for (const post of excluded)
+    expect(await db.post.findUnique({ where: { id: post.id } })).toMatchObject({
+      reviewStatus: post.reviewStatus,
+      autoApprovedAt: null,
+    });
 });

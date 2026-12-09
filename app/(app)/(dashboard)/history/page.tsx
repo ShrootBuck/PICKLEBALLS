@@ -5,12 +5,11 @@ import { HistoryNav } from "@/components/history/history-nav";
 import { PageHeader } from "@/components/layout/page-header";
 import { MentionText } from "@/components/mentions/mention-text";
 import { ImpactList, MoodBadge } from "@/components/mood/mood-display";
+import { PostCard } from "@/components/social/post-card";
 import { TaskProofButton } from "@/components/social/task-list";
-import { ProofCard } from "@/components/squad/proof-card";
 import {
   taskStatusLabel,
   taskStatusVariant,
-  toProofCard,
 } from "@/components/squad/proof-helpers";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -22,14 +21,12 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { likeInclude } from "@/lib/like-summary";
 import { visibility } from "@/lib/moderation";
 import { formatFeelings, moodStyle } from "@/lib/mood";
 import { postHref, squadHref } from "@/lib/navigation";
 import { getPrisma } from "@/lib/prisma";
 import { requirePageMembership } from "@/lib/request";
-import { toSocialTask } from "@/lib/social-data";
-import { requiredApprovalsForCircle } from "@/lib/task-policy";
+import { getPosts, toSocialTask } from "@/lib/social-data";
 import {
   dateKey,
   formatDayLong,
@@ -54,11 +51,7 @@ export default async function HistoryPage({
   const day = requireDateKey(dayKey);
 
   const hidden = await visibility(session.user.id, membership.circleId);
-  const replyWhere = {
-    authorId: { notIn: hidden.users },
-    id: { notIn: hidden.ids("reply") },
-  };
-  const [members, tasks, updates, checkIns] = await Promise.all([
+  const [members, tasks, checkInPosts, checkIns] = await Promise.all([
     getPrisma().membership.findMany({
       where: { userId: { notIn: hidden.users }, circleId: membership.circleId },
       orderBy: { createdAt: "asc" },
@@ -77,75 +70,28 @@ export default async function HistoryPage({
       include: {
         user: { select: { id: true, name: true, image: true, initials: true } },
         proofs: {
-          where: { replacedById: null, id: { notIn: hidden.ids("proof") } },
-          orderBy: { submittedAt: "desc" },
+          where: { replacedById: null, id: { notIn: hidden.ids("post") } },
+          orderBy: { post: { createdAt: "desc" } },
           take: 1,
-          include: {
-            owner: { select: { name: true } },
-            commitment: {
-              select: {
-                title: true,
-                dueAt: true,
-                proofSubmittedAt: true,
-                requiredApprovals: true,
-                status: true,
-              },
-            },
-            replies: {
-              where: replyWhere,
-              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-              take: 50,
-              include: {
-                ...likeInclude(session.user.id),
-                author: {
-                  select: { id: true, name: true, image: true, initials: true },
-                },
-              },
-            },
-            reviews: {
-              where: {
-                id: { notIn: hidden.ids("review") },
-                OR: [
-                  { reviewerId: null },
-                  { reviewerId: { notIn: hidden.users } },
-                ],
-              },
-              orderBy: { createdAt: "asc" },
-              include: {
-                reviewer: { select: { name: true } },
-                replies: {
-                  where: replyWhere,
-                  orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-                  take: 50,
-                  include: {
-                    ...likeInclude(session.user.id),
-                    author: {
-                      select: {
-                        id: true,
-                        name: true,
-                        image: true,
-                        initials: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
+          select: { id: true, post: { select: { reviewStatus: true } } },
         },
       },
     }),
-    getPrisma().checkInUpdate.findMany({
+    getPrisma().post.findMany({
       where: {
-        id: { notIn: hidden.ids("check-in") },
-        userId: { notIn: hidden.users },
+        kind: "CHECK_IN",
+        id: { notIn: hidden.ids("post") },
+        authorId: { notIn: hidden.users },
         circleId: membership.circleId,
-        day,
+        checkIn: { is: { day } },
       },
       orderBy: { createdAt: "desc" },
       take: 200,
       include: {
-        user: { select: { id: true, name: true, image: true, initials: true } },
+        author: {
+          select: { id: true, name: true, image: true, initials: true },
+        },
+        checkIn: true,
       },
     }),
     getPrisma().checkIn.findMany({
@@ -160,9 +106,26 @@ export default async function HistoryPage({
     }),
   ]);
 
-  const memberCount = members.length;
   const verified = tasks.filter((task) => task.status === "VERIFIED").length;
-  const needed = requiredApprovalsForCircle(memberCount);
+  // Proof renders as the same post card as the feed, with comments and review.
+  const proofPosts = await getPosts(
+    session.user.id,
+    membership.circleId,
+    tasks.flatMap((task) => task.proofs.map((proof) => proof.id)),
+  );
+  const updates = checkInPosts.map((post) => ({
+    id: post.id,
+    userId: post.authorId,
+    user: post.author,
+    createdAt: post.createdAt,
+    journal: post.body,
+    blocker: null,
+    signal: post.checkIn?.signal ?? "YAY",
+    valence: post.checkIn?.valence ?? null,
+    feelings: post.checkIn?.feelings ?? [],
+    impacts: post.checkIn?.impacts ?? [],
+    prompt: post.checkIn?.prompt ?? null,
+  }));
 
   const tasksByUser = new Map<string, typeof tasks>();
   for (const task of tasks) {
@@ -316,7 +279,9 @@ export default async function HistoryPage({
                 </div>
                 <div className="flex flex-col gap-3">
                   {userTasks.map((task) => {
-                    const proof = task.proofs[0] ?? null;
+                    const proof = task.proofs[0]
+                      ? proofPosts.get(task.proofs[0].id)
+                      : null;
                     if (proof) {
                       // The proof card already carries the title and status.
                       return (
@@ -325,16 +290,7 @@ export default async function HistoryPage({
                           className="flex flex-col items-start gap-2"
                         >
                           <div className="w-full">
-                            <ProofCard
-                              timeZone={membership.circle.timeZone}
-                              proof={toProofCard(
-                                proof,
-                                session.user.id,
-                                needed,
-                              )}
-                              viewerId={session.user.id}
-                              mode="history"
-                            />
+                            <PostCard post={proof} />
                           </div>
                           {userId === session.user.id && (
                             <TaskProofButton task={toSocialTask(task)} />

@@ -8,6 +8,7 @@ import {
   Flame,
   MessageCircle,
   Plus,
+  Smartphone,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -23,7 +24,9 @@ import {
   useUploadStatus,
 } from "@/components/media/upload-status";
 import { MentionTextarea } from "@/components/mentions/mention-textarea";
+import { ScreenTimeUpload } from "@/components/screen-time/upload";
 import { MoodCheckInSheet } from "@/components/social/mood-check-in";
+import { useSocial } from "@/components/social/social-provider";
 import { TaskRepeatPicker } from "@/components/social/task-repeat-picker";
 import { useTimeZone } from "@/components/time-zone-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -58,12 +61,15 @@ import { appFetch, holdAppRefresh } from "@/lib/app-refresh";
 import { uploadMedia } from "@/lib/media-upload";
 import { newStreakEvent, newStreakHref } from "@/lib/navigation";
 import { isScheduledDay, nextScheduledDay } from "@/lib/recurring-task-policy";
+import { latestScreenTimeWeek, screenTimeWeekLabel } from "@/lib/screen-time";
 import type { SocialRecurringTask, SocialTask } from "@/lib/social-types";
 import { formatDayShort } from "@/lib/time";
 
-type Mode = "choose" | "task" | "proof" | "check-in";
+type Mode = "choose" | "task" | "proof" | "check-in" | "screen-time";
 export type ComposerRequest = {
   mode: Mode;
+  // The member's current weekly average, when the caller already knows it.
+  screenTimeAverage?: number | null;
   task?: SocialTask;
   // Edits the repeat itself, not one day's task.
   repeat?: SocialRecurringTask;
@@ -99,6 +105,14 @@ export function SocialComposer(props: ComposerProps) {
   const [open, setOpen] = useState(true);
   const [taskCount, setTaskCount] = useState(0);
   if (mode === "check-in") return <MoodCheckInSheet onClose={props.onClose} />;
+  if (mode === "screen-time")
+    return (
+      <ScreenTimeSheet
+        average={props.request.screenTimeAverage ?? null}
+        onClose={props.onClose}
+        onBack={() => props.onRequestChange({ mode: "choose" })}
+      />
+    );
   const heading = {
     choose: "What’s happening?",
     task: props.request.repeat
@@ -149,6 +163,70 @@ export function SocialComposer(props: ComposerProps) {
           pending={pending}
           setPending={setPending}
         />
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function ScreenTimeSheet({
+  average,
+  onClose,
+  onBack,
+}: {
+  average: number | null;
+  onClose: () => void;
+  onBack: () => void;
+}) {
+  const { viewer, circleId } = useSocial();
+  const timeZone = useTimeZone();
+  const router = useRouter();
+  const [week] = useState(() => latestScreenTimeWeek(timeZone));
+  const [open, setOpen] = useState(true);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !busy) setOpen(false);
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <SheetContent
+        side="bottom"
+        className="social-composer"
+        overlayClassName="social-composer-overlay"
+        data-mode="screen-time"
+        showCloseButton={!busy}
+      >
+        <SheetHeader>
+          <SheetTitle>Post screen time</SheetTitle>
+          <SheetDescription>{screenTimeWeekLabel(week)}</SheetDescription>
+        </SheetHeader>
+        <div className="min-h-0 overflow-y-auto px-5 pb-4">
+          <ScreenTimeUpload
+            weekStart={week}
+            userId={viewer.id}
+            circleId={circleId}
+            submittedAverage={average}
+            onBusyChange={setBusy}
+            onSaved={() => {
+              setOpen(false);
+              toast.add({
+                title: "Screen time posted. Your friends can review it.",
+                type: "success",
+              });
+              router.push("/");
+            }}
+          />
+        </div>
+        <SheetFooter className="flex-row">
+          <Button variant="outline" disabled={busy} onClick={onBack}>
+            <ArrowLeft data-icon="inline-start" />
+            Back
+          </Button>
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );
@@ -402,6 +480,12 @@ function ComposerForm({
                   title: "Check in",
                   description: "Share your mood and what’s on your mind.",
                   icon: MessageCircle,
+                },
+                {
+                  mode: "screen-time",
+                  title: "Post screen time",
+                  description: "Share last week’s daily average.",
+                  icon: Smartphone,
                 },
               ] as const
             ).map((item) => (

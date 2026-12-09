@@ -103,7 +103,7 @@ export function TodayPanel({ pendingVerdicts }: { pendingVerdicts: number }) {
               {pendingVerdicts === 1 ? " needs" : "s need"} your verdict
             </strong>
             <span className="text-xs text-muted-foreground">
-              Review your circle's proof
+              Review your circle's posts
             </span>
           </span>
           <ArrowRight className="ml-auto size-4 shrink-0" />

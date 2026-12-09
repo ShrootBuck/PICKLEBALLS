@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1796793943831,
+    title: "Post screen time from the plus button",
+    description:
+      "Share last week’s screen time the same way you post anything else: tap the plus button and choose Post screen time. Every post, from task proof to check-ins, streaks, and screen time, now has one discussion where approvals and challenges show up alongside comments.",
+  },
+  {
     timestamp: 1796708880229,
     title: "Video posts finish in the background",
     description:

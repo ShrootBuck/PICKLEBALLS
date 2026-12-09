@@ -247,7 +247,9 @@ try {
   await page.waitForURL(`${origin}/streaks`);
   await ready();
   await tabs
-    .getByRole("button", { name: "Create a task, proof, check-in, or streak" })
+    .getByRole("button", {
+      name: "Create a task, proof, check-in, streak, or screen-time post",
+    })
     .click();
   const sheet = page.locator('[data-slot="sheet-content"]');
   await sheet.getByRole("heading", { name: "What’s happening?" }).waitFor();

@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import type { BannerSnapshot } from "../../../lib/banner-types";
 import { refetchVisible, useApp, useResource } from "../data/state";
+import { ScreenTimeForm } from "../features/more";
 import { StreakForm } from "../features/streaks";
 import { MoodForm, TaskForm } from "../features/tasks";
 import { alpha, Button, c, go, Notice, radius, T, useTheme } from "./kit";
@@ -95,7 +96,9 @@ function Announcements() {
 function RootBar() {
   const { boot, circle, select } = useApp();
   const { accent } = useTheme();
-  const [create, setCreate] = useState<"task" | "mood" | "streak" | null>(null);
+  const [create, setCreate] = useState<
+    "task" | "mood" | "streak" | "screen-time" | null
+  >(null);
   const notifications = useResource<{ unreadCount: number }>(
     circle ? "/api/notifications" : null,
   );
@@ -146,7 +149,7 @@ function RootBar() {
           icon="plus"
           variant="prominent"
           tintColor={accent}
-          accessibilityLabel="Create a task, check-in, or streak"
+          accessibilityLabel="Create a task, check-in, streak, or screen-time post"
         >
           <Stack.Toolbar.MenuAction
             icon="checklist"
@@ -166,11 +169,20 @@ function RootBar() {
           >
             Streak
           </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            icon="iphone"
+            onPress={() => setCreate("screen-time")}
+          >
+            Screen time
+          </Stack.Toolbar.MenuAction>
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>
       {create === "task" && <TaskForm close={() => setCreate(null)} />}
       {create === "mood" && <MoodForm close={() => setCreate(null)} />}
       {create === "streak" && <StreakForm close={() => setCreate(null)} />}
+      {create === "screen-time" && (
+        <ScreenTimeForm close={() => setCreate(null)} />
+      )}
     </>
   );
 }

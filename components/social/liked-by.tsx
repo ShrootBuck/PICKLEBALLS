@@ -24,13 +24,7 @@ export function LikedBy({
   disabled = false,
   size = "sm",
 }: {
-  targetType:
-    | "PROOF"
-    | "CHECK_IN_UPDATE"
-    | "REPLY"
-    | "REVIEW"
-    | "STREAK_EVENT"
-    | "SCREEN_TIME";
+  targetType: "POST" | "REPLY";
   targetId: string;
   count: number;
   label: string;

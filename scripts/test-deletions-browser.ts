@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
 import { dateKey, requireDateKey } from "../lib/time";
 import { fixtureEnvironment, launchFixtureBrowser } from "./browser-fixture";
+import { createCheckInPost } from "./post-fixtures";
 
 Object.assign(process.env, fixtureEnvironment);
 const { getPrisma } = await import("../lib/prisma");
@@ -175,15 +176,13 @@ try {
       signal: "YAY",
     },
   });
-  const update = await db.checkInUpdate.create({
-    data: {
-      checkInId: parent.id,
-      userId: owner,
-      circleId: circle.id,
-      day: requireDateKey(dateKey("America/Phoenix")),
-      signal: "YAY",
-      journal: "Remove this private check-in",
-    },
+  const update = await createCheckInPost(db, {
+    checkInId: parent.id,
+    userId: owner,
+    circleId: circle.id,
+    day: requireDateKey(dateKey("America/Phoenix")),
+    signal: "YAY",
+    journal: "Remove this private check-in",
   });
   await page.goto(`${origin}/feed`);
   const post = page.getByRole("article", {

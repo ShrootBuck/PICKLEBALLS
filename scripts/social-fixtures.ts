@@ -91,36 +91,54 @@ for (const [index, owner, title, status] of [
     },
   });
   if (!status) continue;
-  await prisma.taskProof.create({
+  const reviewerId = owner === "demo-you" ? "demo-eddie" : "demo-you";
+  await prisma.post.create({
     data: {
       id: `demo-proof-${index}`,
-      ownerId: owner,
+      kind: "PROOF",
       circleId: "demo-circle",
-      commitmentId: task.id,
-      isLate: false,
-      submittedAt: ago(10 + index * 20),
-      ownerNote:
+      authorId: owner,
+      createdAt: ago(10 + index * 20),
+      body:
         index === 0
           ? "Finally got the last one. The units were the problem the whole time."
           : "Done for today. See you tomorrow.",
-      reviewStatus: status,
-      image: {
+      requiredApprovals: 2,
+      proof: {
         create: {
-          data: proofImage,
-          mimeType: "image/png",
-          sizeBytes: proofImage.length,
-          width: 900,
-          height: 1125,
+          commitmentId: task.id,
+          isLate: false,
+          image: {
+            create: {
+              data: proofImage,
+              mimeType: "image/png",
+              sizeBytes: proofImage.length,
+              width: 900,
+              height: 1125,
+            },
+          },
         },
       },
       ...(status !== "PENDING"
         ? {
-            reviews: {
+            approvals: {
               create: {
-                circleId: "demo-circle",
-                reviewerId: owner === "demo-you" ? "demo-eddie" : "demo-you",
+                reviewerId,
+                revision: 0,
                 decision: status,
+                active: status === "APPROVED",
                 note:
+                  status === "APPROVED"
+                    ? "The work and answers are all there. Nice."
+                    : "Add the last page so we can check it.",
+              },
+            },
+            replies: {
+              create: {
+                authorId: reviewerId,
+                circleId: "demo-circle",
+                reviewDecision: status,
+                body:
                   status === "APPROVED"
                     ? "The work and answers are all there. Nice."
                     : "Add the last page so we can check it.",
@@ -130,6 +148,12 @@ for (const [index, owner, title, status] of [
         : {}),
     },
   });
+  // Verdicts land while the post is pending, then the post settles.
+  if (status !== "PENDING")
+    await prisma.post.update({
+      where: { id: `demo-proof-${index}` },
+      data: { reviewStatus: status },
+    });
 }
 for (const [personIndex, userId] of [
   "demo-you",
@@ -150,15 +174,22 @@ for (const [personIndex, userId] of [
     },
   });
   for (let index = 0; index < 6; index++)
-    await prisma.checkInUpdate.create({
+    await prisma.post.create({
       data: {
         id: `demo-check-${personIndex}-${index}`,
-        checkInId: checkIn.id,
-        userId,
+        kind: "CHECK_IN",
+        authorId: userId,
         circleId: "demo-circle",
-        day,
-        signal: personIndex === 3 ? "NAY" : "YAY",
-        blocker: [
+        requiredApprovals: 0,
+        reviewStatus: "APPROVED",
+        checkIn: {
+          create: {
+            checkInId: checkIn.id,
+            day,
+            signal: personIndex === 3 ? "NAY" : "YAY",
+          },
+        },
+        body: [
           "Small win: actually started before dinner.",
           "Study session done. Calling it a day.",
           "Need a second pair of eyes on the last problem.",
@@ -174,17 +205,17 @@ await prisma.socialReply.create({
   data: {
     authorId: "demo-sam",
     circleId: "demo-circle",
-    checkInUpdateId: "demo-check-1-0",
+    postId: "demo-check-1-0",
     body: "Let’s compare answers after dinner.",
   },
 });
 await prisma.postLike.createMany({
   data: [
-    { userId: "demo-sam", circleId: "demo-circle", proofId: "demo-proof-0" },
+    { userId: "demo-sam", circleId: "demo-circle", postId: "demo-proof-0" },
     {
       userId: "demo-you",
       circleId: "demo-circle",
-      checkInUpdateId: "demo-check-1-0",
+      postId: "demo-check-1-0",
     },
   ],
 });
@@ -215,12 +246,21 @@ for (const [i, userId] of ["demo-you", "demo-eddie", "demo-sam"].entries())
         dailyAverageMinutes: 115 + i * 26 + weeksAgo * 18,
       },
     });
-    await prisma.screenTimeSubmission.create({
+    await prisma.post.create({
       data: {
-        userId,
+        kind: "SCREEN_TIME",
+        authorId: userId,
         circleId: "demo-circle",
-        weekStart,
-        readingId: reading.id,
+        mediaIds: [mediaId],
+        requiredApprovals: 2,
+        screenTime: {
+          create: {
+            userId,
+            circleId: "demo-circle",
+            weekStart,
+            readingId: reading.id,
+          },
+        },
       },
     });
   }

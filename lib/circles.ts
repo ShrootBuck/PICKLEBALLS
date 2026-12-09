@@ -8,8 +8,8 @@ import {
 } from "@/lib/circle-name";
 import { requireTimeZoneRuntime } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
+import { settlePostApprovalsInTransaction } from "@/lib/post-approvals";
 import { getPrisma } from "@/lib/prisma";
-import { reconcileProofApprovalsInTransaction } from "@/lib/proof-approvals";
 import { legacyTimeZone, timeZoneSchema } from "@/lib/time-zone-schema";
 import { serializable } from "@/lib/transaction";
 
@@ -95,7 +95,7 @@ export async function renameCircle(
   });
 }
 
-// Shrinking the circle can settle pending proof, but never reverses a verdict.
+// Shrinking the circle can settle pending posts, but never reverses a verdict.
 export async function removeCircleMember(
   userId: string,
   circleId: string,
@@ -115,7 +115,7 @@ export async function removeCircleMember(
       await tx.notification.deleteMany({
         where: { circleId, recipientId: userId },
       });
-      await reconcileProofApprovalsInTransaction(tx, circleId);
+      await settlePostApprovalsInTransaction(tx, circleId);
     }
     return result;
   });

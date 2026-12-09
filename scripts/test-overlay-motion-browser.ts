@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { fixtureEnvironment, launchFixtureBrowser } from "./browser-fixture";
+import { createCheckInPost } from "./post-fixtures";
 
 Object.assign(process.env, fixtureEnvironment);
 const { getPrisma } = await import("../lib/prisma");
@@ -22,19 +23,18 @@ const checkIn = await db.checkIn.upsert({
   },
   update: {},
 });
-const post = await db.checkInUpdate.create({
-  data: {
-    checkInId: checkIn.id,
-    userId: "demo-eddie",
-    circleId: "demo-circle",
-    day: checkIn.day,
-    signal: "YAY",
-    valence: 65,
-    feelings: ["hopeful", "proud"],
-    journal:
-      "Finished my physics practice and made time for a walk. Feeling good about the progress today.",
-    createdAt: new Date(stamp),
-  },
+const post = await createCheckInPost(db, {
+  checkInId: checkIn.id,
+  userId: "demo-eddie",
+  circleId: "demo-circle",
+  day: checkIn.day,
+  signal: "YAY",
+  valence: 65,
+  feelings: ["hopeful", "proud"],
+  journal:
+    "Finished my physics practice and made time for a walk. Feeling good about the progress today.",
+  createdAt: new Date(stamp),
+  requiredApprovals: 2,
 });
 const output = "/private/tmp/pb-motion";
 await mkdir(output, { recursive: true });

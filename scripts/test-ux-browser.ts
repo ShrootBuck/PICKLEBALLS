@@ -57,7 +57,7 @@ try {
     for (let attempt = 0; attempt < 2; attempt++) {
       await page
         .getByRole("button", {
-          name: "Create a task, proof, check-in, or streak",
+          name: "Create a task, proof, check-in, streak, or screen-time post",
         })
         .click();
       await page.getByRole("button", { name: /^Start a streak/ }).click();
@@ -119,7 +119,7 @@ try {
       await page.waitForURL(`${origin}/`);
       await page
         .getByRole("button", {
-          name: "Create a task, proof, check-in, or streak",
+          name: "Create a task, proof, check-in, streak, or screen-time post",
         })
         .click();
       await page.getByRole("button", { name: /^Start a streak/ }).click();

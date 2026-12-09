@@ -6,6 +6,7 @@ import { claimMedia } from "@/lib/media";
 import { normalizeMentions } from "@/lib/mention-access";
 import { assertInteractionVisible } from "@/lib/moderation";
 import { notifyReplyReceived, withNotifications } from "@/lib/notifications";
+import { postLabelSelect, postNoun } from "@/lib/posts";
 import { getPrisma } from "@/lib/prisma";
 import { replyEditSchema, socialReplySchema } from "@/lib/schemas";
 import { canEditReply } from "@/lib/task-policy";
@@ -40,14 +41,9 @@ export async function createSocialReply(
       targetId,
       transaction,
       {
+        POST: "Post not found.",
         COMMITMENT: "Task not found.",
-        CHECK_IN: "Check-in not found.",
-        CHECK_IN_UPDATE: "Check-in not found.",
-        PROOF: "Proof not found.",
-        REVIEW: "Review not found.",
-        STREAK_EVENT: "Streak post not found.",
         BUCKET_ITEM: "Bucket list item not found.",
-        SCREEN_TIME: "Screen-time post not found.",
       }[targetType],
     );
     const body = await normalizeMentions(
@@ -58,147 +54,30 @@ export async function createSocialReply(
       500,
     );
     await claimMedia(transaction, mediaIds, authorId, circleId, pendingPost);
-    if (targetType === "COMMITMENT") {
+    let target:
+      | { postId: string }
+      | { commitmentId: string }
+      | {
+          bucketItemId: string;
+        };
+    let summary: string;
+    if (targetType === "POST") {
+      const post = await transaction.post.findFirst({
+        where: { id: targetId, circleId },
+        select: postLabelSelect,
+      });
+      if (!post) throw new DomainError("Post not found.", 404);
+      target = { postId: post.id };
+      summary = `replied to ${post.author.name}'s ${postNoun(post)}`;
+    } else if (targetType === "COMMITMENT") {
       const task = await transaction.commitment.findFirst({
         where: { id: targetId, circleId },
         select: { id: true, title: true, user: { select: { name: true } } },
       });
       if (!task) throw new DomainError("Task not found.", 404);
-
-      const reply = await transaction.socialReply.create({
-        data: {
-          authorId,
-          circleId,
-          commitmentId: task.id,
-          body,
-          mediaIds,
-        },
-        include: { author: { select: authorSelect } },
-      });
-      await transaction.activityEvent.create({
-        data: {
-          circleId,
-          actorId: authorId,
-          kind: "REPLY_POSTED",
-          entityId: task.id,
-          summary: `replied to ${task.user.name} on “${task.title}”`,
-          metadata: { targetType, replyId: reply.id },
-        },
-      });
-      await notifyReplyReceived(
-        { replyId: reply.id, authorId, circleId },
-        notifications,
-      );
-      return reply;
-    }
-
-    if (targetType === "CHECK_IN_UPDATE") {
-      const checkIn = await transaction.checkInUpdate.findFirst({
-        where: { id: targetId, circleId },
-        select: { id: true, user: { select: { name: true } } },
-      });
-      if (!checkIn) throw new DomainError("Check-in not found.", 404);
-
-      const reply = await transaction.socialReply.create({
-        data: {
-          authorId,
-          circleId,
-          checkInUpdateId: checkIn.id,
-          body,
-          mediaIds,
-        },
-        include: { author: { select: authorSelect } },
-      });
-      await transaction.activityEvent.create({
-        data: {
-          circleId,
-          actorId: authorId,
-          kind: "REPLY_POSTED",
-          entityId: checkIn.id,
-          summary: `replied to ${checkIn.user.name}'s check-in`,
-          metadata: { targetType, replyId: reply.id },
-        },
-      });
-      await notifyReplyReceived(
-        { replyId: reply.id, authorId, circleId },
-        notifications,
-      );
-      return reply;
-    }
-
-    if (targetType === "CHECK_IN") {
-      const checkIn = await transaction.checkIn.findFirst({
-        where: { id: targetId, circleId },
-        select: { id: true, user: { select: { name: true } } },
-      });
-      if (!checkIn) throw new DomainError("Check-in not found.", 404);
-
-      const reply = await transaction.socialReply.create({
-        data: {
-          authorId,
-          circleId,
-          checkInId: checkIn.id,
-          body,
-          mediaIds,
-        },
-        include: { author: { select: authorSelect } },
-      });
-      await transaction.activityEvent.create({
-        data: {
-          circleId,
-          actorId: authorId,
-          kind: "REPLY_POSTED",
-          entityId: checkIn.id,
-          summary: `replied to ${checkIn.user.name}'s check-in`,
-          metadata: { targetType, replyId: reply.id },
-        },
-      });
-      await notifyReplyReceived(
-        { replyId: reply.id, authorId, circleId },
-        notifications,
-      );
-      return reply;
-    }
-
-    if (targetType === "PROOF") {
-      const proof = await transaction.taskProof.findFirst({
-        where: { id: targetId, circleId },
-        select: {
-          id: true,
-          commitment: { select: { title: true } },
-          owner: { select: { name: true } },
-        },
-      });
-      if (!proof) throw new DomainError("Proof not found.", 404);
-
-      const reply = await transaction.socialReply.create({
-        data: {
-          authorId,
-          circleId,
-          proofId: proof.id,
-          body,
-          mediaIds,
-        },
-        include: { author: { select: authorSelect } },
-      });
-      await transaction.activityEvent.create({
-        data: {
-          circleId,
-          actorId: authorId,
-          kind: "REPLY_POSTED",
-          entityId: proof.id,
-          summary: `replied to ${proof.owner.name}'s proof for “${proof.commitment.title}”`,
-          metadata: { targetType, replyId: reply.id },
-        },
-      });
-      await notifyReplyReceived(
-        { replyId: reply.id, authorId, circleId },
-        notifications,
-      );
-      return reply;
-    }
-
-    if (targetType === "BUCKET_ITEM") {
+      target = { commitmentId: task.id };
+      summary = `replied to ${task.user.name} on “${task.title}”`;
+    } else {
       const item = await transaction.bucketItem.findFirst({
         where: { id: targetId, circleId },
         select: {
@@ -211,128 +90,11 @@ export async function createSocialReply(
       if (!item) throw new DomainError("Bucket list item not found.", 404);
       if (item.status === "WITHDRAWN")
         throw new DomainError("This idea was withdrawn.", 409);
-
-      const reply = await transaction.socialReply.create({
-        data: {
-          authorId,
-          circleId,
-          bucketItemId: item.id,
-          body,
-          mediaIds,
-        },
-        include: { author: { select: authorSelect } },
-      });
-      await transaction.activityEvent.create({
-        data: {
-          circleId,
-          actorId: authorId,
-          kind: "REPLY_POSTED",
-          entityId: item.id,
-          summary: `replied to ${item.proposer?.name ?? "Deleted member"}'s bucket list idea “${item.title}”`,
-          metadata: { targetType, replyId: reply.id },
-        },
-      });
-      await notifyReplyReceived(
-        { replyId: reply.id, authorId, circleId },
-        notifications,
-      );
-      return reply;
+      target = { bucketItemId: item.id };
+      summary = `replied to ${item.proposer?.name ?? "Deleted member"}'s bucket list idea “${item.title}”`;
     }
-
-    if (targetType === "STREAK_EVENT") {
-      const event = await transaction.streakEvent.findFirst({
-        where: { id: targetId, circleId, streak: { visibility: "CIRCLE" } },
-        select: {
-          id: true,
-          user: { select: { name: true } },
-          streak: { select: { title: true } },
-        },
-      });
-      if (!event) throw new DomainError("Streak post not found.", 404);
-
-      const reply = await transaction.socialReply.create({
-        data: {
-          authorId,
-          circleId,
-          streakEventId: event.id,
-          body,
-          mediaIds,
-        },
-        include: { author: { select: authorSelect } },
-      });
-      await transaction.activityEvent.create({
-        data: {
-          circleId,
-          actorId: authorId,
-          kind: "REPLY_POSTED",
-          entityId: event.id,
-          summary: `replied to ${event.user.name}'s streak “${event.streak.title}”`,
-          metadata: { targetType, replyId: reply.id },
-        },
-      });
-      await notifyReplyReceived(
-        { replyId: reply.id, authorId, circleId },
-        notifications,
-      );
-      return reply;
-    }
-
-    if (targetType === "SCREEN_TIME") {
-      const submission = await transaction.screenTimeSubmission.findFirst({
-        where: { id: targetId, circleId },
-        select: { id: true, user: { select: { name: true } } },
-      });
-      if (!submission)
-        throw new DomainError("Screen-time post not found.", 404);
-
-      const reply = await transaction.socialReply.create({
-        data: {
-          authorId,
-          circleId,
-          screenTimeSubmissionId: submission.id,
-          body,
-          mediaIds,
-        },
-        include: { author: { select: authorSelect } },
-      });
-      await transaction.activityEvent.create({
-        data: {
-          circleId,
-          actorId: authorId,
-          kind: "REPLY_POSTED",
-          entityId: submission.id,
-          summary: `replied to ${submission.user.name}'s screen time`,
-          metadata: { targetType, replyId: reply.id },
-        },
-      });
-      await notifyReplyReceived(
-        { replyId: reply.id, authorId, circleId },
-        notifications,
-      );
-      return reply;
-    }
-
-    const review = await transaction.taskProofReview.findFirst({
-      where: { id: targetId, circleId },
-      select: {
-        id: true,
-        decision: true,
-        reviewer: { select: { name: true } },
-        proof: {
-          select: { id: true, commitment: { select: { title: true } } },
-        },
-      },
-    });
-    if (!review) throw new DomainError("Review not found.", 404);
-
     const reply = await transaction.socialReply.create({
-      data: {
-        authorId,
-        circleId,
-        reviewId: review.id,
-        body,
-        mediaIds,
-      },
+      data: { authorId, circleId, ...target, body, mediaIds },
       include: { author: { select: authorSelect } },
     });
     await transaction.activityEvent.create({
@@ -340,8 +102,8 @@ export async function createSocialReply(
         circleId,
         actorId: authorId,
         kind: "REPLY_POSTED",
-        entityId: review.proof.id,
-        summary: `replied to ${review.reviewer?.name ?? "Deleted member"}'s ${review.decision === "CHALLENGED" ? "challenge" : "approval"} on “${review.proof.commitment.title}”`,
+        entityId: targetId,
+        summary,
         metadata: { targetType, replyId: reply.id },
       },
     });

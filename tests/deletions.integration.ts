@@ -1,5 +1,9 @@
 import { afterAll, expect, mock, test } from "bun:test";
 import { randomUUID } from "node:crypto";
+import {
+  createCheckInPost,
+  createScreenTimePost,
+} from "../scripts/post-fixtures";
 
 if (
   process.env.PB_TEST_DATABASE !== "disposable-docker" ||
@@ -15,9 +19,7 @@ const { deleteContent, changeCircleLifecycle, deleteOwnAccount } = await import(
 );
 const { removeCircleMember } = await import("@/lib/circles");
 const { deleteSocialReply } = await import("@/lib/social-replies");
-const { proofApprovalProgress, canSubmitProof } = await import(
-  "@/lib/task-policy"
-);
+const { canSubmitProof } = await import("@/lib/task-policy");
 const { updateCommitment, submitProof } = await import("@/lib/tasks");
 const { queueObjectDeletion, drainObjectDeletions } = await import(
   "@/lib/deletion-storage"
@@ -101,11 +103,17 @@ async function proof(userId: string, circleId: string, commitmentId: string) {
   const upload = await media(userId, circleId);
   return db.taskProof.create({
     data: {
-      ownerId: userId,
-      circleId,
-      commitmentId,
+      post: {
+        create: {
+          kind: "PROOF",
+          author: { connect: { id: userId } },
+          circle: { connect: { id: circleId } },
+          mediaIds: [upload.id],
+          requiredApprovals: 1,
+        },
+      },
+      commitment: { connect: { id: commitmentId } },
       isLate: false,
-      mediaIds: [upload.id],
     },
   });
 }
@@ -205,15 +213,15 @@ test("removing proof erases all versions and discussion files while preserving v
     data: {
       authorId: f.peer,
       circleId: f.circleId,
-      proofId: current.id,
+      postId: current.id,
       body: "Reply",
       mediaIds: [file.id],
     },
   });
   await expect(
-    deleteContent("proof", current.id, f.owner, f.circleId),
+    deleteContent("post", current.id, f.owner, f.circleId),
   ).rejects.toThrow();
-  await deleteContent("proof", current.id, f.member, f.circleId);
+  await deleteContent("post", current.id, f.member, f.circleId);
   expect(await db.taskProof.count({ where: { commitmentId: t.id } })).toBe(0);
   expect(
     (await db.commitment.findUniqueOrThrow({ where: { id: t.id } })).status,
@@ -223,7 +231,7 @@ test("removing proof erases all versions and discussion files while preserving v
   ).toBeNull();
   const open = await task(f.member, f.circleId, "AWAITING_REVIEW");
   const pending = await proof(f.member, f.circleId, open.id);
-  await deleteContent("proof", pending.id, f.member, f.circleId);
+  await deleteContent("post", pending.id, f.member, f.circleId);
   expect(
     (await db.commitment.findUniqueOrThrow({ where: { id: open.id } })).status,
   ).toBe("OPEN");
@@ -239,30 +247,26 @@ test("deleting the latest check-in restores the earlier daily signal and eventua
       signal: "NAY",
     },
   });
-  const earlier = await db.checkInUpdate.create({
-    data: {
-      checkInId: parent.id,
-      userId: f.member,
-      circleId: f.circleId,
-      day: new Date(),
-      signal: "YAY",
-      createdAt: new Date(0),
-    },
+  const earlier = await createCheckInPost(db, {
+    checkInId: parent.id,
+    userId: f.member,
+    circleId: f.circleId,
+    day: new Date(),
+    signal: "YAY",
+    createdAt: new Date(0),
   });
-  const latest = await db.checkInUpdate.create({
-    data: {
-      checkInId: parent.id,
-      userId: f.member,
-      circleId: f.circleId,
-      day: new Date(),
-      signal: "NAY",
-    },
+  const latest = await createCheckInPost(db, {
+    checkInId: parent.id,
+    userId: f.member,
+    circleId: f.circleId,
+    day: new Date(),
+    signal: "NAY",
   });
-  await deleteContent("check-in", latest.id, f.member, f.circleId);
+  await deleteContent("post", latest.id, f.member, f.circleId);
   expect(
     (await db.checkIn.findUniqueOrThrow({ where: { id: parent.id } })).signal,
   ).toBe("YAY");
-  await deleteContent("check-in", earlier.id, f.member, f.circleId);
+  await deleteContent("post", earlier.id, f.member, f.circleId);
   expect(await db.checkIn.findUnique({ where: { id: parent.id } })).toBeNull();
 });
 
@@ -286,15 +290,14 @@ test("screen-time deletion removes earlier reads and screenshots for that week o
       }),
     ),
   );
-  const submission = await db.screenTimeSubmission.create({
-    data: {
-      userId: f.member,
-      circleId: f.circleId,
-      weekStart,
-      readingId: reads[1].id,
-    },
+  const submission = await createScreenTimePost(db, {
+    userId: f.member,
+    circleId: f.circleId,
+    weekStart,
+    readingId: reads[1].id,
+    mediaId: files[1].id,
   });
-  await deleteContent("screen-time", submission.id, f.member, f.circleId);
+  await deleteContent("post", submission.id, f.member, f.circleId);
   expect(
     await db.screenTimeReading.count({ where: { userId: f.member } }),
   ).toBe(0);
@@ -438,11 +441,11 @@ test("account deletion preserves shared plans, other people's approvals and repl
   const mine = await task(f.member, f.circleId);
   const theirs = await task(f.peer, f.circleId, "AWAITING_REVIEW");
   const evidence = await proof(f.peer, f.circleId, theirs.id);
-  const review = await db.taskProofReview.create({
+  const review = await db.postApproval.create({
     data: {
       reviewerId: f.member,
-      circleId: f.circleId,
-      proofId: evidence.id,
+      postId: evidence.id,
+      revision: 0,
       decision: "APPROVED",
       note: "Personal review",
     },
@@ -451,7 +454,7 @@ test("account deletion preserves shared plans, other people's approvals and repl
     data: {
       authorId: f.peer,
       circleId: f.circleId,
-      reviewId: review.id,
+      postId: evidence.id,
       body: "Keep this discussion",
     },
   });
@@ -487,26 +490,12 @@ test("account deletion preserves shared plans, other people's approvals and repl
   expect(
     await db.bucketVote.count({ where: { itemId: item.id, userId: f.peer } }),
   ).toBe(1);
-  const keptReview = await db.taskProofReview.findUniqueOrThrow({
+  const keptReview = await db.postApproval.findUniqueOrThrow({
     where: { id: review.id },
   });
   expect(keptReview.reviewerId).toBeNull();
-  expect(keptReview.note).toBeNull();
-  expect(
-    proofApprovalProgress(
-      f.peer,
-      [f.owner, f.peer],
-      [
-        keptReview,
-        {
-          id: "another-deleted-review",
-          reviewerId: null,
-          decision: "APPROVED",
-        },
-      ],
-      2,
-    ).approvalCount,
-  ).toBe(2);
+  expect(keptReview.note).toBe("");
+  expect(keptReview.active).toBe(true);
   expect(
     await db.socialReply.findUnique({ where: { id: reviewReply.id } }),
   ).not.toBeNull();
@@ -556,7 +545,7 @@ test("proof removal cancels an in-flight replacement and does not unlock title e
       mediaIds: [pendingMedia.id],
     },
   });
-  await deleteContent("proof", posted.id, f.member, f.circleId);
+  await deleteContent("post", posted.id, f.member, f.circleId);
   expect(await db.pendingProof.count({ where: { commitmentId: t.id } })).toBe(
     0,
   );

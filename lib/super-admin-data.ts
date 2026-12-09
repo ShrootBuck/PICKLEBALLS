@@ -81,6 +81,34 @@ async function dailySeries(since: Date) {
   }));
 }
 
+// Proofs and check-ins are posts. Count them per author or circle by kind, in
+// the shape the admin pages read from Prisma's relation counts.
+async function postCounts(by: "authorId" | "circleId", ids: string[]) {
+  const rows = ids.length
+    ? await getPrisma().post.groupBy({
+        by: [by, "kind"],
+        where: { [by]: { in: ids }, kind: { in: ["PROOF", "CHECK_IN"] } },
+        _count: { _all: true },
+      })
+    : [];
+  const count = (id: string, kind: "PROOF" | "CHECK_IN") =>
+    rows.find((row) => row[by] === id && row.kind === kind)?._count._all ?? 0;
+  return (id: string) => ({
+    proofs: count(id, "PROOF"),
+    checkInUpdates: count(id, "CHECK_IN"),
+  });
+}
+
+function withPostCounts<T extends { id: string; _count: object }>(
+  rows: T[],
+  counts: (id: string) => { proofs: number; checkInUpdates: number },
+) {
+  return rows.map((row) => ({
+    ...row,
+    _count: { ...row._count, ...counts(row.id) },
+  }));
+}
+
 export async function getAdminOverview() {
   const prisma = getPrisma();
   const now = Date.now();
@@ -141,7 +169,7 @@ export async function getAdminOverview() {
     prisma.commitment.count({ where: { createdAt: { gte: weekAgo } } }),
     prisma.taskProof.count({ where: { replacedById: null } }),
     prisma.taskProof.count({
-      where: { replacedById: null, reviewStatus: "PENDING" },
+      where: { replacedById: null, post: { reviewStatus: "PENDING" } },
     }),
     prisma.checkInUpdate.count(),
     prisma.socialReply.count(),
@@ -345,15 +373,22 @@ export async function listAdminUsers(query: string, page: number) {
           select: {
             memberships: true,
             commitments: true,
-            proofs: true,
-            checkInUpdates: true,
             socialReplies: true,
           },
         },
       },
     }),
   ]);
-  return { total, users };
+  return {
+    total,
+    users: withPostCounts(
+      users,
+      await postCounts(
+        "authorId",
+        users.map((user) => user.id),
+      ),
+    ),
+  };
 }
 
 export async function getAdminUser(userId: string) {
@@ -402,9 +437,6 @@ export async function getAdminUser(userId: string) {
       _count: {
         select: {
           commitments: true,
-          proofs: true,
-          proofReviews: true,
-          checkInUpdates: true,
           socialReplies: true,
           postLikes: true,
           bucketItems: true,
@@ -424,39 +456,51 @@ export async function getAdminUser(userId: string) {
     },
   });
   if (!user) return null;
-  const [taskStatuses, aiUsage, activity, lastSession, nativeDevices] =
-    await Promise.all([
-      prisma.commitment.groupBy({
-        by: ["status"],
-        where: { userId },
-        _count: { _all: true },
-      }),
-      prisma.aIRun.aggregate({
-        where: { userId },
-        _sum: { inputTokens: true, outputTokens: true },
-        _max: { createdAt: true },
-      }),
-      prisma.activityEvent.findMany({
-        where: { actorId: userId },
-        orderBy: { createdAt: "desc" },
-        take: 25,
-        select: {
-          id: true,
-          kind: true,
-          summary: true,
-          createdAt: true,
-          circle: { select: { id: true, name: true } },
-        },
-      }),
-      prisma.session.findFirst({
-        where: { userId },
-        orderBy: { updatedAt: "desc" },
-        select: { updatedAt: true },
-      }),
-      prisma.nativePushDevice.count({ where: { session: { userId } } }),
-    ]);
+  const [
+    taskStatuses,
+    aiUsage,
+    activity,
+    lastSession,
+    nativeDevices,
+    counts,
+    proofReviews,
+  ] = await Promise.all([
+    prisma.commitment.groupBy({
+      by: ["status"],
+      where: { userId },
+      _count: { _all: true },
+    }),
+    prisma.aIRun.aggregate({
+      where: { userId },
+      _sum: { inputTokens: true, outputTokens: true },
+      _max: { createdAt: true },
+    }),
+    prisma.activityEvent.findMany({
+      where: { actorId: userId },
+      orderBy: { createdAt: "desc" },
+      take: 25,
+      select: {
+        id: true,
+        kind: true,
+        summary: true,
+        createdAt: true,
+        circle: { select: { id: true, name: true } },
+      },
+    }),
+    prisma.session.findFirst({
+      where: { userId },
+      orderBy: { updatedAt: "desc" },
+      select: { updatedAt: true },
+    }),
+    prisma.nativePushDevice.count({ where: { session: { userId } } }),
+    postCounts("authorId", [userId]),
+    prisma.postApproval.count({ where: { reviewerId: userId } }),
+  ]);
   return {
-    user,
+    user: {
+      ...user,
+      _count: { ...user._count, ...counts(userId), proofReviews },
+    },
     nativeDevices,
     lastSeen: latestDate(lastSession?.updatedAt, activity[0]?.createdAt),
     taskStatuses: Object.fromEntries(
@@ -509,15 +553,22 @@ export async function listAdminCircles(query: string, page: number) {
           select: {
             memberships: true,
             commitments: true,
-            proofs: true,
-            checkInUpdates: true,
             bucketItems: true,
           },
         },
       },
     }),
   ]);
-  return { total, circles };
+  return {
+    total,
+    circles: withPostCounts(
+      circles,
+      await postCounts(
+        "circleId",
+        circles.map((circle) => circle.id),
+      ),
+    ),
+  };
 }
 
 export async function getAdminCircle(circleId: string) {
@@ -568,8 +619,6 @@ export async function getAdminCircle(circleId: string) {
         select: {
           memberships: true,
           commitments: true,
-          proofs: true,
-          checkInUpdates: true,
           socialReplies: true,
           postLikes: true,
           bucketItems: true,
@@ -584,6 +633,7 @@ export async function getAdminCircle(circleId: string) {
     },
   });
   if (!circle) return null;
+  const circleCounts = (await postCounts("circleId", [circleId]))(circleId);
   const [taskStatuses, tasksByUser, proofsByUser, checkInsByUser, lastSeen] =
     await Promise.all([
       prisma.commitment.groupBy({
@@ -596,14 +646,18 @@ export async function getAdminCircle(circleId: string) {
         where: { circleId },
         _count: { _all: true },
       }),
-      prisma.taskProof.groupBy({
-        by: ["ownerId"],
-        where: { circleId, replacedById: null },
+      prisma.post.groupBy({
+        by: ["authorId"],
+        where: {
+          circleId,
+          kind: "PROOF",
+          proof: { is: { replacedById: null } },
+        },
         _count: { _all: true },
       }),
-      prisma.checkInUpdate.groupBy({
-        by: ["userId"],
-        where: { circleId },
+      prisma.post.groupBy({
+        by: ["authorId"],
+        where: { circleId, kind: "CHECK_IN" },
         _count: { _all: true },
       }),
       prisma.activityEvent.groupBy({
@@ -628,13 +682,13 @@ export async function getAdminCircle(circleId: string) {
     },
   });
   const tasks = new Map(tasksByUser.map((r) => [r.userId, r._count._all]));
-  const proofs = new Map(proofsByUser.map((r) => [r.ownerId, r._count._all]));
+  const proofs = new Map(proofsByUser.map((r) => [r.authorId, r._count._all]));
   const checkIns = new Map(
-    checkInsByUser.map((r) => [r.userId, r._count._all]),
+    checkInsByUser.map((r) => [r.authorId, r._count._all]),
   );
   const seen = new Map(lastSeen.map((r) => [r.actorId, r._max.createdAt]));
   return {
-    circle,
+    circle: { ...circle, _count: { ...circle._count, ...circleCounts } },
     members: circle.memberships.map((membership) => ({
       ...membership,
       tasks: tasks.get(membership.user.id) ?? 0,

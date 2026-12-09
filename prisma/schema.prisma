@@ -162,11 +162,12 @@ model User {
   commitments         Commitment[]
   recurringTasks      RecurringTask[]
   workSessions        WorkSession[] @ignore
-  proofs              TaskProof[]
-  proofReviews        TaskProofReview[]
+  posts               Post[]
+  proofs              TaskProof[] @ignore
+  proofReviews        TaskProofReview[] @ignore
   pendingMediaPosts   PendingMediaPost[]
   checkIns            CheckIn[]
-  checkInUpdates      CheckInUpdate[]
+  checkInUpdates      CheckInUpdate[] @ignore
   activities          ActivityEvent[]
   aiRuns              AIRun[]
   sessions            Session[]
@@ -189,7 +190,7 @@ model User {
   bucketCompletionRequests BucketItem[]    @relation("BucketItemCompletionRequests")
   bucketVotes         BucketVote[]
   streaks             Streak[]
-  streakEvents        StreakEvent[]
+  streakEvents        StreakEvent[] @ignore
   streakNudgesSent    StreakNudge[]        @relation("StreakNudgesSent")
   directConversationsA DirectConversation[] @relation("DirectUserA")
   directConversationsB DirectConversation[] @relation("DirectUserB")
@@ -280,11 +281,12 @@ model Circle {
   commitments   Commitment[]
   recurringTasks RecurringTask[]
   workSessions  WorkSession[] @ignore
-  proofs        TaskProof[]
-  proofReviews  TaskProofReview[]
+  posts         Post[]
+  proofs        TaskProof[] @ignore
+  proofReviews  TaskProofReview[] @ignore
   pendingMediaPosts PendingMediaPost[]
   checkIns      CheckIn[]
-  checkInUpdates CheckInUpdate[]
+  checkInUpdates CheckInUpdate[] @ignore
   activities    ActivityEvent[]
   contentReports ContentReport[]
   inviteLinks   CircleInviteLink[]
@@ -297,9 +299,9 @@ model Circle {
   screenTimeSubmissions ScreenTimeSubmission[]
   bucketItems   BucketItem[]
   streaks       Streak[]
-  streakEvents  StreakEvent[]
+  streakEvents  StreakEvent[] @ignore
   groupConversation DirectConversation?
-  postApprovalStates PostApprovalState[]
+  postApprovalStates PostApprovalState[] @ignore
 
 }
 
@@ -510,11 +512,11 @@ model StreakEntry {
 }
 
 // Feed posts for circle streaks: a start, each milestone, and a retirement.
+// Streak details for a STREAK post: a start, each milestone, and a
+// retirement. Only circle streaks post. The id is the post's id.
 model StreakEvent {
-  id        String          @id @default(cuid())
+  id        String          @id
   streakId  String
-  userId    String
-  circleId  String
   kind      StreakEventKind
   // The milestone reached, or the final count when retired.
   count     Int
@@ -522,19 +524,20 @@ model StreakEvent {
   units     Int?
   // One post per milestone per run, even if a log is undone and redone.
   dedupeKey String          @db.VarChar(80)
-  createdAt DateTime        @default(now())
+  // Legacy columns, superseded by Post. Removed by the contract migration.
+  userId    String? @ignore
+  circleId  String? @ignore
+  createdAt DateTime        @default(now()) @ignore
 
+  post    Post          @relation(fields: [id], references: [id], onDelete: Cascade)
   streak  Streak        @relation(fields: [streakId], references: [id], onDelete: Cascade)
-  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  circle  Circle        @relation(fields: [circleId], references: [id], onDelete: Cascade)
-  likes   PostLike[]
-  replies SocialReply[]
+  user    User?         @relation(fields: [userId], references: [id], onDelete: Cascade) @ignore
+  circle  Circle?       @relation(fields: [circleId], references: [id], onDelete: Cascade) @ignore
+  likes   PostLike[] @ignore
+  replies SocialReply[] @ignore
+  approvalState PostApprovalState? @ignore
 
   @@unique([streakId, dedupeKey])
-  @@index([circleId, createdAt])
-  @@index([userId, createdAt])
-  approvalState PostApprovalState?
-
 }
 
 // One nudge per friend, streak, and circle calendar day.
@@ -551,35 +554,76 @@ model StreakNudge {
   @@index([senderId])
 }
 
+enum PostKind {
+  PROOF
+  CHECK_IN
+  STREAK
+  SCREEN_TIME
+}
+
+// Every feed item is a Post: proof, check-in, streak milestone, or screen
+// time. Comments, likes and approvals all point here. Kind-specific details
+// live in a table that shares the post's id.
+model Post {
+  id                String            @id @default(cuid())
+  kind              PostKind
+  circleId          String
+  authorId          String
+  body              String?           @db.VarChar(5000)
+  mediaIds          String[]          @default([])
+  createdAt         DateTime          @default(now())
+  // Review. Everyone else in the circle signs off; a challenge is final for
+  // this revision. A new revision (a replaced screenshot) restarts review.
+  reviewStatus      ProofReviewStatus @default(PENDING)
+  requiredApprovals Int
+  reviewStartedAt   DateTime          @default(now())
+  autoApprovedAt    DateTime?
+  revision          Int               @default(0)
+
+  circle      Circle                @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  author      User                  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  proof       TaskProof?
+  checkIn     CheckInUpdate?
+  streakEvent StreakEvent?
+  screenTime  ScreenTimeSubmission?
+  replies     SocialReply[]
+  likes       PostLike[]
+  approvals   PostApproval[]
+
+  @@index([circleId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([authorId, createdAt])
+  @@index([circleId, reviewStatus])
+}
+
+// Proof details for a PROOF post. The id is the post's id.
 model TaskProof {
-  mediaIds String[] @default([])
-  id                 String             @id @default(cuid())
+  id                 String             @id
   commitmentId       String
-  ownerId            String
-  circleId         String
-  ownerNote        String?          @db.VarChar(500)
-  submittedAt        DateTime           @default(now())
+  isLate             Boolean
+  replacedById       String?            @unique
+  // Legacy columns, superseded by Post. Removed by the contract migration.
+  mediaIds           String[] @default([]) @ignore
+  ownerId            String? @ignore
+  circleId           String? @ignore
+  ownerNote          String?          @db.VarChar(500) @ignore
+  submittedAt        DateTime           @default(now()) @ignore
   startedAt          DateTime @default(dbgenerated("(CURRENT_TIMESTAMP - '00:00:00.001'::interval)")) @ignore
   completedAt        DateTime @default(now()) @ignore
-  isLate             Boolean
-  reviewStatus       ProofReviewStatus  @default(PENDING)
-  autoApprovedAt     DateTime?
-  replacedById       String?            @unique
+  reviewStatus       ProofReviewStatus  @default(PENDING) @ignore
+  autoApprovedAt     DateTime? @ignore
 
+  post       Post              @relation(fields: [id], references: [id], onDelete: Cascade)
   commitment Commitment        @relation(fields: [commitmentId], references: [id], onDelete: Cascade)
-  owner      User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  circle     Circle            @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  owner      User?             @relation(fields: [ownerId], references: [id], onDelete: Cascade) @ignore
+  circle     Circle?           @relation(fields: [circleId], references: [id], onDelete: Cascade) @ignore
   image      TaskProofImage?
-  reviews    TaskProofReview[]
-  replies    SocialReply[]
-  likes      PostLike[]
+  reviews    TaskProofReview[] @ignore
+  replies    SocialReply[] @ignore
+  likes      PostLike[] @ignore
   replacedBy TaskProof?        @relation("ProofReplacement", fields: [replacedById], references: [id], onDelete: SetNull)
   replaces   TaskProof?        @relation("ProofReplacement")
 
-  @@index([commitmentId, submittedAt])
-  @@index([circleId, submittedAt])
-  @@index([ownerId, submittedAt])
-  @@index([ownerId, completedAt])
+  @@index([commitmentId])
 }
 
 model TaskProofImage {
@@ -595,6 +639,8 @@ model TaskProofImage {
   proof TaskProof @relation(fields: [proofId], references: [id], onDelete: Cascade)
 }
 
+// Legacy proof reviews, copied into PostApproval and SocialReply. Removed by
+// the contract migration.
 model TaskProofReview {
   mediaIds   String[]            @default([])
   id         String              @id @default(cuid())
@@ -615,6 +661,7 @@ model TaskProofReview {
   @@index([proofId])
   @@index([circleId, createdAt])
   @@index([reviewerId, createdAt])
+  @@ignore
 }
 
 model CheckIn {
@@ -629,121 +676,115 @@ model CheckIn {
 
   user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   circle  Circle        @relation(fields: [circleId], references: [id], onDelete: Cascade)
-  replies SocialReply[]
+  replies SocialReply[] @ignore
   updates CheckInUpdate[]
 
   @@unique([userId, circleId, day])
   @@index([circleId, day])
 }
 
+// Check-in details for a CHECK_IN post. The id is the post's id.
 model CheckInUpdate {
-  id        String      @id @default(cuid())
+  id        String      @id
   checkInId String
-  userId    String
-  circleId  String
   day       DateTime    @db.Date
   signal    DailySignal
-  blocker   String?     @db.VarChar(500)
   feelings  String[]    @default([])
   // -100 (very unpleasant) to 100 (very pleasant).
   valence   Int?
   impacts   String[]    @default([])
   prompt    String?     @db.VarChar(200)
-  journal   String?     @db.VarChar(5000)
-  mediaIds  String[]    @default([])
-  createdAt DateTime    @default(now())
+  // Legacy columns, superseded by Post. Removed by the contract migration.
+  userId    String? @ignore
+  circleId  String? @ignore
+  blocker   String?     @db.VarChar(500) @ignore
+  journal   String?     @db.VarChar(5000) @ignore
+  mediaIds  String[]    @default([]) @ignore
+  createdAt DateTime    @default(now()) @ignore
 
+  post    Post    @relation(fields: [id], references: [id], onDelete: Cascade)
   checkIn CheckIn @relation(fields: [checkInId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  circle  Circle  @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: Cascade) @ignore
+  circle  Circle? @relation(fields: [circleId], references: [id], onDelete: Cascade) @ignore
 
-  replies SocialReply[]
-  likes   PostLike[]
+  replies SocialReply[] @ignore
+  likes   PostLike[] @ignore
+  approvalState PostApprovalState? @ignore
 
-  @@index([checkInId, createdAt])
-  @@index([circleId, day, createdAt])
-  @@index([userId, day, createdAt])
-  @@index([circleId, createdAt, id])
-  approvalState PostApprovalState?
-
+  @@index([checkInId])
 }
 
+// A comment on a post, a task, or a bucket list idea.
 model SocialReply {
   reviewDecision ProofReviewDecision?
   mediaIds String[] @default([])
   id           String   @id @default(cuid())
   authorId     String
   circleId     String
+  postId       String?
   commitmentId String?
-  checkInId    String?
-  checkInUpdateId String?
-  proofId      String?
-  reviewId     String?
   bucketItemId String?
-  streakEventId String?
-  screenTimeSubmissionId String?
   body         String           @db.VarChar(500)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  // Legacy targets, copied to postId. Removed by the contract migration.
+  checkInId    String? @ignore
+  checkInUpdateId String? @ignore
+  proofId      String? @ignore
+  reviewId     String? @ignore
+  streakEventId String? @ignore
+  screenTimeSubmissionId String? @ignore
 
   author     User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
   circle     Circle           @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  post       Post?            @relation(fields: [postId], references: [id], onDelete: Cascade)
   commitment Commitment?      @relation(fields: [commitmentId], references: [id], onDelete: Cascade)
-  checkIn    CheckIn?         @relation(fields: [checkInId], references: [id], onDelete: Cascade)
-  checkInUpdate CheckInUpdate? @relation(fields: [checkInUpdateId], references: [id], onDelete: Cascade)
-  proof      TaskProof?       @relation(fields: [proofId], references: [id], onDelete: Cascade)
-  review     TaskProofReview? @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  checkIn    CheckIn?         @relation(fields: [checkInId], references: [id], onDelete: Cascade) @ignore
+  checkInUpdate CheckInUpdate? @relation(fields: [checkInUpdateId], references: [id], onDelete: Cascade) @ignore
+  proof      TaskProof?       @relation(fields: [proofId], references: [id], onDelete: Cascade) @ignore
+  review     TaskProofReview? @relation(fields: [reviewId], references: [id], onDelete: Cascade) @ignore
   bucketItem BucketItem?      @relation(fields: [bucketItemId], references: [id], onDelete: Cascade)
-  streakEvent StreakEvent?    @relation(fields: [streakEventId], references: [id], onDelete: Cascade)
-  screenTimeSubmission ScreenTimeSubmission? @relation(fields: [screenTimeSubmissionId], references: [id], onDelete: Cascade)
+  streakEvent StreakEvent?    @relation(fields: [streakEventId], references: [id], onDelete: Cascade) @ignore
+  screenTimeSubmission ScreenTimeSubmission? @relation(fields: [screenTimeSubmissionId], references: [id], onDelete: Cascade) @ignore
   likes      PostLike[]
 
+  @@index([postId, createdAt])
   @@index([commitmentId, createdAt])
-  @@index([checkInId, createdAt])
-  @@index([checkInUpdateId, createdAt])
-  @@index([proofId, createdAt])
-  @@index([reviewId, createdAt])
   @@index([bucketItemId, createdAt])
-  @@index([streakEventId, createdAt])
-  @@index([screenTimeSubmissionId, createdAt])
   @@index([circleId, createdAt])
   @@index([authorId, createdAt])
 }
 
+// A like on a post or a comment.
 model PostLike {
   id              String @id @default(cuid())
   userId          String
   circleId        String
-  proofId         String?
-  checkInUpdateId String?
+  postId          String?
   replyId         String?
-  reviewId        String?
-  streakEventId   String?
-  screenTimeSubmissionId String?
   createdAt       DateTime @default(now())
+  // Legacy targets, copied to postId and replyId. Removed by the contract migration.
+  proofId         String? @ignore
+  checkInUpdateId String? @ignore
+  reviewId        String? @ignore
+  streakEventId   String? @ignore
+  screenTimeSubmissionId String? @ignore
 
   user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   circle        Circle           @relation(fields: [circleId], references: [id], onDelete: Cascade)
-  proof         TaskProof?       @relation(fields: [proofId], references: [id], onDelete: Cascade)
-  checkInUpdate CheckInUpdate?   @relation(fields: [checkInUpdateId], references: [id], onDelete: Cascade)
+  post          Post?            @relation(fields: [postId], references: [id], onDelete: Cascade)
   reply         SocialReply?     @relation(fields: [replyId], references: [id], onDelete: Cascade)
-  review        TaskProofReview? @relation(fields: [reviewId], references: [id], onDelete: Cascade)
-  streakEvent   StreakEvent?     @relation(fields: [streakEventId], references: [id], onDelete: Cascade)
-  screenTimeSubmission ScreenTimeSubmission? @relation(fields: [screenTimeSubmissionId], references: [id], onDelete: Cascade)
+  proof         TaskProof?       @relation(fields: [proofId], references: [id], onDelete: Cascade) @ignore
+  checkInUpdate CheckInUpdate?   @relation(fields: [checkInUpdateId], references: [id], onDelete: Cascade) @ignore
+  review        TaskProofReview? @relation(fields: [reviewId], references: [id], onDelete: Cascade) @ignore
+  streakEvent   StreakEvent?     @relation(fields: [streakEventId], references: [id], onDelete: Cascade) @ignore
+  screenTimeSubmission ScreenTimeSubmission? @relation(fields: [screenTimeSubmissionId], references: [id], onDelete: Cascade) @ignore
 
-  @@unique([userId, proofId])
-  @@unique([userId, checkInUpdateId])
+  @@unique([userId, postId])
   @@unique([userId, replyId])
-  @@unique([userId, reviewId])
-  @@unique([userId, streakEventId])
-  @@unique([userId, screenTimeSubmissionId])
   @@index([circleId])
-  @@index([proofId])
-  @@index([checkInUpdateId])
+  @@index([postId])
   @@index([replyId])
-  @@index([reviewId])
-  @@index([streakEventId])
-  @@index([screenTimeSubmissionId])
 }
 
 model ActivityEvent {
@@ -1168,25 +1209,28 @@ model ScreenTimeReading {
   @@index([userId, circleId, weekStart])
 }
 
+// Screen time details for a SCREEN_TIME post. One per member and week; a new
+// screenshot replaces the reading and restarts review. The id is the post's id.
 model ScreenTimeSubmission {
-  id          String   @id @default(cuid())
+  id          String   @id
   userId      String
   circleId    String
   weekStart   DateTime @db.Date
   readingId   String   @unique
-  submittedAt DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  // Legacy column, superseded by Post.createdAt. Removed by the contract migration.
+  submittedAt DateTime @default(now()) @ignore
 
+  post    Post              @relation(fields: [id], references: [id], onDelete: Cascade)
   user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   circle  Circle            @relation(fields: [circleId], references: [id], onDelete: Cascade)
   reading ScreenTimeReading @relation(fields: [readingId], references: [id], onDelete: Cascade)
-  replies SocialReply[]
-  likes   PostLike[]
+  replies SocialReply[] @ignore
+  likes   PostLike[] @ignore
+  approvalState PostApprovalState? @ignore
 
   @@unique([userId, circleId, weekStart])
   @@index([circleId, weekStart])
-  approvalState PostApprovalState?
-
 }
 
 // Retired storage, ignored by generation 2. Remove with the staged contract.
@@ -1295,6 +1339,7 @@ model BannerPushDelivery {
 
 // One review state per non-task feed post. Database triggers cover old writers
 // during rolling deploys. Replacing a screen-time reading starts a new revision.
+// Legacy review state, copied into Post. Removed by the contract migration.
 model PostApprovalState {
   id                     String @id
   circleId               String
@@ -1316,22 +1361,28 @@ model PostApprovalState {
   approvals PostApproval[]
 
   @@index([circleId, approved])
+  @@ignore
 }
 
+// One verdict per reviewer and post revision. Challenges stay in history but
+// never count as active approvals.
 model PostApproval {
   id         String @id @default(cuid())
-  stateId    String
+  postId     String?
   reviewerId String?
   revision   Int
   active     Boolean @default(true)
   decision   ProofReviewDecision @default(APPROVED)
   note       String @db.VarChar(500)
   createdAt  DateTime @default(now())
+  // Legacy parent, copied to postId. Removed by the contract migration.
+  stateId    String? @ignore
 
-  state PostApprovalState @relation(fields: [stateId], references: [id], onDelete: Cascade)
+  post     Post? @relation(fields: [postId], references: [id], onDelete: Cascade)
+  state    PostApprovalState? @relation(fields: [stateId], references: [id], onDelete: Cascade) @ignore
   reviewer User? @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
 
-  @@unique([stateId, reviewerId, revision])
+  @@unique([postId, reviewerId, revision])
   @@index([reviewerId])
 }
 

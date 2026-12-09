@@ -23,9 +23,11 @@ async function handleGET(
     where: {
       proofId: id,
       proof: {
-        circleId: auth.membership.circleId,
-        ownerId: { notIn: hidden.users },
-        id: { notIn: hidden.ids("proof") },
+        post: {
+          circleId: auth.membership.circleId,
+          authorId: { notIn: hidden.users },
+          id: { notIn: hidden.ids("post") },
+        },
       },
     },
   });

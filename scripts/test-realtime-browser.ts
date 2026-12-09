@@ -214,9 +214,9 @@ try {
   await peer.getByRole("region", { name: "Circle timeline" }).waitFor();
   const note = `A live check-in ${randomUUID().slice(0, 8)}`;
   since = Date.now();
-  const checkIn = await you.request.post(`${app}/api/check-in`, {
+  const checkIn = await you.request.post(`${app}/api/mood`, {
     headers: { origin: app },
-    data: { signal: "NAY", blocker: note },
+    data: { valence: -40, journal: note },
   });
   assert.equal(checkIn.status(), 200);
   await peer.getByText(note, { exact: true }).waitFor({ timeout: 5000 });

@@ -13,7 +13,7 @@ const { provisionReviewCircle, revokeReviewAccess } = await import(
 );
 const { getPrisma } = await import("@/lib/prisma");
 const { reserveInvite, redeemReservedInvite } = await import("@/lib/invites");
-const { reviewProof } = await import("@/lib/tasks");
+const { reviewPost } = await import("@/lib/post-approvals");
 const db = getPrisma();
 afterAll(async () => {
   await db.$disconnect();
@@ -43,11 +43,13 @@ test("one reviewer can join and review the sample; revocation only removes this 
       }),
     ).toBe(0);
     const proof = await db.taskProof.findFirstOrThrow({
-      where: { circleId: demo.circleId },
+      where: { post: { circleId: demo.circleId } },
       include: { image: true },
     });
     expect(proof.image?.sizeBytes).toBeGreaterThan(1024);
-    await reviewProof(proof.id, reviewerId, demo.circleId, {
+    await reviewPost(reviewerId, demo.circleId, {
+      id: proof.id,
+      revision: 0,
       decision: "APPROVED",
       note: "I can see the lighting study.",
       mediaIds: [],

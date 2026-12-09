@@ -29,6 +29,7 @@ function post(id: string, minute = 0): FeedPost {
     expired: false,
     requiredApprovals: 1,
     approvalCount: 0,
+    approvalRevision: 0,
     verifiedBy: null,
   };
 }
@@ -40,13 +41,15 @@ test("feed cursor is bound to circle and profile and rejects malformed input", (
   expect(parseFeedCursor("%xx", "circle")).toBeNull();
   expect(parseFeedCursor("a".repeat(1600), "circle")).toBeNull();
 });
-test("total ordering handles equal timestamps across kinds and IDs", () => {
+test("total ordering breaks equal timestamps by ID, like the feed query", () => {
   const a = post("a"),
-    b = post("b");
-  const checkIn = { ...a, kind: "check-in" as const };
-  expect(
-    [checkIn, a, b].sort(compareFeedPosts).map((p) => `${p.kind}:${p.id}`),
-  ).toEqual(["proof:b", "proof:a", "check-in:a"]);
+    b = post("b"),
+    c = { ...post("c"), kind: "check-in" as const };
+  expect([a, c, b].sort(compareFeedPosts).map((p) => p.id)).toEqual([
+    "c",
+    "b",
+    "a",
+  ]);
 });
 test("refresh preserves older pages, replaces old proof attempts, and retains changed likes", () => {
   const old = post("old", 1),

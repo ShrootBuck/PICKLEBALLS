@@ -48,16 +48,6 @@ import { screenTimeWeekLabel } from "@/lib/screen-time";
 import type { InteractivePost } from "@/lib/social-types";
 import { watchRealtime } from "@/lib/watch-realtime";
 
-function likeTarget(post: InteractivePost) {
-  return post.kind === "proof"
-    ? "PROOF"
-    : post.kind === "streak"
-      ? "STREAK_EVENT"
-      : post.kind === "screen-time"
-        ? "SCREEN_TIME"
-        : "CHECK_IN_UPDATE";
-}
-
 async function copyPostLink(post: InteractivePost) {
   try {
     await navigator.clipboard.writeText(
@@ -108,7 +98,7 @@ export function PostMenu({
                 ? "This removes your submission and screenshots for this week, including earlier reads, comments, and likes. You can submit again during the reporting window."
                 : "This permanently removes this check-in, its attachments, comments, and likes. Earlier check-ins stay in your history."
           }
-          endpoint={`/api/content/${post.kind}/${post.id}`}
+          endpoint={`/api/content/post/${post.id}`}
           body={{ circleId: post.circleId }}
           redirectTo={detail ? "/" : undefined}
           onDeleted={() => removePost(post)}
@@ -138,7 +128,7 @@ export function PostMenu({
             </DropdownMenuItem>
             {!mine && (
               <DropdownMenuItem
-                render={<Link href={safetyHref(post.kind, post.id)} />}
+                render={<Link href={safetyHref("post", post.id)} />}
               >
                 Report or block
               </DropdownMenuItem>
@@ -212,7 +202,7 @@ export function PostInteractions({
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          targetType: likeTarget(post),
+          targetType: "POST",
           targetId: post.id,
           liked,
         }),
@@ -255,7 +245,7 @@ export function PostInteractions({
       </Button>
       <LikedBy
         key={`likes:${post.kind}:${post.id}`}
-        targetType={likeTarget(post)}
+        targetType={"POST"}
         targetId={post.id}
         count={like.likeCount}
         label="this post"
@@ -307,12 +297,11 @@ function PostComments({
   const [pending, setPending] = useState(false);
   const [discussion, setDiscussion] = useState<{
     replies: ThreadReply[];
-    verdicts?: ThreadReply[];
     hasMore: boolean;
   } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const targetType = likeTarget(post);
+  const targetType = "POST";
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt retries a failed comments request
   useEffect(() => {
     if (!open) return;
@@ -450,7 +439,6 @@ function PostComments({
                 targetType={targetType}
                 targetId={post.id}
                 initialReplies={discussion.replies}
-                initialVerdicts={discussion.verdicts}
                 initialHasMore={discussion.hasMore}
                 onDiscussionChange={setDiscussion}
                 currentUserId={viewerId}
@@ -462,13 +450,11 @@ function PostComments({
                 onReplyCountChange={onCountChange}
                 review={
                   snapshot.canReview
-                    ? snapshot.kind === "proof"
-                      ? { kind: "proof", id: snapshot.id }
-                      : {
-                          kind: snapshot.kind,
-                          id: snapshot.id,
-                          approvalRevision: snapshot.approvalRevision,
-                        }
+                    ? {
+                        kind: snapshot.kind,
+                        id: snapshot.id,
+                        approvalRevision: snapshot.approvalRevision,
+                      }
                     : undefined
                 }
                 onReviewed={(result) => {

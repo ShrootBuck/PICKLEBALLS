@@ -11,7 +11,7 @@ await db.query(
   [proofId],
 );
 await db.query(
-  `INSERT INTO "TaskProof" (id,"commitmentId","ownerId","circleId","isLate","reviewStatus") VALUES ($1,$1,'demo-eddie','demo-circle',false,'PENDING')`,
+  `WITH post AS (INSERT INTO "Post" (id,kind,"circleId","authorId","requiredApprovals") VALUES ($1,'PROOF','demo-circle','demo-eddie',2) RETURNING id) INSERT INTO "TaskProof" (id,"commitmentId","isLate") SELECT id,$1,false FROM post`,
   [proofId],
 );
 await db.query(
@@ -58,12 +58,16 @@ try {
   await dialog
     .getByRole("button", { name: "Approve & comment", exact: true })
     .click();
-  await dialog.locator('[id^="verdict-"] del').waitFor();
+  await dialog
+    .locator('[id^="reply-"]:not([id^="reply-thread-"]) del')
+    .waitFor();
   await page.keyboard.press("Escape");
   await page.reload();
-  await page.locator('[id^="verdict-"] del').waitFor();
+  await page.locator('[id^="reply-"]:not([id^="reply-thread-"]) del').waitFor();
   assert.equal(
-    await page.locator('[id^="verdict-"] del').innerText(),
+    await page
+      .locator('[id^="reply-"]:not([id^="reply-thread-"]) del')
+      .innerText(),
     "bear down",
   );
 

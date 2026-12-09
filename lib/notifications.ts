@@ -15,6 +15,7 @@ import {
   shouldCreateNotification,
   shouldPushNotification,
 } from "@/lib/notification-policy";
+import { postKindOf, postLabelSelect, postNoun } from "@/lib/posts";
 import { getPrisma } from "@/lib/prisma";
 import { sendPushToUser } from "@/lib/push";
 import { enqueueJob, usesLocalWorker } from "@/lib/queue";
@@ -202,43 +203,14 @@ export async function notifyReplyReceived(
       body: true,
       createdAt: true,
       authorId: true,
+      reviewDecision: true,
       author: { select: { name: true } },
       commitment: { select: { id: true, userId: true, title: true } },
-      checkIn: { select: { id: true, userId: true } },
-      checkInUpdate: { select: { id: true, userId: true } },
-      proof: {
-        select: {
-          id: true,
-          ownerId: true,
-          commitment: { select: { title: true } },
-        },
-      },
-      review: {
-        select: {
-          id: true,
-          reviewerId: true,
-          proof: {
-            select: {
-              id: true,
-              ownerId: true,
-              commitment: { select: { title: true } },
-            },
-          },
-        },
-      },
       bucketItem: { select: { id: true, proposerId: true, title: true } },
-      streakEvent: {
-        select: {
-          id: true,
-          userId: true,
-          streak: { select: { title: true, visibility: true } },
-        },
-      },
-      screenTimeSubmission: { select: { id: true, userId: true } },
+      post: { select: postLabelSelect },
     },
   });
   if (!reply || reply.authorId !== input.authorId) return [];
-  if (reply.streakEvent?.streak.visibility === "PRIVATE") return [];
 
   const authorName = reply.author.name;
   const preview = snippet(reply.body || "Sent an attachment");
@@ -249,92 +221,34 @@ export async function notifyReplyReceived(
     url?: string;
   }> = [];
 
-  if (reply.commitment) {
+  if (reply.post) {
+    jobs.push({
+      recipientId: reply.post.authorId,
+      context: `your ${postNoun(reply.post)}`,
+      entityId: reply.post.id,
+      url: `${postHref(input.circleId, postKindOf[reply.post.kind], reply.post.id)}#comments`,
+    });
+  } else if (reply.commitment) {
     jobs.push({
       recipientId: reply.commitment.userId,
       context: `your task “${reply.commitment.title}”`,
       entityId: reply.commitment.id,
     });
-  } else if (reply.checkInUpdate) {
+  } else if (reply.bucketItem?.proposerId) {
     jobs.push({
-      recipientId: reply.checkInUpdate.userId,
-      context: "your check-in",
-      entityId: reply.checkInUpdate.id,
-      url: `${postHref(input.circleId, "check-in", reply.checkInUpdate.id)}#comments`,
-    });
-  } else if (reply.checkIn) {
-    jobs.push({
-      recipientId: reply.checkIn.userId,
-      context: "your check-in",
-      entityId: reply.checkIn.id,
-    });
-  } else if (reply.proof) {
-    jobs.push({
-      recipientId: reply.proof.ownerId,
-      context: `your proof for “${reply.proof.commitment.title}”`,
-      entityId: reply.proof.id,
-      url: `${postHref(input.circleId, "proof", reply.proof.id)}#comments`,
-    });
-  } else if (reply.review) {
-    if (reply.review.reviewerId)
-      jobs.push({
-        recipientId: reply.review.reviewerId,
-        context: "your review",
-        entityId: reply.review.proof.id,
-        url: `${postHref(input.circleId, "proof", reply.review.proof.id)}&focus=${encodeURIComponent(reply.review.id)}#comments`,
-      });
-    // A reply to a review is also aimed at the proof owner.
-    if (reply.review.proof.ownerId !== reply.review.reviewerId) {
-      jobs.push({
-        recipientId: reply.review.proof.ownerId,
-        context: `a review on your proof for “${reply.review.proof.commitment.title}”`,
-        entityId: reply.review.proof.id,
-        url: `${postHref(input.circleId, "proof", reply.review.proof.id)}&focus=${encodeURIComponent(reply.review.id)}#comments`,
-      });
-    }
-  } else if (reply.bucketItem) {
-    if (reply.bucketItem.proposerId)
-      jobs.push({
-        recipientId: reply.bucketItem.proposerId,
-        context: `your bucket list idea “${reply.bucketItem.title}”`,
-        entityId: reply.bucketItem.id,
-        url: `${bucketItemHref(input.circleId, reply.bucketItem.id)}#comments`,
-      });
-  } else if (reply.streakEvent) {
-    jobs.push({
-      recipientId: reply.streakEvent.userId,
-      context: `your streak “${reply.streakEvent.streak.title}”`,
-      entityId: reply.streakEvent.id,
-      url: `${postHref(input.circleId, "streak", reply.streakEvent.id)}#comments`,
-    });
-  } else if (reply.screenTimeSubmission) {
-    jobs.push({
-      recipientId: reply.screenTimeSubmission.userId,
-      context: "your screen time",
-      entityId: reply.screenTimeSubmission.id,
-      url: `${postHref(input.circleId, "screen-time", reply.screenTimeSubmission.id)}#comments`,
+      recipientId: reply.bucketItem.proposerId,
+      context: `your bucket list idea “${reply.bucketItem.title}”`,
+      entityId: reply.bucketItem.id,
+      url: `${bucketItemHref(input.circleId, reply.bucketItem.id)}#comments`,
     });
   }
-
-  // Proof comments and verdict replies now share one discussion.
-  const discussionProofId = reply.proof?.id ?? reply.review?.proof.id;
-  const target = reply.commitment
-    ? { commitmentId: reply.commitment.id }
-    : reply.checkInUpdate
-      ? { checkInUpdateId: reply.checkInUpdate.id }
-      : reply.checkIn
-        ? { checkInId: reply.checkIn.id }
-        : reply.proof
-          ? { proofId: reply.proof.id }
-          : reply.review
-            ? { reviewId: reply.review.id }
-            : reply.bucketItem
-              ? { bucketItemId: reply.bucketItem.id }
-              : reply.streakEvent
-                ? { streakEventId: reply.streakEvent.id }
-                : reply.screenTimeSubmission
-                  ? { screenTimeSubmissionId: reply.screenTimeSubmission.id }
-                  : null;
+  const target = reply.post
+    ? { postId: reply.post.id }
+    : reply.commitment
+      ? { commitmentId: reply.commitment.id }
+      : reply.bucketItem
+        ? { bucketItemId: reply.bucketItem.id }
+        : null;
   const destination = jobs[0];
   if (!target || !destination) return [];
 
@@ -350,14 +264,7 @@ export async function notifyReplyReceived(
   const participants = await prisma.socialReply.findMany({
     where: {
       circleId: input.circleId,
-      ...(discussionProofId
-        ? {
-            OR: [
-              { proofId: discussionProofId },
-              { review: { proofId: discussionProofId } },
-            ],
-          }
-        : target),
+      ...target,
       // Delayed jobs must not notify people about replies from before they joined.
       createdAt: { lte: reply.createdAt },
       authorId: { not: input.authorId },
@@ -365,20 +272,6 @@ export async function notifyReplyReceived(
     distinct: ["authorId"],
     select: { authorId: true },
   });
-  if (discussionProofId) {
-    const reviewers = await prisma.taskProofReview.findMany({
-      where: {
-        circleId: input.circleId,
-        proofId: discussionProofId,
-        note: { not: null },
-        createdAt: { lte: reply.createdAt },
-      },
-      select: { reviewerId: true },
-    });
-    for (const reviewer of reviewers)
-      if (reviewer.reviewerId)
-        participants.push({ authorId: reviewer.reviewerId });
-  }
   for (const participant of participants) {
     jobs.push({
       ...destination,
@@ -419,23 +312,45 @@ export async function notifyReplyReceived(
         }))
       )
         return null;
+      const isMention = mentioned.has(job.recipientId);
+      // A verdict reaches the post's author as an approval or challenge.
+      const verdict =
+        !isMention &&
+        reply.reviewDecision &&
+        reply.post?.authorId === job.recipientId
+          ? reply.reviewDecision
+          : null;
+      const url = job.url ?? squadHref(input.circleId, job.entityId);
       return createNotificationAndPush(
         {
           recipientId: job.recipientId,
           actorId: input.authorId,
           circleId: input.circleId,
           dedupeKey: `reply:${reply.id}:${job.recipientId}`,
-          kind: mentioned.has(job.recipientId) ? "MENTIONED" : "REPLY_POSTED",
+          kind: isMention
+            ? "MENTIONED"
+            : verdict === "APPROVED"
+              ? "PROOF_APPROVED"
+              : verdict === "CHALLENGED"
+                ? "PROOF_CHALLENGED"
+                : "REPLY_POSTED",
           entityId: job.entityId,
-          title: mentioned.has(job.recipientId)
+          title: isMention
             ? `${authorName} mentioned you in a comment`
-            : `${authorName} replied to ${job.context}`,
-          body: preview || "New reply.",
+            : verdict
+              ? `${authorName} ${verdict === "APPROVED" ? "approved" : "challenged"} ${job.context}`
+              : `${authorName} replied to ${job.context}`,
+          body:
+            preview ||
+            (verdict === "APPROVED"
+              ? "Verified. Nice."
+              : verdict === "CHALLENGED"
+                ? "Needs a better receipt."
+                : "New reply."),
           data: {
-            url: mentioned.has(job.recipientId)
-              ? `${(job.url ?? squadHref(input.circleId, job.entityId)).split("#")[0]}#reply-${reply.id}`
-              : (job.url ?? squadHref(input.circleId, job.entityId)),
+            url: `${url.split("#")[0]}#reply-${reply.id}`,
             replyId: reply.id,
+            ...(verdict && { decision: verdict }),
           },
           prefs: prefsFor(job.recipientId),
         },
@@ -514,24 +429,30 @@ export async function notifyProofSubmitted(
   context?: NotificationContext,
 ) {
   const prisma = context?.prisma ?? getPrisma();
-  const proof = await prisma.taskProof.findFirst({
-    where: { id: input.proofId, circleId: input.circleId },
+  const post = await prisma.post.findFirst({
+    where: { id: input.proofId, circleId: input.circleId, kind: "PROOF" },
     select: {
       id: true,
-      ownerId: true,
-      ownerNote: true,
-      owner: { select: { name: true } },
-      commitment: {
-        select: { id: true, title: true, dueAt: true, status: true },
+      authorId: true,
+      body: true,
+      author: { select: { name: true } },
+      proof: {
+        select: { commitment: { select: { title: true, status: true } } },
       },
     },
   });
   if (
-    !proof ||
-    proof.ownerId !== input.actorId ||
-    proof.commitment.status === "MISSED"
+    !post?.proof ||
+    post.authorId !== input.actorId ||
+    post.proof.commitment.status === "MISSED"
   )
     return [];
+  const proof = {
+    id: post.id,
+    ownerNote: post.body,
+    owner: post.author,
+    commitment: post.proof.commitment,
+  };
   const members = await prisma.membership.findMany({
     where: { circleId: input.circleId, userId: { not: input.actorId } },
     select: { userId: true },
@@ -567,71 +488,6 @@ export async function notifyProofSubmitted(
         context,
       ),
     ),
-  );
-}
-
-export async function notifyProofReviewed(
-  input: {
-    reviewId: string;
-    reviewerId: string;
-    circleId: string;
-  },
-  context?: NotificationContext,
-) {
-  const prisma = context?.prisma ?? getPrisma();
-  const review = await prisma.taskProofReview.findFirst({
-    where: { id: input.reviewId, circleId: input.circleId },
-    select: {
-      id: true,
-      decision: true,
-      note: true,
-      reviewerId: true,
-      reviewer: { select: { name: true } },
-      proof: {
-        select: {
-          id: true,
-          ownerId: true,
-          commitment: { select: { title: true } },
-        },
-      },
-    },
-  });
-  if (!review || review.reviewerId !== input.reviewerId) return null;
-  const approved = review.decision === "APPROVED";
-  const note = snippet(review.note);
-  if (context)
-    await notifyMentions(
-      {
-        actorId: input.reviewerId,
-        circleId: input.circleId,
-        body: review.note ?? "",
-        sourceKey: `review:${review.id}`,
-        entityId: review.proof.id,
-        url: `${postHref(input.circleId, "proof", review.proof.id)}&focus=${encodeURIComponent(review.id)}#comments`,
-        contextLabel: "a proof review",
-        excludeIds: [review.proof.ownerId],
-      },
-      context,
-    );
-  return createNotificationAndPush(
-    {
-      recipientId: review.proof.ownerId,
-      actorId: input.reviewerId,
-      circleId: input.circleId,
-      dedupeKey: `review:${review.id}:${review.proof.ownerId}`,
-      kind: approved ? "PROOF_APPROVED" : "PROOF_CHALLENGED",
-      entityId: review.proof.id,
-      title: approved
-        ? `${review.reviewer?.name ?? "Deleted member"} approved your proof for “${review.proof.commitment.title}”`
-        : `${review.reviewer?.name ?? "Deleted member"} challenged your proof for “${review.proof.commitment.title}”`,
-      body: note || (approved ? "Verified. Nice." : "Needs a better receipt."),
-      data: {
-        url: `${postHref(input.circleId, "proof", review.proof.id)}&focus=${encodeURIComponent(review.id)}#comments`,
-        reviewId: review.id,
-        decision: review.decision,
-      },
-    },
-    context,
   );
 }
 

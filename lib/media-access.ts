@@ -29,10 +29,10 @@ export async function authorizedMedia(headers: Headers, id: string) {
   const circleId = auth.membership.circleId;
   const hidden = await visibility(auth.session.user.id, circleId);
   if (hidden.users.includes(media.ownerId)) return null;
-  const [proof, reply, screenTime, checkIn, review] = await Promise.all([
-    prisma.taskProof.findFirst({
+  const [post, reply, screenTime] = await Promise.all([
+    prisma.post.findFirst({
       where: {
-        id: { notIn: hidden.ids("proof") },
+        id: { notIn: hidden.ids("post") },
         circleId,
         mediaIds: { has: id },
       },
@@ -46,35 +46,13 @@ export async function authorizedMedia(headers: Headers, id: string) {
       },
       select: { id: true },
     }),
+    // A screenshot being read is visible to its owner before it posts.
     prisma.screenTimeReading.findFirst({
-      where: {
-        mediaId: id,
-        circleId,
-        OR: [
-          { userId: auth.session.user.id },
-          { submission: { is: { id: { notIn: hidden.ids("screen-time") } } } },
-        ],
-      },
-      select: { id: true },
-    }),
-    prisma.checkInUpdate.findFirst({
-      where: {
-        id: { notIn: hidden.ids("check-in") },
-        circleId,
-        mediaIds: { has: id },
-      },
-      select: { id: true },
-    }),
-    prisma.taskProofReview.findFirst({
-      where: {
-        id: { notIn: hidden.ids("review") },
-        circleId,
-        mediaIds: { has: id },
-      },
+      where: { mediaId: id, circleId, userId: auth.session.user.id },
       select: { id: true },
     }),
   ]);
-  return proof || reply || screenTime || checkIn || review ? media : null;
+  return post || reply || screenTime ? media : null;
 }
 
 // A DM upload stays attached to its conversation when the active circle changes.

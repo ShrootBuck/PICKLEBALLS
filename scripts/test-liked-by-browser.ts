@@ -4,7 +4,7 @@ import { launchFixtureBrowser } from "./browser-fixture";
 
 const browser = await launchFixtureBrowser();
 const base = "http://localhost:3317";
-const target = { targetType: "CHECK_IN_UPDATE", targetId: "demo-check-1-0" };
+const target = { targetType: "POST", targetId: "demo-check-1-0" };
 try {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -42,7 +42,7 @@ try {
   assert.equal(
     (
       await page.request.get(
-        `${base}/api/likes?targetType=PROOF&targetId=missing`,
+        `${base}/api/likes?targetType=POST&targetId=missing`,
       )
     ).status(),
     404,

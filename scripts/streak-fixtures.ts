@@ -235,18 +235,25 @@ for (const fixture of fixtures) {
   });
   if (fixture.visibility === "CIRCLE")
     for (const [index, event] of fixture.events.entries())
-      await prisma.streakEvent.create({
+      await prisma.post.create({
         data: {
           id: `${fixture.id}-event-${index}`,
-          streakId: fixture.id,
-          userId: fixture.userId,
+          kind: "STREAK",
+          authorId: fixture.userId,
           circleId,
-          kind: event.kind,
-          count: event.count,
-          costCents: event.costCents ?? null,
-          units: event.units ?? null,
-          dedupeKey: event.dedupeKey,
           createdAt: event.at,
+          requiredApprovals: 0,
+          reviewStatus: "APPROVED",
+          streakEvent: {
+            create: {
+              streakId: fixture.id,
+              kind: event.kind,
+              count: event.count,
+              costCents: event.costCents ?? null,
+              units: event.units ?? null,
+              dedupeKey: event.dedupeKey,
+            },
+          },
         },
       });
 }
@@ -260,14 +267,14 @@ await prisma.postLike.createMany({
   data: ["demo-eddie", "demo-sam"].map((userId) => ({
     userId,
     circleId,
-    streakEventId: comeback.id,
+    postId: comeback.id,
   })),
 });
 await prisma.socialReply.create({
   data: {
     authorId: "demo-eddie",
     circleId,
-    streakEventId: comeback.id,
+    postId: comeback.id,
     body: "A week back on track after the slip. That’s the hard part.",
     createdAt: at(-6, 12),
   },

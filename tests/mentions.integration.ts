@@ -12,9 +12,10 @@ const { mentionCandidates, normalizeMentions } = await import(
   "@/lib/mention-access"
 );
 const { mentionToken, readMentions } = await import("@/lib/mentions");
-const { setCheckIn, createCommitment, submitProof, reviewProof } = await import(
+const { setCheckIn, createCommitment, submitProof } = await import(
   "@/lib/tasks"
 );
+const { reviewPost } = await import("@/lib/post-approvals");
 const { proposeBucketItem } = await import("@/lib/bucket-list");
 const { deleteContent } = await import("@/lib/deletions");
 const { createSocialReply, updateSocialReply } = await import(
@@ -123,7 +124,7 @@ test("post mentions notify one eligible recipient and never self or outsiders", 
 test("reply mentions deduplicate owner alerts, add nonparticipants, and only ping new edit targets", async () => {
   const post = await setCheckIn(owner, circleId, "YAY", "hello");
   const reply = await createSocialReply(actor, circleId, {
-    targetType: "CHECK_IN_UPDATE",
+    targetType: "POST",
     targetId: post.update.id,
     body: `${tag(owner)} ${tag(peer)} ${tag(peer)}`,
   });
@@ -217,12 +218,19 @@ test("proof captions and review notes notify mentioned members without duplicate
   });
   expect(proofAlerts).toHaveLength(1);
   expect(proofAlerts[0].title).toContain("mentioned you");
-  await reviewProof(proof.id, actor, circleId, {
+  await reviewPost(actor, circleId, {
+    id: proof.id,
+    revision: 0,
     decision: "APPROVED",
     note: `${tag(owner)} ${tag(late)}`,
   });
+  // A verdict is a comment, so its mentions notify like one.
   const reviewAlerts = await prisma.notification.findMany({
-    where: { entityId: proof.id, dedupeKey: { startsWith: "review:" } },
+    where: {
+      entityId: proof.id,
+      kind: "MENTIONED",
+      dedupeKey: { startsWith: "reply:" },
+    },
   });
   expect(reviewAlerts.map((alert) => alert.recipientId).sort()).toEqual(
     [owner, late].sort(),

@@ -143,13 +143,13 @@ test("quit streaks count automatically, log slips, and post milestones", async (
   });
   expect(
     await setPostLike(friendId, circleId, {
-      targetType: "STREAK_EVENT",
+      targetType: "POST",
       targetId: milestone.id,
       liked: true,
     }),
   ).toEqual({ likeCount: 1, likedByMe: true });
   await createSocialReply(friendId, circleId, {
-    targetType: "STREAK_EVENT",
+    targetType: "POST",
     targetId: milestone.id,
     body: "Proud of you",
   });
@@ -335,7 +335,7 @@ test("build streaks add up logs, keep yesterday open, and stay private", async (
   );
   await expect(
     setPostLike(friendId, circleId, {
-      targetType: "STREAK_EVENT",
+      targetType: "POST",
       targetId: streak.id,
       liked: true,
     }),
@@ -480,12 +480,12 @@ test("retiring freezes a streak into a trophy and deleting removes its posts", a
     trophies.retired.find((view) => view.id === streak.id)?.summary.current,
   ).toBe(2);
   await setPostLike(friendId, circleId, {
-    targetType: "STREAK_EVENT",
+    targetType: "POST",
     targetId: retired.id,
     liked: true,
   });
   await createSocialReply(friendId, circleId, {
-    targetType: "STREAK_EVENT",
+    targetType: "POST",
     targetId: retired.id,
     body: "Legend",
   });
@@ -496,11 +496,11 @@ test("retiring freezes a streak into a trophy and deleting removes its posts", a
   expect(
     await prisma.streakEvent.count({ where: { streakId: streak.id } }),
   ).toBe(0);
+  expect(await prisma.postLike.count({ where: { postId: retired.id } })).toBe(
+    0,
+  );
   expect(
-    await prisma.postLike.count({ where: { streakEventId: retired.id } }),
-  ).toBe(0);
-  expect(
-    await prisma.socialReply.count({ where: { streakEventId: retired.id } }),
+    await prisma.socialReply.count({ where: { postId: retired.id } }),
   ).toBe(0);
 });
 

@@ -11,7 +11,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CircleDestination } from "@/components/circles/circle-destination";
 import { PageHeader, PageSection } from "@/components/layout/page-header";
-import { ScreenTimeUpload } from "@/components/screen-time/upload";
+import { PostScreenTimeButton } from "@/components/screen-time/post-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -84,7 +84,7 @@ export default async function ScreenTimePage({
     prisma.screenTimeSubmission.findMany({
       where: {
         circleId,
-        id: { notIn: hidden.ids("screen-time") },
+        id: { notIn: hidden.ids("post") },
         weekStart: { in: [requireDateKey(week), requireDateKey(previous)] },
       },
       include: { reading: true },
@@ -138,15 +138,13 @@ export default async function ScreenTimePage({
         description="Daily averages for your circle, lowest first."
         actions={
           week === latest ? (
-            <a
-              href="#upload"
-              className={buttonVariants({
-                variant: ownAverage === null ? "default" : "outline",
-              })}
+            <PostScreenTimeButton
+              average={ownAverage}
+              variant={ownAverage === null ? "default" : "outline"}
             >
               <Upload data-icon="inline-start" />
-              {ownAverage === null ? "Upload your week" : "Update screenshot"}
-            </a>
+              {ownAverage === null ? "Post your week" : "Update screenshot"}
+            </PostScreenTimeButton>
           ) : (
             <Link
               href={href(latest)}
@@ -289,16 +287,14 @@ export default async function ScreenTimePage({
                     ) : (
                       row.userId === session.user.id &&
                       week === latest && (
-                        <Link
-                          href="#upload"
-                          className={buttonVariants({
-                            variant: "outline",
-                            size: "xs",
-                            className: "ml-1",
-                          })}
+                        <PostScreenTimeButton
+                          average={ownAverage}
+                          variant="outline"
+                          size="xs"
+                          className="ml-1"
                         >
                           Add yours
-                        </Link>
+                        </PostScreenTimeButton>
                       )
                     )}
                   </div>
@@ -308,15 +304,7 @@ export default async function ScreenTimePage({
           </section>
         </div>
         <div className="screen-time-sidebar">
-          {week === latest ? (
-            <ScreenTimeUpload
-              key={`${circleId}:${week}`}
-              userId={session.user.id}
-              weekStart={week}
-              circleId={circleId}
-              submittedAverage={ownAverage}
-            />
-          ) : (
+          {week === latest ? null : (
             <Card>
               <CardHeader>
                 <CardTitle>This week is archived</CardTitle>

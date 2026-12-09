@@ -133,7 +133,7 @@ function ScreenTimeBody({ post }: { post: ScreenTimePost }) {
         {screenTimeWeekLabel(post.weekStart)}
       </p>
       <div className="feed-media">
-        <MediaGallery ids={[post.mediaId]} />
+        <MediaGallery ids={post.mediaIds} />
       </div>
       <Link
         href={`/screen-time?${new URLSearchParams({ circle: post.circleId, week: post.weekStart })}`}

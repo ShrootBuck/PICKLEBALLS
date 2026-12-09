@@ -61,13 +61,6 @@ import {
 import type { ScreenList } from "../ui/shell";
 import { MediaPicker } from "./tasks";
 
-export const targetOf = (kind: FeedPost["kind"]) =>
-  ({
-    proof: "PROOF",
-    "check-in": "CHECK_IN_UPDATE",
-    streak: "STREAK_EVENT",
-    "screen-time": "SCREEN_TIME",
-  })[kind];
 export { Avatar };
 
 function Video({
@@ -350,7 +343,7 @@ function PostContent({
       ) : post.kind === "proof" || post.kind === "check-in" ? (
         <Attachments ids={post.mediaIds} />
       ) : post.kind === "screen-time" ? (
-        <Attachments ids={[post.mediaId]} />
+        <Attachments ids={post.mediaIds} />
       ) : null}
     </View>
   );
@@ -528,7 +521,7 @@ export function Post({
     void a.run(
       async () => {
         await a.mutate("/api/likes", "PUT", {
-          targetType: targetOf(post.kind),
+          targetType: "POST",
           targetId: post.id,
           liked,
         });
@@ -592,7 +585,7 @@ export function Post({
             color={c.muted}
             label={mine ? "Post options" : "Report or block"}
             onPress={() =>
-              mine ? setRemove(true) : go(safetyHref(post.kind, post.id))
+              mine ? setRemove(true) : go(safetyHref("post", post.id))
             }
           />
         </View>
@@ -647,11 +640,7 @@ export function Post({
       </View>
       <Notice message={a.error} />
       {likes && (
-        <Likes
-          type={targetOf(post.kind)}
-          id={post.id}
-          close={() => setLikes(false)}
-        />
+        <Likes type="POST" id={post.id} close={() => setLikes(false)} />
       )}
       {remove && (
         <Sheet title="Delete this post?" close={() => setRemove(false)}>
@@ -666,11 +655,9 @@ export function Post({
             disabled={a.busy}
             onPress={() =>
               a.run(async () => {
-                await a.mutate(
-                  `/api/content/${post.kind}/${post.id}`,
-                  "DELETE",
-                  { circleId: circle?.id },
-                );
+                await a.mutate(`/api/content/post/${post.id}`, "DELETE", {
+                  circleId: circle?.id,
+                });
                 setRemove(false);
                 if (detail) go("/feed");
               })
@@ -779,9 +766,9 @@ type Reply = {
   mediaIds: string[];
   likedByMe: boolean;
   likeCount: number;
-  verdict?: string;
+  reviewDecision?: "APPROVED" | "CHALLENGED" | null;
 };
-function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
+function ReplyRow({ reply }: { reply: Reply }) {
   const { boot, circle } = useApp();
   const a = useAction();
   const [edit, setEdit] = useState(false),
@@ -794,7 +781,7 @@ function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
       patchCache(
         (path) => path.startsWith("/api/replies"),
         (data) => {
-          const page = data as { replies?: Reply[]; verdicts?: Reply[] };
+          const page = data as { replies?: Reply[] };
           const swap = (rows?: Reply[]) =>
             rows?.map((row) =>
               row.id === reply.id
@@ -805,13 +792,8 @@ function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
                   }
                 : row,
             );
-          return page.replies?.some((row) => row.id === reply.id) ||
-            page.verdicts?.some((row) => row.id === reply.id)
-            ? {
-                ...page,
-                replies: swap(page.replies),
-                verdicts: swap(page.verdicts),
-              }
+          return page.replies?.some((row) => row.id === reply.id)
+            ? { ...page, replies: swap(page.replies) }
             : data;
         },
       );
@@ -819,7 +801,7 @@ function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
     void a.run(
       async () => {
         await a.mutate("/api/likes", "PUT", {
-          targetType: type,
+          targetType: "REPLY",
           targetId: reply.id,
           liked,
         });
@@ -837,10 +819,12 @@ function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
         <T size={12} color={c.muted} style={layout.flex}>
           {relative(reply.createdAt)}
         </T>
-        {reply.verdict && (
+        {reply.reviewDecision && (
           <Badge
-            tone={reply.verdict === "APPROVED" ? "success" : "danger"}
-            label={reply.verdict === "APPROVED" ? "Approved" : "Challenged"}
+            tone={reply.reviewDecision === "APPROVED" ? "success" : "danger"}
+            label={
+              reply.reviewDecision === "APPROVED" ? "Approved" : "Challenged"
+            }
           />
         )}
       </View>
@@ -869,12 +853,10 @@ function ReplyRow({ reply, type = "REPLY" }: { reply: Reply; type?: string }) {
             kind="plain"
             compact
             label="Report"
-            onPress={() =>
-              go(safetyHref(type === "REVIEW" ? "review" : "reply", reply.id))
-            }
+            onPress={() => go(safetyHref("reply", reply.id))}
           />
         )}
-        {type === "REPLY" && mine && (
+        {!reply.reviewDecision && mine && (
           <>
             <Button
               compact
@@ -938,10 +920,7 @@ export function PostDetail({ kind, id }: { kind: string; id: string }) {
           onPress={() => go(`/posts/proof/${post.previousAttemptId}`)}
         />
       )}
-      <Discussion type={targetOf(post.kind)} id={post.id} post={post} />
-      {post.kind === "check-in" && post.legacyCommentCount > 0 && (
-        <Discussion type="CHECK_IN" id={post.checkInId} />
-      )}
+      <Discussion type="POST" id={post.id} post={post} />
     </>
   ) : (
     <Loading error={error} />
@@ -971,7 +950,6 @@ export function Discussion({
   }, [base]);
   const [first, ...pages] = useResources<{
     replies: Reply[];
-    verdicts?: Reply[];
     hasMore: boolean;
   }>([base, ...befores.map((before) => `${base}&before=${before}`)]);
   const data = first.data;
@@ -991,16 +969,11 @@ export function Discussion({
           <Loading error={first.error} />
         ) : (
           <>
-            {replies.length || data.verdicts?.length ? (
+            {replies.length ? (
               <Card list>
-                {[
-                  ...(data.verdicts ?? []).map((reply) => (
-                    <ReplyRow key={reply.id} type="REVIEW" reply={reply} />
-                  )),
-                  ...replies.map((reply) => (
-                    <ReplyRow key={reply.id} reply={reply} />
-                  )),
-                ]}
+                {replies.map((reply) => (
+                  <ReplyRow key={reply.id} reply={reply} />
+                ))}
               </Card>
             ) : (
               <T color={c.muted} style={{ paddingHorizontal: 4 }}>
@@ -1115,22 +1088,13 @@ function Verdict({ post, id }: { post: FeedPost; id: string }) {
         onPress={() =>
           a.run(async () => {
             const note = body;
-            if (post.kind === "proof")
-              await a.mutate(`/api/proofs/${id}/review/media`, "POST", {
-                note,
-                decision,
-                mediaIds: ids,
-              });
-            else
-              await a.mutate("/api/post-reviews/media", "POST", {
-                kind: post.kind,
-                id,
-                revision:
-                  "approvalRevision" in post ? post.approvalRevision : 0,
-                note,
-                decision,
-                mediaIds: ids,
-              });
+            await a.mutate("/api/post-reviews/media", "POST", {
+              id,
+              revision: post.approvalRevision,
+              note,
+              decision,
+              mediaIds: ids,
+            });
             setBody("");
             setIds([]);
           })

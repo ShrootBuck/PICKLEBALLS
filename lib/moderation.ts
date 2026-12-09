@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/lib/errors";
 import type { ModerationKind, SafetyState } from "@/lib/moderation-types";
+import { visiblePost } from "@/lib/posts";
 import { getPrisma } from "@/lib/prisma";
 import { isSuperAdmin } from "@/lib/super-admin-policy";
 
@@ -33,7 +34,7 @@ function notificationContentIds(row: {
     row.data && typeof row.data === "object"
       ? (row.data as Record<string, unknown>)
       : {};
-  return [row.entityId, data.replyId, data.reviewId].filter(
+  return [row.entityId, data.replyId, data.reviewId, data.postId].filter(
     (id): id is string => typeof id === "string",
   );
 }
@@ -103,83 +104,44 @@ export async function moderationTarget(
   db: Prisma.TransactionClient = getPrisma(),
 ) {
   const where = { id, circleId };
-  switch (kind) {
-    case "proof": {
-      const r = await db.taskProof.findFirst({
-        where,
+  if (kind === "reply") {
+    const r = await db.socialReply.findFirst({
+      where,
+      select: { authorId: true, body: true, mediaIds: true },
+    });
+    return r && { authorId: r.authorId, text: r.body, mediaIds: r.mediaIds };
+  }
+  const post = await db.post.findFirst({
+    where: { ...where, ...visiblePost },
+    select: {
+      kind: true,
+      authorId: true,
+      body: true,
+      mediaIds: true,
+      proof: {
         select: {
-          ownerId: true,
-          ownerNote: true,
           image: { select: { proofId: true } },
           commitment: { select: { title: true } },
-          mediaIds: true,
         },
-      });
-      return (
-        r && {
-          authorId: r.ownerId,
-          text: [r.commitment.title, r.ownerNote].filter(Boolean).join(" · "),
-          mediaIds:
-            !r.mediaIds.length && r.image
-              ? [legacyProofAttachment]
-              : r.mediaIds,
-        }
-      );
-    }
-    case "check-in": {
-      const r = await db.checkInUpdate.findFirst({
-        where,
-        select: { userId: true, journal: true, blocker: true, mediaIds: true },
-      });
-      return (
-        r && {
-          authorId: r.userId,
-          text: r.journal ?? r.blocker ?? "Check-in",
-          mediaIds: r.mediaIds,
-        }
-      );
-    }
-    case "screen-time": {
-      const r = await db.screenTimeSubmission.findFirst({
-        where,
-        select: { userId: true, reading: { select: { mediaId: true } } },
-      });
-      return (
-        r && {
-          authorId: r.userId,
-          text: "Screen Time screenshot",
-          mediaIds: [r.reading.mediaId],
-        }
-      );
-    }
-    case "streak": {
-      const r = await db.streakEvent.findFirst({
-        where: { ...where, streak: { visibility: "CIRCLE" } },
-        select: { userId: true, streak: { select: { title: true } } },
-      });
-      return r && { authorId: r.userId, text: r.streak.title, mediaIds: [] };
-    }
-    case "reply": {
-      const r = await db.socialReply.findFirst({
-        where,
-        select: { authorId: true, body: true, mediaIds: true },
-      });
-      return r && { authorId: r.authorId, text: r.body, mediaIds: r.mediaIds };
-    }
-    case "review": {
-      const r = await db.taskProofReview.findFirst({
-        where,
-        select: { reviewerId: true, note: true, mediaIds: true },
-      });
-      return r?.reviewerId
-        ? {
-            authorId: r.reviewerId,
-            text: r.note ?? "Proof review",
-            mediaIds: r.mediaIds,
-          }
-        : null;
-    }
-  }
+      },
+      streakEvent: { select: { streak: { select: { title: true } } } },
+    },
+  });
+  if (!post) return null;
+  const heading =
+    post.proof?.commitment.title ??
+    post.streakEvent?.streak.title ??
+    (post.kind === "SCREEN_TIME" ? "Screen Time screenshot" : null);
+  return {
+    authorId: post.authorId,
+    text:
+      [heading, post.body].filter(Boolean).join(" · ") ||
+      (post.kind === "CHECK_IN" ? "Check-in" : "Post"),
+    mediaIds:
+      !post.mediaIds.length && post.proof?.image
+        ? [legacyProofAttachment]
+        : post.mediaIds,
+  };
 }
 
 export async function safetyState(
@@ -269,12 +231,8 @@ export async function moderateReport(
 }
 
 const interactionKinds: Record<string, ModerationKind> = {
-  PROOF: "proof",
-  CHECK_IN_UPDATE: "check-in",
-  STREAK_EVENT: "streak",
-  SCREEN_TIME: "screen-time",
+  POST: "post",
   REPLY: "reply",
-  REVIEW: "review",
 };
 export async function assertInteractionVisible(
   viewer: string,
@@ -301,11 +259,11 @@ export async function assertInteractionVisible(
       select: { id: true },
     });
     if (hidden) throw new DomainError(missingMessage, 404);
-  } else if (type === "COMMITMENT" || type === "CHECK_IN") {
-    const row =
-      type === "COMMITMENT"
-        ? await db.commitment.findFirst({ where, select: { userId: true } })
-        : await db.checkIn.findFirst({ where, select: { userId: true } });
+  } else if (type === "COMMITMENT") {
+    const row = await db.commitment.findFirst({
+      where,
+      select: { userId: true },
+    });
     if (!row) throw new DomainError(missingMessage, 404);
     author = row.userId;
   }

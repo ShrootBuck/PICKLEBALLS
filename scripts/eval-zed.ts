@@ -9,6 +9,7 @@ import { ACTIVE_CIRCLE_COOKIE } from "../lib/circle-cookie";
 import { zedPerson, zedUserId } from "../lib/zed";
 import { fixtureEnvironment, launchFixtureBrowser } from "./browser-fixture";
 import { fixturePaths } from "./fixture-paths";
+import { createScreenTimePost } from "./post-fixtures";
 
 const key = process.env.OPENROUTER_API_KEY;
 if (!key) throw new Error("Set OPENROUTER_API_KEY to opt into live inference.");
@@ -160,13 +161,12 @@ try {
         dailyAverageMinutes: screenTime.dailyAverageMinutes,
       },
     });
-    await db.screenTimeSubmission.create({
-      data: {
-        userId: "demo-you",
-        circleId: circle.id,
-        weekStart: screenTime.weekStart,
-        readingId: reading.id,
-      },
+    await createScreenTimePost(db, {
+      userId: "demo-you",
+      circleId: circle.id,
+      weekStart: screenTime.weekStart,
+      readingId: reading.id,
+      mediaId: screenMedia.id,
     });
     const chat = await db.directConversation.create({
       data: {

@@ -28,7 +28,7 @@ try {
     ]);
     await page
       .getByRole("button", {
-        name: "Create a task, proof, check-in, or streak",
+        name: "Create a task, proof, check-in, streak, or screen-time post",
       })
       .click();
     await page.getByRole("button", { name: /^Check in/ }).click();
@@ -98,7 +98,7 @@ try {
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await page
       .getByRole("button", {
-        name: "Create a task, proof, check-in, or streak",
+        name: "Create a task, proof, check-in, streak, or screen-time post",
       })
       .click();
     await page.getByRole("button", { name: /^Check in/ }).click();

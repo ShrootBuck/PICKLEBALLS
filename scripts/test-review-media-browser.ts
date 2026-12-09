@@ -14,7 +14,7 @@ for (const id of proofIds) {
     [id],
   );
   await db.query(
-    `INSERT INTO "TaskProof" (id,"commitmentId","ownerId","circleId","isLate","reviewStatus") VALUES ($1,$1,'demo-eddie','demo-circle',false,'PENDING')`,
+    `WITH post AS (INSERT INTO "Post" (id,kind,"circleId","authorId","requiredApprovals") VALUES ($1,'PROOF','demo-circle','demo-eddie',3) RETURNING id) INSERT INTO "TaskProof" (id,"commitmentId","isLate") SELECT id,$1,false FROM post`,
     [id],
   );
   await db.query(
@@ -115,7 +115,7 @@ try {
       ),
       false,
     );
-    const endpoint = `**/api/proofs/${id}/review/media`;
+    const endpoint = "**/api/post-reviews/media";
     let attempts = 0;
     let firstIds: string[] = [];
     await page.route(endpoint, async (route) => {
@@ -157,7 +157,7 @@ try {
       })
       .click();
     await dialog
-      .locator('[id^="verdict-"]')
+      .locator('[id^="reply-"]:not([id^="reply-thread-"])')
       .filter({
         hasText: index
           ? "The last step needs the correct units. See the attached correction."

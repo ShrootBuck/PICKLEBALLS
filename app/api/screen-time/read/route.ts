@@ -13,7 +13,6 @@ import { isScreenTimeRunId } from "@/lib/worker-status";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 const schema = z.object({
-  consent: z.literal(true).optional(),
   mediaId: z.string().startsWith("i_").max(100),
   weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   circleId: z.string().min(1).max(64),
@@ -28,11 +27,6 @@ async function handlePOST(request: Request) {
     const parsed = schema.safeParse(await readJson(request, 4096));
     if (!parsed.success)
       throw new DomainError("Choose one screenshot for the requested week.");
-    if (parsed.data.consent !== true)
-      throw new DomainError(
-        "Reopen the app and allow AI processing and circle sharing for this screenshot before sending it.",
-        428,
-      );
     if (parsed.data.circleId !== auth.membership.circleId)
       throw new DomainError(
         "Your active circle changed. Reload before uploading.",

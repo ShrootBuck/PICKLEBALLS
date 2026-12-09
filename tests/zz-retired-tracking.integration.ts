@@ -41,11 +41,17 @@ test("generation 2 Prisma reads and proof writes work after the staged contract"
   });
   const proof = await db.taskProof.create({
     data: {
-      commitmentId: task.id,
-      ownerId: user.id,
-      circleId: circle.id,
+      post: {
+        create: {
+          kind: "PROOF",
+          requiredApprovals: 0,
+          circle: { connect: { id: circle.id } },
+          author: { connect: { id: user.id } },
+          body: "Keep this evidence",
+        },
+      },
+      commitment: { connect: { id: task.id } },
       isLate: false,
-      ownerNote: "Keep this evidence",
     },
   });
   const pending = await db.pendingProof.create({
@@ -88,9 +94,15 @@ test("generation 2 Prisma reads and proof writes work after the staged contract"
     expect(serialized).not.toHaveProperty("workSessions");
     const next = await db.taskProof.create({
       data: {
-        commitmentId: task.id,
-        ownerId: user.id,
-        circleId: circle.id,
+        post: {
+          create: {
+            kind: "PROOF",
+            requiredApprovals: 0,
+            circle: { connect: { id: circle.id } },
+            author: { connect: { id: user.id } },
+          },
+        },
+        commitment: { connect: { id: task.id } },
         isLate: false,
       },
     });

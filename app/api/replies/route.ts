@@ -4,9 +4,9 @@ import { jsonError, readJson } from "@/lib/api";
 import { likeInclude, likeSummary } from "@/lib/like-summary";
 import { assertInteractionVisible, visibility } from "@/lib/moderation";
 import { getPrisma } from "@/lib/prisma";
-import { getProofDiscussion } from "@/lib/proof-discussion";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
+import { replyTargetTypes } from "@/lib/schemas";
 import { createSocialReply } from "@/lib/social-replies";
 
 export const runtime = "nodejs";
@@ -39,16 +39,7 @@ async function handleGET(request: Request) {
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const query = z
     .object({
-      targetType: z.enum([
-        "COMMITMENT",
-        "CHECK_IN",
-        "CHECK_IN_UPDATE",
-        "PROOF",
-        "REVIEW",
-        "BUCKET_ITEM",
-        "STREAK_EVENT",
-        "SCREEN_TIME",
-      ]),
+      targetType: replyTargetTypes,
       targetId: z.string().min(1).max(100),
       before: z.string().min(1).max(100).optional(),
     })
@@ -60,16 +51,6 @@ async function handleGET(request: Request) {
     );
   try {
     const { targetType, targetId, before } = query.data;
-    if (targetType === "PROOF") {
-      return NextResponse.json(
-        await getProofDiscussion(
-          auth.membership.circleId,
-          targetId,
-          before,
-          auth.session.user.id,
-        ),
-      );
-    }
     await assertInteractionVisible(
       auth.session.user.id,
       auth.membership.circleId,
@@ -81,14 +62,9 @@ async function handleGET(request: Request) {
       auth.membership.circleId,
     );
     const field = {
+      POST: "postId",
       COMMITMENT: "commitmentId",
-      CHECK_IN: "checkInId",
-      CHECK_IN_UPDATE: "checkInUpdateId",
-      PROOF: "proofId",
-      REVIEW: "reviewId",
       BUCKET_ITEM: "bucketItemId",
-      STREAK_EVENT: "streakEventId",
-      SCREEN_TIME: "screenTimeSubmissionId",
     }[targetType];
     const where = {
       authorId: { notIn: hidden.users },

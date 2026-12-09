@@ -67,7 +67,6 @@ export type ThreadReply = {
   reviewDecision?: "APPROVED" | "CHALLENGED" | null;
   likeCount?: number;
   likedByMe?: boolean;
-  verdict?: "APPROVED" | "CHALLENGED";
   replyContext?: string;
   mediaIds?: string[];
   id: string;
@@ -82,25 +81,16 @@ export type ThreadReply = {
   };
 };
 
-type ReplyTargetType =
-  | "COMMITMENT"
-  | "CHECK_IN"
-  | "CHECK_IN_UPDATE"
-  | "PROOF"
-  | "REVIEW"
-  | "BUCKET_ITEM"
-  | "STREAK_EVENT"
-  | "SCREEN_TIME";
+type ReplyTargetType = "POST" | "COMMITMENT" | "BUCKET_ITEM";
 
 type SocialReply = ThreadReply;
 
-export type ThreadReview =
-  | { kind: "proof"; id: string }
-  | {
-      kind: "check-in" | "screen-time" | "streak";
-      id: string;
-      approvalRevision: number;
-    };
+// Any post a member can still approve or challenge.
+export type ThreadReview = {
+  kind: "proof" | "check-in" | "screen-time" | "streak";
+  id: string;
+  approvalRevision: number;
+};
 
 export type ThreadReviewResult = Pick<
   InteractivePost,
@@ -135,13 +125,14 @@ function ReplyItem({
   onLiked: (state: { likeCount: number; likedByMe: boolean }) => void;
 }) {
   const timeZone = useTimeZone();
-  const decision = reply.verdict ?? reply.reviewDecision;
+  const decision = reply.reviewDecision;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(reply.body);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const editable = !reply.verdict && mine && withinEditWindow(reply.createdAt);
+  // Verdicts count toward approval, so they stay as written.
+  const editable = !decision && mine && withinEditWindow(reply.createdAt);
   const edited = reply.updatedAt != null && reply.updatedAt !== reply.createdAt;
 
   const [likePending, setLikePending] = useState(false);
@@ -168,7 +159,7 @@ function ReplyItem({
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          targetType: reply.verdict ? "REVIEW" : "REPLY",
+          targetType: "REPLY",
           targetId: reply.id,
           liked: next,
         }),
@@ -244,15 +235,12 @@ function ReplyItem({
     }
   }
 
-  const deletable = !reply.verdict && mine;
+  const deletable = !decision && mine;
   const reportable = !mine && reply.author.id !== "deleted";
-  const kind = reply.verdict ? "review" : "comment";
+  const kind = decision ? "review" : "comment";
 
   return (
-    <div
-      id={reply.verdict ? `verdict-${reply.id}` : `reply-${reply.id}`}
-      className="reply-item flex scroll-mt-6 gap-3"
-    >
+    <div id={`reply-${reply.id}`} className="reply-item flex scroll-mt-6 gap-3">
       <Avatar className="size-7 shrink-0">
         <AvatarImage
           userId={reply.author.id}
@@ -324,14 +312,7 @@ function ReplyItem({
                   )}
                   {reportable && (
                     <DropdownMenuItem
-                      render={
-                        <a
-                          href={safetyHref(
-                            reply.verdict ? "review" : "reply",
-                            reply.id,
-                          )}
-                        />
-                      }
+                      render={<a href={safetyHref("reply", reply.id)} />}
                     >
                       <Flag />
                       Report or block
@@ -434,7 +415,7 @@ function ReplyItem({
               <Heart fill={liked ? "currentColor" : "none"} />
             </Button>
             <LikedBy
-              targetType={reply.verdict ? "REVIEW" : "REPLY"}
+              targetType="REPLY"
               targetId={reply.id}
               count={likeCount}
               label={`${reply.author.name}'s ${kind}`}
@@ -455,7 +436,6 @@ export function SocialReplyThread({
   targetType,
   targetId,
   initialReplies,
-  initialVerdicts,
   initialHasMore,
   focusId,
   compact = false,
@@ -464,7 +444,7 @@ export function SocialReplyThread({
   scrollOnExpand = true,
   composerVisible = false,
   contextLabel,
-  replyLabel = targetType === "PROOF" ? "Comment on proof" : "Reply",
+  replyLabel = targetType === "POST" ? "Add a comment" : "Reply",
   onReplyCountChange,
   onDiscussionChange,
   review: reviewProp,
@@ -475,7 +455,6 @@ export function SocialReplyThread({
   targetType: ReplyTargetType;
   targetId: string;
   initialReplies: SocialReply[];
-  initialVerdicts?: SocialReply[];
   initialHasMore?: boolean;
   focusId?: string;
   compact?: boolean;
@@ -488,7 +467,6 @@ export function SocialReplyThread({
   onReplyCountChange?: (delta: number) => void;
   onDiscussionChange?: (discussion: {
     replies: SocialReply[];
-    verdicts: SocialReply[];
     hasMore: boolean;
   }) => void;
   review?: ThreadReview;
@@ -499,20 +477,11 @@ export function SocialReplyThread({
   const generatedId = useId();
   const threadId = `reply-thread-${generatedId.replaceAll(":", "")}`;
   const inputId = `${threadId}-input`;
-  const commenting =
-    targetType === "PROOF" ||
-    targetType === "CHECK_IN_UPDATE" ||
-    targetType === "BUCKET_ITEM" ||
-    targetType === "STREAK_EVENT" ||
-    targetType === "SCREEN_TIME";
+  const commenting = targetType !== "COMMITMENT";
   const [replies, setReplies] = useState(() => chronological(initialReplies));
   const [hasMore, setHasMore] = useState(
     initialHasMore ?? initialReplies.length === 50,
   );
-  const [verdicts, setVerdicts] = useState(initialVerdicts ?? []);
-  useEffect(() => {
-    if (initialVerdicts) setVerdicts(initialVerdicts);
-  }, [initialVerdicts]);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   useEffect(() => {
     const fresh = chronological(initialReplies);
@@ -530,10 +499,10 @@ export function SocialReplyThread({
     });
     if (fresh.length < 50) setHasMore(false);
   }, [initialReplies]);
-  const latestDiscussion = useRef({ replies, verdicts, hasMore });
+  const latestDiscussion = useRef({ replies, hasMore });
   useEffect(() => {
-    latestDiscussion.current = { replies, verdicts, hasMore };
-  }, [replies, verdicts, hasMore]);
+    latestDiscussion.current = { replies, hasMore };
+  }, [replies, hasMore]);
   useEffect(
     () => () => {
       onDiscussionChange?.(latestDiscussion.current);
@@ -580,17 +549,14 @@ export function SocialReplyThread({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const replyButtonRef = useRef<HTMLButtonElement>(null);
   const hiddenCount = Math.max(0, replies.length - visibleCount);
-  const visibleReplies = chronological([
-    ...replies.slice(-visibleCount),
-    ...verdicts,
-  ]);
+  const visibleReplies = replies.slice(-visibleCount);
   const reviewing = Boolean(review && !reviewComplete);
   const decision =
     reviewing && responseMode !== "COMMENT" ? responseMode : null;
   useEffect(() => {
     if (focusId)
       document
-        .getElementById(`verdict-${focusId}`)
+        .getElementById(`reply-${focusId}`)
         ?.scrollIntoView({ block: "center" });
   }, [focusId]);
 
@@ -695,23 +661,16 @@ export function SocialReplyThread({
       uploadedIds.current = mediaIds;
       if (background) {
         if (decision && review) {
-          const input = { decision, note: trimmedBody, mediaIds };
-          await handoffVideoPost(
-            review.kind === "proof"
-              ? {
-                  kind: "proof-review",
-                  input: { ...input, proofId: review.id },
-                }
-              : {
-                  kind: "post-review",
-                  input: {
-                    ...input,
-                    kind: review.kind,
-                    id: review.id,
-                    revision: review.approvalRevision,
-                  },
-                },
-          );
+          await handoffVideoPost({
+            kind: "post-review",
+            input: {
+              decision,
+              note: trimmedBody,
+              mediaIds,
+              id: review.id,
+              revision: review.approvalRevision,
+            },
+          });
           setReviewComplete(true);
         } else {
           await handoffVideoPost({
@@ -722,11 +681,7 @@ export function SocialReplyThread({
         clearComposer();
         return;
       }
-      const reviewUrl = review
-        ? review.kind === "proof"
-          ? `/api/proofs/${review.id}/review${mediaIds.length ? "/media" : ""}`
-          : `/api/post-reviews${mediaIds.length ? "/media" : ""}`
-        : "";
+      const reviewUrl = `/api/post-reviews${mediaIds.length ? "/media" : ""}`;
       const response = await appFetch(decision ? reviewUrl : "/api/replies", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -736,13 +691,8 @@ export function SocialReplyThread({
                 decision,
                 note: trimmedBody,
                 mediaIds,
-                ...(review.kind === "proof"
-                  ? {}
-                  : {
-                      kind: review.kind,
-                      id: review.id,
-                      revision: review.approvalRevision,
-                    }),
+                id: review.id,
+                revision: review.approvalRevision,
               }
             : { targetType, targetId, body: trimmedBody, mediaIds },
         ),
@@ -753,11 +703,6 @@ export function SocialReplyThread({
         reviewStatus?: ThreadReviewResult["reviewStatus"];
         approvalCount?: number;
         requiredApprovals?: number;
-        review?: {
-          proofStatus: ThreadReviewResult["reviewStatus"];
-          approvalCount: number;
-          requiredApprovals: number;
-        };
       };
       if (!response.ok || (!decision && !result.reply)) {
         setError(result.error ?? "Reply flopped. Try again.");
@@ -765,14 +710,9 @@ export function SocialReplyThread({
       }
 
       if (decision && review) {
-        const progress = review.kind === "proof" ? result.review : result;
-        const reviewStatus = progress
-          ? "proofStatus" in progress
-            ? progress.proofStatus
-            : progress.reviewStatus
-          : undefined;
+        const progress = result;
+        const reviewStatus = progress.reviewStatus;
         if (
-          !progress ||
           !reviewStatus ||
           progress.approvalCount == null ||
           progress.requiredApprovals == null
@@ -794,11 +734,9 @@ export function SocialReplyThread({
             if (!discussionResponse.ok) throw new Error("Comments failed");
             const discussion = (await discussionResponse.json()) as {
               replies: SocialReply[];
-              verdicts?: SocialReply[];
               hasMore: boolean;
             };
             setReplies(chronological(discussion.replies));
-            setVerdicts(discussion.verdicts ?? []);
             setHasMore(discussion.hasMore);
             setLoadError(null);
           } catch {
@@ -941,7 +879,7 @@ export function SocialReplyThread({
                 <div className="flex flex-col gap-4" aria-live="polite">
                   {visibleReplies.map((reply) => (
                     <ReplyItem
-                      key={`${reply.verdict ? "verdict" : "reply"}-${reply.id}`}
+                      key={reply.id}
                       reply={reply}
                       mine={
                         currentUserId != null &&
@@ -952,8 +890,7 @@ export function SocialReplyThread({
                           current.map((item) =>
                             item.id === reply.id ? { ...item, ...state } : item,
                           );
-                        if (reply.verdict) setVerdicts(update);
-                        else setReplies(update);
+                        setReplies(update);
                       }}
                       onEdited={(updated) =>
                         setReplies((current) =>

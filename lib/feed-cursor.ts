@@ -1,10 +1,10 @@
 import { z } from "zod";
-import type { FeedPost, PostKind } from "@/lib/social-types";
+import type { FeedPost } from "@/lib/social-types";
 
+// Posts share one table, ordered by time and then id.
 const cursorSchema = z
   .object({
     time: z.string().datetime(),
-    kind: z.enum(["proof", "check-in", "screen-time", "streak"]),
     id: z.string().min(1).max(100),
     circle: z.string().min(1).max(100),
     member: z.string().max(100),
@@ -14,13 +14,7 @@ export type FeedCursor = z.infer<typeof cursorSchema>;
 
 export function encodeFeedCursor(post: FeedPost, circle: string, member = "") {
   return encodeURIComponent(
-    JSON.stringify({
-      time: post.createdAt,
-      kind: post.kind,
-      id: post.id,
-      circle,
-      member,
-    }),
+    JSON.stringify({ time: post.createdAt, id: post.id, circle, member }),
   );
 }
 
@@ -46,32 +40,12 @@ export function parseFeedCursor(
   }
 }
 
+// Newest first, matching the feed query's ordering.
 export function compareFeedPosts(
-  a: Pick<FeedPost, "createdAt" | "kind" | "id">,
-  b: Pick<FeedPost, "createdAt" | "kind" | "id">,
+  a: Pick<FeedPost, "createdAt" | "id">,
+  b: Pick<FeedPost, "createdAt" | "id">,
 ) {
-  for (const [left, right] of [
-    [a.createdAt, b.createdAt],
-    [a.kind, b.kind],
-    [a.id, b.id],
-  ]) {
-    if (left !== right) return left > right ? -1 : 1;
-  }
+  if (a.createdAt !== b.createdAt) return a.createdAt > b.createdAt ? -1 : 1;
+  if (a.id !== b.id) return a.id > b.id ? -1 : 1;
   return 0;
-}
-
-// Both source queries use the same total ordering, including timestamp ties
-// across different tables. This also works if the cursor post was replaced.
-export function feedBoundary(
-  kind: PostKind,
-  field: "submittedAt" | "createdAt",
-  cursor: FeedCursor | null,
-) {
-  if (!cursor) return {};
-  const time = new Date(cursor.time);
-  if (kind < cursor.kind) return { [field]: { lte: time } };
-  if (kind > cursor.kind) return { [field]: { lt: time } };
-  return {
-    OR: [{ [field]: { lt: time } }, { [field]: time, id: { lt: cursor.id } }],
-  };
 }

@@ -46,7 +46,7 @@ try {
       ]);
       await page
         .getByRole("button", {
-          name: "Create a task, proof, check-in, or streak",
+          name: "Create a task, proof, check-in, streak, or screen-time post",
         })
         .click();
       await page.getByRole("button", { name: /^Check in/ }).click();
@@ -163,7 +163,7 @@ try {
           assert.match(file.originalKey, /^originals\//);
         }
         const feedPost = await db.query(
-          'SELECT count(*)::int AS count FROM "CheckInUpdate" WHERE journal = $1 AND "mediaIds" = $2::text[]',
+          'SELECT count(*)::int AS count FROM "Post" WHERE kind = \'CHECK_IN\' AND body = $1 AND "mediaIds" = $2::text[]',
           [note, post.mediaIds],
         );
         assert.equal(feedPost.rows[0].count, 1);

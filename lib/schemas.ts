@@ -12,23 +12,12 @@ export const createCommitmentInputSchema = commitmentInputSchema.extend({
   dueDay: z.iso.date().optional(),
 });
 
-export const checkInSchema = z.object({
-  signal: z.enum(["YAY", "NAY"]),
-  blocker: z.string().trim().max(500).optional(),
-});
+// Comments belong to a post, a task, or a bucket list idea.
+export const replyTargetTypes = z.enum(["POST", "COMMITMENT", "BUCKET_ITEM"]);
 
 export const socialReplySchema = z
   .object({
-    targetType: z.enum([
-      "COMMITMENT",
-      "CHECK_IN",
-      "CHECK_IN_UPDATE",
-      "PROOF",
-      "REVIEW",
-      "BUCKET_ITEM",
-      "STREAK_EVENT",
-      "SCREEN_TIME",
-    ]),
+    targetType: replyTargetTypes,
     targetId: z.string().trim().min(1).max(100),
     body: z.string().trim().max(500),
     mediaIds: mediaIdsSchema.default([]),
@@ -74,16 +63,13 @@ export const notificationPreferencesSchema = z.object({
   streakMorningHour: reminderHour,
   streakEveningHour: reminderHour,
 });
-export const proofReviewSchema = z.object({
+// One verdict on the current revision of any post. The note becomes a comment.
+export const postReviewSchema = z.object({
+  id: z.string().min(1).max(100),
+  revision: z.number().int().nonnegative(),
   mediaIds: mediaIdsSchema.default([]),
   decision: z.enum(["APPROVED", "CHALLENGED"]),
   note: z.string().trim().min(1).max(500),
-});
-
-export const postReviewSchema = proofReviewSchema.extend({
-  kind: z.enum(["check-in", "screen-time", "streak"]),
-  id: z.string().min(1).max(100),
-  revision: z.number().int().nonnegative(),
 });
 
 export const bucketPlanSchema = z.object({

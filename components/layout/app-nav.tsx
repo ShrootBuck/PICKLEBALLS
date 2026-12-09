@@ -306,7 +306,7 @@ export function AppSidebar({
       <Button
         className="app-sidebar-create"
         onClick={() => openComposer()}
-        aria-label="Create a task, proof, check-in, or streak"
+        aria-label="Create a task, proof, check-in, streak, or screen-time post"
       >
         <Plus data-icon="inline-start" /> <span>Create</span>
       </Button>
@@ -418,7 +418,7 @@ export function MobileTabBar({
       <div className="grid place-items-center">
         <Button
           className="app-create"
-          aria-label="Create a task, proof, check-in, or streak"
+          aria-label="Create a task, proof, check-in, streak, or screen-time post"
           onClick={() => openComposer()}
         >
           <Plus strokeWidth={2.2} />

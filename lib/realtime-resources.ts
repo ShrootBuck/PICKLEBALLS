@@ -64,14 +64,14 @@ export function mutationResources(url: string): RealtimeResource[] | undefined {
   if (path.startsWith("/api/notifications")) return ["notifications"];
   if (path.startsWith("/api/commitments") || path.startsWith("/api/proofs"))
     return ["tasks", "feed"];
-  if (path.startsWith("/api/post-approvals")) return ["feed", "comments"];
+  if (path.startsWith("/api/post-reviews"))
+    return ["feed", "comments", "tasks"];
   if (path.startsWith("/api/replies")) return ["comments", "feed"];
   if (path.startsWith("/api/likes")) return ["feed"];
   if (path.startsWith("/api/streaks")) return ["streaks", "feed"];
   if (path.startsWith("/api/screen-time")) return ["screen-time", "feed"];
   if (path.startsWith("/api/bucket-list")) return ["bucket-list"];
-  if (path.startsWith("/api/check-in") || path.startsWith("/api/mood"))
-    return ["feed"];
+  if (path.startsWith("/api/mood")) return ["feed"];
   if (path.startsWith("/api/settings")) return ["profile"];
   if (
     path.startsWith("/api/push") ||

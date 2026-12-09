@@ -18,7 +18,7 @@ import {
 import {
   assertCircleMember,
   countProofsAwaitingVerdict,
-  getFeedPage,
+  getPost,
   getSocialMembers,
   socialTaskInclude,
   toSocialTask,
@@ -69,12 +69,11 @@ async function todayData(
       }),
       db.checkInUpdate.findFirst({
         where: {
-          circleId,
-          userId,
+          post: { circleId, authorId: userId },
           day: requireDateKey(day),
           valence: { not: null },
         },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        orderBy: [{ post: { createdAt: "desc" } }, { id: "desc" }],
         select: { valence: true },
       }),
       db.membership.count({ where: { circleId } }),
@@ -110,7 +109,7 @@ async function screenTimeData(
     db.screenTimeSubmission.findMany({
       where: {
         circleId,
-        id: { notIn: hidden.ids("screen-time") },
+        id: { notIn: hidden.ids("post") },
         userId: { notIn: hidden.users },
         weekStart: { in: [requireDateKey(week), requireDateKey(previous)] },
       },
@@ -188,7 +187,7 @@ export async function GET(
             ...socialTaskInclude,
             proofs: {
               ...socialTaskInclude.proofs,
-              where: { replacedById: null, id: { notIn: hidden.ids("proof") } },
+              where: { replacedById: null, id: { notIn: hidden.ids("post") } },
             },
           },
         });
@@ -202,25 +201,33 @@ export async function GET(
         return json({
           day: selectedDay,
           members: await getSocialMembers(circleId, selectedDay, userId),
-          updates: await getPrisma().checkInUpdate.findMany({
-            where: {
-              circleId,
-              day: requireDateKey(selectedDay),
-              userId: { notIn: hidden.users },
-              id: { notIn: hidden.ids("check-in") },
-            },
-            select: {
-              id: true,
-              userId: true,
-              journal: true,
-              blocker: true,
-              signal: true,
-              valence: true,
-              createdAt: true,
-            },
-            orderBy: { createdAt: "desc" },
-            take: 200,
-          }),
+          updates: (
+            await getPrisma().post.findMany({
+              where: {
+                circleId,
+                kind: "CHECK_IN",
+                checkIn: { is: { day: requireDateKey(selectedDay) } },
+                authorId: { notIn: hidden.users },
+                id: { notIn: hidden.ids("post") },
+              },
+              select: {
+                id: true,
+                authorId: true,
+                body: true,
+                createdAt: true,
+                checkIn: { select: { signal: true, valence: true } },
+              },
+              orderBy: { createdAt: "desc" },
+              take: 200,
+            })
+          ).map((post) => ({
+            id: post.id,
+            userId: post.authorId,
+            journal: post.body,
+            signal: post.checkIn?.signal ?? "YAY",
+            valence: post.checkIn?.valence ?? null,
+            createdAt: post.createdAt,
+          })),
         });
       }
       case "activity":
@@ -264,22 +271,9 @@ export async function GET(
       case "changelog":
         return json(changelogEntries);
       case "post": {
-        const kind = query.get("kind");
-        if (
-          !id ||
-          !["proof", "check-in", "streak", "screen-time"].includes(kind ?? "")
-        )
-          break;
-        const result = await getFeedPage({
-          viewerId: userId,
-          circleId,
-          proofIds: kind === "proof" ? [id] : [],
-          checkInIds: kind === "check-in" ? [id] : [],
-          streakEventIds: kind === "streak" ? [id] : [],
-          screenTimeIds: kind === "screen-time" ? [id] : [],
-          includeReplaced: true,
-        });
-        if (result.items[0]) return json(result.items[0]);
+        if (!id) break;
+        const post = await getPost(userId, circleId, id);
+        if (post) return json(post);
         break;
       }
     }

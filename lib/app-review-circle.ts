@@ -9,6 +9,7 @@ import {
   hashInviteToken,
   inviteLifetimeMs,
 } from "@/lib/invites";
+import { createPost } from "@/lib/posts";
 import { getPrisma } from "@/lib/prisma";
 import { reviewPeerPrefix } from "@/lib/review-peer";
 import { taskDeadline } from "@/lib/task-policy";
@@ -60,14 +61,20 @@ export async function provisionReviewCircle() {
         status: "AWAITING_REVIEW",
       },
     });
+    // The reviewer joins later, so the proof waits for their verdict.
+    const post = await createPost(tx, {
+      kind: "PROOF",
+      circleId,
+      authorId: peerId,
+      body: "I finished the lighting pass on the glass render.",
+      createdAt: now,
+      requiredApprovals: 1,
+    });
     await tx.taskProof.create({
       data: {
+        id: post.id,
         commitmentId: commitment.id,
-        circleId,
-        ownerId: peerId,
         isLate: false,
-        submittedAt: now,
-        ownerNote: "I finished the lighting pass on the glass render.",
         image: {
           create: {
             data: image,

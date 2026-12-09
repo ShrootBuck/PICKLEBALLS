@@ -20,10 +20,18 @@ mock.module("@/lib/auth", () => ({
   },
 }));
 const { getPrisma } = await import("@/lib/prisma");
-const { createCommitment, submitProof, reviewProof } = await import(
-  "@/lib/tasks"
-);
-const { getProofDiscussion } = await import("@/lib/proof-discussion");
+const { createCommitment, submitProof } = await import("@/lib/tasks");
+const { reviewPost } = await import("@/lib/post-approvals");
+const reviewProof = (
+  id: string,
+  reviewerId: string,
+  circleId: string,
+  input: {
+    decision: "APPROVED" | "CHALLENGED";
+    note: string;
+    mediaIds?: string[];
+  },
+) => reviewPost(reviewerId, circleId, { id, revision: 0, ...input });
 const { authorizedMedia } = await import("@/lib/media-access");
 const { deleteContent, deleteOwnAccount } = await import("@/lib/deletions");
 const db = getPrisma();
@@ -95,11 +103,13 @@ for (const decision of ["APPROVED", "CHALLENGED"] as const) {
       note: "See the attached work.",
       mediaIds,
     });
-    expect(review.mediaIds).toEqual(mediaIds);
-    const discussion = await getProofDiscussion(circle, posted.id);
-    expect(
-      discussion.verdicts.find((v) => v.id === review.id)?.mediaIds,
-    ).toEqual(mediaIds);
+    // The verdict is a comment on the post, carrying the attachments.
+    const verdict = await db.socialReply.findUniqueOrThrow({
+      where: { id: review.replyId },
+    });
+    expect(verdict.postId).toBe(posted.id);
+    expect(verdict.reviewDecision).toBe(decision);
+    expect(verdict.mediaIds).toEqual(mediaIds);
     for (const id of mediaIds) {
       expect(
         (await db.mediaUpload.findUniqueOrThrow({ where: { id } })).claimed,
@@ -108,7 +118,7 @@ for (const decision of ["APPROVED", "CHALLENGED"] as const) {
       expect(await authorizedMedia(headers(outsider, other), id)).toBeNull();
       expect(await authorizedMedia(new Headers(), id)).toBeNull();
     }
-    await deleteContent("proof", posted.id, owner, circle);
+    await deleteContent("post", posted.id, owner, circle);
     expect(
       await db.mediaUpload.count({ where: { id: { in: mediaIds } } }),
     ).toBe(0);
@@ -146,11 +156,11 @@ test("invalid attachment sets roll back all claims and leave proof reviewable", 
       (await db.mediaUpload.findUniqueOrThrow({ where: { id: valid } }))
         .claimed,
     ).toBe(false);
+    expect(await db.postApproval.count({ where: { postId: posted.id } })).toBe(
+      0,
+    );
     expect(
-      await db.taskProofReview.count({ where: { proofId: posted.id } }),
-    ).toBe(0);
-    expect(
-      (await db.taskProof.findUniqueOrThrow({ where: { id: posted.id } }))
+      (await db.post.findUniqueOrThrow({ where: { id: posted.id } }))
         .reviewStatus,
     ).toBe("PENDING");
   }
@@ -177,7 +187,10 @@ test("legacy text-only reviews still default to no attachments", async () => {
     decision: "APPROVED",
     note: "All there.",
   });
-  expect(review.mediaIds).toEqual([]);
+  expect(
+    (await db.socialReply.findUniqueOrThrow({ where: { id: review.replyId } }))
+      .mediaIds,
+  ).toEqual([]);
 });
 
 test("account deletion erases review attachments but retains the shared verdict", async () => {
@@ -198,13 +211,14 @@ test("account deletion erases review attachments but retains the shared verdict"
     },
   });
   await deleteOwnAccount(reviewer, sessionId, "DELETE");
-  const retained = await db.taskProofReview.findUniqueOrThrow({
-    where: { id: review.id },
+  const retained = await db.postApproval.findFirstOrThrow({
+    where: { postId: posted.id },
   });
   expect(retained.decision).toBe("APPROVED");
   expect(retained.reviewerId).toBeNull();
-  expect(retained.note).toBeNull();
-  expect(retained.mediaIds).toEqual([]);
+  expect(retained.note).toBe("");
+  // The written verdict goes with the account; the counted approval stays.
+  expect(await db.socialReply.count({ where: { id: review.replyId } })).toBe(0);
   expect(await db.mediaUpload.findUnique({ where: { id } })).toBeNull();
   expect(await db.taskProof.count({ where: { id: posted.id } })).toBe(1);
 });

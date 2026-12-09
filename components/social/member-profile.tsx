@@ -135,10 +135,10 @@ export async function MemberProfile({
       },
       include: socialTaskInclude,
     }),
-    getPrisma().taskProofReview.count({
+    getPrisma().postApproval.count({
       where: {
         reviewerId: id,
-        circleId,
+        post: { circleId },
         createdAt: {
           gte: dayStart(monday, membership.circle.timeZone),
           lt: dayStart(nextMonday, membership.circle.timeZone),

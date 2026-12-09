@@ -27,7 +27,13 @@ export async function queueProof(
       throw new DomainError("This task already has proof processing.", 409);
     const task = await tx.commitment.findFirst({
       where: { id: taskId, userId: ownerId, circleId },
-      include: { proofs: { where: { replacedById: null }, take: 1 } },
+      include: {
+        proofs: {
+          where: { replacedById: null },
+          take: 1,
+          include: { post: { select: { reviewStatus: true } } },
+        },
+      },
     });
     if (!task) throw new DomainError("Task not found.", 404);
     if (note && note.length > 500)
@@ -37,7 +43,7 @@ export async function queueProof(
         "The submission window is closed. Missed tasks cannot receive new or replacement proof.",
         409,
       );
-    if (task.proofs[0] && task.proofs[0].reviewStatus !== "CHALLENGED")
+    if (task.proofs[0] && task.proofs[0].post.reviewStatus !== "CHALLENGED")
       throw new DomainError(
         "This task already has proof waiting on a verdict.",
         409,
