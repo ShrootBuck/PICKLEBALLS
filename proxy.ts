@@ -33,7 +33,8 @@ export function proxy(request: NextRequest) {
   const hasSession = SESSION_COOKIES.some((name) => request.cookies.has(name));
   const publisherHome = path === "/" && !hasSession;
   const publisherFeed = path === "/feed" && hasSession;
-  if (publisherHome || publisherFeed || path === "/changelog") {
+  const publicDemo = path === "/demo" || path.startsWith("/demo/");
+  if (publisherHome || publisherFeed || publicDemo || path === "/changelog") {
     const forwarded = new Headers(request.headers);
     forwarded.delete("x-publisher-nonce");
     const live =

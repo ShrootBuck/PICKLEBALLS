@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1796974385559,
+    title: "Explore a demo circle",
+    description:
+      "Visit [the after-school crew](/demo) before signing up. Browse a month of posts from four fictional friends, open their proof, and try reviewing a task yourself.",
+  },
+  {
     timestamp: 1796793943831,
     title: "Post screen time from the plus button",
     description:

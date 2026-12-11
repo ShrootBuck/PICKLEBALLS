@@ -3,13 +3,24 @@ import { NextRequest } from "next/server";
 import { proxy } from "../proxy";
 
 test("public pages are open while private pages and APIs require a session", () => {
-  for (const path of ["/", "/privacy", "/changelog"])
+  for (const path of [
+    "/",
+    "/privacy",
+    "/changelog",
+    "/demo",
+    "/demo/posts/physics-problem-set",
+  ])
     expect(
       proxy(new NextRequest(`https://pickle-balls.com${path}`)).headers.get(
         "x-middleware-next",
       ),
     ).toBe("1");
-  for (const path of ["/privacy/private", "/posts/proof/example", "/feed"]) {
+  for (const path of [
+    "/privacy/private",
+    "/demolition",
+    "/posts/proof/example",
+    "/feed",
+  ]) {
     const response = proxy(new NextRequest(`https://pickle-balls.com${path}`));
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(

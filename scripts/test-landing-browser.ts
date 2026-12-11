@@ -83,8 +83,10 @@ try {
     await page.locator("main").innerText(),
     /focus timer|24:08/i,
   );
-  await page.getByRole("link", { name: "Take a look" }).click();
-  await page.waitForURL(`${app}/#how-it-works`);
+  await page.getByRole("link", { name: "Explore a demo circle" }).click();
+  await page.waitForURL(`${app}/demo`);
+  await page.getByRole("heading", { name: "Circle feed" }).waitFor();
+  await page.goto(app);
   const question = page.getByRole("button", {
     name: "What do I need to get started?",
   });

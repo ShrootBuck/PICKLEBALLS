@@ -1,5 +1,4 @@
 import {
-  ArrowDown,
   ArrowRight,
   Check,
   CheckCheck,
@@ -118,9 +117,9 @@ function DayPreview() {
               </h2>
             </div>
             <span className="landing-preview-date">
-              TUE
+              FRI
               <br />
-              <strong>20</strong>
+              <strong>11</strong>
             </span>
           </div>
           <div className="landing-proof">
@@ -133,7 +132,12 @@ function DayPreview() {
             </div>
             <div className="mt-5 flex items-end justify-between gap-3">
               <div>
-                <p className="text-sm">Physics problem set</p>
+                <a
+                  className="text-sm hover:underline"
+                  href="/demo/posts/physics-problem-set"
+                >
+                  Physics problem set
+                </a>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Finished the last problem. Here's the work.
                 </p>
@@ -290,10 +294,10 @@ export function LandingPage() {
               <a
                 data-slot="button"
                 className={buttonVariants({ variant: "ghost", size: "lg" })}
-                href="#how-it-works"
+                href="/demo"
               >
-                Take a look
-                <ArrowDown data-icon="inline-end" />
+                Explore a demo circle
+                <ArrowRight data-icon="inline-end" />
               </a>
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
