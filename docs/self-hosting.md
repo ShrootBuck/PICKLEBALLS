@@ -97,12 +97,6 @@ Garage's admin API have no published host ports or public application routes.
 Garage's required auxiliary template hostnames are `garage-web.localhost` and
 `garage-admin.localhost`, with no public DNS or tunnel route.
 
-The ad frame runs at `https://ads.pickle-balls.com/ad-frame.html`. Install
-`deploy/traefik-ads.yml` in the same dynamic configuration directory as the
-realtime router. It exposes only the embed and strips credentials before
-forwarding. The separate origin lets ad scripts use their own browser storage
-while keeping the signed-in page behind the browser's same-origin policy.
-
 The live Traefik file `/data/coolify/proxy/dynamic/pickleballs-media.yml`
 comes from `deploy/traefik-media.yml`. Its higher-priority S3 router bypasses
 Coolify's generated gzip middleware and sends `Cache-Control: private, no-store,

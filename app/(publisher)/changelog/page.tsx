@@ -2,7 +2,6 @@ import "katex/dist/katex.min.css";
 import { ScrollText } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { WebAd } from "@/components/ads/web-ad";
 import { ChangelogMarkdown } from "@/components/changelog-markdown";
 import { PageHeader } from "@/components/layout/page-header";
 import {
@@ -72,11 +71,7 @@ function groupByDay(
 }
 
 export default async function ChangelogPage() {
-  const requestHeaders = await headers();
-  const showAds =
-    requestHeaders.has("x-publisher-nonce") ||
-    process.env.PB_TEST_DATABASE === "disposable-docker";
-  const context = await getRequestMembership(requestHeaders);
+  const context = await getRequestMembership(await headers());
   const timeZone = context?.membership.circle.timeZone ?? "America/Phoenix";
   const groups = groupByDay(changelogEntries, Date.now(), timeZone);
 
@@ -89,7 +84,6 @@ export default async function ChangelogPage() {
         Pickle Balls
       </a>
       <PageHeader title="Changelog" />
-      {showAds && <WebAd placement="banner" />}
       {groups.length === 0 ? (
         <Empty>
           <EmptyHeader>

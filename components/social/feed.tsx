@@ -2,7 +2,6 @@
 
 import { Camera } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { WebAd } from "@/components/ads/web-ad";
 import { PostCard } from "@/components/social/post-card";
 import { useSocial } from "@/components/social/social-provider";
 import { SoloInviteActions } from "@/components/social/solo-invite";
@@ -26,14 +25,12 @@ export function Feed({
   memberId,
   reviewOnly = false,
   timelineOnly = false,
-  webAds = false,
   ad,
 }: {
   initial: FeedPage;
   memberId?: string;
   reviewOnly?: boolean;
   timelineOnly?: boolean;
-  webAds?: boolean;
   ad?: React.ReactElement | null;
 }) {
   const { feeds, openComposer, postRevision, solo } = useSocial();
@@ -197,17 +194,9 @@ export function Feed({
       }
     />
   ));
-  const stream = cards.flatMap((card, index) => {
-    if (!webAds) return [card];
-    // The existing AdSense placement takes the tenth post's single ad slot.
-    if (index === 9 && ad) return [card, ad];
-    const placement = index % 2 === 0 ? "native" : "rectangle";
-    return [
-      card,
-      // biome-ignore lint/suspicious/noArrayIndexKey: Ad frames belong to feed positions so new posts do not remount every loaded ad.
-      <WebAd key={`web-ad-${index}`} placement={placement} />,
-    ];
-  });
+  if (ad && cards.length >= 2) {
+    cards.splice(Math.min(3, Math.floor(cards.length / 2)), 0, ad);
+  }
 
   return (
     <section
@@ -256,7 +245,7 @@ export function Feed({
         </Alert>
       )}
       {page.items.length ? (
-        stream
+        cards
       ) : (
         <Empty className="py-12">
           <EmptyHeader>

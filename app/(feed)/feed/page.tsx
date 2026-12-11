@@ -56,9 +56,6 @@ export default async function FeedPage() {
       <Feed
         initial={feed}
         timelineOnly
-        webAds={
-          Boolean(nonce) || process.env.PB_TEST_DATABASE === "disposable-docker"
-        }
         ad={nonce ? <FeedAd key="feed-ad" nonce={nonce} /> : null}
       />
     </>

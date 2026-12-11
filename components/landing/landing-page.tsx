@@ -218,7 +218,7 @@ function DayPreview() {
   );
 }
 
-export function LandingPage({ banner }: { banner?: ReactNode } = {}) {
+export function LandingPage() {
   return (
     <div className="public-brand landing-page">
       <a href="#main" className="skip-link">
@@ -342,7 +342,6 @@ export function LandingPage({ banner }: { banner?: ReactNode } = {}) {
             )}
           </div>
         </section>
-        {banner}
         <section
           className="landing-circle-section landing-container"
           aria-labelledby="circle-title"

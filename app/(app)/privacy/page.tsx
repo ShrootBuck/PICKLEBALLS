@@ -29,7 +29,7 @@ export default function PrivacyPage() {
           Privacy policy
         </h1>
         <p className="text-sm text-muted-foreground">
-          Updated December 10, 2026
+          Updated December 6, 2026
         </p>
         <p>
           Pickle Balls is a project operated by Zayd Krunz. This page explains
@@ -111,12 +111,6 @@ export default function PrivacyPage() {
           show ads and may use page content to select them. Pickle Balls does
           not send your profile, circle ID, or post text as ad targeting
           parameters.
-        </p>
-        <p>
-          On the website, Adsterra also supplies banners on the homepage and
-          changelog, and ads between feed posts. Loading an ad shares your IP
-          address and browser details with the ad provider. Ads load in isolated
-          frames. The native iOS app is ad-free.
         </p>
         <p>
           Manage personalized ads in{" "}
