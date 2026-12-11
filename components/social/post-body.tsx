@@ -163,8 +163,7 @@ export function PostStatus({ post }: { post: InteractivePost }) {
         "Expired"
       ) : post.reviewStatus === "APPROVED" ? (
         <>
-          <BadgeCheck data-icon="inline-start" />{" "}
-          {post.autoApprovedAt ? "Auto-approved" : "Verified"}
+          <BadgeCheck data-icon="inline-start" /> Verified
         </>
       ) : post.reviewStatus === "CHALLENGED" ? (
         "Challenged"
@@ -194,11 +193,6 @@ export function PostBody({ post }: { post: InteractivePost }) {
       {post.body && (
         <p className="social-post-caption">
           <MentionText>{post.body}</MentionText>
-        </p>
-      )}
-      {post.verifiedBy && post.reviewStatus === "APPROVED" && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Verified by {post.verifiedBy}
         </p>
       )}
     </>
