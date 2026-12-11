@@ -198,12 +198,15 @@ export function Feed({
     />
   ));
   const stream = cards.flatMap((card, index) => {
-    // Count posts across the entire loaded timeline, including older pages.
-    if (!webAds || index < 1 || (index - 1) % 4 !== 0) return [card];
-    const slot = (index - 1) / 4;
-    if (slot === 2 && ad) return [card, ad];
-    const placement = slot % 2 === 0 ? "native" : "rectangle";
-    return [card, <WebAd key={`web-ad-${slot}`} placement={placement} />];
+    if (!webAds) return [card];
+    // The existing AdSense placement takes the tenth post's single ad slot.
+    if (index === 9 && ad) return [card, ad];
+    const placement = index % 2 === 0 ? "native" : "rectangle";
+    return [
+      card,
+      // biome-ignore lint/suspicious/noArrayIndexKey: Ad frames belong to feed positions so new posts do not remount every loaded ad.
+      <WebAd key={`web-ad-${index}`} placement={placement} />,
+    ];
   });
 
   return (

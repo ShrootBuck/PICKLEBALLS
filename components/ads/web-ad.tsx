@@ -29,7 +29,7 @@ export function WebAd({
         placement === "banner"
           ? bannerForWidth(width)
           : placement === "rectangle" && width < 300
-            ? null
+            ? "native"
             : placement,
       );
     });

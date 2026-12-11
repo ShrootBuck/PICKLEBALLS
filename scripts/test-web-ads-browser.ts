@@ -70,20 +70,17 @@ try {
     await page.goto(`${origin}/feed`);
     await render(0, "native", "feed-native");
     await render(1, "rectangle", "feed-rectangle");
-    const counts = await slot.evaluateAll((nodes) =>
-      nodes.slice(0, 2).map((node) => {
-        let posts = 0;
-        for (
-          let prev = node.previousElementSibling;
-          prev;
-          prev = prev.previousElementSibling
-        ) {
-          if (prev.matches(".social-post")) posts++;
-        }
-        return posts;
-      }),
+    const posts = page.locator(".feed-stream > .social-post");
+    const count = await posts.count();
+    assert(count >= 2);
+    assert.equal(await slot.count(), count);
+    assert(
+      await posts.evaluateAll((nodes) =>
+        nodes.every((post) =>
+          post.nextElementSibling?.matches("[data-web-ad]"),
+        ),
+      ),
     );
-    assert.deepEqual(counts, [2, 6]);
     assert.deepEqual(errors, []);
     await page.close();
     console.log(
