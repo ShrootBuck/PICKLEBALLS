@@ -81,6 +81,17 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/ad-frame.html",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin" },
+          {
+            key: "Content-Security-Policy",
+            value: `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src https:; script-src 'unsafe-inline' https:${process.env.PB_TEST_DATABASE === "disposable-docker" ? " http://127.0.0.1:3318" : ""}; style-src 'unsafe-inline' https:; img-src https: data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'`,
+          },
+        ],
+      },
+      {
         source: "/sw.js",
         headers: [
           {

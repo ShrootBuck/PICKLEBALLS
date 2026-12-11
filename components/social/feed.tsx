@@ -2,6 +2,7 @@
 
 import { Camera } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { WebAd } from "@/components/ads/web-ad";
 import { PostCard } from "@/components/social/post-card";
 import { useSocial } from "@/components/social/social-provider";
 import { SoloInviteActions } from "@/components/social/solo-invite";
@@ -25,12 +26,14 @@ export function Feed({
   memberId,
   reviewOnly = false,
   timelineOnly = false,
+  webAds = false,
   ad,
 }: {
   initial: FeedPage;
   memberId?: string;
   reviewOnly?: boolean;
   timelineOnly?: boolean;
+  webAds?: boolean;
   ad?: React.ReactElement | null;
 }) {
   const { feeds, openComposer, postRevision, solo } = useSocial();
@@ -194,9 +197,14 @@ export function Feed({
       }
     />
   ));
-  if (ad && cards.length >= 2) {
-    cards.splice(Math.min(3, Math.floor(cards.length / 2)), 0, ad);
-  }
+  const stream = cards.flatMap((card, index) => {
+    // Count posts across the entire loaded timeline, including older pages.
+    if (!webAds || index < 1 || (index - 1) % 4 !== 0) return [card];
+    const slot = (index - 1) / 4;
+    if (slot === 2 && ad) return [card, ad];
+    const placement = slot % 2 === 0 ? "native" : "rectangle";
+    return [card, <WebAd key={`web-ad-${slot}`} placement={placement} />];
+  });
 
   return (
     <section
@@ -245,7 +253,7 @@ export function Feed({
         </Alert>
       )}
       {page.items.length ? (
-        cards
+        stream
       ) : (
         <Empty className="py-12">
           <EmptyHeader>

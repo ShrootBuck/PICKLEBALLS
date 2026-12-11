@@ -227,6 +227,18 @@ try {
       port: 3318,
       async fetch(request) {
         const url = new URL(request.url);
+        if (url.pathname === "/fixture-ad.js") {
+          return new Response(
+            `
+const sample = document.createElement("div");
+sample.style.cssText = "width:100%;height:" + (window.atOptions?.height || 160) + "px;display:grid;place-content:center;text-align:center;background:#e4ebde;color:#203725;font:600 15px system-ui";
+sample.textContent = window.atOptions ? "Banner ad preview" : "Native ad preview";
+(document.querySelector('[id^="container-"]') || document.body).append(sample);`,
+            {
+              headers: { "Content-Type": "text/javascript" },
+            },
+          );
+        }
         if (url.pathname === "/login") {
           const requested = url.searchParams.get("user") ?? "you";
           const userId = `demo-${["you", "eddie", "sam", "jules"].includes(requested) ? requested : "you"}`;
