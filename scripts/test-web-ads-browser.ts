@@ -26,11 +26,32 @@ try {
       const frame = target.locator(`iframe[src$="unit=${format}"]`);
       await frame.waitFor();
       await target.getByText("Advertisement", { exact: true }).waitFor();
+      if (format !== "native") {
+        const bannerBody = frame.contentFrame().locator("body");
+        assert(
+          await bannerBody.evaluate(() => {
+            const descriptor = Object.getOwnPropertyDescriptor(
+              window,
+              "atOptions",
+            );
+            return (
+              descriptor?.configurable === true &&
+              Reflect.deleteProperty(window, "atOptions")
+            );
+          }),
+          "the banner loader must be able to consume and delete its configuration",
+        );
+      }
       assert(
         await frame
           .contentFrame()
           .locator("body")
           .evaluate(() => {
+            if (
+              typeof document.cookie !== "string" ||
+              location.origin === "http://localhost:3317"
+            )
+              return false;
             try {
               void window.parent.document.body;
               return false;
@@ -81,6 +102,21 @@ try {
         ),
       ),
     );
+    if (device === "desktop") {
+      // An unfilled provider iframe has real dimensions even when it is empty.
+      await page.route("**/fixture-ad.js", (route) =>
+        route.fulfill({
+          contentType: "text/javascript",
+          body: 'const emptyFrame = document.createElement("iframe"); emptyFrame.height = "250"; document.body.append(emptyFrame);',
+        }),
+      );
+      await page.goto(`${origin}/changelog`);
+      const emptySlot = slot.first();
+      const wrapper = emptySlot.locator("iframe");
+      await wrapper.contentFrame().locator("body > iframe").waitFor();
+      await wrapper.waitFor({ state: "detached", timeout: 20000 });
+      assert.equal(await emptySlot.innerText(), "");
+    }
     assert.deepEqual(errors, []);
     await page.close();
     console.log(

@@ -59,6 +59,10 @@ const nextConfig: NextConfig = {
     };
   },
   async headers() {
+    const fixture = process.env.PB_TEST_DATABASE === "disposable-docker";
+    const adParent = fixture
+      ? "http://localhost:3317"
+      : "https://pickle-balls.com";
     return [
       {
         source: "/:path*",
@@ -76,7 +80,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: `default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https://cdn.discordapp.com https://*.googleusercontent.com https://fav.farm ${mediaOrigin}; media-src 'self' blob: ${mediaOrigin}; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; connect-src 'self' ${websocketOrigin.origin} ${mediaOrigin}; worker-src 'self' blob:`,
+            value: `default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https://cdn.discordapp.com https://*.googleusercontent.com https://fav.farm ${mediaOrigin}; media-src 'self' blob: ${mediaOrigin}; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; connect-src 'self' ${websocketOrigin.origin} ${mediaOrigin}; worker-src 'self' blob:${fixture ? "; frame-src 'self' http://127.0.0.1:3317" : ""}`,
           },
         ],
       },
@@ -87,7 +91,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin" },
           {
             key: "Content-Security-Policy",
-            value: `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src https:; script-src 'unsafe-inline' https:${process.env.PB_TEST_DATABASE === "disposable-docker" ? " http://127.0.0.1:3318" : ""}; style-src 'unsafe-inline' https:; img-src https: data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'`,
+            value: `sandbox allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src https:; script-src 'unsafe-inline' https:${fixture ? " http://127.0.0.1:3318" : ""}; style-src 'unsafe-inline' https:; img-src https: data:; frame-ancestors ${adParent}; base-uri 'none'; form-action 'none'; object-src 'none'`,
           },
         ],
       },

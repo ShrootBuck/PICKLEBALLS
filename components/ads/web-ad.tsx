@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { type AdUnit, adUnits, bannerForWidth } from "@/lib/web-ads";
+import {
+  type AdUnit,
+  adFrameOrigin,
+  adUnits,
+  bannerForWidth,
+  fixtureAdFrameOrigin,
+} from "@/lib/web-ads";
 
 export function WebAd({
   placement,
@@ -53,13 +59,17 @@ export function WebAd({
 
 function AdFrame({ unit }: { unit: AdUnit }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const origin =
+    window.location.hostname === "pickle-balls.com"
+      ? adFrameOrigin
+      : fixtureAdFrameOrigin;
   const [height, setHeight] = useState(0);
   const [expired, setExpired] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setExpired(true), 15000);
     function receive(event: MessageEvent) {
       if (
-        event.origin !== "null" ||
+        event.origin !== origin ||
         event.source !== frame.current?.contentWindow ||
         event.data?.type !== "pb-ad-height"
       )
@@ -73,8 +83,9 @@ function AdFrame({ unit }: { unit: AdUnit }) {
       window.clearTimeout(timer);
       window.removeEventListener("message", receive);
     };
-  }, []);
-  if (expired && height === 0) return null;
+  }, [origin]);
+  if (window.location.origin === origin || (expired && height === 0))
+    return null;
   const size = adUnits[unit];
   return (
     <>
@@ -84,8 +95,8 @@ function AdFrame({ unit }: { unit: AdUnit }) {
       <iframe
         ref={frame}
         title="Advertisement"
-        src={`/ad-frame.html?unit=${unit}`}
-        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+        src={`${origin}/ad-frame.html?unit=${unit}`}
+        sandbox="allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox"
         referrerPolicy="origin"
         scrolling="no"
         style={{

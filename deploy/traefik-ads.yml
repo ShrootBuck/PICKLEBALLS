@@ -1,0 +1,17 @@
+# Only the public embed is reachable on the ad origin.
+http:
+  routers:
+    pickleballs-ad-frame:
+      entryPoints: [http]
+      rule: Host(`ads.pickle-balls.com`) && Path(`/ad-frame.html`) && (Method(`GET`) || Method(`HEAD`))
+      service: http-0-pjd7ddc7afz1fjxsu9veepnx@docker
+      middlewares: [pickleballs-ad-frame]
+  middlewares:
+    pickleballs-ad-frame:
+      headers:
+        customRequestHeaders:
+          Cookie: ""
+          Authorization: ""
+        customResponseHeaders:
+          Set-Cookie: ""
+          X-Frame-Options: ""

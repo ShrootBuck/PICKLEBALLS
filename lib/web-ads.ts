@@ -1,3 +1,6 @@
+export const adFrameOrigin = "https://ads.pickle-balls.com";
+export const fixtureAdFrameOrigin = "http://127.0.0.1:3317";
+
 // Placement keys from the pickle-balls.com publisher account.
 export const adUnits = {
   native: { key: "c4e2513b8025e5d49ae6e7f0ebba914c", width: 0, height: 0 },
