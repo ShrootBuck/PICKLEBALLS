@@ -23,6 +23,7 @@ describe("app navigation", () => {
     expect(active("/squad?view=log")).toBe("history");
     expect(active("/members/someone?tab=tasks")).toBe("members");
     expect(active("/screen-time?week=2026-10-04")).toBe("screen-time");
+    expect(active("/sleep?day=2026-12-19")).toBe("sleep");
     expect(active("/history?day=2026-10-01")).toBe("history");
     expect(active("/profile?tab=streaks")).toBe("profile");
     expect(active("/settings")).toBe("settings");

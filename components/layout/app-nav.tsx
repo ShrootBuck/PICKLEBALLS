@@ -9,6 +9,7 @@ import {
   History,
   type LucideIcon,
   Menu,
+  Moon,
   Newspaper,
   Plus,
   ScrollText,
@@ -61,6 +62,7 @@ export const navIcons: Record<NavItemId, LucideIcon> = {
   review: CheckCheck,
   members: Users,
   "screen-time": Smartphone,
+  sleep: Moon,
   history: History,
   profile: UserRound,
   settings: Settings,
@@ -307,6 +309,7 @@ export function AppSidebar({
         className="app-sidebar-create"
         onClick={() => openComposer()}
         aria-label="Create a task, proof, check-in, streak, or screen-time post"
+        aria-description="You can also log sleep."
       >
         <Plus data-icon="inline-start" /> <span>Create</span>
       </Button>
@@ -419,6 +422,7 @@ export function MobileTabBar({
         <Button
           className="app-create"
           aria-label="Create a task, proof, check-in, streak, or screen-time post"
+          aria-description="You can also log sleep."
           onClick={() => openComposer()}
         >
           <Plus strokeWidth={2.2} />
@@ -438,7 +442,7 @@ export function SectionTabs({
 }: NavigationProps) {
   // Account destinations live in the account menu and the all-pages drawer.
   if (items.length < 2 || items[0]?.section === "you") return null;
-  const overflow = items.length > 4 ? items.slice(2) : [];
+  const overflow = items.length > 5 ? items.slice(2) : [];
   const primary = overflow.length ? items.slice(0, 2) : items;
   const selected = overflow.find((item) => item.id === active);
   const overflowCount = overflow.reduce(

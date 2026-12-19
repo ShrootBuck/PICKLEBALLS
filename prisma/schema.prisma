@@ -127,6 +127,7 @@ enum AIFeature {
   BLOCKER_COACH
   SCREEN_TIME_EXTRACTION
   GROUP_CHAT
+  SLEEP_EXTRACTION
 }
 
 enum ZedReplyStatus {
@@ -299,6 +300,7 @@ model Membership {
   role      MembershipRole @default(MEMBER)
   createdAt DateTime       @default(now())
   groupReadThrough Int @default(0)
+  sleepEntries SleepEntry[]
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
@@ -306,6 +308,20 @@ model Membership {
   @@id([userId, circleId])
   @@index([userId])
   @@index([circleId])
+}
+
+// One night per wake-up date. Leaving the circle removes this member's sleep history.
+// The image is processed in memory and never becomes a media upload.
+model SleepEntry {
+  userId     String
+  circleId   String
+  wakeDate   DateTime   @db.Date
+  minutes    Int
+
+  membership Membership @relation(fields: [userId, circleId], references: [userId, circleId], onDelete: Cascade)
+
+  @@id([userId, circleId, wakeDate])
+  @@index([circleId, wakeDate])
 }
 
 // Separate from personal invites so older rolling-deploy processes cannot

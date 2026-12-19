@@ -9,6 +9,7 @@ export const realtimeResources = [
   "profile",
   "streaks",
   "screen-time",
+  "sleep",
   "circles",
   "bucket-list",
   "activity",
@@ -39,6 +40,7 @@ export function refreshesRoute(pathname: string, event: RealtimeEvent) {
     return true;
   if (pathname.startsWith("/superadmin")) return true;
   if (pathname.startsWith("/streaks")) return affects(event, "streaks");
+  if (pathname === "/sleep") return affects(event, "sleep");
   if (pathname === "/screen-time") return affects(event, "screen-time");
   if (
     pathname === "/" ||
@@ -69,6 +71,7 @@ export function mutationResources(url: string): RealtimeResource[] | undefined {
   if (path.startsWith("/api/replies")) return ["comments", "feed"];
   if (path.startsWith("/api/likes")) return ["feed"];
   if (path.startsWith("/api/streaks")) return ["streaks", "feed"];
+  if (path === "/api/sleep") return ["sleep"];
   if (path.startsWith("/api/screen-time")) return ["screen-time", "feed"];
   if (path.startsWith("/api/bucket-list")) return ["bucket-list"];
   if (path.startsWith("/api/mood")) return ["feed"];

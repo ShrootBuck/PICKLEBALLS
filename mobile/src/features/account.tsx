@@ -8,6 +8,7 @@ import {
   History,
   LogOut,
   Megaphone,
+  Moon,
   ScrollText,
   Settings as SettingsIcon,
   Shield,
@@ -393,6 +394,7 @@ export function Profile({ id }: { id?: string }) {
               title="Screen time"
               onPress={() => go("/screen-time")}
             />
+            <Row icon={Moon} title="Sleep" onPress={() => go("/sleep")} />
             <Row
               icon={History}
               title="History"

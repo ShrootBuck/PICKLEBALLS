@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1797722283785,
+    title: "Track sleep with your circle",
+    description:
+      "Choose Sleep from the plus menu and upload last night’s Apple Health or Garmin Connect screenshot. AI reads your time asleep. Your circle sees the duration and Pickle Balls never saves the image.",
+  },
+  {
     timestamp: 1796974385559,
     title: "Explore a demo circle",
     description:

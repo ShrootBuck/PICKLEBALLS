@@ -149,7 +149,7 @@ function RootBar() {
           icon="plus"
           variant="prominent"
           tintColor={accent}
-          accessibilityLabel="Create a task, check-in, streak, or screen-time post"
+          accessibilityLabel="Create a task, check-in, streak, screen-time post, or sleep entry"
         >
           <Stack.Toolbar.MenuAction
             icon="checklist"
@@ -174,6 +174,9 @@ function RootBar() {
             onPress={() => setCreate("screen-time")}
           >
             Screen time
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction icon="moon" onPress={() => go("/sleep")}>
+            Sleep
           </Stack.Toolbar.MenuAction>
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>

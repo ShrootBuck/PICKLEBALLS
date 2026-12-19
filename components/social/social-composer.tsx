@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Flame,
   MessageCircle,
+  Moon,
   Plus,
   Smartphone,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import {
 } from "@/components/media/upload-status";
 import { MentionTextarea } from "@/components/mentions/mention-textarea";
 import { ScreenTimeUpload } from "@/components/screen-time/upload";
+import { SleepSheet } from "@/components/sleep/controls";
 import { MoodCheckInSheet } from "@/components/social/mood-check-in";
 import { useSocial } from "@/components/social/social-provider";
 import { TaskRepeatPicker } from "@/components/social/task-repeat-picker";
@@ -65,7 +67,7 @@ import { latestScreenTimeWeek, screenTimeWeekLabel } from "@/lib/screen-time";
 import type { SocialRecurringTask, SocialTask } from "@/lib/social-types";
 import { formatDayShort } from "@/lib/time";
 
-type Mode = "choose" | "task" | "proof" | "check-in" | "screen-time";
+type Mode = "choose" | "task" | "proof" | "check-in" | "screen-time" | "sleep";
 export type ComposerRequest = {
   mode: Mode;
   // The member's current weekly average, when the caller already knows it.
@@ -105,6 +107,13 @@ export function SocialComposer(props: ComposerProps) {
   const [open, setOpen] = useState(true);
   const [taskCount, setTaskCount] = useState(0);
   if (mode === "check-in") return <MoodCheckInSheet onClose={props.onClose} />;
+  if (mode === "sleep")
+    return (
+      <SleepSheet
+        key={`${props.circleId}:${props.day}`}
+        onClose={props.onClose}
+      />
+    );
   if (mode === "screen-time")
     return (
       <ScreenTimeSheet
@@ -486,6 +495,12 @@ function ComposerForm({
                   title: "Post screen time",
                   description: "Share last week’s daily average.",
                   icon: Smartphone,
+                },
+                {
+                  mode: "sleep",
+                  title: "Log sleep",
+                  description: "Share how long you slept last night.",
+                  icon: Moon,
                 },
               ] as const
             ).map((item) => (

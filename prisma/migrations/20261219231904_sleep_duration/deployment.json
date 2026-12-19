@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds a sleep duration table, an AI usage category and a scoped refresh trigger. Existing rows and routes are unchanged. Old clients treat unknown refresh resources as a full refresh. The new endpoint runs inline without worker jobs. Application rollback leaves saved durations intact for roll forward. Removing a membership also removes its private sleep history."
+}

@@ -29,3 +29,17 @@ export type MobileToday = {
   // Optional while older servers overlap a deployment.
   solo?: boolean;
 };
+
+export type SleepBoard = {
+  today: string;
+  day: string;
+  members: {
+    userId: string;
+    name: string;
+    image: string | null;
+    initials: string | null;
+    minutes: number | null;
+  }[];
+  history: { day: string; minutes: number | null }[];
+  average: number | null;
+};

@@ -75,6 +75,7 @@ function dependsOn(path: string): RealtimeResource[] | "never" | "all" {
   if (route === "/api/mobile/history")
     return ["tasks", "feed", "activity", "circles"];
   if (route === "/api/mobile/activity") return ["activity", "tasks", "feed"];
+  if (route === "/api/sleep") return ["sleep", "profile", "circles"];
   if (route.includes("screen-time")) return ["screen-time"];
   if (route === "/api/media/pending") return ["tasks", "feed"];
   if (route.startsWith("/api/media/")) return "never";

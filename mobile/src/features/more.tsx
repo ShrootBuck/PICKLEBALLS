@@ -7,6 +7,7 @@ import {
   moderationPrivacy,
   observePrivacy,
   screenTimeSharing,
+  sleepSharing,
 } from "../../../lib/privacy-disclosures";
 import type { SocialMember } from "../../../lib/social-types";
 import {
@@ -856,7 +857,7 @@ export function ScreenTime() {
 export function Privacy() {
   return (
     <>
-      <Heading title="Privacy policy" detail="Updated December 6, 2026" />
+      <Heading title="Privacy policy" detail="Updated December 19, 2026" />
       <T color={c.muted}>
         Pickle Balls is a project operated by Zayd Krunz. The app uses account
         information and the content you share to provide tasks, habits, and
@@ -888,6 +889,11 @@ export function Privacy() {
           cookies are stored using the device's secure storage.
         </T>
         <T color={c.muted}>{screenTimeSharing}</T>
+        <T color={c.muted}>
+          For Sleep, you can choose to send a screenshot and your account ID to
+          OpenRouter and its DeepSeek provider to extract time asleep.{" "}
+          {sleepSharing}
+        </T>
         <T color={c.muted}>{deliveryPrivacy}</T>
         <T color={c.muted}>{observePrivacy}</T>
         <T color={c.muted}>{moderationPrivacy}</T>
