@@ -17,7 +17,6 @@ import {
   publishMediaPost,
   startPendingMediaPost,
 } from "@/lib/pending-media-post";
-import { autoApprovePendingPosts } from "@/lib/post-approvals";
 import { getPrisma } from "@/lib/prisma";
 import { enqueueJob, type JobPayloads } from "@/lib/queue";
 import { pruneExpiredData } from "@/lib/retention";
@@ -37,7 +36,8 @@ export const handlers = {
   // Drain jobs created before messaging was retired.
   "reply-as-zed": async (_data: JobPayloads["reply-as-zed"]) => {},
   "recover-zed-replies": async () => {},
-  "auto-approve-posts": async () => autoApprovePendingPosts(),
+  // Drain jobs queued before hourly task reconciliation took over all posts.
+  "auto-approve-posts": async () => {},
   "banner-notification": async ({
     deliveryId,
   }: JobPayloads["banner-notification"]) => deliverBannerPush(deliveryId),

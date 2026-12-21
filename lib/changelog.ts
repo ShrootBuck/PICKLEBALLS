@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1797844520519,
+    title: "Fewer approvals each day for every post",
+    description:
+      "Check-ins, streak updates, and screen-time posts now need one fewer approval every 24 hours, just like task proof. Votes still count, and challenged posts stay challenged.",
+  },
+  {
     timestamp: 1797722283785,
     title: "Track sleep with your circle",
     description:

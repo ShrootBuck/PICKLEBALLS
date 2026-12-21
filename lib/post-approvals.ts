@@ -9,21 +9,18 @@ import { notifyReplyReceived, withNotifications } from "@/lib/notifications";
 import { visiblePost } from "@/lib/posts";
 import { postReviewSchema } from "@/lib/schemas";
 import {
-  agedProofTarget,
+  agedApprovalTarget,
   requiredApprovalsForCircle,
   reviewableCommitmentFilter,
   shouldMarkMissed,
 } from "@/lib/task-policy";
 import { serializable } from "@/lib/transaction";
 
-// Posts other than proof auto-approve after a week without a verdict. Proof
-// targets shrink by one a day instead, so tasks settle before they go stale.
-export const autoApprovalDelayMs = 7 * 24 * 60 * 60 * 1000;
-
 type ReviewablePost = {
   kind: "PROOF" | "CHECK_IN" | "STREAK" | "SCREEN_TIME";
   authorId: string;
   createdAt: Date;
+  reviewStartedAt: Date;
   reviewStatus: "PENDING" | "APPROVED" | "CHALLENGED";
   requiredApprovals: number;
   autoApprovedAt: Date | null;
@@ -47,7 +44,10 @@ type ReviewablePost = {
 
 // The target this post needs now. Growth never raises it.
 export function approvalTarget(
-  post: Pick<ReviewablePost, "kind" | "requiredApprovals" | "createdAt">,
+  post: Pick<
+    ReviewablePost,
+    "kind" | "requiredApprovals" | "createdAt" | "reviewStartedAt"
+  >,
   memberCount: number,
   now = new Date(),
 ) {
@@ -57,8 +57,11 @@ export function approvalTarget(
   );
   return {
     base,
-    target:
-      post.kind === "PROOF" ? agedProofTarget(base, post.createdAt, now) : base,
+    target: agedApprovalTarget(
+      base,
+      post.kind === "PROOF" ? post.createdAt : post.reviewStartedAt,
+      now,
+    ),
   };
 }
 
@@ -173,7 +176,7 @@ export function awaitingReviewFrom(viewerId: string) {
   } satisfies Prisma.PostWhereInput;
 }
 
-// Settles posts whose target is met after members leave or proof targets age.
+// Settles posts whose target is met after members leave or posts age.
 // Run inside membership changes so reviews and departures cannot race.
 export async function settlePostApprovalsInTransaction(
   tx: Prisma.TransactionClient,
@@ -254,37 +257,6 @@ export function settlePostApprovals(circleId: string, now = new Date()) {
   return serializable((tx) =>
     settlePostApprovalsInTransaction(tx, circleId, now),
   );
-}
-
-// Bounded transactions let the worker drain a backlog without long locks.
-export async function autoApprovePendingPosts(now = new Date()) {
-  const cutoff = new Date(now.getTime() - autoApprovalDelayMs);
-  let total = 0;
-  for (;;) {
-    const count = await serializable(async (tx) => {
-      const posts = await tx.post.findMany({
-        where: {
-          kind: { not: "PROOF" },
-          reviewStatus: "PENDING",
-          reviewStartedAt: { lte: cutoff },
-        },
-        select: { id: true },
-        take: 100,
-        orderBy: { id: "asc" },
-      });
-      if (posts.length)
-        await tx.post.updateMany({
-          where: {
-            id: { in: posts.map((post) => post.id) },
-            reviewStatus: "PENDING",
-          },
-          data: { reviewStatus: "APPROVED", autoApprovedAt: now },
-        });
-      return posts.length;
-    });
-    total += count;
-    if (!count) return { approved: total };
-  }
 }
 
 // One verdict per member and revision. The note is posted as a comment.

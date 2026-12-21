@@ -120,17 +120,7 @@ if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
       missed: "once",
     },
   );
-  await boss.schedule(
-    "auto-approve-posts",
-    "0 * * * *",
-    {},
-    {
-      tz: "UTC",
-      singletonKey: "schedule",
-      group: { id: "auto-approve-posts" },
-      missed: "once",
-    },
-  );
+  await boss.unschedule("auto-approve-posts");
   await boss.schedule(
     "native-push-receipts",
     "*/5 * * * *",

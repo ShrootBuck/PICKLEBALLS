@@ -9,12 +9,9 @@ if (
   throw new Error("Use the disposable integration database.");
 mock.module("server-only", () => ({}));
 const { getPrisma } = await import("@/lib/prisma");
-const {
-  autoApprovalDelayMs,
-  autoApprovePendingPosts,
-  reviewPost,
-  settlePostApprovals,
-} = await import("@/lib/post-approvals");
+const { approvalTarget, reviewPost, settlePostApprovals } = await import(
+  "@/lib/post-approvals"
+);
 const { publishScreenTime } = await import("@/lib/screen-time-server");
 const { serializable } = await import("@/lib/transaction");
 const publishScreenTimeForTest = (
@@ -262,6 +259,11 @@ test("screen-time replacement archives old votes and rejects stale evidence", as
   expect(
     await db.socialReply.findFirst({ where: { postId: submission.id } }),
   ).toMatchObject({ reviewDecision: "APPROVED" });
+  await db.post.update({
+    where: { id: submission.id },
+    data: { reviewStartedAt: new Date(Date.now() - 86_400_000) },
+  });
+  expect(approvalTarget(await status(submission.id), 4).target).toBe(2);
   const b = await reading();
   await publishScreenTimeForTest(f.users[0], f.circleId, b.id);
   await expect(approvePost(f.users[2], f.circleId, input)).rejects.toThrow(
@@ -273,6 +275,7 @@ test("screen-time replacement archives old votes and rejects stale evidence", as
     reviewStatus: "PENDING",
     mediaIds: [b.mediaId],
   });
+  expect(approvalTarget(replaced, 4, replaced.reviewStartedAt).target).toBe(3);
   expect(replaced.approvals).toHaveLength(1);
   expect(replaced.approvals[0].active).toBe(false);
   expect(
@@ -321,6 +324,11 @@ test("circle streak posts require approval while private streak events stay inac
     ).items.map((p) => p.kind),
   ).toContain("streak");
   await approvePost(f.users[1], f.circleId, input);
+  await settlePostApprovals(
+    f.circleId,
+    new Date(event.reviewStartedAt.getTime() + 2 * 86_400_000),
+  );
+  expect((await status(event.id)).reviewStatus).toBe("APPROVED");
   await db.streak.update({
     where: { id: streak.id },
     data: { visibility: "PRIVATE" },
@@ -409,22 +417,35 @@ test("challenges preserve votes and discussion, leave Review, and block verifica
   expect(await status(f.post.id)).toMatchObject({ reviewStatus: "CHALLENGED" });
 });
 
-test("seven-day auto approval respects the boundary, challenges, votes, and repeat runs", async () => {
+test("daily approval reduction respects the boundary, challenges, votes, and repeat runs", async () => {
   const f = await fixture();
   const now = new Date();
-  const cutoff = new Date(now.getTime() - autoApprovalDelayMs);
+  const cutoff = new Date(now.getTime() - 2 * 86_400_000);
   await db.post.update({
     where: { id: f.post.id },
     data: { reviewStartedAt: new Date(cutoff.getTime() + 1) },
   });
-  await autoApprovePendingPosts(now);
+  expect(
+    await reviewPost(
+      f.users[1],
+      f.circleId,
+      {
+        ...f.input,
+        decision: "APPROVED",
+      },
+      undefined,
+      now,
+    ),
+  ).toMatchObject({
+    requiredApprovals: 2,
+  });
+  await settlePostApprovals(f.circleId, now);
   expect(await status(f.post.id)).toMatchObject({ reviewStatus: "PENDING" });
-  await approvePost(f.users[1], f.circleId, f.input);
   await db.post.update({
     where: { id: f.post.id },
     data: { reviewStartedAt: cutoff },
   });
-  await autoApprovePendingPosts(now);
+  await settlePostApprovals(f.circleId, now);
   expect(await status(f.post.id)).toMatchObject({
     reviewStatus: "APPROVED",
     autoApprovedAt: now,
@@ -452,12 +473,12 @@ test("seven-day auto approval respects the boundary, challenges, votes, and repe
     where: { id: challenged.post.id },
     data: { reviewStartedAt: cutoff },
   });
-  await autoApprovePendingPosts(now);
+  await settlePostApprovals(challenged.circleId, now);
   expect(await status(challenged.post.id)).toMatchObject({
     reviewStatus: "CHALLENGED",
     autoApprovedAt: null,
   });
-  expect(await autoApprovePendingPosts(now)).toEqual({ approved: 0 });
+  expect(await settlePostApprovals(f.circleId, now)).toEqual({ verified: 0 });
 });
 
 test("aged proof targets verify only current on-time pending task proof, without invented votes", async () => {

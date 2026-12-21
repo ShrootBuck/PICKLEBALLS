@@ -41,7 +41,7 @@ export async function reconcileMissedTasks(circleId: string, now = new Date()) {
   // The hourly pass also adds today's repeating tasks for members who have
   // not opened the app, so a skipped day still counts.
   await scheduleRecurringTasks(circleId, now);
-  // Settles posts whose aged proof target or lowered target is already met.
+  // Settles posts whose target after aging or membership changes is already met.
   await settlePostApprovals(circleId, now);
   const candidates = await getPrisma().commitment.findMany({
     where: {

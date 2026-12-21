@@ -104,7 +104,7 @@ export function shouldMarkMissed(
   );
 }
 
-export function agedProofTarget(
+export function agedApprovalTarget(
   base: number,
   submittedAt: Date,
   now = new Date(),
