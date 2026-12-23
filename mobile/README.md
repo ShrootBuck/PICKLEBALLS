@@ -90,16 +90,17 @@ five minutes after the initial 15-minute receipt delay.
 4. Answer App Privacy using the actual release and third-party services.
    Account-linked data includes names, email addresses, account identifiers,
    photos and videos, posts and replies, task and streak entries, and optional
-   mood and Screen Time submissions. Check health-related entries, device
+   mood, sleep and Screen Time submissions. Check health-related entries, device
    identifiers for push delivery, app interactions, support correspondence,
    and operational diagnostics against Apple's definitions. Review OpenRouter
    and the inference provider's current data practices. Complete the age
    rating, content rights, encryption/export questions, and distribution
    regions for this build. [Apple's data definitions](https://developer.apple.com/app-store/app-privacy-details/)
-5. Follow the [reviewer walkthrough](../docs/app-review.md) to generate
-   a fresh private review circle and prepare review notes. Supply a monitored
-   contact, verify that the invitation still works, select the tested build,
-   and submit for review. [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
+5. Follow the [reviewer walkthrough](../docs/app-review.md) to reuse the
+   isolated App Review circle. Verify the active invitation is in the private
+   review notes and the sign-in instructions match this build. Supply a monitored
+   contact, select the tested build and submit for review.
+   [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
 
 ## Expo Observe
 
