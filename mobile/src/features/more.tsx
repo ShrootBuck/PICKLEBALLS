@@ -709,13 +709,18 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
             photosOnly
             multiple={false}
           />
+          {ids.length > 0 && (
+            <T size={13} color={c.muted}>
+              {screenTimeSharing}
+            </T>
+          )}
           <Button
             label={
               runId
                 ? "Reading screenshot…"
                 : action.busy
                   ? "Starting read…"
-                  : "Post screenshot"
+                  : "Allow AI and post"
             }
             kind="primary"
             disabled={action.busy || !!runId || !ids.length}

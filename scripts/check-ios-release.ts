@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -47,6 +47,25 @@ try {
     "--output",
     archive,
   ]);
+  // Optional native modules can disappear silently while Metro still succeeds.
+  const modules = join(archivedApp, "modules");
+  for (const entry of await readdir(modules, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const directory = join(modules, entry.name);
+    const config = JSON.parse(
+      await readFile(join(directory, "expo-module.config.json"), "utf8"),
+    );
+    if (!config.platforms?.includes("apple")) continue;
+    const files = await readdir(join(directory, "ios"), { recursive: true });
+    if (
+      !files.some((file) => file.endsWith(".podspec")) ||
+      !files.some((file) => /\.(swift|m|mm)$/.test(file))
+    ) {
+      throw new Error(
+        `Incomplete iOS source in the EAS archive for ${entry.name}.`,
+      );
+    }
+  }
   await run(archivedApp, [
     "npm",
     "ci",

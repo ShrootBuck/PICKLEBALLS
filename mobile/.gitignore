@@ -1,6 +1,7 @@
 node_modules/
 .expo/
 dist/
-ios/
-android/
+# Ignore Expo's generated projects, but keep native sources in modules/.
+/ios/
+/android/
 expo-env.d.ts
