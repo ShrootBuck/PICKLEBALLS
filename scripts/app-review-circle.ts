@@ -107,7 +107,15 @@ try {
         [
           "Pickle Balls review access",
           "",
-          "Sign-in is required. Tap Continue with Apple and use your Apple test account. Pickle Balls uses provider sign-in and has no separate username or password. There is no purchase or subscription.",
+          ...(command === "shared"
+            ? [
+                "Tap Demo sign-in next to Privacy on the welcome screen. Enter the username and password in Sign-In Information and tap Sign in to demo. This opens Sunday Studio directly. No invitation or verification code is needed. If already signed in, use Settings > Sign out first.",
+                "",
+                "The shared account can post and review in this sample circle. Use sample data only. Membership and identity changes are disabled on the demo account. There is no purchase or subscription.",
+                "",
+                "Optional separate account for testing ownership, linking or deletion: sign out, tap Continue with Apple and use your Apple test account. Create a separate circle or join the sample below.",
+              ]
+            : ["Tap Continue with Apple and use your Apple test account."]),
           "",
           "If a circle is already open, go to Settings and tap Switch circles. In Your circles, paste this link under Have an invitation? and tap Join circle.",
           review.url,

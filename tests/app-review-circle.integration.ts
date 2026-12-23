@@ -11,9 +11,12 @@ if (
 )
   throw new Error("Use the disposable integration runner.");
 mock.module("server-only", () => ({}));
-const { provisionReviewCircle, revokeReviewAccess } = await import(
-  "@/lib/app-review-circle"
-);
+const {
+  provisionReviewCircle,
+  revokeReviewAccess,
+  issueReviewLogin,
+  revokeReviewLogin,
+} = await import("@/lib/app-review-circle");
 const { getPrisma } = await import("@/lib/prisma");
 const { reserveInvite, redeemReservedInvite } = await import("@/lib/invites");
 const { reviewPost } = await import("@/lib/post-approvals");
@@ -22,6 +25,113 @@ const db = getPrisma();
 afterAll(async () => {
   await db.$disconnect();
 });
+
+test("reviewer credentials issue a scoped member session and revocation ends access", async () => {
+  const { auth } = await import("@/lib/auth");
+  const { createCircle } = await import("@/lib/circles");
+  const { getRequestMembership } = await import("@/lib/request");
+  const { changeCircleLifecycle, deleteOwnAccount } = await import(
+    "@/lib/deletions"
+  );
+  const { createGroupInvite, groupInviteView } = await import(
+    "@/lib/group-invites"
+  );
+  const sample = await provisionReviewCircle();
+  const other = await provisionReviewCircle();
+  const userId = `app-review-member-${sample.id}`;
+  const origin = process.env.BETTER_AUTH_URL || "http://localhost:3317";
+  const post = (path: string, body: unknown, cookie = "") =>
+    auth.handler(
+      new Request(`${origin}/api/auth/${path}`, {
+        method: "POST",
+        // Keep this test's rate limit independent of the local browser fixture.
+        headers: {
+          "content-type": "application/json",
+          origin,
+          cookie,
+          "x-forwarded-for": "192.0.2.48",
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+  try {
+    await revokeReviewAccess(sample.id);
+    const login = await issueReviewLogin(sample.id);
+    await expect(issueReviewLogin(sample.id)).rejects.toThrow(
+      "without a login",
+    );
+    expect(
+      (await post("sign-in/review", { ...login, password: "wrong" })).status,
+    ).toBe(401);
+    expect(
+      (await post("sign-in/review", { ...login, username: "somebody-else" }))
+        .status,
+    ).toBe(401);
+    const signed = await post("sign-in/review", login);
+    expect(signed.status).toBe(200);
+    expect(await signed.json()).toEqual({ success: true });
+    const cookie = signed.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+    const headers = new Headers({ cookie });
+    const session = await auth.api.getSession({ headers });
+    assert.ok(session);
+    expect(session.user.id).toBe(userId);
+    const access = await getRequestMembership(headers);
+    expect(access?.membership.circleId).toBe(sample.circleId);
+    expect(access?.membership.role).toBe("MEMBER");
+    expect(
+      await getRequestMembership(
+        new Headers({ cookie, "x-pb-circle": other.circleId }),
+      ),
+    ).toBeNull();
+    expect(
+      (
+        await post(
+          "link-social",
+          { provider: "discord", callbackURL: origin },
+          cookie,
+        )
+      ).status,
+    ).toBe(403);
+    await expect(createCircle(userId, "Test")).rejects.toThrow("shared demo");
+    await expect(
+      changeCircleLifecycle(userId, sample.circleId, "leave"),
+    ).rejects.toThrow("shared demo");
+    await expect(
+      deleteOwnAccount(userId, session.session.id, "DELETE"),
+    ).rejects.toThrow("shared demo");
+    const link = await groupInviteView(
+      await createGroupInvite(other.circleId, 1),
+      origin,
+      "UTC",
+    );
+    assert.ok(link.url);
+    await expect(
+      joinGroupInvite(link.url.split("/join/")[1], userId),
+    ).rejects.toThrow("shared demo");
+    const claim = await reserveInvite(other.token);
+    assert.ok(claim);
+    await expect(
+      redeemReservedInvite(claim.inviteId, claim.claimNonce, userId),
+    ).rejects.toThrow("shared demo");
+    expect(await db.membership.count({ where: { userId } })).toBe(1);
+    await revokeReviewLogin(sample.id);
+    expect(await auth.api.getSession({ headers })).toBeNull();
+    expect((await post("sign-in/review", login)).status).toBe(401);
+    const replacement = await issueReviewLogin(sample.id);
+    expect(replacement.password === login.password).toBe(false);
+    expect((await post("sign-in/review", replacement)).status).toBe(200);
+  } finally {
+    await db.circle.deleteMany({
+      where: { id: { in: [sample.circleId, other.circleId] } },
+    });
+    await db.user.deleteMany({
+      where: { id: { in: [sample.peerId, other.peerId, userId] } },
+    });
+  }
+}, 15000);
 
 test("standing App Review access reuses one private link and can be revoked independently", async () => {
   const dir = await mkdtemp(join(tmpdir(), "pb-review-"));
