@@ -32,7 +32,7 @@ import {
 } from "../../../lib/sign-in-providers";
 import type { SocialMember } from "../../../lib/social-types";
 import { sourceRepositoryUrl } from "../../../lib/source-code";
-import { auth, localPath } from "../data/api";
+import { auth, localPath, signInToDemo, signOut } from "../data/api";
 import { useAction, useApp, useResource } from "../data/state";
 import { timelapseSupported } from "../data/timelapses";
 import { GithubMark } from "../ui/github-mark";
@@ -68,8 +68,56 @@ import { disconnectPush, PushSettings } from "./push";
 import { Streaks } from "./streaks";
 import { TaskRow } from "./tasks";
 
+function DemoSignIn({ close }: { close: () => void }) {
+  const { reload } = useApp();
+  const a = useAction();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  return (
+    <Sheet title="Demo sign-in" close={close}>
+      <T color={c.muted}>
+        This shared account opens Sunday Studio. Use sample data only. Other
+        reviewers can see what you post.
+      </T>
+      <Field
+        label="Username"
+        value={username}
+        onChangeText={setUsername}
+        autoCorrect={false}
+        autoCapitalize="none"
+        autoComplete="username"
+        maxLength={64}
+      />
+      <Field
+        label="Password"
+        value={password}
+        onChangeText={setPassword}
+        autoCorrect={false}
+        autoCapitalize="none"
+        autoComplete="current-password"
+        secureTextEntry
+        maxLength={128}
+      />
+      <Notice message={a.error} />
+      <Button
+        full
+        label={a.busy ? "Signing in…" : "Sign in to demo"}
+        disabled={a.busy || !username.trim() || !password}
+        onPress={() =>
+          a.run(async () => {
+            await signInToDemo(username, password);
+            setPassword("");
+            await reload();
+          })
+        }
+      />
+    </Sheet>
+  );
+}
+
 export function SignIn({ inviteToken }: { inviteToken?: string }) {
   const { boot, reload } = useApp();
+  const [demoOpen, setDemoOpen] = useState(false);
   const a = useAction();
   const { width } = useWindowDimensions();
   const accent = useAccent();
@@ -214,10 +262,19 @@ export function SignIn({ inviteToken }: { inviteToken?: string }) {
                 label="Privacy"
                 onPress={() => go("/privacy-policy")}
               />
+              {!inviteToken && (
+                <Button
+                  compact
+                  kind="plain"
+                  label="Demo sign-in"
+                  onPress={() => setDemoOpen(true)}
+                />
+              )}
             </View>
           </View>
         </View>
       </View>
+      {demoOpen && <DemoSignIn close={() => setDemoOpen(false)} />}
     </View>
   );
 }
@@ -277,66 +334,70 @@ export function Circles({
           ))}
         </Card>
       )}
-      <Card title="Create a circle">
-        <Field
-          label="Circle name"
-          value={name}
-          onChangeText={setName}
-          maxLength={80}
-        />
-        <Field
-          label="Time zone"
-          value={zone}
-          onChangeText={setZone}
-          autoCapitalize="none"
-        />
-        <Button
-          kind="primary"
-          label="Create circle"
-          disabled={a.busy || !name.trim()}
-          onPress={() =>
-            a.run(async () => {
-              const created = await a.mutate<{ id: string }>(
-                "/api/circles",
-                "POST",
-                { name, timeZone: zone },
-              );
-              await reload();
-              await select(created.id);
-              go("/");
-            })
-          }
-        />
-      </Card>
-      <Card title="Have an invitation?">
-        <Field
-          label="Invite link"
-          placeholder="Paste your invitation"
-          value={link}
-          onChangeText={setLink}
-          autoCapitalize="none"
-        />
-        <Button
-          kind="outline"
-          label="Join circle"
-          disabled={a.busy || !link.trim()}
-          onPress={() =>
-            a.run(async () => {
-              const token = link.trim().includes("/join/")
-                ? link.trim().split("/join/")[1].split(/[?#]/)[0]
-                : link.trim();
-              const joined = await a.mutate<{ circleId: string }>(
-                "/api/circles/join",
-                "POST",
-                { token },
-              );
-              await reload();
-              await select(joined.circleId);
-              go("/");
-            })
-          }
-        />
-      </Card>
+      {!boot?.demo && (
+        <>
+          <Card title="Create a circle">
+            <Field
+              label="Circle name"
+              value={name}
+              onChangeText={setName}
+              maxLength={80}
+            />
+            <Field
+              label="Time zone"
+              value={zone}
+              onChangeText={setZone}
+              autoCapitalize="none"
+            />
+            <Button
+              kind="primary"
+              label="Create circle"
+              disabled={a.busy || !name.trim()}
+              onPress={() =>
+                a.run(async () => {
+                  const created = await a.mutate<{ id: string }>(
+                    "/api/circles",
+                    "POST",
+                    { name, timeZone: zone },
+                  );
+                  await reload();
+                  await select(created.id);
+                  go("/");
+                })
+              }
+            />
+          </Card>
+          <Card title="Have an invitation?">
+            <Field
+              label="Invite link"
+              placeholder="Paste your invitation"
+              value={link}
+              onChangeText={setLink}
+              autoCapitalize="none"
+            />
+            <Button
+              kind="outline"
+              label="Join circle"
+              disabled={a.busy || !link.trim()}
+              onPress={() =>
+                a.run(async () => {
+                  const token = link.trim().includes("/join/")
+                    ? link.trim().split("/join/")[1].split(/[?#]/)[0]
+                    : link.trim();
+                  const joined = await a.mutate<{ circleId: string }>(
+                    "/api/circles/join",
+                    "POST",
+                    { token },
+                  );
+                  await reload();
+                  await select(joined.circleId);
+                  go("/");
+                })
+              }
+            />
+          </Card>
+        </>
+      )}
       <Notice message={a.error} />
     </>
   );
@@ -651,85 +712,95 @@ export function Settings() {
             })}
         </Card>
       </Section>
-      <Section title="Connected accounts">
-        <Card list>
-          {availableProviders(
-            Boolean(boot?.providers.apple),
-            Boolean(boot?.providers.google),
-          ).map((provider) => {
-            const connected = accounts.some(
-              (account) => account.providerId === provider,
-            );
-            return (
-              <Row
-                key={provider}
-                title={providerNames[provider]}
-                detail={
-                  connected ? "Connected" : "Connect another sign-in method"
-                }
-                right={
-                  <Button
-                    compact
-                    kind="outline"
-                    label={connected ? "Disconnect" : "Connect"}
-                    disabled={a.busy || (connected && accounts.length < 2)}
-                    onPress={() =>
-                      a.run(async () => {
-                        const result = connected
-                          ? await auth.unlinkAccount({
-                              accountId:
-                                accounts.find(
-                                  (account) => account.providerId === provider,
-                                )?.id ?? "",
-                            })
-                          : await auth.linkSocial({
-                              provider,
-                              callbackURL:
-                                Platform.OS === "web"
-                                  ? "/settings"
-                                  : Linking.createURL("settings"),
-                            });
-                        if (result.error)
-                          throw new Error(
-                            result.error.message ?? "Could not update account.",
-                          );
-                        const fresh = await auth.listAccounts();
-                        if (fresh.data) setAccounts(fresh.data);
-                      })
-                    }
-                  />
-                }
-              />
-            );
-          })}
-        </Card>
-      </Section>
+      {!boot?.demo && (
+        <Section title="Connected accounts">
+          <Card list>
+            {availableProviders(
+              Boolean(boot?.providers.apple),
+              Boolean(boot?.providers.google),
+            ).map((provider) => {
+              const connected = accounts.some(
+                (account) => account.providerId === provider,
+              );
+              return (
+                <Row
+                  key={provider}
+                  title={providerNames[provider]}
+                  detail={
+                    connected ? "Connected" : "Connect another sign-in method"
+                  }
+                  right={
+                    <Button
+                      compact
+                      kind="outline"
+                      label={connected ? "Disconnect" : "Connect"}
+                      disabled={a.busy || (connected && accounts.length < 2)}
+                      onPress={() =>
+                        a.run(async () => {
+                          const result = connected
+                            ? await auth.unlinkAccount({
+                                accountId:
+                                  accounts.find(
+                                    (account) =>
+                                      account.providerId === provider,
+                                  )?.id ?? "",
+                              })
+                            : await auth.linkSocial({
+                                provider,
+                                callbackURL:
+                                  Platform.OS === "web"
+                                    ? "/settings"
+                                    : Linking.createURL("settings"),
+                              });
+                          if (result.error)
+                            throw new Error(
+                              result.error.message ??
+                                "Could not update account.",
+                            );
+                          const fresh = await auth.listAccounts();
+                          if (fresh.data) setAccounts(fresh.data);
+                        })
+                      }
+                    />
+                  }
+                />
+              );
+            })}
+          </Card>
+        </Section>
+      )}
       <Section title="Account & circle">
         <Card list>
-          <Row
-            title="Switch circles"
-            icon={Users}
-            onPress={() => go("/circles")}
-          />
-          {circle?.role === "OWNER" && (
-            <Row
-              title="Circle settings"
-              icon={Shield}
-              onPress={() => go("/admin")}
-            />
-          )}
-          {circle?.role === "OWNER" ? (
-            <Row
-              title="Transfer ownership"
-              icon={ArrowRightLeft}
-              onPress={() => setForm("transfer")}
-            />
+          {boot?.demo ? (
+            <Row title="Shared demo" detail="Sunday Studio only" icon={Users} />
           ) : (
-            <Row
-              title="Leave circle"
-              icon={LogOut}
-              onPress={() => setForm("leave")}
-            />
+            <>
+              <Row
+                title="Switch circles"
+                icon={Users}
+                onPress={() => go("/circles")}
+              />
+              {circle?.role === "OWNER" && (
+                <Row
+                  title="Circle settings"
+                  icon={Shield}
+                  onPress={() => go("/admin")}
+                />
+              )}
+              {circle?.role === "OWNER" ? (
+                <Row
+                  title="Transfer ownership"
+                  icon={ArrowRightLeft}
+                  onPress={() => setForm("transfer")}
+                />
+              ) : (
+                <Row
+                  title="Leave circle"
+                  icon={LogOut}
+                  onPress={() => setForm("leave")}
+                />
+              )}
+            </>
           )}
           <Row
             title="Safety & moderation"
@@ -745,21 +816,23 @@ export function Settings() {
               a.run(async () => {
                 // Native registration is deleted with the signed-out session.
                 if (Platform.OS === "web") await disconnectPush();
-                await auth.signOut();
+                await signOut();
                 await reload();
-                go("/sign-in");
+                go("/");
               })
             }
           />
-          <Row
-            danger
-            title="Delete my account"
-            icon={Trash2}
-            onPress={() => {
-              setConfirmation("");
-              setForm("delete");
-            }}
-          />
+          {!boot?.demo && (
+            <Row
+              danger
+              title="Delete my account"
+              icon={Trash2}
+              onPress={() => {
+                setConfirmation("");
+                setForm("delete");
+              }}
+            />
+          )}
         </Card>
       </Section>
       <Notice message={a.error} />

@@ -43,6 +43,28 @@ export const auth = createAuthClient({
 // A screen fires several requests at once, so share one Keychain read among
 // them. The short lifetime still picks up sign-in changes almost at once.
 let cookieRead: { at: number; value: Promise<string> } | null = null;
+export async function signOut() {
+  const { error } = await auth.signOut();
+  if (error) throw new Error("Could not sign out. Please try again.");
+  cookieRead = null;
+  known.clear();
+}
+export async function signInToDemo(username: string, password: string) {
+  const { error } = await auth.$fetch("/sign-in/review", {
+    method: "POST",
+    body: { username: username.trim(), password },
+  });
+  if (error)
+    throw new Error(
+      error.status === 429
+        ? "Too many attempts. Try again in a minute."
+        : error.status === 401
+          ? "Check your demo username and password."
+          : "Could not open the demo. Please try again.",
+    );
+  // Expo has saved the new cookie. Do not reuse the cached signed-out read.
+  cookieRead = null;
+}
 function storedCookie() {
   const now = Date.now();
   if (!cookieRead || now - cookieRead.at > 2000)

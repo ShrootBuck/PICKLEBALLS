@@ -10,6 +10,7 @@ import {
 } from "@/lib/group-invites";
 import { getInitials as initialsFor } from "@/lib/names";
 import { getPrisma } from "@/lib/prisma";
+import { requirePersonalAccount } from "@/lib/review-peer";
 
 export const inviteLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 export const inviteClaimLifetimeMs = 10 * 60 * 1000;
@@ -83,6 +84,7 @@ export async function redeemReservedInvite(
   userId: string,
   now = new Date(),
 ) {
+  requirePersonalAccount(userId);
   if (inviteId.startsWith(groupClaimPrefix)) {
     if (!(await findGroupClaim(inviteId, claimNonce, now)))
       throw new Error("Invite is no longer available.");

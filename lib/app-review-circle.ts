@@ -1,7 +1,8 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { hashPassword } from "better-auth/crypto";
 import sharp from "sharp";
 import { removeCircleMember } from "@/lib/circles";
 import {
@@ -11,7 +12,11 @@ import {
 } from "@/lib/invites";
 import { createPost } from "@/lib/posts";
 import { getPrisma } from "@/lib/prisma";
-import { reviewPeerPrefix } from "@/lib/review-peer";
+import {
+  reviewIssuer,
+  reviewMemberPrefix,
+  reviewPeerPrefix,
+} from "@/lib/review-peer";
 import { taskDeadline } from "@/lib/task-policy";
 import { dateKey, requireDateKey } from "@/lib/time";
 
@@ -120,4 +125,63 @@ export async function revokeReviewAccess(id: string) {
   });
   if (match.usedById)
     await removeCircleMember(match.usedById, circleId, peerId);
+}
+
+// Operator-only. The password leaves this function once and cannot be read
+// from the database. Re-issuing requires an explicit revoke first.
+export async function issueReviewLogin(id: string) {
+  const userId = reviewMemberPrefix + id;
+  const circleId = `app-review-circle-${id}`;
+  const username = `review-${id.replaceAll("-", "").slice(0, 12)}`;
+  const password = randomBytes(24).toString("base64url");
+  const hash = await hashPassword(password);
+  await getPrisma().$transaction(async (tx) => {
+    const owner = await tx.membership.findFirst({
+      where: { userId: reviewPeerPrefix + id, circleId, role: "OWNER" },
+      select: { userId: true },
+    });
+    if (!owner) throw new Error("Expected an isolated App Review circle.");
+    const member = await tx.user.upsert({
+      where: { id: userId },
+      create: {
+        id: userId,
+        name: "Demo member",
+        initials: "DM",
+        email: `member-${id}@app-review.invalid`,
+        memberships: { create: { circleId, role: "MEMBER" } },
+      },
+      update: {},
+      select: { memberships: true, accounts: { select: { id: true } } },
+    });
+    if (
+      member.memberships.length !== 1 ||
+      member.memberships[0].circleId !== circleId ||
+      member.memberships[0].role !== "MEMBER" ||
+      member.accounts.length
+    )
+      throw new Error("Expected an isolated demo member without a login.");
+    await tx.account.create({
+      data: {
+        id: randomUUID(),
+        userId,
+        issuer: reviewIssuer,
+        accountId: username,
+        providerId: "app-review",
+        password: hash,
+      },
+    });
+  });
+  return { username, password };
+}
+
+export async function revokeReviewLogin(id: string) {
+  const userId = reviewMemberPrefix + id;
+  return getPrisma().$transaction(async (tx) => {
+    const removed = await tx.account.deleteMany({
+      where: { userId, issuer: reviewIssuer, providerId: "app-review" },
+    });
+    if (removed.count !== 1)
+      throw new Error("No active demo login for this ID.");
+    await tx.session.deleteMany({ where: { userId } });
+  });
 }

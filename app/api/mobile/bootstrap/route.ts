@@ -3,6 +3,7 @@ import { parseActiveCircleId } from "@/lib/circle-cookie";
 import { listMyCircles } from "@/lib/circles";
 import type { MobileBootstrap } from "@/lib/mobile-types";
 import { getPrisma } from "@/lib/prisma";
+import { isReviewMember } from "@/lib/review-peer";
 import { isSuperAdmin } from "@/lib/super-admin";
 
 export async function GET(request: Request) {
@@ -54,6 +55,7 @@ export async function GET(request: Request) {
   return Response.json(
     {
       viewer,
+      ...(isReviewMember(viewer.id) ? { demo: true } : {}),
       circles,
       activeId,
       providers,

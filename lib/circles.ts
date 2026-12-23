@@ -10,6 +10,7 @@ import { requireTimeZoneRuntime } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
 import { settlePostApprovalsInTransaction } from "@/lib/post-approvals";
 import { getPrisma } from "@/lib/prisma";
+import { requirePersonalAccount } from "@/lib/review-peer";
 import { legacyTimeZone, timeZoneSchema } from "@/lib/time-zone-schema";
 import { serializable } from "@/lib/transaction";
 
@@ -46,6 +47,7 @@ export async function createCircle(
   rawName: string,
   rawTimeZone = legacyTimeZone,
 ) {
+  requirePersonalAccount(userId);
   const parsedZone = timeZoneSchema.safeParse(rawTimeZone);
   if (!parsedZone.success) throw new DomainError("Choose a valid time zone.");
   const timeZone = parsedZone.data;

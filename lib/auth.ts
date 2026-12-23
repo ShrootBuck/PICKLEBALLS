@@ -20,7 +20,8 @@ import {
 } from "@/lib/invites";
 import { getInitials as initials } from "@/lib/names";
 import { getPrisma } from "@/lib/prisma";
-import { reviewPeerPrefix } from "@/lib/review-peer";
+import { reviewLogin } from "@/lib/review-login";
+import { isReviewMember, reviewPeerPrefix } from "@/lib/review-peer";
 
 function oauthClaim(state: Awaited<ReturnType<typeof getOAuthState>>) {
   const context = state?.serverContext;
@@ -153,6 +154,7 @@ export const auth = betterAuth({
       if (ctx.path === "/link-social") {
         const session = await getAuthoritativeSessionFromCtx(ctx);
         if (!session) throw new APIError("UNAUTHORIZED");
+        if (isReviewMember(session.user.id)) throw new APIError("FORBIDDEN");
         if (
           Date.now() - new Date(session.session.createdAt).getTime() >=
           10 * 60_000
@@ -235,8 +237,11 @@ export const auth = betterAuth({
   databaseHooks: {
     session: {
       create: {
-        before: async (session) => {
-          if (session.userId.startsWith(reviewPeerPrefix))
+        before: async (session, ctx) => {
+          if (
+            session.userId.startsWith(reviewPeerPrefix) ||
+            (isReviewMember(session.userId) && ctx?.path !== "/sign-in/review")
+          )
             throw new APIError("FORBIDDEN");
         },
       },
@@ -249,7 +254,10 @@ export const auth = betterAuth({
       },
       create: {
         before: async (account) => {
-          if (account.userId.startsWith(reviewPeerPrefix))
+          if (
+            account.userId.startsWith(reviewPeerPrefix) ||
+            isReviewMember(account.userId)
+          )
             throw new APIError("FORBIDDEN");
           // Keep the existing issuer/accountId uniqueness contract while newer
           // Better Auth releases identify accounts by providerId/accountId.
@@ -334,6 +342,7 @@ export const auth = betterAuth({
     window: 60,
     max: 60,
     customRules: {
+      "/sign-in/review": { window: 60, max: 6 },
       "/sign-in/social": { window: 60, max: 8 },
       "/link-social": { window: 60, max: 8 },
       "/callback/discord": { window: 60, max: 12 },
@@ -350,7 +359,7 @@ export const auth = betterAuth({
       disableIpTracking: false,
     },
   },
-  plugins: [expo(), nextCookies()],
+  plugins: [expo(), reviewLogin, nextCookies()],
 });
 
 export type AuthSession = typeof auth.$Infer.Session;

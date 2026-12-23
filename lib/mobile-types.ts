@@ -12,6 +12,7 @@ export type MobileCircle = {
   timeZone: string;
 };
 export type MobileBootstrap = {
+  demo?: boolean;
   viewer: (SocialAuthor & { primaryColor: string }) | null;
   circles: MobileCircle[];
   activeId: string | null;

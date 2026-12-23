@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
 import { DomainError } from "@/lib/errors";
 import { getPrisma } from "@/lib/prisma";
+import { requirePersonalAccount } from "@/lib/review-peer";
 
 export const groupInvitePrefix = "group_";
 export const groupClaimPrefix = "group:";
@@ -113,6 +114,7 @@ export async function joinGroupInvite(
   userId: string,
   now = new Date(),
 ) {
+  requirePersonalAccount(userId);
   return getPrisma().$transaction(async (tx) => {
     const link = await tx.circleInviteLink.findUnique({
       where: { tokenHash: hash(token) },

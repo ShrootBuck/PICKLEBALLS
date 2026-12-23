@@ -10,6 +10,7 @@ import {
 import { touchReplies } from "@/lib/direct-messages";
 import { DomainError } from "@/lib/errors";
 import { settlePostApprovalsInTransaction } from "@/lib/post-approvals";
+import { requirePersonalAccount } from "@/lib/review-peer";
 import { serializable } from "@/lib/transaction";
 
 export async function deletionMembership(
@@ -192,6 +193,7 @@ export async function changeCircleLifecycle(
   confirmation?: string,
   successorId?: string,
 ) {
+  requirePersonalAccount(userId);
   return serializable(
     async (tx) => {
       const member = await deletionMembership(tx, userId, circleId);
@@ -252,6 +254,7 @@ export async function deleteOwnAccount(
   confirmation: string,
   now = new Date(),
 ) {
+  requirePersonalAccount(userId);
   if (confirmation !== "DELETE")
     throw new DomainError("Type DELETE to confirm account deletion.");
   return serializable(

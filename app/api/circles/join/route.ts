@@ -9,6 +9,7 @@ import { hashInviteToken, redeemReservedInvite } from "@/lib/invites";
 import { getPrisma } from "@/lib/prisma";
 import { limitAction } from "@/lib/rate-limit";
 import { hasSameOrigin } from "@/lib/request";
+import { requirePersonalAccount } from "@/lib/review-peer";
 
 const schema = z.object({ token: z.string().min(32).max(200) });
 
@@ -29,6 +30,7 @@ async function handlePOST(request: Request) {
   }
   try {
     const userId = session.user.id;
+    requirePersonalAccount(userId);
     await limitAction(userId, "join", 10, 60_000);
     if (parsed.data.token.startsWith(groupInvitePrefix)) {
       const result = await joinGroupInvite(parsed.data.token, userId);
