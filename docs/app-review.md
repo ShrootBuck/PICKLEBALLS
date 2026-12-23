@@ -1,27 +1,34 @@
 # App Review access
 
-App Review gets a real, isolated circle in production: a reviewer account joins it through a single-use invite, alongside a sample peer and a pending proof. Never provide a personal account, development session cookie, or production administrative credential.
+Apple reviewers use **Continue with Apple** with their own test account. They join **Sunday Studio · App Review** as regular members. This production circle is isolated from personal circles. Its sample owner, Riley, has no login. Never provide a personal account, development session cookie, or production administrative credential.
 
-## Create a review invitation
+## Reuse the App Review circle
 
-After deploying this release, run the command below from the repository root in the worker's environment. The worker image includes the script, image, and database connection. The output path must be new and private. Generate the invitation shortly before submission. Invites expire after seven days, and pending task proof needs one fewer approval for each full day since submission.
+Run the command from the repository root in the deployed worker environment. Supply a new private output path each time. The command returns the existing link while it is active. On first use or after revocation, it creates a fresh isolated circle, disables its single-use invitation and creates one reusable link. The database requires an expiry date, so this operator-only link expires in December 9999. Ordinary group links keep their normal time limits.
 
 ```sh
-bun --conditions=react-server scripts/app-review-circle.ts create /tmp/app-review-notes.txt
+bun --conditions=react-server scripts/app-review-circle.ts shared /tmp/app-review-notes.txt
 ```
 
-Copy the reviewer portion of this private file into App Store Connect review notes. The command prints a review ID and writes the actual invitation only to the new file (mode 0600). Save the ID for revocation. Use a fresh path and circle for each reviewer or re-review.
+The command prints a review ID for revocation. The link goes only into the private file (mode 0600). Copy the reviewer portion into **App Store Connect → App Review Information → Notes**. Omit the operator reference. Verify that the link appears only in the private notes, then delete the temporary copy. Check that the current version has these notes before each submission.
 
-The reviewer signs in normally, pastes the link into **Your circles → Have an invitation?**, and chooses **Join circle**. This admits one reviewer as a regular member of a new isolated circle with a sample peer and pending proof. Their account can create another circle to test ownership. The script creates no session or provider login. The sample peer uses an unverified, unique address under the reserved .invalid domain, and the authentication server rejects account-link and session creation for its user ID.
+Anyone with this link can sign in and join, including future reviewers. Members see each other's posts. Use sample data only. Reviewers paste the link under **Your circles → Have an invitation?** and select **Join circle**. From an open circle, use **Settings → Switch circles** first. Returning members can select the circle directly. Riley's proof can be approved over time, so check the feed even if the review queue is empty. Reviewers can create a separate circle to try owner tools.
 
-To revoke an unused invite or remove the redeemed membership, run:
+To prevent new joins, revoke the shared link. Existing members retain their access. If the link leaks, replace the link in App Store Connect after running `shared` again.
 
 ```sh
+bun --conditions=react-server scripts/app-review-circle.ts revoke-link REVIEW-ID
+```
+
+## Optional single-use access
+
+For a separate reviewer who needs a fresh circle, `create` generates a single-use invitation valid for seven days. The corresponding `revoke` command cancels that invite or removes its redeemed membership. It preserves the account, other memberships and posted material.
+
+```sh
+bun --conditions=react-server scripts/app-review-circle.ts create /tmp/single-review-notes.txt
 bun --conditions=react-server scripts/app-review-circle.ts revoke REVIEW-ID
 ```
 
-Revocation preserves the reviewer's account, other memberships, and posted material. For confidential team use, delete the local credential file when it is no longer needed.
-
 ## Local mobile workflow check
 
-Start the disposable backend with `bun run test:fixture`. From `mobile/`, start Metro with `bunx expo start --web --port 8097`. From the repository root, run `bun run test:browser expo-task-proof`. Set `EXPO_FIXTURE_PORT` when running Metro on another port. The test creates a private fixture circle, uploads a JPEG through the Expo interface, approves it from a second account and checks the saved verdict. Phone-width screenshots are written to `artifacts/app-review/`.
+Start the disposable backend with `bun run test:fixture`. From `mobile/`, start Metro with `bunx expo start --web --port 8097`. From the repository root, run `bun run test:browser expo-task-proof`. Set `EXPO_FIXTURE_PORT` when running Metro on another port. The test creates a private fixture circle, uploads a JPEG through the Expo interface, approves it from a second account and checks the saved verdict. Phone-width screenshots are written to `/private/tmp/pb-app-review/`.
