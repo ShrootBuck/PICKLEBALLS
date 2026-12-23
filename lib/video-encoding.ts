@@ -169,9 +169,12 @@ export function videoCeiling(
   return Math.round(Math.min(50_000_000, Math.max(floor, rate)));
 }
 
-// Resolution, frame rate and frame timing pass through. A keyframe every two
-// seconds keeps seeking quick. A rendition instead scales the short side down
-// and caps playback at 60 fps so phones can decode it.
+// A 30 fps intro can make FFmpeg choose a 1/30 encoder time base even if
+// later sections run at 120 fps. Passthrough alone then rounds distinct
+// frames to the same PTS. This clock fits 48 kHz edits and common NTSC rates.
+const videoClock = 240_000;
+const renditionFps = 60;
+
 export function encodeVideo(
   input: string,
   output: string,
@@ -180,16 +183,25 @@ export function encodeVideo(
   onProgress: (percent: number) => void,
   rendition?: Rendition,
 ) {
-  const filters = [videoFilters(info)];
-  const capped = Boolean(rendition) && info.fps > 61;
+  const filters: string[] = [];
+  if (rendition) {
+    // Keep the first frame in each 1/60 s interval, before expensive HDR
+    // processing. A file's average fps can hide bursts of much faster video.
+    // Use integer ticks so rounding at a slot boundary never drops a CFR frame.
+    const ticks = videoClock / renditionFps;
+    filters.push(
+      `settb=1/${videoClock}`,
+      `select='isnan(prev_selected_pts)+gt(floor(pts/${ticks}),floor(prev_selected_pts/${ticks}))'`,
+    );
+  }
+  filters.push(videoFilters(info));
   if (rendition) {
     const { short } = rendition;
     filters.push(
       `scale=w='if(gt(iw,ih),-2,${short})':h='if(gt(iw,ih),${short},-2)'`,
     );
-    if (capped) filters.push("fps=60");
   }
-  const fps = capped ? 60 : info.fps;
+  const fps = rendition ? Math.min(info.fps, renditionFps) : info.fps;
   const ceiling = videoCeiling(info, fps, rendition);
   const child = background(
     spawn(
@@ -212,9 +224,15 @@ export function encodeVideo(
         "-1",
         "-vf",
         filters.join(","),
-        ...(capped ? [] : ["-fps_mode", "passthrough"]),
+        "-fps_mode",
+        "passthrough",
+        "-enc_time_base:v",
+        `1:${videoClock}`,
         "-c:v",
         "libx264",
+        // Size the rendition's H.264 level for 60 fps even when FFmpeg
+        // guesses 30 or 120 from the original. PTS still drive playback.
+        ...(rendition ? ["-x264-params", `fps=${renditionFps}`] : []),
         "-preset",
         quality.preset,
         "-crf",
@@ -223,8 +241,8 @@ export function encodeVideo(
         String(ceiling),
         "-bufsize",
         String(ceiling * 2),
-        "-g",
-        String(Math.max(1, Math.round(fps * 2))),
+        "-force_key_frames",
+        "expr:gte(t,n_forced*2)",
         "-c:a",
         "aac",
         "-b:a",

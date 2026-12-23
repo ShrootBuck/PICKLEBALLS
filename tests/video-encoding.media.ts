@@ -128,24 +128,9 @@ for (const fixture of [
       Math.round(info.duration * fixture.rate),
     );
     // A keyframe at least every two seconds keeps seeking quick.
-    const keyframes = spawnSync("ffprobe", [
-      "-v",
-      "error",
-      "-select_streams",
-      "v:0",
-      "-show_entries",
-      "packet=pts_time,flags",
-      "-of",
-      "csv=p=0",
-      output,
-    ])
-      .stdout.toString()
-      .trim()
-      .split("\n")
-      .map((line) => line.split(","))
-      .filter(([, flags]) => flags?.includes("K"))
-      .map(([time]) => Number(time))
-      .sort((a, b) => a - b);
+    const keyframes = videoTimeline(output)
+      .filter((frame) => frame.key)
+      .map((frame) => frame.time);
     expect(keyframes[0]).toBeLessThan(0.01);
     for (const [index, time] of [...keyframes, result.duration].entries())
       if (index) expect(time - keyframes[index - 1]).toBeLessThan(2.05);
@@ -230,6 +215,72 @@ for (const fixture of [
       bytes.indexOf(Buffer.from("mdat")),
     );
   }, 120_000);
+
+function videoTimeline(file: string) {
+  const probe = spawnSync("ffprobe", [
+    "-v",
+    "error",
+    "-select_streams",
+    "v:0",
+    "-show_entries",
+    "packet=pts_time,flags",
+    "-of",
+    "json",
+    file,
+  ]);
+  expect(probe.status).toBe(0);
+  const { packets } = JSON.parse(probe.stdout.toString()) as {
+    packets: { pts_time: string; flags: string }[];
+  };
+  return packets
+    .map((p) => ({ time: Number(p.pts_time), key: p.flags.includes("K") }))
+    .sort((a, b) => a.time - b.time);
+}
+
+test("preserves mixed camera timing and caps fast sections even below 60 fps on average", async () => {
+  // A long 30 fps intro makes FFmpeg guess a 30 Hz clock. Follow with
+  // 120 and 60 fps sections and a small amount of camera clock drift.
+  const input = join(directory, "mixed.mov");
+  expect(
+    spawnSync("ffmpeg", [
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "testsrc2=size=180x320:rate=120:duration=14",
+      "-vf",
+      "select='if(lt(t,8),not(mod(n,4)),if(lt(t,10),1,not(mod(n,2))))',settb=1/48000,setpts='PTS+20*floor(max(T-8,0))'",
+      "-enc_time_base:v",
+      "1:48000",
+      "-fps_mode",
+      "passthrough",
+      "-c:v",
+      "libx264",
+      input,
+    ]).status,
+  ).toBe(0);
+  const info = await probeVideo(input);
+  expect(info.fps).toBeLessThan(60);
+  const source = videoTimeline(input);
+  expect(source.length).toBe(720);
+  const signal = new AbortController().signal;
+  for (const rendition of [undefined, { short: 90 }]) {
+    const output = join(directory, `mixed-${rendition?.short ?? "full"}.mp4`);
+    await encodeVideo(input, output, info, signal, () => {}, rendition);
+    const frames = videoTimeline(output);
+    const expected = source.filter(
+      (_, i) => !rendition || i < 240 || i >= 480 || i % 2 === 0,
+    );
+    expect(frames.length).toBe(expected.length);
+    let lastKey = 0;
+    for (const [i, frame] of frames.entries()) {
+      expect(Math.abs(frame.time - expected[i].time)).toBeLessThan(0.00001);
+      expect(frame.time - lastKey).toBeLessThan(2.05);
+      if (frame.key) lastKey = frame.time;
+    }
+  }
+}, 120_000);
 
 async function lowBitrateSource(name: string, extra: string[] = []) {
   const input = join(directory, `${name}.mov`);
