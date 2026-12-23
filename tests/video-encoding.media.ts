@@ -279,6 +279,30 @@ test("preserves mixed camera timing and caps fast sections even below 60 fps on 
       expect(frame.time - lastKey).toBeLessThan(2.05);
       if (frame.key) lastKey = frame.time;
     }
+    // The broken encode could decode without errors yet display solid gray
+    // for entire sections. Every testsrc2 frame contains contrasting bars.
+    const decoded = spawnSync("ffmpeg", [
+      "-v",
+      "error",
+      "-xerror",
+      "-i",
+      output,
+      "-vf",
+      "scale=8:8,format=gray",
+      "-fps_mode",
+      "passthrough",
+      "-enc_time_base:v",
+      "1:48000",
+      "-f",
+      "rawvideo",
+      "pipe:1",
+    ]);
+    expect(decoded.status).toBe(0);
+    expect(decoded.stdout.length).toBe(expected.length * 64);
+    for (let i = 0; i < decoded.stdout.length; i += 64) {
+      const pixels = decoded.stdout.subarray(i, i + 64);
+      expect(Math.max(...pixels) - Math.min(...pixels)).toBeGreaterThan(32);
+    }
   }
 }, 120_000);
 
