@@ -1,18 +1,10 @@
-import { useLocalSearchParams } from "expo-router";
-import { Moon, Smartphone } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { useResource } from "../../../data/state";
+import { router, useLocalSearchParams } from "expo-router";
+import { Moon, Shield, Smartphone } from "lucide-react-native";
+import { useEffect } from "react";
+import { useApp, useResource } from "../../../data/state";
 import { feedList, Members, useFeed } from "../../../features/feed";
 import { History } from "../../../features/more";
-import {
-  Card,
-  go,
-  Loading,
-  Notice,
-  Row,
-  replace,
-  Segmented,
-} from "../../../ui/kit";
+import { Card, go, Loading, Notice, Row, replace, Tabs } from "../../../ui/kit";
 import { Screen } from "../../../ui/shell";
 
 type View = "review" | "members" | "log";
@@ -38,41 +30,49 @@ function LegacyFocus({ id }: { id: string }) {
 }
 
 export default function Page() {
+  const { circle } = useApp();
   const query = useLocalSearchParams<{ view?: string; focus?: string }>();
   // Screen time moved to its own page; old links still land there.
   useEffect(() => {
     if (query.view === "screen-time") replace("/screen-time");
   }, [query.view]);
-  const requested = views.find((item) => item.value === query.view)?.value;
-  const [view, setView] = useState<View>(requested ?? "review");
-  useEffect(() => {
-    if (requested) setView(requested);
-  }, [requested]);
+  const view =
+    views.find((item) => item.value === query.view)?.value ?? "review";
   const focus = typeof query.focus === "string" ? query.focus : null;
   const feed = useFeed(!focus && view === "review" ? "filter=review" : null);
   return (
     <Screen
-      root
-      title="Circle"
-      list={
-        !focus && view === "review"
-          ? feedList(feed, { review: true })
-          : undefined
-      }
+      root="circle"
+      list={feedList(feed, {
+        review: true,
+        hidden: !!focus || view !== "review",
+      })}
     >
       {focus ? (
         <LegacyFocus id={focus} />
       ) : (
         <>
-          <Segmented options={views} value={view} onChange={setView} />
+          <Tabs
+            fill
+            options={views}
+            value={view}
+            onChange={(view) => router.setParams({ view })}
+          />
           {view === "members" ? (
             <>
               <Members embedded />
               <Card list>
+                {circle?.role === "OWNER" && (
+                  <Row
+                    icon={Shield}
+                    title="Owner tools"
+                    detail="Invite friends and manage this circle"
+                    onPress={() => go("/admin")}
+                  />
+                )}
                 <Row
                   icon={Smartphone}
                   title="Screen time leaderboard"
-                  detail="See how everyone's week went."
                   onPress={() => go("/screen-time")}
                 />
                 <Row icon={Moon} title="Sleep" onPress={() => go("/sleep")} />

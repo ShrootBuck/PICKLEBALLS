@@ -755,13 +755,13 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
     </Sheet>
   );
 }
-export function ScreenTime() {
+export function ScreenTime({ initialPost = false }: { initialPost?: boolean }) {
   const [week, setWeek] = useState("");
   const { data, error } = useResource<ScreenData>(
     `/api/mobile/screen-time${week ? `?week=${week}` : ""}`,
   );
   const [visibleScreenshot, setVisibleScreenshot] = useState<string>();
-  const [posting, setPosting] = useState(false);
+  const [posting, setPosting] = useState(initialPost);
   if (!data) return <Loading error={error} />;
   return (
     <>

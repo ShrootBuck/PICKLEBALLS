@@ -11,7 +11,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { markFirstRender } from "../data/observe";
 import { AppProvider } from "../data/state";
 import { PushEvents } from "../features/push";
-import { AppearanceProvider } from "../ui/kit";
+import { AppearanceProvider, c } from "../ui/kit";
 export default function Layout() {
   useEffect(markFirstRender, []);
   const [fontsReady, fontError] = useFonts({
@@ -25,11 +25,11 @@ export default function Layout() {
       <View
         style={{
           flex: 1,
-          backgroundColor: "#111113",
+          backgroundColor: c.bg,
           justifyContent: "center",
         }}
       >
-        <ActivityIndicator color="#f5a0ce" />
+        <ActivityIndicator color={c.pink} />
       </View>
     );
   return (
@@ -41,7 +41,7 @@ export default function Layout() {
           <Stack
             screenOptions={{
               headerShown: false,
-              contentStyle: { backgroundColor: "#111113" },
+              contentStyle: { backgroundColor: c.bg },
               animation: "fade",
             }}
           />

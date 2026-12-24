@@ -152,6 +152,8 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
       guard self.state == .previewing || self.state == .idle else { return }
       self.state = .idle
       if self.session.isRunning { self.session.stopRunning() }
+      self.failure = nil
+      self.interrupted = false
       #if targetEnvironment(simulator)
       self.simulatorTimer?.cancel()
       self.simulatorTimer = nil
@@ -164,13 +166,16 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     let target = cameraId.flatMap { AVCaptureDevice(uniqueID: $0) }
       ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
     guard let target else { throw TimelapseException("No camera is available.") }
-    if device?.uniqueID == target.uniqueID && input != nil { return }
+    if device?.uniqueID == target.uniqueID && input != nil && session.outputs.contains(output) { return }
+    let next = try AVCaptureDeviceInput(device: target)
     session.beginConfiguration()
     defer { session.commitConfiguration() }
     session.sessionPreset = .inputPriority
     if let input { session.removeInput(input) }
-    let next = try AVCaptureDeviceInput(device: target)
-    guard session.canAddInput(next) else { throw TimelapseException("This camera can't be used right now.") }
+    guard session.canAddInput(next) else {
+      if let input, session.canAddInput(input) { session.addInput(input) }
+      throw TimelapseException("This camera can't be used right now.")
+    }
     session.addInput(next)
     input = next
     device = target
@@ -250,7 +255,7 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         device.focusPointOfInterest = point
         if device.isFocusModeSupported(.autoFocus) { device.focusMode = .autoFocus }
       }
-      if device.isExposurePointOfInterestSupported {
+      if device.exposureMode != .locked && device.isExposurePointOfInterestSupported {
         device.exposurePointOfInterest = point
         if device.isExposureModeSupported(.autoExpose) { device.exposureMode = .autoExpose }
       }
@@ -261,7 +266,6 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
 
   func start(directory: URL, baseInterval: Double, stageFrames: Int,
              completion: @escaping (Result<Void, Error>) -> Void) {
-    let rotation = captureRotation()
     queue.async {
       guard self.state == .previewing else {
         return completion(.failure(TimelapseException("Open the camera before recording.")))
@@ -279,7 +283,7 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
       self.lastFlush = 0
       self.activeTotal = 0
       self.activeSince = self.interrupted ? nil : CFAbsoluteTimeGetCurrent()
-      self.rotation = rotation
+      self.rotation = self.captureRotation()
       self.failure = nil
       self.writer = nil
       self.writerInput = nil
@@ -300,6 +304,7 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
       guard self.state == .recording else { return }
       self.settleActive()
       self.state = .paused
+      self.setDimmed(false)
       self.emit(force: true)
     }
   }
@@ -324,6 +329,9 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
       self.timeline = nil
       timeline.endedAt = Date().timeIntervalSince1970 * 1000
       timeline.activeSeconds = self.activeTotal
+      // Persist the frame index before finalizing. If the app exits during
+      // finishWriting, recovery can still inspect the last playable fragment.
+      try? timeline.write(directory)
       timeline.finished = true
       DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = false }
       let writer = self.writer
@@ -332,13 +340,17 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
       self.writerInput = nil
       self.adaptor = nil
       self.emit(force: true)
+      self.setDimmed(false)
       if let failure = self.failure {
-        writer?.cancelWriting()
+        if writer?.status == .writing { writer?.cancelWriting() }
         return completion(.failure(TimelapseException(failure)))
       }
       guard let writer, let input, timeline.frames.count >= 2 else {
-        writer?.cancelWriting()
+        if writer?.status == .writing { writer?.cancelWriting() }
         return completion(.failure(TimelapseException("That was too short to make a timelapse. Record for at least a few seconds.")))
+      }
+      guard writer.status == .writing else {
+        return completion(.failure(TimelapseException(writer.error?.localizedDescription ?? "Recording stopped unexpectedly.")))
       }
       input.markAsFinished()
       writer.endSession(atSourceTime: CMTime(value: CMTimeValue(timeline.frames.count), timescale: CMTimeScale(timeline.fps)))
@@ -361,7 +373,8 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
   func cancel() {
     queue.async {
       guard self.state == .recording || self.state == .paused else { return }
-      self.writer?.cancelWriting()
+      if self.writer?.status == .writing { self.writer?.cancelWriting() }
+      self.setDimmed(false)
       self.writer = nil
       self.writerInput = nil
       self.adaptor = nil
@@ -407,7 +420,8 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
       return (angle + 360) % 360
     }
     let front = device?.position == .front
-    switch UIDevice.current.orientation {
+    let orientation = DispatchQueue.main.sync { UIDevice.current.orientation }
+    switch orientation {
     case .landscapeLeft: return front ? 180 : 0
     case .landscapeRight: return front ? 0 : 180
     case .portraitUpsideDown: return 270
@@ -424,7 +438,7 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
   }
 
   private func keep(_ pixels: CVPixelBuffer) {
-    guard state == .recording, failure == nil, timeline != nil else {
+    guard state == .recording, !interrupted, failure == nil, timeline != nil else {
       if state == .recording { emit() }
       return
     }
@@ -436,8 +450,12 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         return emit(force: true)
       }
     }
+    guard writer?.status == .writing else {
+      failure = writer?.error?.localizedDescription ?? "Recording stopped unexpectedly."
+      return emit(force: true)
+    }
     guard let writerInput, let adaptor, writerInput.isReadyForMoreMediaData,
-          let count = timeline?.frames.count else { return }
+          let count = timeline?.frames.count else { return emit() }
     let time = CMTime(value: CMTimeValue(count), timescale: 30)
     guard adaptor.append(pixels, withPresentationTime: time) else {
       failure = writer?.error?.localizedDescription ?? "The recording stopped unexpectedly."
@@ -452,8 +470,8 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
       framesInStage = 0
       interval *= 2
     }
-    if count - lastFlush >= 60, let directory {
-      lastFlush = count
+    if count + 1 - lastFlush >= 30, let directory {
+      lastFlush = count + 1
       try? timeline?.write(directory)
     }
     emit(force: true)
@@ -554,8 +572,10 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
   /// camera. That time doesn't count toward the session.
   private func setInterrupted(_ value: Bool) {
     queue.async {
+      guard self.interrupted != value else { return }
       self.interrupted = value
       if value {
+        self.setDimmed(false)
         self.settleActive()
       } else if self.state == .recording {
         self.activeSince = CFAbsoluteTimeGetCurrent()
@@ -621,7 +641,7 @@ enum SimulatedScene {
       "inputColor1": CIColor(color: bottom),
     ])!.outputImage!.cropped(to: rect)
     let phase = t.truncatingRemainder(dividingBy: 20) / 20 * 2 * .pi
-    let center = CIVector(x: size.width / 2 + cos(phase) * size.width * 0.3,
+    let center = CIVector(x: size.width / 2 + cos(phase) * size.width * 0.25,
                           y: size.height * 0.45 + sin(phase * 2) * size.height * 0.12)
     let ball = CIFilter(name: "CIRadialGradient", parameters: [
       "inputCenter": center,
@@ -633,7 +653,7 @@ enum SimulatedScene {
     let formatter = DateFormatter()
     formatter.dateFormat = "HH:mm:ss"
     var image = ball.composited(over: background)
-    for (text, scale, y) in [(formatter.string(from: time), 0.16, 0.7), ("SIMULATED CAMERA", 0.045, 0.62)] {
+    for (text, scale, y) in [(formatter.string(from: time), 0.115, 0.66), ("SIMULATED CAMERA", 0.042, 0.59)] {
       guard let label = CIFilter(name: "CITextImageGenerator", parameters: [
         "inputText": text,
         "inputFontName": "Menlo-Bold",

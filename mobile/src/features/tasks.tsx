@@ -1,6 +1,7 @@
-import { useIsFocused } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import {
   CheckCheck,
+  ChevronRight,
   ClipboardList,
   Flame,
   ImagePlus,
@@ -10,9 +11,9 @@ import {
   Repeat2,
   Smartphone,
   Smile,
-  Timer,
   Trash2,
   UserPlus,
+  Video,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -36,6 +37,7 @@ import { pickMedia } from "../data/attachments";
 import { markTaskListInteractive } from "../data/observe";
 import { invalidatePath, useAction, useApp, useResource } from "../data/state";
 import { timelapseSupported } from "../data/timelapses";
+import { todayPlan } from "../data/today";
 import {
   alpha,
   Badge,
@@ -59,7 +61,8 @@ import {
   useAccent,
   useTheme,
 } from "../ui/kit";
-import { ScreenTimeForm } from "./more";
+import { type Shortcut, Shortcuts } from "../ui/shortcuts";
+import { Skyline } from "../ui/skyline";
 import { LogForm } from "./streaks";
 import { TimelapseAttach } from "./timelapse";
 
@@ -93,6 +96,7 @@ export function MediaPicker({
   photosOnly = false,
   multiple = true,
   compact = false,
+  recording,
 }: {
   value: string[];
   onChange: (ids: string[]) => void;
@@ -100,6 +104,7 @@ export function MediaPicker({
   multiple?: boolean;
   /** Small inline controls, for comment and verdict boxes. */
   compact?: boolean;
+  recording?: { task: SocialTask; closeEmptyDraft?: () => void };
 }) {
   const { circle } = useApp();
   const [status, setStatus] = useState(""),
@@ -144,6 +149,7 @@ export function MediaPicker({
   const timelapse = !photosOnly && timelapseSupported && (
     <TimelapseAttach
       compact={compact}
+      recording={recording}
       disabled={!!status}
       onAttach={(id) => onChange(multiple ? [...value, id].slice(-6) : [id])}
     />
@@ -446,25 +452,15 @@ export function TaskDetail({
         </View>
       )}
       {canPost && (
-        <Card
-          prominent
-          title={task.proof ? "Try again" : "Post your proof"}
-          detail="Show your circle you did it."
-        >
-          {timelapseSupported && (
-            <Button
-              full
-              icon={Timer}
-              label="Record a timelapse"
-              onPress={() => {
-                close();
-                go(
-                  `/timelapse/record?task=${encodeURIComponent(task.id)}&focus=${encodeURIComponent(task.title)}`,
-                );
-              }}
-            />
-          )}
-          <MediaPicker value={ids} onChange={setIds} />
+        <Card prominent title={task.proof ? "Try again" : "Post your proof"}>
+          <MediaPicker
+            value={ids}
+            onChange={setIds}
+            recording={{
+              task,
+              closeEmptyDraft: note || ids.length ? undefined : close,
+            }}
+          />
           <Field
             label="Note (optional)"
             multiline
@@ -753,11 +749,10 @@ export function TaskRow({
     open
       ? `Due ${due(task)}`
       : task.status === "AWAITING_REVIEW"
-        ? "Waiting for your circle's verdict"
+        ? "In review"
         : done
           ? ""
           : statuses[task.status],
-    task.repeat ? "Repeats" : "",
   ].filter(Boolean);
   return (
     <Pressable
@@ -768,8 +763,8 @@ export function TaskRow({
         layout.row,
         {
           gap: 12,
-          alignItems: "flex-start",
           paddingVertical: 13,
+          minHeight: 55,
           opacity: pressed ? 0.6 : 1,
         },
       ]}
@@ -808,83 +803,101 @@ export function TaskRow({
           </T>
         )}
       </View>
+      {task.repeat && <Repeat2 size={16} color={c.quiet} />}
+      <ChevronRight size={16} color={c.quiet} />
     </Pressable>
   );
 }
-/** Today's progress: a count, a bar and what is still in motion. */
-function Progress({ tasks }: { tasks: SocialTask[] }) {
+function DaySummary({
+  day,
+  plan,
+}: {
+  day: string;
+  plan: ReturnType<typeof todayPlan>;
+}) {
+  const { verified, total, open, pending } = plan;
   const accent = useAccent();
-  const count = (...status: SocialTask["status"][]) =>
-    tasks.filter((t) => status.includes(t.status)).length;
-  const done = count("VERIFIED");
-  const open = count("OPEN", "RENEGOTIATED");
-  const review = count("AWAITING_REVIEW");
-  const total = tasks.length;
-  const ratio = total ? done / total : 0;
+  const date = new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
   return (
-    <View style={[surface, { padding: 16, gap: 12 }]}>
-      <View style={[layout.row, { alignItems: "baseline", gap: 6 }]}>
-        <T
-          size={34}
-          weight="600"
-          style={{ lineHeight: 38, fontVariant: ["tabular-nums"] }}
-        >
-          {done}
+    <View
+      style={[
+        surface,
+        { padding: 20, minHeight: 157, justifyContent: "center" },
+      ]}
+    >
+      <Skyline />
+      <View style={{ alignItems: "flex-start", gap: 8, maxWidth: "68%" }}>
+        <T size={14} color="#f6dfe9" weight="500">
+          {date}
         </T>
-        <T size={17} color={c.muted} style={{ fontVariant: ["tabular-nums"] }}>
-          / {total} verified
-        </T>
-        <View style={layout.flex} />
-        {total > 0 && done === total && (
-          <T size={14} weight="600" color={c.mint}>
-            All done
+        {total ? (
+          <>
+            <View
+              style={[
+                layout.row,
+                { alignItems: "baseline", gap: 7, flexWrap: "wrap" },
+              ]}
+            >
+              <T size={34} weight="700" style={{ letterSpacing: -1.2 }}>
+                {verified}/{total}
+              </T>
+              <T size={16} weight="500">
+                verified
+              </T>
+            </View>
+            <View
+              accessibilityRole="progressbar"
+              accessibilityLabel="Verified tasks"
+              accessibilityValue={{ min: 0, max: total, now: verified }}
+              style={{
+                width: "90%",
+                maxWidth: 260,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: "#ffffff33",
+                overflow: "hidden",
+              }}
+            >
+              <View
+                style={{
+                  width: `${(verified / total) * 100}%`,
+                  backgroundColor: verified === total ? c.mint : accent,
+                  borderRadius: 3,
+                  height: 6,
+                }}
+              />
+            </View>
+            <T size={13} color="#f4e2ef">
+              {verified === total
+                ? "All tasks verified"
+                : `${open} open  ·  ${pending} in review`}
+            </T>
+          </>
+        ) : (
+          <T size={26} weight="700">
+            Your day is open
           </T>
         )}
-      </View>
-      <View
-        style={{
-          height: 6,
-          borderRadius: 3,
-          backgroundColor: "rgba(255,255,255,0.08)",
-          overflow: "hidden",
-        }}
-      >
-        <View
-          style={{
-            width: `${Math.round(ratio * 100)}%`,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: done === total && total ? c.mint : accent,
-          }}
-        />
-      </View>
-      <View style={[layout.row, { gap: 16 }]}>
-        <T size={13} color={c.muted}>
-          <T size={13} weight="600" color={open ? c.text : c.muted}>
-            {open}
-          </T>{" "}
-          need proof
-        </T>
-        <T size={13} color={c.muted}>
-          <T size={13} weight="600" color={review ? accent : c.muted}>
-            {review}
-          </T>{" "}
-          in review
-        </T>
       </View>
     </View>
   );
 }
+
 export function Today({ initialTask }: { initialTask?: string }) {
-  const { boot, circle } = useApp();
+  const { circle } = useApp();
   const { data, error } = useResource<MobileToday>("/api/mobile/today");
-  const [form, setForm] = useState<"new" | "mood" | "screen-time" | null>(null),
-    [taskId, setTask] = useState<string | undefined>(initialTask),
-    [repeat, setRepeat] = useState<SocialRecurringTask>(),
-    [log, setLog] = useState<StreakView>();
+  const [form, setForm] = useState<"new" | "mood" | "recurring" | null>(null);
+  const [taskId, setTask] = useState(initialTask);
+  const [repeat, setRepeat] = useState<SocialRecurringTask>();
+  const [log, setLog] = useState<StreakView>();
   useEffect(() => setTask(initialTask), [initialTask]);
   const { width } = useWindowDimensions();
-  const wide = width >= 980;
+  const wide = width >= 850;
   const focused = useIsFocused();
   const ready = focused && Boolean(data && circle);
   useEffect(() => {
@@ -892,68 +905,56 @@ export function Today({ initialTask }: { initialTask?: string }) {
   }, [ready]);
   if (!data || !circle) return <Loading error={error} />;
   const task = data.tasks.find((t) => t.id === taskId);
-  const hour = Number(
-    new Intl.DateTimeFormat("en-US", {
-      hour: "numeric",
-      hourCycle: "h23",
-      timeZone: circle.timeZone,
-    }).format(new Date()),
-  );
-  const greeting =
-    hour < 5
-      ? "Up late"
-      : hour < 12
-        ? "Good morning"
-        : hour < 17
-          ? "Good afternoon"
-          : "Good evening";
-  const date = new Date(`${data.day}T12:00:00Z`).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  const plan = todayPlan(data.tasks);
+  const actions: Shortcut[] = [
+    {
+      label: "New task",
+      icon: Plus,
+      primary: true,
+      onPress: () => setForm("new"),
+    },
+    {
+      label: "Check in",
+      icon: Smile,
+      color: c.amber,
+      onPress: () => setForm("mood"),
+    },
+  ];
+  if (timelapseSupported)
+    actions.push({
+      label: "Timelapse",
+      icon: Video,
+      onPress: () => go("/timelapse/record"),
+    });
+  const recap = <DaySummary day={data.day} plan={plan} />;
+  const entry = <Shortcuts items={actions} />;
   return (
     <>
-      <View style={{ gap: 2, paddingHorizontal: 4, marginTop: -8 }}>
-        <T size={15} color={c.muted}>
-          {date}
-        </T>
-        <T size={15} color={c.muted}>
-          {greeting}, {boot?.viewer?.name.split(" ")[0]}
-        </T>
-      </View>
-      {data.tasks.length > 0 && <Progress tasks={data.tasks} />}
       <Notice message={error} />
       <PendingProofs />
       <View
-        style={{
-          flexDirection: wide ? "row" : "column",
-          gap: wide ? 28 : 24,
-          alignItems: wide ? "flex-start" : "stretch",
-        }}
+        style={{ flexDirection: wide ? "row" : "column", gap: wide ? 22 : 20 }}
       >
-        <View style={{ flex: wide ? 1 : undefined, gap: 24, minWidth: 0 }}>
+        <View style={{ flex: wide ? 1 : undefined, gap: 16, minWidth: 0 }}>
+          {recap}
+          {!wide && entry}
           <Section
-            title="Your tasks"
-            detail={
-              data.solo
-                ? "Mark each one done, or post proof, by its deadline."
-                : "Post proof by each deadline."
-            }
+            title="Tasks"
             action={
-              <Button
-                compact
-                kind="secondary"
-                icon={Plus}
-                label="Add"
-                onPress={() => setForm("new")}
-              />
+              data.recurring.length ? (
+                <Button
+                  icon={Repeat2}
+                  label="Repeating"
+                  kind="plain"
+                  compact
+                  onPress={() => setForm("recurring")}
+                />
+              ) : undefined
             }
           >
-            {data.tasks.length ? (
+            {plan.ordered.length ? (
               <Card list>
-                {data.tasks.map((item) => (
+                {plan.ordered.map((item) => (
                   <TaskRow
                     key={item.id}
                     task={item}
@@ -965,123 +966,121 @@ export function Today({ initialTask }: { initialTask?: string }) {
               <View style={surface}>
                 <Empty
                   icon={ClipboardList}
-                  title="Your day is open"
-                  detail="Add the first thing you want to finish."
-                  action={
-                    <Button
-                      icon={Plus}
-                      label="Add a task"
-                      kind="primary"
-                      onPress={() => setForm("new")}
-                    />
+                  title="No tasks yet"
+                  detail={
+                    data.solo
+                      ? "Add a task and mark it done when you finish."
+                      : "Create a task, then post proof for your circle."
                   }
                 />
               </View>
             )}
-            {data.recurring.length > 0 && (
+          </Section>
+        </View>
+        <View style={{ width: wide ? 350 : undefined, gap: 20, minWidth: 0 }}>
+          {wide && entry}
+          {!!data.streaks.length && (
+            <Section
+              title="Streaks"
+              action={
+                <Button
+                  compact
+                  kind="plain"
+                  label="See all"
+                  onPress={() => go("/streaks")}
+                />
+              }
+            >
               <Card list>
-                {data.recurring.map((item) => (
+                {data.streaks.map((streak) => (
                   <Row
-                    key={item.id}
-                    icon={Repeat2}
-                    color={c.muted}
-                    title={item.title}
-                    detail={
-                      item.paused
-                        ? "Paused"
-                        : `Repeats ${item.weekdays.map((d) => dayNames[d]).join(", ")}`
+                    key={streak.id}
+                    icon={Flame}
+                    color={c.amber}
+                    title={streak.title}
+                    detail={`${streak.summary.current} ${streak.summary.current === 1 ? "day" : "days"} in a row`}
+                    onPress={() => go(`/streaks/${streak.id}`)}
+                    chevron={false}
+                    right={
+                      <Button
+                        compact
+                        selected
+                        label={streak.kind === "QUIT" ? "Slip" : "Log"}
+                        onPress={() => setLog(streak)}
+                      />
                     }
-                    onPress={() => setRepeat(item)}
                   />
                 ))}
               </Card>
-            )}
-          </Section>
-        </View>
-        <View style={{ width: wide ? 340 : undefined, gap: 24, minWidth: 0 }}>
-          {data.solo && (
-            <Card title="It's just you in here">
-              <T color={c.muted}>
-                Pickle Balls works best with friends keeping each other honest.
-                Until then, you can mark tasks done without posting proof.
-              </T>
-              {circle.role === "OWNER" ? (
-                <Button
-                  icon={UserPlus}
-                  kind="primary"
-                  label="Invite friends"
-                  onPress={() => go("/admin")}
-                />
-              ) : (
-                <T size={13} color={c.muted}>
-                  Only the circle owner can make invite links.
-                </T>
-              )}
-            </Card>
+            </Section>
           )}
-          <Section title="Keep it going">
-            <Card list>
-              {!data.solo && (
-                <Row
-                  icon={CheckCheck}
-                  title={
-                    data.verdicts
-                      ? `${data.verdicts} ${data.verdicts === 1 ? "post needs" : "posts need"} your verdict`
-                      : "You're caught up on reviews"
-                  }
-                  color={data.verdicts ? undefined : c.muted}
-                  onPress={() => go("/squad")}
-                />
-              )}
-              {data.streaks.map((streak) => (
-                <Row
-                  key={streak.id}
-                  icon={Flame}
-                  color={c.amber}
-                  title={streak.title}
-                  detail={`${streak.summary.current} ${streak.summary.current === 1 ? "day" : "days"} in a row`}
-                  onPress={() => go(`/streaks/${streak.id}`)}
-                  chevron={false}
-                  right={
-                    <Button
-                      compact
-                      kind="secondary"
-                      label={streak.kind === "QUIT" ? "Slip" : "Log"}
-                      onPress={() => setLog(streak)}
-                    />
-                  }
-                />
-              ))}
-              {data.screenTimeDue && (
-                <Row
-                  icon={Smartphone}
-                  title="Weekly screen time is due"
-                  detail="Post last week's screenshot."
-                  onPress={() => setForm("screen-time")}
-                />
-              )}
-              <Row
-                icon={Smile}
-                title="How are you feeling?"
-                detail={
-                  data.mood === null
-                    ? "Check in with your circle."
-                    : "Add another check-in."
-                }
-                onPress={() => setForm("mood")}
-              />
-            </Card>
-          </Section>
+          {(data.solo || data.verdicts > 0 || data.screenTimeDue) && (
+            <Section title="Your circle">
+              <Card list>
+                {data.solo && (
+                  <Row
+                    icon={UserPlus}
+                    title={
+                      circle.role === "OWNER" ? "Invite friends" : "Solo circle"
+                    }
+                    detail="You can mark tasks done without proof while you're here on your own."
+                    onPress={
+                      circle.role === "OWNER" ? () => go("/admin") : undefined
+                    }
+                  />
+                )}
+                {!data.solo && data.verdicts > 0 && (
+                  <Row
+                    icon={CheckCheck}
+                    color={c.mint}
+                    title={`Review ${data.verdicts} ${data.verdicts === 1 ? "post" : "posts"}`}
+                    onPress={() => go("/squad?view=review")}
+                  />
+                )}
+                {data.screenTimeDue && (
+                  <Row
+                    icon={Smartphone}
+                    title="Post last week's screen time"
+                    onPress={() => go("/screen-time?post=1")}
+                  />
+                )}
+              </Card>
+            </Section>
+          )}
         </View>
       </View>
+      {form === "recurring" && (
+        <Sheet title="Repeating tasks" close={() => setForm(null)}>
+          <Card list>
+            {data.recurring.map((item) => (
+              <Row
+                key={item.id}
+                icon={Repeat2}
+                title={item.title}
+                detail={
+                  item.paused
+                    ? "Paused"
+                    : item.weekdays.map((d) => dayNames[d]).join(", ")
+                }
+                onPress={() => {
+                  setForm(null);
+                  setRepeat(item);
+                }}
+              />
+            ))}
+          </Card>
+        </Sheet>
+      )}
       {form === "new" && <TaskForm close={() => setForm(null)} />}
       {form === "mood" && <MoodForm close={() => setForm(null)} />}
-      {form === "screen-time" && <ScreenTimeForm close={() => setForm(null)} />}
       {task && (
         <TaskDetail
           task={task}
           solo={data.solo}
-          close={() => setTask(undefined)}
+          close={() => {
+            setTask(undefined);
+            if (initialTask) router.setParams({ focus: undefined });
+          }}
         />
       )}
       {repeat && (
@@ -1091,7 +1090,6 @@ export function Today({ initialTask }: { initialTask?: string }) {
     </>
   );
 }
-
 // Photos usually finish in a moment. Only work that takes longer than this
 // earns a status card; anything quicker just appears in the feed.
 const quietMs = 1500;

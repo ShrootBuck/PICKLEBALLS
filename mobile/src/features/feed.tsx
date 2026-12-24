@@ -29,7 +29,9 @@ import {
   type TimelapseSession,
 } from "../../../lib/timelapse-policy";
 import { apiOrigin, credentials, knownCredentials } from "../data/api";
+import { feedPosts } from "../data/feed";
 import {
+  invalidatePath,
   patchCache,
   useAction,
   useApp,
@@ -294,7 +296,7 @@ function PostContent({
       )}
       {post.kind === "streak" && (
         <T size={17} weight="600">
-          {post.streakTitle} · {post.count} days
+          {post.streakTitle} · {post.count} {post.count === 1 ? "day" : "days"}
         </T>
       )}
       {post.kind === "screen-time" && (
@@ -510,6 +512,7 @@ export function Post({
     [remove, setRemove] = useState(false);
   const mine = post.author.id === boot?.viewer?.id;
   const like = () => {
+    if (a.busy) return;
     const liked = !post.likedByMe;
     const apply = (value: boolean) =>
       patchPost(post, (item) => ({
@@ -531,7 +534,7 @@ export function Post({
   };
   const open = () => go(`/posts/${post.kind}/${post.id}`);
   const status =
-    post.reviewStatus === "APPROVED"
+    post.reviewStatus === "APPROVED" || !post.reviewStatus
       ? null
       : post.reviewStatus === "CHALLENGED"
         ? { label: "Challenged", color: c.danger }
@@ -543,11 +546,11 @@ export function Post({
   // them, so each stays reachable on its own.
   const meta = (
     <>
-      <T size={15} weight="600" lines={1}>
+      <T size={16} weight="600" lines={1}>
         {post.author.name}
       </T>
-      <T size={13} color={c.muted} lines={1}>
-        {relative(post.createdAt)} · {kindLabel(post.kind)}
+      <T size={13} color={c.muted}>
+        {kindLabel(post.kind)} · {relative(post.createdAt)}
         {status && (
           <T size={13} color={status.color}>
             {" "}
@@ -562,7 +565,8 @@ export function Post({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${post.author.name}'s profile`}
-        onPress={() => go(`/members/${post.author.id}`)}
+        onPress={() => go(mine ? "/profile" : `/members/${post.author.id}`)}
+        hitSlop={4}
       >
         <Avatar person={post.author} size={40} />
       </Pressable>
@@ -674,32 +678,31 @@ export function Post({
  */
 export function useFeed(query: string | null) {
   const { circle } = useApp();
-  const [cursors, setCursors] = useState<string[]>([]);
+  const key = JSON.stringify([circle?.id, query]);
+  const [pagination, setPagination] = useState<{
+    key: string;
+    cursors: string[];
+  }>({ key, cursors: [] });
+  const cursors = pagination.key === key ? pagination.cursors : [];
   useEffect(() => {
     const subscription = DeviceEventEmitter.addListener(
       "moderation-changed",
-      () => setCursors([]),
+      () => setPagination({ key, cursors: [] }),
     );
     return () => subscription.remove();
-  }, []);
-  useEffect(() => {
-    void circle?.id;
-    void query;
-    setCursors([]);
-  }, [circle?.id, query]);
-  const pages = useResources<FeedPage>([
-    query === null ? null : `/api/feed?${query}`,
-    ...cursors.map(
-      (cursor) => `/api/feed?${query}&cursor=${encodeURIComponent(cursor)}`,
-    ),
-  ]);
-  const posts = [
-    ...new Map(
-      pages
-        .flatMap((page) => page.data?.items ?? [])
-        .map((post) => [`${post.kind}:${post.id}`, post]),
-    ).values(),
-  ];
+  }, [key]);
+  const paths =
+    query === null
+      ? [null]
+      : [
+          `/api/feed?${query}`,
+          ...cursors.map(
+            (cursor) =>
+              `/api/feed?${query}&cursor=${encodeURIComponent(cursor)}`,
+          ),
+        ];
+  const pages = useResources<FeedPage>(paths);
+  const posts = feedPosts(pages.map((page) => page.data));
   const last = pages[pages.length - 1];
   const next = last.data?.nextCursor ?? null;
   return {
@@ -709,21 +712,28 @@ export function useFeed(query: string | null) {
     pageError: cursors.length ? last.error : undefined,
     loadingMore: cursors.length > 0 && !last.data && !last.error,
     hasMore: !!next,
+    retry: () => {
+      const path = paths.at(-1);
+      if (path) invalidatePath(path);
+    },
     more: () => {
-      if (next && last.data && !cursors.includes(next))
-        setCursors((items) => [...items, next]);
+      if (!next || !last.data || cursors.includes(next)) return;
+      setPagination({ key, cursors: [...cursors, next] });
     },
   };
 }
 /** The list half of a feed page, for `Screen`. */
 export function feedList(
   feed: ReturnType<typeof useFeed>,
-  empty: { review?: boolean; mine?: boolean } = {},
+  empty: { review?: boolean; mine?: boolean; hidden?: boolean } = {},
 ): ScreenList<FeedPost> {
+  const key = (post: FeedPost) => `${post.kind}:${post.id}`;
+  const render = (post: FeedPost) => <Post post={post} />;
+  if (empty.hidden) return { data: [], key, render };
   return {
     data: feed.posts,
-    key: (post) => `${post.kind}:${post.id}`,
-    render: (post) => <Post post={post} />,
+    key,
+    render,
     more: feed.more,
     empty: !feed.ready ? (
       <Loading error={feed.error} />
@@ -749,9 +759,13 @@ export function feedList(
     ) : feed.pageError ? (
       <View style={{ gap: 10 }}>
         <Notice message={feed.pageError} />
-        <Button label="Try again" onPress={feed.more} />
+        <Button label="Try again" onPress={feed.retry} />
       </View>
-    ) : feed.ready && feed.posts.length > 0 && !feed.hasMore ? (
+    ) : !empty.review &&
+      !empty.mine &&
+      feed.ready &&
+      feed.posts.length > 0 &&
+      !feed.hasMore ? (
       <T size={13} color={c.quiet} style={{ textAlign: "center", padding: 8 }}>
         You're all caught up.
       </T>
@@ -776,6 +790,7 @@ function ReplyRow({ reply }: { reply: Reply }) {
     [deleting, setDeleting] = useState(false);
   const mine = reply.author.id === boot?.viewer?.id;
   const like = () => {
+    if (a.busy) return;
     const liked = !reply.likedByMe;
     const apply = (value: boolean) =>
       patchCache(

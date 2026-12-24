@@ -1,23 +1,39 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useNetworkState } from "expo-network";
-import { Stack, useNavigation } from "expo-router";
+import { useNavigation } from "expo-router";
 import * as SecureStore from "expo-secure-store";
+import { Bell, Check, ChevronDown, Settings, Users } from "lucide-react-native";
 import type { ReactElement, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useState } from "react";
 import {
   FlatList,
   Platform,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BannerSnapshot } from "../../../lib/banner-types";
 import { refetchVisible, useApp, useResource } from "../data/state";
-import { ScreenTimeForm } from "../features/more";
-import { StreakForm } from "../features/streaks";
-import { MoodForm, TaskForm } from "../features/tasks";
-import { alpha, Button, c, go, Notice, radius, T, useTheme } from "./kit";
+import {
+  Avatar,
+  alpha,
+  Button,
+  Card,
+  c,
+  go,
+  IconButton,
+  layout,
+  Notice,
+  Row,
+  radius,
+  Sheet,
+  T,
+  useTheme,
+} from "./kit";
 
 function Announcements() {
   const { boot } = useApp();
@@ -92,101 +108,144 @@ function Announcements() {
   );
 }
 
-/** Native bar items for a tab's first screen: circle, notifications, create. */
-function RootBar() {
+/** The circle switcher lives with the page it affects. The header scrolls
+ * with the list, leaving the native navigation stack for detail pages. */
+const rootTitles = {
+  today: "Today",
+  streaks: "Streaks",
+  feed: "Feed",
+  circle: "Circle",
+  profile: "You",
+};
+type Root = keyof typeof rootTitles;
+
+function RootBar({ root }: { root: Root }) {
   const { boot, circle, select } = useApp();
   const { accent } = useTheme();
-  const [create, setCreate] = useState<
-    "task" | "mood" | "streak" | "screen-time" | null
-  >(null);
-  const notifications = useResource<{ unreadCount: number }>(
-    circle ? "/api/notifications" : null,
-  );
-  const unread = notifications.data?.unreadCount ?? 0;
-  const circles = boot?.circles ?? [];
+  const [open, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [error, setError] = useState("");
+  const { data } = useResource<{ unreadCount: number }>("/api/notifications");
+  const unread = data?.unreadCount ?? 0;
+  const viewer = boot?.viewer;
+  const change = async (id: string) => {
+    if (switching) return;
+    setSwitching(true);
+    setError("");
+    try {
+      if (id !== circle?.id) await select(id);
+      setOpen(false);
+    } catch {
+      setError("Couldn't switch circles. Try again.");
+    } finally {
+      setSwitching(false);
+    }
+  };
   return (
-    <>
-      <Stack.Toolbar placement="left">
-        <Stack.Toolbar.Menu
-          accessibilityLabel={`${circle?.name ?? "Your circles"}, switch circle`}
+    <View style={[layout.row, { gap: 10, paddingHorizontal: 2 }]}>
+      <View style={layout.flex}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${circle?.name}, switch circle`}
+          hitSlop={{ top: 10, bottom: 10 }}
+          onPress={() => setOpen(true)}
+          style={({ pressed }) => [
+            layout.row,
+            { gap: 4, alignSelf: "flex-start", opacity: pressed ? 0.6 : 1 },
+          ]}
         >
-          <Stack.Toolbar.Label>{circle?.name ?? "Circles"}</Stack.Toolbar.Label>
-          {circles.map((item) => (
-            <Stack.Toolbar.MenuAction
-              key={item.id}
-              isOn={item.id === circle?.id}
-              subtitle={item.role === "OWNER" ? "Owner" : "Member"}
-              onPress={() => {
-                if (item.id !== circle?.id) void select(item.id);
-              }}
-            >
-              {item.name}
-            </Stack.Toolbar.MenuAction>
-          ))}
-          <Stack.Toolbar.MenuAction
-            icon="plus.circle"
-            onPress={() => go("/circles")}
+          <T
+            size={14}
+            weight="600"
+            color={accent}
+            lines={1}
+            style={{ flexShrink: 1 }}
           >
-            Create or join a circle
-          </Stack.Toolbar.MenuAction>
-        </Stack.Toolbar.Menu>
-      </Stack.Toolbar>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          accessibilityLabel={
-            unread ? `Notifications, ${unread} unread` : "Notifications"
-          }
+            {circle?.name}
+          </T>
+          <ChevronDown size={15} color={accent} strokeWidth={2.4} />
+        </Pressable>
+        <T size={34} weight="700" style={{ letterSpacing: -1 }}>
+          {rootTitles[root]}
+        </T>
+      </View>
+      <View style={{ borderRadius: 22, backgroundColor: c.card }}>
+        <IconButton
+          icon={Bell}
+          label={unread ? `Notifications, ${unread} unread` : "Notifications"}
           onPress={() => go("/notifications")}
-        >
-          <Stack.Toolbar.Icon sf={unread ? "bell.badge" : "bell"} />
-          {unread > 0 && (
-            <Stack.Toolbar.Badge>
-              {unread > 99 ? "99+" : String(unread)}
-            </Stack.Toolbar.Badge>
-          )}
-        </Stack.Toolbar.Button>
-        <Stack.Toolbar.Menu
-          icon="plus"
-          variant="prominent"
-          tintColor={accent}
-          accessibilityLabel="Create a task, check-in, streak, screen-time post, or sleep entry"
-        >
-          <Stack.Toolbar.MenuAction
-            icon="checklist"
-            onPress={() => setCreate("task")}
+        />
+        {unread > 0 && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              right: 10,
+              top: 9,
+              width: 10,
+              height: 10,
+              borderRadius: 5,
+              backgroundColor: accent,
+              borderWidth: 2,
+              borderColor: c.card,
+            }}
+          />
+        )}
+      </View>
+      {root === "profile" ? (
+        <View style={{ borderRadius: 22, backgroundColor: c.card }}>
+          <IconButton
+            icon={Settings}
+            label="Settings"
+            onPress={() => go("/settings")}
+          />
+        </View>
+      ) : (
+        viewer && (
+          <Pressable
+            accessibilityLabel="Your profile"
+            accessibilityRole="button"
+            onPress={() => go("/profile")}
+            style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
           >
-            Task
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction
-            icon="face.smiling"
-            onPress={() => setCreate("mood")}
-          >
-            Check-in
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction
-            icon="flame"
-            onPress={() => setCreate("streak")}
-          >
-            Streak
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction
-            icon="iphone"
-            onPress={() => setCreate("screen-time")}
-          >
-            Screen time
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction icon="moon" onPress={() => go("/sleep")}>
-            Sleep
-          </Stack.Toolbar.MenuAction>
-        </Stack.Toolbar.Menu>
-      </Stack.Toolbar>
-      {create === "task" && <TaskForm close={() => setCreate(null)} />}
-      {create === "mood" && <MoodForm close={() => setCreate(null)} />}
-      {create === "streak" && <StreakForm close={() => setCreate(null)} />}
-      {create === "screen-time" && (
-        <ScreenTimeForm close={() => setCreate(null)} />
+            <Avatar person={viewer} size={44} />
+          </Pressable>
+        )
       )}
-    </>
+      {open && (
+        <Sheet title="Your circles" close={() => setOpen(false)}>
+          <Card list>
+            {boot?.circles.map((item) => (
+              <Row
+                key={item.id}
+                title={item.name}
+                detail={item.role === "OWNER" ? "Owner" : "Member"}
+                icon={Users}
+                chevron={false}
+                right={
+                  circle?.id === item.id ? (
+                    <Check size={20} color={accent} />
+                  ) : undefined
+                }
+                onPress={() => void change(item.id)}
+              />
+            ))}
+          </Card>
+          <Notice message={error} />
+          {!boot?.demo && (
+            <Button
+              full
+              label="Create or join a circle"
+              disabled={switching}
+              onPress={() => {
+                setOpen(false);
+                go("/circles");
+              }}
+            />
+          )}
+        </Sheet>
+      )}
+    </View>
   );
 }
 
@@ -209,7 +268,7 @@ export function Backdrop({ scrolling = false }: { scrolling?: boolean }) {
       }}
     >
       <LinearGradient
-        colors={[alpha(accent, 0.12), alpha(accent, 0.03), "transparent"]}
+        colors={[alpha(accent, 0.055), alpha(accent, 0.012), "transparent"]}
         locations={[0, 0.5, 1]}
         start={{ x: 0.1, y: 0 }}
         end={{ x: 0.9, y: 1 }}
@@ -225,8 +284,6 @@ export function Backdrop({ scrolling = false }: { scrolling?: boolean }) {
   );
 }
 
-const pad = { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40 };
-
 /** Turns a page into a virtualized list, for long feeds. */
 export type ScreenList<T> = {
   data: T[];
@@ -240,31 +297,35 @@ export type ScreenList<T> = {
   empty?: ReactElement;
 };
 
-/**
- * A page under the native navigation bar and tab bar. The scroll view must
- * be the first native view so iOS can collapse the large title and shrink
- * the tab bar as it scrolls.
- */
+/** Keep the same scroll container as data arrives or a filter changes. */
 export function Screen<T>({
   children,
   title,
-  root = false,
+  root,
   list,
 }: {
   children?: ReactNode;
   title?: string;
-  /** The first screen of a tab: large title and the shared bar items. */
-  root?: boolean;
+  /** First screen of a tab. */
+  root?: Root;
   list?: ScreenList<T>;
 }) {
   const navigation = useNavigation();
   const { accent } = useTheme();
   const { circle, reload, error } = useApp();
   const network = useNetworkState();
+  const { width } = useWindowDimensions();
+  const safe = useSafeAreaInsets();
+  const limit = root === "today" || root === "streaks" ? 1060 : 700;
+  const pad = {
+    paddingHorizontal: Math.max(18, (width - limit) / 2),
+    paddingTop: root ? 12 : 10,
+    paddingBottom: Platform.OS === "web" ? 112 : 40,
+  };
   const [refreshing, setRefreshing] = useState(false);
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerLargeTitle: root,
+      headerShown: !root,
       ...(title ? { title } : null),
     });
   }, [navigation, root, title]);
@@ -284,7 +345,7 @@ export function Screen<T>({
   );
   const header = (
     <>
-      <Backdrop scrolling />
+      {root && circle && <RootBar root={root} />}
       {root && <Announcements />}
       <Notice
         message={
@@ -296,54 +357,57 @@ export function Screen<T>({
       {children}
     </>
   );
-  const bar = root && circle ? <RootBar /> : null;
+
   const common = {
-    style: { flex: 1, backgroundColor: c.bg },
+    style: { flex: 1 },
     contentInsetAdjustmentBehavior: "automatic" as const,
+    automaticallyAdjustKeyboardInsets: true,
     keyboardShouldPersistTaps: "handled" as const,
     keyboardDismissMode: "on-drag" as const,
     refreshControl,
   };
-  if (list)
-    return (
-      <>
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: c.bg,
+        paddingLeft: safe.left,
+        paddingRight: safe.right,
+      }}
+    >
+      <Backdrop />
+      {list ? (
         <FlatList
           {...common}
           data={list.data}
           keyExtractor={list.key}
           renderItem={({ item }) => list.render(item)}
           ListHeaderComponent={
-            <View style={{ gap: 20, marginBottom: children ? 20 : 4 }}>
-              {header}
-            </View>
+            <View style={{ gap: 19, marginBottom: 16 }}>{header}</View>
           }
           ItemSeparatorComponent={Gap}
           ListEmptyComponent={list.empty}
           ListFooterComponent={
             list.footer ? (
-              <View style={{ marginTop: 20 }}>{list.footer}</View>
+              <View style={{ marginTop: 16 }}>{list.footer}</View>
             ) : undefined
           }
           onEndReached={list.more}
-          onEndReachedThreshold={1.5}
+          onEndReachedThreshold={1}
           initialNumToRender={4}
           maxToRenderPerBatch={4}
           windowSize={7}
-          removeClippedSubviews={Platform.OS !== "web"}
+          removeClippedSubviews={Platform.OS === "android"}
           contentContainerStyle={pad}
         />
-        {bar}
-      </>
-    );
-  return (
-    <>
-      <ScrollView {...common} contentContainerStyle={{ ...pad, gap: 20 }}>
-        {header}
-      </ScrollView>
-      {bar}
-    </>
+      ) : (
+        <ScrollView {...common} contentContainerStyle={{ ...pad, gap: 19 }}>
+          {header}
+        </ScrollView>
+      )}
+    </View>
   );
 }
 function Gap() {
-  return <View style={{ height: 16 }} />;
+  return <View style={{ height: 14 }} />;
 }

@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from "expo-router";
-import { Recorder } from "../../features/timelapse";
+import { Recorder } from "../../features/recorder";
 
 export default function Page() {
   const { focus, task } = useLocalSearchParams<{

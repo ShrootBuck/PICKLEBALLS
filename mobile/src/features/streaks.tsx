@@ -1,10 +1,12 @@
 import { Stack } from "expo-router";
 import {
+  Check,
   ChevronRight,
   Flame,
   Lock,
   Plus,
   RotateCcw,
+  X,
 } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
@@ -31,6 +33,7 @@ import {
   Segmented,
   Sheet,
   T,
+  Tabs,
   useTheme,
 } from "../ui/kit";
 
@@ -136,32 +139,68 @@ export function StreakForm({
     </Sheet>
   );
 }
-function Dot({ state }: { state: string | null }) {
-  const { accent } = useTheme();
-  const look =
-    state === "done"
-      ? { backgroundColor: accent, borderColor: accent }
-      : state === "slipped"
-        ? { backgroundColor: c.danger, borderColor: c.danger }
-        : state === "missed"
-          ? {
-              backgroundColor: alpha(c.danger, 0.25),
-              borderColor: alpha(c.danger, 0.6),
-            }
-          : state === "pending"
-            ? { borderColor: c.muted, borderStyle: "dashed" as const }
-            : state === "off"
-              ? { backgroundColor: c.raised, borderColor: c.raised }
-              : { borderColor: c.edge, opacity: 0.5 };
+function Week({ streak }: { streak: StreakView }) {
+  const accent = useTheme().accent;
   return (
-    <View
-      style={[
-        { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5 },
-        look,
-      ]}
-    />
+    <View style={[layout.row, { gap: 6 }]}>
+      {streak.summary.week.map(({ day, state }) => {
+        const date = new Date(`${day}T12:00:00Z`);
+        const today = day === streak.summary.week.at(-1)?.day;
+        const done = state === "done";
+        const failed = state === "slipped" || state === "missed";
+        const tint = done
+          ? accent
+          : failed
+            ? c.danger
+            : state === "pending"
+              ? c.text
+              : c.quiet;
+        return (
+          <View
+            key={day}
+            accessible
+            accessibilityLabel={`${day}, ${state}`}
+            style={{ flex: 1, alignItems: "center", gap: 6 }}
+          >
+            <T size={12} weight="500" color={today ? c.text : c.muted}>
+              {date.toLocaleDateString("en-US", {
+                weekday: "narrow",
+                timeZone: "UTC",
+              })}
+            </T>
+            <View
+              style={{
+                alignItems: "center",
+                justifyContent: "center",
+                width: 30,
+                height: 30,
+                borderRadius: 15,
+                borderWidth: today ? 1.5 : 0,
+                borderColor: tint,
+                backgroundColor: done
+                  ? accent
+                  : failed
+                    ? alpha(c.danger, 0.13)
+                    : c.subtle,
+              }}
+            >
+              {done ? (
+                <Check color={c.onAccent} size={15} strokeWidth={2.8} />
+              ) : failed ? (
+                <X color={c.danger} size={14} />
+              ) : (
+                <T size={12} weight="600" color={tint}>
+                  {date.getUTCDate()}
+                </T>
+              )}
+            </View>
+          </View>
+        );
+      })}
+    </View>
   );
 }
+
 export function StreakCard({
   streak,
   link = true,
@@ -169,85 +208,44 @@ export function StreakCard({
   streak: StreakView;
   link?: boolean;
 }) {
-  const { accent, soft } = useTheme();
   const [logging, setLogging] = useState(false);
-  const latest = streak.summary.week.at(-1);
-  const today = latest?.day;
+  const { current, longest, week } = streak.summary;
   const canLog =
     link &&
     streak.mine &&
     streak.status === "ACTIVE" &&
     !streak.break &&
     streak.kind === "BUILD" &&
-    latest?.state !== "done";
+    week.at(-1)?.state === "pending";
   const body = (
     <>
-      <View style={[layout.row, { gap: 12 }]}>
-        <View
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 10,
-            backgroundColor: soft,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Flame color={accent} size={18} />
-        </View>
+      <View style={layout.row}>
         <View style={layout.flex}>
-          <T size={16} weight="600">
+          <T weight="600" size={18}>
             {streak.title}
           </T>
-          <T size={12} color={c.muted}>
-            {streak.kind === "BUILD" ? "Building" : "Quitting"}
-            {streak.mine ? "" : ` · ${streak.owner.name}`}
+          <T color={c.muted} size={13}>
+            {streak.break
+              ? "On break"
+              : streak.kind === "BUILD"
+                ? "Building"
+                : "Quitting"}{" "}
+            · Best {longest}
+            {streak.visibility === "PRIVATE" ? " · Private" : ""}
           </T>
         </View>
-        {streak.visibility === "PRIVATE" && <Badge label="Private" />}
+        <View style={[layout.row, { gap: 4 }]}>
+          <Flame color={c.amber} size={20} fill={alpha(c.amber, 0.16)} />
+          <T weight="700" color={c.amber} size={23}>
+            {current}
+          </T>
+          <T size={13} color={c.amber}>
+            {current === 1 ? "day" : "days"}
+          </T>
+        </View>
         {link && <ChevronRight size={16} color={c.quiet} />}
       </View>
-      <View
-        style={[
-          layout.row,
-          { alignItems: "flex-end", justifyContent: "space-between" },
-        ]}
-      >
-        <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-          <T
-            size={40}
-            weight="600"
-            style={{ lineHeight: 42, fontVariant: ["tabular-nums"] }}
-          >
-            {streak.summary.current}
-          </T>
-          <View>
-            <T size={13} color={c.muted}>
-              {streak.summary.current === 1 ? "day" : "days"} in a row
-            </T>
-            <T size={12} color={c.quiet}>
-              Best {streak.summary.longest}
-            </T>
-          </View>
-        </View>
-        <View style={{ flexDirection: "row", gap: 7 }}>
-          {streak.summary.week.map((day) => (
-            <View key={day.day} style={{ gap: 4, alignItems: "center" }}>
-              <Dot state={day.state} />
-              <T
-                size={10}
-                weight={day.day === today ? "600" : "400"}
-                color={day.day === today ? c.text : c.muted}
-              >
-                {new Date(`${day.day}T12:00:00Z`).toLocaleDateString("en-US", {
-                  weekday: "narrow",
-                  timeZone: "UTC",
-                })}
-              </T>
-            </View>
-          ))}
-        </View>
-      </View>
+      <Week streak={streak} />
     </>
   );
   return (
@@ -255,19 +253,20 @@ export function StreakCard({
       {link ? (
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={`${streak.title}, ${streak.summary.current} day streak`}
+          accessibilityLabel={`${streak.title}, ${current} day streak, best ${longest}`}
           onPress={() => go(`/streaks/${streak.id}`)}
-          style={({ pressed }) => ({ gap: 18, opacity: pressed ? 0.7 : 1 })}
+          style={({ pressed }) => ({ gap: 14, opacity: pressed ? 0.7 : 1 })}
         >
           {body}
         </Pressable>
       ) : (
-        <View style={{ gap: 18 }}>{body}</View>
+        body
       )}
       {canLog && (
         <Button
           full
-          kind="primary"
+          selected
+          icon={Plus}
           label="Log today"
           onPress={() => setLogging(true)}
         />
@@ -276,11 +275,12 @@ export function StreakCard({
     </Card>
   );
 }
+
 export function Streaks({ memberId }: { memberId?: string }) {
   const { width } = useWindowDimensions();
-  const columns = width >= 1100;
+  const columns = width >= 850 && !memberId;
   const path = memberId
-    ? `/api/mobile/member-streaks?id=${memberId}`
+    ? `/api/mobile/member-streaks?id=${encodeURIComponent(memberId)}`
     : "/api/mobile/streaks";
   const { data, error } = useResource<{
     mine?: StreakView[];
@@ -289,79 +289,82 @@ export function Streaks({ memberId }: { memberId?: string }) {
     retired?: StreakView[];
   }>(path);
   const [form, setForm] = useState(false);
+  const [scope, setScope] = useState<"mine" | "circle">("mine");
   const grid = (streaks: StreakView[]) => (
     <View
       style={{
         flexDirection: columns ? "row" : "column",
         flexWrap: columns ? "wrap" : "nowrap",
-        gap: 16,
+        justifyContent: columns ? "space-between" : undefined,
+        gap: 14,
       }}
     >
       {streaks.map((streak) => (
-        <View
-          key={streak.id}
-          style={columns ? { flexBasis: "45%", flexGrow: 1 } : undefined}
-        >
+        <View key={streak.id} style={columns ? { width: "49%" } : undefined}>
           <StreakCard streak={streak} />
         </View>
       ))}
     </View>
   );
+  const active = data?.mine ?? data?.active ?? [];
   return (
     <>
-      {!memberId && <Heading title="Streaks" />}
+      {!memberId && (
+        <View style={[layout.row, { gap: 14 }]}>
+          <View style={layout.flex}>
+            <Tabs
+              fill
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: "mine", label: "Yours" },
+                { value: "circle", label: "Circle" },
+              ]}
+            />
+          </View>
+          <Button
+            kind="primary"
+            icon={Plus}
+            compact
+            label="New"
+            onPress={() => setForm(true)}
+          />
+        </View>
+      )}
       {!data ? (
         <Loading error={error} />
+      ) : scope === "circle" ? (
+        data.circle?.length ? (
+          data.circle.map((group) => (
+            <View key={group.member.id} style={{ gap: 10 }}>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => go(`/members/${group.member.id}`)}
+                style={layout.row}
+              >
+                <Avatar person={group.member} size={32} />
+                <T size={16} weight="600">
+                  {group.member.name}
+                </T>
+              </Pressable>
+              {grid(group.streaks)}
+            </View>
+          ))
+        ) : (
+          <Empty icon={Flame} title="No shared streaks yet" />
+        )
       ) : (
         <>
-          <Section
-            title={memberId ? "Streaks" : "Your streaks"}
-            detail={
-              memberId ? undefined : "Log each day to keep the count going."
-            }
-            action={
-              memberId ? undefined : (
-                <Button
-                  compact
-                  icon={Plus}
-                  label="New"
-                  onPress={() => setForm(true)}
-                />
-              )
-            }
-          >
-            {grid(data.mine ?? data.active ?? [])}
-            {!data.mine?.length && !data.active?.length && (
-              <Empty
-                icon={Flame}
-                title="No streaks yet"
-                action={
-                  memberId ? undefined : (
-                    <Button
-                      kind="outline"
-                      icon={Plus}
-                      label="New streak"
-                      onPress={() => setForm(true)}
-                    />
-                  )
-                }
-              />
-            )}
-          </Section>
-          {!!data.circle?.length && (
-            <Section title="Your circle">
-              {data.circle.map((group) => (
-                <View key={group.member.id} style={{ gap: 10 }}>
-                  <View style={[layout.row, { gap: 8 }]}>
-                    <Avatar person={group.member} size={24} />
-                    <T size={13} weight="500">
-                      {group.member.name}
-                    </T>
-                  </View>
-                  {grid(group.streaks)}
-                </View>
-              ))}
-            </Section>
+          {active.length ? (
+            grid(active)
+          ) : (
+            <Empty
+              icon={Flame}
+              title="No active streaks"
+              detail={
+                memberId ? undefined : "Tap New to start tracking a habit."
+              }
+            />
           )}
           {!!data.retired?.length && (
             <Section title="Retired">{grid(data.retired)}</Section>
@@ -372,6 +375,7 @@ export function Streaks({ memberId }: { memberId?: string }) {
     </>
   );
 }
+
 export function LogForm({
   streak,
   close,

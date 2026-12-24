@@ -110,7 +110,8 @@ enum TimelapseRenderer {
     let seconds = spec.lengthMode == "speed"
       ? timeline.activeSeconds / max(1, spec.speed)
       : spec.targetSeconds
-    return min(max(seconds, 1), 600)
+    // A short recording should never be stretched into slow motion.
+    return max(1, min(seconds, timeline.activeSeconds, 600))
   }
 
   /// 60 fps when the session has a fresh frame for each one. Otherwise 30,
@@ -232,10 +233,15 @@ enum TimelapseRenderer {
           current = pixels
           currentIndex = Int((CMSampleBufferGetPresentationTimeStamp(sample).seconds * Double(timeline.fps)).rounded())
         }
-        guard let current else { throw TimelapseException("The master file ended early.") }
+        guard let current, currentIndex >= wanted else {
+          throw TimelapseException(reader.error?.localizedDescription ?? "The master file ended early.")
+        }
         let frame = autoreleasepool { composer.compose(CIImage(cvPixelBuffer: current), frame: min(currentIndex, timeline.frames.count - 1)) }
         while !input.isReadyForMoreMediaData {
-          if writer.status == .failed { break }
+          if cancelled() { throw TimelapseException("Export canceled.") }
+          guard writer.status == .writing else {
+            throw TimelapseException(writer.error?.localizedDescription ?? "Export stopped unexpectedly.")
+          }
           try await Task.sleep(nanoseconds: 2_000_000)
         }
         guard let pool = adaptor.pixelBufferPool else {
@@ -256,7 +262,7 @@ enum TimelapseRenderer {
       }
     } catch {
       reader.cancelReading()
-      writer.cancelWriting()
+      if writer.status == .writing { writer.cancelWriting() }
       try? FileManager.default.removeItem(at: output)
       throw error
     }

@@ -65,7 +65,7 @@ try {
   const owner = await enter("you");
   active = owner;
   await owner.goto(app);
-  await owner.getByRole("button", { name: "Add", exact: true }).click();
+  await owner.getByRole("button", { name: "New task", exact: true }).click();
   await owner
     .getByRole("textbox", { name: "Task", exact: true })
     .fill("Finish the pink glass study");
@@ -92,10 +92,25 @@ try {
   );
   await owner.getByRole("button", { name: "Submit proof" }).click();
   assert.ok((await submitResponse).ok());
+  await owner
+    .getByRole("button", { name: "Your profile", exact: true })
+    .click();
+  await owner.getByRole("tab", { name: "Tasks", exact: true }).click();
+  await owner
+    .getByRole("button", {
+      name: "Finish the pink glass study, In review",
+      exact: true,
+    })
+    .waitFor();
+  await owner.getByRole("tab", { name: "Posts", exact: true }).click();
+  await owner
+    .getByText("The highlight and shadow passes are complete.", { exact: true })
+    .filter({ visible: true })
+    .waitFor();
   const peer = await enter("eddie");
   active = peer;
   await peer.goto(app);
-  await peer.getByText("1 post needs your verdict", { exact: true }).click();
+  await peer.getByText("Review 1 post", { exact: true }).click();
   await peer
     .getByRole("button", { name: "Review", exact: true })
     .first()

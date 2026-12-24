@@ -6,7 +6,7 @@ export default function Page() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <Screen title="Timelapse">
-      <TimelapseEditor id={id} />
+      <TimelapseEditor key={id} id={id} />
     </Screen>
   );
 }

@@ -1,10 +1,12 @@
 import { NativeTabs } from "expo-router/native-tabs";
-import { ScrollView, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import type { MobileToday } from "../../../../lib/mobile-types";
 import { useApp, useResource } from "../../data/state";
 import { Circles, SignIn } from "../../features/account";
 import { c, Loading, useTheme } from "../../ui/kit";
 import { Backdrop } from "../../ui/shell";
+
+if (Platform.OS === "web") require("../../ui/tabs.css");
 
 export const unstable_settings = { anchor: "(today)" };
 
@@ -37,7 +39,11 @@ export default function Layout() {
       </ScrollView>
     );
   return (
-    <NativeTabs tintColor={accent} minimizeBehavior="onScrollDown">
+    <NativeTabs
+      key={`${boot.viewer.id}:${circle.id}`}
+      tintColor={accent}
+      minimizeBehavior="never"
+    >
       <NativeTabs.Trigger name="(today)">
         <NativeTabs.Trigger.Icon
           sf={{ default: "sun.max", selected: "sun.max.fill" }}
@@ -61,9 +67,11 @@ export default function Layout() {
           sf={{ default: "person.2", selected: "person.2.fill" }}
         />
         <NativeTabs.Trigger.Label>Circle</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Badge hidden={!verdicts}>
-          {verdicts > 99 ? "99+" : String(verdicts)}
-        </NativeTabs.Trigger.Badge>
+        {verdicts > 0 && (
+          <NativeTabs.Trigger.Badge>
+            {verdicts > 99 ? "99+" : String(verdicts)}
+          </NativeTabs.Trigger.Badge>
+        )}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(you)">
         <NativeTabs.Trigger.Icon

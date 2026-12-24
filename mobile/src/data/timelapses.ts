@@ -7,8 +7,8 @@ import {
   Timelapse,
 } from "../../modules/pickle-timelapse";
 import { uploadFile } from "./attachments";
+import { outputSeconds } from "./capture";
 
-export { formatTimelapseDuration as formatDuration } from "../../../lib/timelapse-policy";
 export type { EditSpec };
 
 /** Recording and editing need the native iOS module. */
@@ -21,6 +21,7 @@ export type TimelapseMeta = {
   spec: EditSpec;
   /** The task the session was recorded for, if any. */
   taskId?: string;
+  circleId?: string;
   export?: ExportResult & { specKey: string; savedToPhotos?: boolean };
   /** Rebuilt from a session that never finished, such as after a crash. */
   recovered?: boolean;
@@ -120,8 +121,14 @@ export async function savePrefs(update: {
   recorder?: RecorderPrefs;
 }) {
   ensureRoot();
-  const current = (await readJson<object>(prefsFile())) ?? {};
-  prefsFile().write(JSON.stringify({ ...current, ...update }));
+  const file = prefsFile();
+  // Use one synchronous read-modify-write for this tiny preferences file.
+  // Edits made while typing must land in order.
+  let current: object = {};
+  try {
+    if (file.exists) current = JSON.parse(file.textSync());
+  } catch {}
+  file.write(JSON.stringify({ ...current, ...update }));
 }
 
 export function newSession() {
@@ -137,7 +144,7 @@ export const thumbnailUri = (id: string) =>
   new File(folder(id), "thumbnail.jpg").uri;
 
 /** What a session was set up with, kept in case it never finishes. */
-type Draft = Pick<TimelapseMeta, "spec" | "taskId">;
+type Draft = Pick<TimelapseMeta, "spec" | "taskId" | "circleId">;
 export function saveDraft(id: string, draft: Draft) {
   new File(folder(id), "draft.json").write(JSON.stringify(draft));
 }
@@ -146,9 +153,24 @@ export function saveMeta(meta: TimelapseMeta) {
   metaFile(meta.id).write(JSON.stringify(meta));
 }
 
-export async function getTimelapse(id: string) {
+export async function getTimelapse(id: string): Promise<TimelapseMeta | null> {
+  if (!/^[a-z0-9]+-[a-z0-9]+$/i.test(id)) return null;
   const meta = await readJson<TimelapseMeta>(metaFile(id));
-  return meta && { ...meta, spec: withLocked(meta.spec) };
+  if (meta?.id !== id || !meta.summary || !(meta.summary.frames >= 2))
+    return null;
+  // iOS can change the app container path on an update. Resolve exports
+  // relative to this session, just like the master and thumbnail.
+  const uri = meta.export?.uri;
+  const name = typeof uri === "string" ? uri.split("/").at(-1) : undefined;
+  const exported =
+    meta.export && name && /^timelapse-\d+\.mp4$/.test(name)
+      ? { ...meta.export, uri: new File(folder(id), name).uri }
+      : undefined;
+  return {
+    ...meta,
+    export: exported,
+    spec: withLocked({ ...defaultSpec, ...meta.spec }),
+  };
 }
 
 /** Every saved timelapse, newest first. Unfinished sessions are recovered. */
@@ -171,6 +193,7 @@ export async function listTimelapses() {
             summary,
             spec: draft?.spec ?? (await loadPrefs()).spec,
             taskId: draft?.taskId,
+            circleId: draft?.circleId,
             recovered: true,
           };
           saveMeta(meta);
@@ -210,16 +233,12 @@ export const specKey = (spec: EditSpec) =>
 export const exportIsCurrent = (meta: TimelapseMeta) =>
   !!meta.export &&
   meta.export.specKey === specKey(meta.spec) &&
+  // Old exports may have stretched the recording. Allow one frame of rounding.
+  Math.abs(
+    meta.export.duration - outputSeconds(meta.spec, meta.summary.activeSeconds),
+  ) <=
+    1 / 30 &&
   new File(meta.export.uri).exists;
-
-/** Output length in seconds for a spec. Mirrors the native exporter. */
-export function outputSeconds(spec: EditSpec, activeSeconds: number) {
-  const seconds =
-    spec.lengthMode === "speed"
-      ? activeSeconds / Math.max(1, spec.speed)
-      : spec.targetSeconds;
-  return Math.min(600, Math.max(1, seconds));
-}
 
 /** Renders the video for the current look, unless that file already exists. */
 export async function ensureExport(
@@ -240,15 +259,19 @@ export async function ensureExport(
       meta.spec,
       output.uri,
     );
-    if (meta.export?.uri && meta.export.uri !== result.uri) {
-      const old = new File(meta.export.uri);
-      if (old.exists) old.delete();
-    }
+
     const next: TimelapseMeta = {
       ...meta,
       export: { ...result, specKey: specKey(meta.spec) },
     };
     saveMeta(next);
+    if (meta.export?.uri && meta.export.uri !== result.uri) {
+      // A failed cleanup must not hide a successful render.
+      try {
+        const old = new File(meta.export.uri);
+        if (old.exists) old.delete();
+      } catch {}
+    }
     return next;
   } finally {
     subscription?.remove();

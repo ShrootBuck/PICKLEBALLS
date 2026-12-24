@@ -41,31 +41,28 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../data/state";
 
-// Neutral surfaces with a single accent, matching the original web palette.
 export const c = {
-  bg: "#111113",
-  sidebar: "#141416",
-  card: "#19191c",
-  popover: "#202023",
-  subtle: "#232326",
-  raised: "#27272a",
-  hover: "#2f2f33",
-  edge: "#303034",
-  line: "#303034",
-  input: "#3f3f45",
-  text: "#ededee",
-  muted: "#a1a1aa",
-  quiet: "#85858f",
-  onAccent: "#171719",
-  pink: "#f5a0ce",
-  mint: "#6ed6a0",
-  amber: "#edc27c",
-  danger: "#f08080",
+  bg: "#100f15",
+  sidebar: "#141319",
+  card: "#1c1b23",
+  popover: "#211f29",
+  subtle: "#272630",
+  raised: "#302e39",
+  hover: "#393744",
+  edge: "#35333f",
+  line: "#32303c",
+  input: "#4b4857",
+  text: "#faf8fc",
+  muted: "#b1aebb",
+  quiet: "#93909e",
+  onAccent: "#211422",
+  pink: "#ffa7cf",
+  mint: "#88dfbc",
+  amber: "#ffc287",
+  danger: "#ff939a",
 };
 const ios = Platform.OS === "ios";
-export const radius = ios
-  ? { control: 22, chip: 10, card: 26, sheet: 34 }
-  : { control: 8, chip: 6, card: 14, sheet: 18 };
+export const radius = { control: 15, chip: 8, card: 21, sheet: 30 };
 export const swatches: Record<string, string> = {
   neutral: c.text,
   pink: c.pink,
@@ -291,11 +288,21 @@ export function Avatar({
   person: { image: string | null; initials: string };
   size?: number;
 }) {
-  const [failed, setFailed] = useState(false);
-  return person.image && !failed ? (
+  const [failed, setFailed] = useState<string | null>(null);
+  const initials = person.initials || "?";
+  const hues = [
+    c.pink,
+    swatches.violet,
+    swatches.blue,
+    c.mint,
+    c.amber,
+    swatches.cyan,
+  ];
+  const tint = hues[initials.charCodeAt(0) % hues.length];
+  return person.image && person.image !== failed ? (
     <Image
       source={{ uri: person.image }}
-      onError={() => setFailed(true)}
+      onError={() => setFailed(person.image)}
       style={{
         width: size,
         height: size,
@@ -309,13 +316,13 @@ export function Avatar({
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: c.raised,
+        backgroundColor: mix(tint, c.card, 0.18),
         alignItems: "center",
         justifyContent: "center",
       }}
     >
-      <T color={c.muted} weight="500" size={Math.max(10, size / 2.8)}>
-        {person.initials}
+      <T color={tint} weight="600" size={Math.max(10, size / 2.8)} lines={1}>
+        {initials}
       </T>
     </View>
   );
@@ -403,7 +410,7 @@ export function Button({
           maxWidth: "100%",
           minHeight: height,
           opacity: disabled ? 0.45 : pressed ? 0.7 : 1,
-          borderRadius: ios ? 999 : radius.control,
+          borderRadius: compact ? 12 : radius.control,
           paddingHorizontal:
             kind === "plain" && compact ? 8 : compact ? 12 : touch ? 18 : 12,
           paddingVertical: 6,
@@ -512,21 +519,12 @@ export function Divider() {
   return <View style={{ height: 1, backgroundColor: c.edge }} />;
 }
 /** The resting surface for grouped content. */
-export const surface: ViewStyle = ios
-  ? {
-      backgroundColor: "rgba(255,255,255,0.055)",
-      borderColor: "rgba(255,255,255,0.08)",
-      borderWidth: StyleSheet.hairlineWidth,
-      borderRadius: radius.card,
-      overflow: "hidden",
-    }
-  : {
-      backgroundColor: c.card,
-      borderColor: c.edge,
-      borderWidth: 1,
-      borderRadius: radius.card,
-      overflow: "hidden",
-    };
+export const surface: ViewStyle = {
+  backgroundColor: c.card,
+  borderRadius: radius.card,
+  borderCurve: "continuous",
+  overflow: "hidden",
+};
 /**
  * A grouped surface. `title` adds a header row, and `list` lays children out
  * as full-width rows separated by hairlines.
@@ -590,8 +588,8 @@ export function Card({
               <View
                 style={{
                   height: StyleSheet.hairlineWidth,
-                  backgroundColor: ios ? "rgba(255,255,255,0.1)" : c.line,
-                  marginLeft: ios ? 42 : 0,
+                  backgroundColor: c.line,
+                  marginLeft: 0,
                 }}
               />
             )}
@@ -809,7 +807,7 @@ export function Section({
         ]}
       >
         <View style={[layout.flex, { gap: 2 }]}>
-          <T size={ios ? 20 : 16} weight="600">
+          <T size={20} weight="700">
             {title}
           </T>
           {detail && (
@@ -1043,8 +1041,8 @@ export function Sheet({
     return (
       <Modal
         visible
-        animationType="slide"
-        presentationStyle="pageSheet"
+        animationType={reduceMotion ? "none" : "slide"}
+        presentationStyle={dialog ? "formSheet" : "pageSheet"}
         onRequestClose={close}
       >
         <View
@@ -1207,7 +1205,7 @@ export function Segmented<V extends string>({
         flexDirection: "row",
         gap: 2,
         padding: 3,
-        borderRadius: ios ? 999 : radius.control + 2,
+        borderRadius: radius.control,
         backgroundColor: ios ? "rgba(255,255,255,0.08)" : c.subtle,
       }}
     >
@@ -1228,7 +1226,7 @@ export function Segmented<V extends string>({
               paddingHorizontal: 6,
               alignItems: "center",
               justifyContent: "center",
-              borderRadius: ios ? 999 : radius.control - 1,
+              borderRadius: radius.control - 3,
               backgroundColor: on
                 ? ios
                   ? "rgba(255,255,255,0.16)"
@@ -1268,10 +1266,6 @@ export function Tabs<V extends string>({
   fill?: boolean;
 }) {
   const accent = useAccent();
-  if (ios)
-    return (
-      <Segmented options={options} value={value as V} onChange={onChange} />
-    );
   return (
     <View
       accessibilityRole="tablist"
@@ -1300,7 +1294,7 @@ export function Tabs<V extends string>({
               marginBottom: -1,
             }}
           >
-            <T size={13} weight="500" lines={1} color={on ? accent : c.muted}>
+            <T size={15} weight="600" lines={1} color={on ? accent : c.muted}>
               {label}
             </T>
           </Pressable>
@@ -1337,7 +1331,7 @@ export function Days({
               minHeight: touch ? 44 : 36,
               alignItems: "center",
               justifyContent: "center",
-              borderRadius: ios ? 999 : radius.control,
+              borderRadius: 12,
               borderWidth: ios ? 0 : 1,
               borderColor: on ? accent : c.input,
               backgroundColor: on

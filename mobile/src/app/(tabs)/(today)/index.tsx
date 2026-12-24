@@ -5,7 +5,7 @@ import { Screen } from "../../../ui/shell";
 export default function Page() {
   const { focus } = useLocalSearchParams<{ focus: string }>();
   return (
-    <Screen root title="Today">
+    <Screen root="today">
       <Today initialTask={focus} />
     </Screen>
   );

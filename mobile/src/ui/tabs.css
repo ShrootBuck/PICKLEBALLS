@@ -1,0 +1,16 @@
+/* Keep Expo's floating web tabs out of the navigation header and the feed.
+   Only the main navigator gets this layout, never the in-page tab lists. */
+[role="tablist"][aria-label="Main"] {
+  position: relative;
+  top: auto;
+  left: auto;
+  transform: none;
+  flex-shrink: 0;
+  margin: 12px auto;
+  max-width: calc(100vw - 20px);
+  background-color: #272630;
+}
+
+[role="tablist"][aria-label="Main"] > [role="tab"] {
+  padding-inline: clamp(8px, 2.65vw, 20px);
+}
