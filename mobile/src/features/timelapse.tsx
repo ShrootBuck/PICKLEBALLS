@@ -1,667 +1,115 @@
-import { File } from "expo-file-system";
 import { router, useFocusEffect } from "expo-router";
-import { useVideoPlayer, VideoView } from "expo-video";
+import { Check, ChevronLeft, Film, Timer, Video, X } from "lucide-react-native";
+import { useCallback, useEffect, useState } from "react";
 import {
-  Film,
-  Images,
-  Play,
-  Timer,
-  Trash2,
-  Upload,
-  Video,
-} from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
+  FlatList,
   Image,
   Modal,
+  Pressable,
+  StyleSheet,
   useWindowDimensions,
   View,
 } from "react-native";
-import type { SocialTask } from "../../../lib/social-types";
-import { canSubmitProof } from "../../../lib/task-policy";
-import { formatDuration, lengthChoices, outputSeconds } from "../data/capture";
-import { useAction, useApp, useResource } from "../data/state";
 import {
-  deleteTimelapse,
-  type EditSpec,
-  ensureExport,
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import type { SocialTask } from "../../../lib/social-types";
+import { formatDuration, outputSeconds } from "../data/capture";
+import {
   ensureThumbnail,
   exportIsCurrent,
-  formatBytes,
-  getTimelapse,
   listTimelapses,
-  renderEditorPreview,
-  saveMeta,
-  savePrefs,
-  saveToPhotos,
-  storageBytes,
   type TimelapseMeta,
   timelapseSupported,
-  uploadTimelapse,
 } from "../data/timelapses";
 import {
-  Badge,
   Button,
-  Card,
   c,
   Empty,
-  Field,
-  go,
+  IconButton,
   Loading,
   layout,
   Notice,
-  Row,
-  radius,
-  Section,
-  Segmented,
-  Sheet,
   T,
-  Tabs,
-  Toggle,
 } from "../ui/kit";
 import { Recorder } from "./recorder";
+import { TimelapseEditor } from "./timelapse-editor";
 
-const message = (error: unknown, fallback: string) =>
-  error instanceof Error ? error.message : fallback;
-
-// MARK: Editor
-
-const positions = { start: 0, middle: 0.5, end: 1 } as const;
-type Panel = "length" | "style" | "labels" | "info";
-const panels: { label: string; value: Panel }[] = [
-  { label: "Length", value: "length" },
-  { label: "Style", value: "style" },
-  { label: "Labels", value: "labels" },
-  { label: "Info", value: "info" },
-];
-
-function releasePreview(uri: string) {
-  try {
-    const file = new File(uri);
-    if (file.exists) file.delete();
-  } catch {
-    // Temporary images may have already been evicted.
-  }
-}
-
-export function TimelapseEditor({ id }: { id: string }) {
-  const { circle } = useApp();
-  const { width, height } = useWindowDimensions();
-  const action = useAction();
-  const [meta, setMeta] = useState<TimelapseMeta | null>();
-  const [preview, setPreview] = useState<{
-    uri: string;
-    width: number;
-    height: number;
-  }>();
-  const [rendering, setRendering] = useState(false);
-  const [previewError, setPreviewError] = useState("");
-  const [position, setPosition] = useState<keyof typeof positions>("end");
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
-  const [done, setDone] = useState("");
-  const [playing, setPlaying] = useState(false);
-  const [note, setNote] = useState("");
-  const [panel, setPanel] = useState<Panel>("length");
-  const [proof, setProof] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const locked = useRef(false);
-  const spec = meta?.spec;
-  const task = useResource<{ mine: boolean; task: SocialTask }>(
-    meta?.taskId && (!meta.circleId || circle?.id === meta.circleId)
-      ? `/api/mobile/task?id=${encodeURIComponent(meta.taskId)}`
-      : null,
-  );
+function ClipTile({ item, open }: { item: TimelapseMeta; open: () => void }) {
+  const [thumbnail, setThumbnail] = useState<string>();
   useEffect(() => {
     let live = true;
-    void getTimelapse(id)
-      .then((value) => {
-        if (live) setMeta(value);
+    void ensureThumbnail(item)
+      .then((uri) => {
+        if (live) setThumbnail(uri);
       })
-      .catch(() => {
-        if (live) setMeta(null);
-      });
+      .catch(() => {});
     return () => {
       live = false;
     };
-  }, [id]);
-
-  useEffect(() => {
-    if (!spec) return;
-    let live = true;
-    const timer = setTimeout(async () => {
-      setRendering(true);
-      setPreviewError("");
-      try {
-        const next = await renderEditorPreview(id, spec, positions[position]);
-        if (live) setPreview(next);
-        else releasePreview(next.uri);
-      } catch (e) {
-        if (live) setPreviewError(message(e, "Couldn't draw this frame."));
-      } finally {
-        if (live) setRendering(false);
-      }
-    }, 180);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [id, spec, position]);
-  useEffect(
-    () => () => {
-      if (preview) releasePreview(preview.uri);
-    },
-    [preview],
-  );
-
-  if (meta === undefined) return <Loading />;
-  if (!meta || !spec)
-    return (
-      <Empty
-        icon={Film}
-        title="Timelapse not found"
-        detail="It may have been deleted from this device."
-        action={
-          <Button label="View library" onPress={() => go("/timelapses")} />
-        }
-      />
-    );
-
-  const update = (patch: Partial<EditSpec>) => {
-    if (locked.current) return;
-    const next = { ...spec, ...patch };
-    const saved = { ...meta, spec: next };
-    setDone("");
-    setError("");
-    try {
-      saveMeta(saved);
-      setMeta(saved);
-      void savePrefs({ spec: next }).catch(() =>
-        setError("Couldn't save defaults for future recordings."),
-      );
-    } catch (e) {
-      setError(message(e, "Couldn't save changes."));
-    }
-  };
-  const run = async (work: () => Promise<void>) => {
-    if (locked.current) return;
-    locked.current = true;
-    setBusy("Preparing video…");
-    setError("");
-    setDone("");
-    try {
-      await work();
-    } catch (e) {
-      setError(message(e, "The video couldn't be rendered."));
-    } finally {
-      locked.current = false;
-      setBusy("");
-    }
-  };
-  const progress = (value: number) =>
-    setBusy(`Rendering ${Math.round(value * 100)}%`);
-  const length = outputSeconds(spec, meta.summary.activeSeconds);
-  const lengths = lengthChoices(meta.summary.activeSeconds, spec.targetSeconds);
-  const ready = exportIsCurrent(meta);
-  const saved = ready && meta.export?.savedToPhotos;
-  const wide = width >= 760;
-  const ratio = preview
-    ? preview.width / preview.height
-    : meta.summary.width > meta.summary.height
-      ? 16 / 9
-      : 9 / 16;
-  const showProof =
-    meta.taskId &&
-    task.data?.mine &&
-    canSubmitProof({
-      ...task.data.task,
-      dueAt: new Date(task.data.task.dueAt),
-      proofSubmittedAt: task.data.task.proofSubmittedAt
-        ? new Date(task.data.task.proofSubmittedAt)
-        : null,
-    }) &&
-    (!task.data.task.proof ||
-      task.data.task.proof.reviewStatus === "CHALLENGED");
+  }, [item]);
+  const date = new Date(item.createdAt);
+  const title =
+    item.spec.focus.trim() ||
+    date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const recorded = formatDuration(item.summary.activeSeconds);
+  const duration = outputSeconds(item.spec, item.summary.activeSeconds);
+  const day = date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+  const saved = item.export?.savedToPhotos && exportIsCurrent(item);
   return (
-    <>
-      <View style={{ flexDirection: wide ? "row" : "column", gap: 16 }}>
-        <View style={{ gap: 12, width: wide ? 290 : undefined }}>
-          <View
-            style={{
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: 20,
-              overflow: "hidden",
-              backgroundColor: "#08070b",
-              minHeight: 160,
-            }}
-          >
-            <View
-              style={{
-                ...frame(
-                  ratio,
-                  wide ? 290 : width - 36,
-                  Math.max(200, Math.min(490, height * (wide ? 0.58 : 0.36))),
-                ),
-              }}
-            >
-              {preview && (
-                <Image
-                  accessibilityLabel="Timelapse preview"
-                  source={{ uri: preview.uri }}
-                  resizeMode="contain"
-                  style={{ width: "100%", height: "100%" }}
-                />
-              )}
-            </View>
-            {(rendering || (!preview && !previewError)) && (
-              <ActivityIndicator
-                size="small"
-                color="#fff"
-                style={{ position: "absolute", top: 14, left: 14 }}
-              />
-            )}
-          </View>
-          <Notice message={previewError} />
-          <Segmented
-            value={position}
-            onChange={setPosition}
-            options={[
-              { value: "start", label: "Start" },
-              { value: "middle", label: "Middle" },
-              { value: "end", label: "End" },
-            ]}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${day}, ${recorded} recorded`}
+      style={({ pressed }) => [styles.tile, { opacity: pressed ? 0.65 : 1 }]}
+      onPress={open}
+    >
+      <View style={styles.image}>
+        {thumbnail ? (
+          <Image
+            source={{ uri: thumbnail }}
+            resizeMode="cover"
+            style={StyleSheet.absoluteFill}
           />
-          <View style={layout.row}>
-            <Button
-              icon={Play}
-              label="Play"
-              disabled={!!busy}
-              onPress={() =>
-                run(async () => {
-                  setMeta(await ensureExport(meta, progress));
-                  setPlaying(true);
-                })
-              }
-            />
-            <View style={layout.flex}>
-              <Button
-                full
-                kind="primary"
-                icon={Images}
-                label={saved ? "Saved" : "Save to Photos"}
-                disabled={!!busy || saved}
-                onPress={() =>
-                  run(async () => {
-                    setMeta(await saveToPhotos(meta, progress));
-                    setDone("Saved to Photos.");
-                  })
-                }
-              />
-            </View>
+        ) : (
+          <Film color={c.muted} />
+        )}
+        {!!saved && (
+          <View style={styles.saved}>
+            <Check size={14} color={c.mint} />
           </View>
-          {busy ? (
-            <View style={layout.row}>
-              <ActivityIndicator color={c.muted} />
-              <T color={c.muted}>{busy}</T>
-            </View>
-          ) : null}
-          <Notice message={error} />
-          {done ? (
-            <T size={14} color={c.mint}>
-              {done}
-            </T>
-          ) : null}
-          {showProof && !submitted && (
-            <Button
-              full
-              icon={Upload}
-              label="Use as proof"
-              disabled={!!busy}
-              onPress={() => setProof(true)}
-            />
-          )}
-          {task.error && <Notice message={task.error} />}
-          {meta.taskId && meta.circleId && meta.circleId !== circle?.id && (
-            <T color={c.muted}>
-              Switch to the original circle to submit this as proof.
-            </T>
-          )}
-        </View>
-        <View
-          style={{ flex: wide ? 1 : undefined, gap: 12 }}
-          pointerEvents={busy ? "none" : "auto"}
-        >
-          <Tabs fill options={panels} value={panel} onChange={setPanel} />
-
-          {panel === "length" && (
-            <Section
-              title={`${formatDuration(length)} video`}
-              detail={`${formatDuration(meta.summary.activeSeconds)} recorded · ${meta.summary.frames} frames`}
-            >
-              <Card>
-                <Segmented<EditSpec["lengthMode"]>
-                  value={spec.lengthMode}
-                  onChange={(lengthMode) => update({ lengthMode })}
-                  options={[
-                    { value: "fit", label: "Fit to length" },
-                    { value: "speed", label: "Set speed" },
-                  ]}
-                />
-                {spec.lengthMode === "fit" ? (
-                  <Segmented
-                    {...lengths}
-                    onChange={(value) =>
-                      update({ targetSeconds: Number(value) })
-                    }
-                  />
-                ) : (
-                  <Segmented
-                    value={String(spec.speed)}
-                    onChange={(value) => update({ speed: Number(value) })}
-                    options={[30, 60, 120, 300, 600].map((value) => ({
-                      value: String(value),
-                      label: `${value}×`,
-                    }))}
-                  />
-                )}
-              </Card>
-            </Section>
-          )}
-          {panel === "style" && (
-            <View>
-              <Card>
-                <Segmented<EditSpec["style"]>
-                  value={spec.style}
-                  onChange={(style) => update({ style })}
-                  options={[
-                    { value: "glass", label: "Card" },
-                    { value: "pill", label: "Pill" },
-                    { value: "minimal", label: "Minimal" },
-                    { value: "bold", label: "Bold" },
-                    { value: "none", label: "None" },
-                  ]}
-                />
-                {spec.style !== "none" && (
-                  <>
-                    <Segmented<EditSpec["position"]>
-                      value={spec.position}
-                      onChange={(position) => update({ position })}
-                      options={[
-                        { value: "top", label: "Top" },
-                        { value: "bottom", label: "Bottom" },
-                      ]}
-                    />
-                    <Segmented<EditSpec["tint"]>
-                      value={spec.tint}
-                      onChange={(tint) => update({ tint })}
-                      options={[
-                        { value: "dark", label: "Dark" },
-                        { value: "light", label: "Light" },
-                      ]}
-                    />
-                    <Segmented<EditSpec["timeMode"]>
-                      value={spec.timeMode}
-                      onChange={(timeMode) => update({ timeMode })}
-                      options={[
-                        { value: "final", label: "Total time" },
-                        { value: "live", label: "Counting up" },
-                      ]}
-                    />
-                  </>
-                )}
-              </Card>
-            </View>
-          )}
-          {panel === "labels" &&
-            (spec.style === "none" ? (
-              <Empty
-                title="No overlay"
-                detail="Choose a style to add labels."
-                action={
-                  <Button
-                    label="Choose style"
-                    onPress={() => setPanel("style")}
-                  />
-                }
-              />
-            ) : (
-              <View style={{ gap: 12 }}>
-                <Card list>
-                  <StatToggle
-                    title="Time"
-                    detail={formatDuration(meta.summary.activeSeconds)}
-                    value={spec.showTime}
-                    onChange={(showTime) => update({ showTime })}
-                  />
-                  <StatToggle
-                    title="Focus"
-                    detail={spec.focus || "Add a label below"}
-                    value={spec.showFocus}
-                    onChange={(showFocus) => update({ showFocus })}
-                  />
-                  <StatToggle
-                    title="Session times"
-                    detail="When you started and stopped"
-                    value={spec.showRange}
-                    onChange={(showRange) => update({ showRange })}
-                  />
-                  <StatToggle
-                    title="Date"
-                    value={spec.showDate}
-                    onChange={(showDate) => update({ showDate })}
-                  />
-                  <StatToggle
-                    title="Circle"
-                    detail={spec.circle || "Add a name below"}
-                    value={spec.showCircle}
-                    onChange={(showCircle) => update({ showCircle })}
-                  />
-                </Card>
-                <Field
-                  label="Focus label"
-                  placeholder="Homework"
-                  maxLength={60}
-                  value={spec.focus}
-                  onChangeText={(focus) => update({ focus })}
-                />
-                <Field
-                  label="Circle name"
-                  maxLength={60}
-                  value={spec.circle}
-                  onChangeText={(circleName) => update({ circle: circleName })}
-                />
-              </View>
-            ))}
-          {panel === "info" && (
-            <Section title="Recording">
-              <Card list>
-                <Row
-                  title="Recorded"
-                  detail={new Date(meta.summary.startedAt).toLocaleString()}
-                />
-                <Row
-                  title="Session"
-                  detail={`${formatDuration(meta.summary.activeSeconds)} · ${meta.summary.frames} frames`}
-                />
-                <Row
-                  title="Camera"
-                  detail={`${meta.summary.camera || "Camera"} · ${meta.summary.width}×${meta.summary.height}`}
-                />
-                <Row
-                  title="On this phone"
-                  detail={formatBytes(storageBytes(id))}
-                />
-              </Card>
-              {meta.recovered && (
-                <T size={12} color={c.muted}>
-                  Recovered from an interrupted session. The last frames may be
-                  missing.
-                </T>
-              )}
-              <T size={12} color={c.muted}>
-                To share it in a check-in or comment, tap Timelapse when adding
-                photos.
-              </T>
-              <Button
-                kind="danger"
-                icon={Trash2}
-                label="Delete timelapse"
-                onPress={() =>
-                  Alert.alert(
-                    "Delete this timelapse?",
-                    "It's removed from this phone. Copies in Photos and posts you already shared stay.",
-                    [
-                      { text: "Cancel", style: "cancel" },
-                      {
-                        text: "Delete",
-                        style: "destructive",
-                        onPress: () => {
-                          try {
-                            deleteTimelapse(id);
-                          } catch {
-                            setError("Couldn't delete this recording.");
-                            return;
-                          }
-                          router.canGoBack()
-                            ? router.back()
-                            : router.replace("/timelapses" as never);
-                        },
-                      },
-                    ],
-                  )
-                }
-              />
-            </Section>
-          )}
+        )}
+        <View style={styles.duration}>
+          <T size={12} weight="600">
+            {formatDuration(duration)}
+          </T>
         </View>
       </View>
-      {proof && showProof && (
-        <Sheet
-          title="Submit proof"
-          close={() => {
-            if (!busy) setProof(false);
-          }}
-        >
-          <T size={18} weight="600">
-            {task.data?.task.title}
-          </T>
-          <T color={c.muted}>Share this video with {circle?.name}.</T>
-          <Field
-            label="Note (optional)"
-            multiline
-            maxLength={500}
-            value={note}
-            onChangeText={setNote}
-          />
-          <Notice message={action.error || error} />
-          <Button
-            full
-            icon={Upload}
-            kind="primary"
-            label={busy || "Submit proof"}
-            disabled={!!busy || action.busy}
-            onPress={() =>
-              action.run(async () => {
-                if (!circle || !meta.taskId || locked.current) return;
-                locked.current = true;
-                setBusy("Preparing video…");
-                setError("");
-                try {
-                  const uploaded = await uploadTimelapse(
-                    circle.id,
-                    meta,
-                    setBusy,
-                  );
-                  setMeta(uploaded.meta);
-                  await action.mutate(
-                    `/api/commitments/${meta.taskId}/proof`,
-                    "POST",
-                    { mediaIds: [uploaded.id], note },
-                  );
-                  setSubmitted(true);
-                  setProof(false);
-                  setDone("Proof submitted. It will appear after processing.");
-                } finally {
-                  setBusy("");
-                  locked.current = false;
-                }
-              })
-            }
-          />
-        </Sheet>
-      )}
-      {playing && meta.export && (
-        <Sheet title="Timelapse" close={() => setPlaying(false)}>
-          <LocalVideo
-            uri={meta.export.uri}
-            ratio={meta.export.width / meta.export.height}
-          />
-          <T size={12} color={c.muted} style={{ textAlign: "center" }}>
-            {meta.export.width}×{meta.export.height} ·{" "}
-            {formatBytes(meta.export.sizeBytes)}
-          </T>
-        </Sheet>
-      )}
-    </>
+      <T size={15} weight="600" lines={1}>
+        {title}
+      </T>
+      <T size={13} color={c.muted} lines={1}>
+        {day} · {recorded} recorded
+      </T>
+    </Pressable>
   );
 }
 
-/** The largest box of this aspect ratio within the limits. */
-function frame(ratio: number, maxWidth: number, maxHeight: number) {
-  const width = Math.min(maxWidth, maxHeight * ratio);
-  return { width, height: width / ratio };
-}
-
-function StatToggle({
-  title,
-  detail,
-  value,
-  onChange,
+/** Same local library from the profile, camera, and any attachment picker. */
+export function TimelapseLibrary({
+  record,
+  open,
 }: {
-  title: string;
-  detail?: string;
-  value: boolean;
-  onChange: (value: boolean) => void;
+  record?: () => void;
+  open?: (id: string) => void;
 }) {
-  return (
-    <Row
-      title={title}
-      detail={detail}
-      right={<Toggle label={title} value={value} onValueChange={onChange} />}
-    />
-  );
-}
-
-function LocalVideo({ uri, ratio }: { uri: string; ratio: number }) {
-  const player = useVideoPlayer({ uri }, (instance) => {
-    instance.loop = true;
-    instance.play();
-  });
-  return (
-    <VideoView
-      player={player}
-      nativeControls
-      fullscreenOptions={{ enable: true }}
-      style={{
-        width: "100%",
-        aspectRatio: ratio,
-        maxHeight: 560,
-        alignSelf: "center",
-        borderRadius: radius.control,
-      }}
-    />
-  );
-}
-
-// MARK: Library
-
-export function TimelapseLibrary() {
   const [items, setItems] = useState<TimelapseMeta[]>();
   const [failed, setFailed] = useState(false);
-  // Refresh when returning from the recorder or editor.
+  const { width } = useWindowDimensions();
+  const columns = width >= 900 ? 4 : width >= 580 ? 3 : 2;
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -682,101 +130,145 @@ export function TimelapseLibrary() {
     return (
       <Empty
         icon={Timer}
-        title="Timelapses need the iPhone app"
-        detail="Record and edit timelapses in Pickle Balls on iPhone."
+        title="Timelapses need the iOS app"
+        detail="Record and edit timelapses in Pickle Balls on iPhone or iPad."
       />
     );
   return (
-    <>
-      <Button
-        full
-        kind="primary"
-        icon={Video}
-        label="Record a timelapse"
-        onPress={() => go("/timelapse/record")}
-      />
-      {failed ? (
-        <Notice message="Couldn't load this device’s recordings." />
-      ) : !items ? (
-        <Loading />
-      ) : items.length ? (
-        <Card list>
-          {items.map((item) => (
-            <TimelapseRow
-              key={item.id}
-              meta={item}
-              onPress={() => go(`/timelapses/${item.id}`)}
-            />
-          ))}
-        </Card>
-      ) : (
-        <Empty
-          icon={Film}
-          title="No timelapses yet"
-          detail="Record a work session and it lands here, ready to style, save to Photos, or attach as proof."
-        />
-      )}
-    </>
-  );
-}
-
-function TimelapseRow({
-  meta,
-  onPress,
-}: {
-  meta: TimelapseMeta;
-  onPress: () => void;
-}) {
-  const [thumbnail, setThumbnail] = useState<string>();
-  useEffect(() => {
-    let live = true;
-    void ensureThumbnail(meta)
-      .then((uri) => live && setThumbnail(uri))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [meta]);
-  const date = new Date(meta.createdAt).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-  return (
-    <Row
-      title={meta.spec.focus || "Timelapse"}
-      detail={`${date} · ${formatDuration(meta.summary.activeSeconds)} · ${formatBytes(storageBytes(meta.id))}`}
-      onPress={onPress}
-      left={
-        <View
-          style={{
-            width: 44,
-            height: 55,
-            borderRadius: 8,
-            overflow: "hidden",
-            backgroundColor: c.raised,
-          }}
-        >
-          {thumbnail && (
-            <Image
-              accessibilityIgnoresInvertColors
-              source={{ uri: thumbnail }}
-              style={{ width: 44, height: 55 }}
-            />
-          )}
+    <FlatList
+      key={columns}
+      style={{ flex: 1 }}
+      data={items ?? []}
+      keyExtractor={(item) => item.id}
+      numColumns={columns}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{
+        paddingHorizontal: Math.max(10, (width - 1000) / 2),
+        paddingTop: 12,
+        paddingBottom: 44,
+      }}
+      initialNumToRender={columns * 2}
+      maxToRenderPerBatch={columns}
+      windowSize={3}
+      ListHeaderComponent={
+        <View style={{ marginHorizontal: 7, marginBottom: 20, gap: 16 }}>
+          <Button
+            full
+            kind="primary"
+            icon={Video}
+            label="Record a timelapse"
+            onPress={
+              record ??
+              (() => router.navigate("/timelapse/record?from=library" as never))
+            }
+          />
+          {failed && <Notice message="Couldn't load your recordings." />}
         </View>
       }
-      right={
-        meta.export?.savedToPhotos && exportIsCurrent(meta) ? (
-          <Badge label="In Photos" tone="success" />
-        ) : undefined
+      ListEmptyComponent={
+        failed ? undefined : !items ? (
+          <Loading />
+        ) : (
+          <Empty
+            icon={Film}
+            title="No timelapses yet"
+            detail="Your recordings stay on this device. Choose one to edit, save to Photos or attach to a post."
+          />
+        )
       }
+      renderItem={({ item }) => (
+        <View style={{ width: `${100 / columns}%` }}>
+          <ClipTile
+            item={item}
+            open={() =>
+              open
+                ? open(item.id)
+                : router.navigate(`/timelapse/edit/${item.id}` as never)
+            }
+          />
+        </View>
+      )}
     />
   );
 }
 
-// MARK: Attach
+type Stage = "record" | "library" | { id: string };
 
-/** Lets any media picker add a timelapse from this phone. */
+/** Never dismiss one iOS sheet while presenting another. The composer stays
+ * mounted, and a saved take can be edited before the user chooses Attach. */
+export function TimelapseFlow({
+  close,
+  attach,
+  initialFocus,
+  taskId,
+  fromLibrary = false,
+}: {
+  close: () => void;
+  attach?: (id: string) => void;
+  initialFocus?: string;
+  taskId?: string;
+  fromLibrary?: boolean;
+}) {
+  const [stage, setStage] = useState<Stage>(attach ? "library" : "record");
+  const [openedLibrary, setOpenedLibrary] = useState(!!attach);
+  const safe = useSafeAreaInsets();
+  const library = () => {
+    if (fromLibrary) return close();
+    setOpenedLibrary(true);
+    setStage("library");
+  };
+  const exit = openedLibrary ? library : close;
+  if (stage === "record")
+    return (
+      <Recorder
+        taskId={taskId}
+        initialFocus={initialFocus}
+        onLibrary={library}
+        onExit={(id) => (id ? setStage({ id }) : exit())}
+      />
+    );
+  if (stage === "library")
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: c.bg,
+          paddingTop: safe.top,
+          paddingLeft: safe.left,
+          paddingRight: safe.right,
+        }}
+      >
+        <View style={[layout.row, { paddingHorizontal: 8 }]}>
+          <IconButton
+            icon={attach ? X : ChevronLeft}
+            label={attach ? "Close timelapses" : "Back to camera"}
+            onPress={
+              attach
+                ? close
+                : () => {
+                    setOpenedLibrary(false);
+                    setStage("record");
+                  }
+            }
+          />
+          <T
+            size={18}
+            weight="600"
+            style={{ ...layout.flex, textAlign: "center" }}
+          >
+            Timelapses
+          </T>
+          <View style={{ width: 44 }} />
+        </View>
+        <TimelapseLibrary
+          record={() => setStage("record")}
+          open={(id) => setStage({ id })}
+        />
+      </View>
+    );
+  return <TimelapseEditor id={stage.id} close={exit} attach={attach} />;
+}
+
 export function TimelapseAttach({
   disabled,
   onAttach,
@@ -786,24 +278,10 @@ export function TimelapseAttach({
   disabled?: boolean;
   onAttach: (id: string) => void;
   compact?: boolean;
-  recording?: { task: SocialTask; closeEmptyDraft?: () => void };
+  recording?: SocialTask;
 }) {
-  const { circle } = useApp();
   const [open, setOpen] = useState(false);
-  const [record, setRecord] = useState(false);
-  const [items, setItems] = useState<TimelapseMeta[]>();
-  const [status, setStatus] = useState("");
-  const [error, setError] = useState("");
   if (!timelapseSupported) return null;
-  function reload() {
-    setItems(undefined);
-    void listTimelapses()
-      .then(setItems)
-      .catch(() => {
-        setOpen(false);
-        setError("Couldn't load your recordings.");
-      });
-  }
   return (
     <>
       <Button
@@ -811,85 +289,55 @@ export function TimelapseAttach({
         compact={compact}
         full={!compact}
         icon={Timer}
-        label={status || "Timelapse"}
-        disabled={disabled || !!status}
-        onPress={() => {
-          setError("");
-          setOpen(true);
-          reload();
-        }}
+        label="Timelapse"
+        disabled={disabled || open}
+        onPress={() => setOpen(true)}
       />
-      <Notice message={error} />
       {open && (
-        <Sheet title="Timelapse" close={() => setOpen(false)}>
-          <Button
-            full
-            kind="primary"
-            icon={Video}
-            label="Record a timelapse"
-            onPress={() => {
-              // Only an empty task sheet can safely be replaced by the editor.
-              // Keep a populated composer mounted underneath the camera.
-              if (recording?.closeEmptyDraft) {
-                const { id, title } = recording.task;
-                recording.closeEmptyDraft();
-                go(
-                  `/timelapse/record?task=${encodeURIComponent(id)}&focus=${encodeURIComponent(title)}`,
-                );
-              } else setRecord(true);
-            }}
-          />
-          {!items ? (
-            <Loading />
-          ) : items.length ? (
-            <Section title="Attach a saved video">
-              <Card list>
-                {items.map((item) => (
-                  <TimelapseRow
-                    key={item.id}
-                    meta={item}
-                    onPress={async () => {
-                      if (!circle) return;
-                      setOpen(false);
-                      setStatus("Rendering…");
-                      try {
-                        const uploaded = await uploadTimelapse(
-                          circle.id,
-                          item,
-                          setStatus,
-                        );
-                        onAttach(uploaded.id);
-                      } catch (e) {
-                        setError(message(e, "The timelapse couldn't upload."));
-                      } finally {
-                        setStatus("");
-                      }
-                    }}
-                  />
-                ))}
-              </Card>
-            </Section>
-          ) : (
-            <Empty
-              icon={Film}
-              title="No timelapses yet"
-              detail="Your saved recordings will appear here."
+        <Modal visible presentationStyle="fullScreen" animationType="slide">
+          <SafeAreaProvider>
+            <TimelapseFlow
+              initialFocus={recording?.title}
+              taskId={recording?.id}
+              close={() => setOpen(false)}
+              attach={(id) => {
+                onAttach(id);
+                setOpen(false);
+              }}
             />
-          )}
-          {record && (
-            <Modal visible presentationStyle="fullScreen" animationType="slide">
-              <Recorder
-                initialFocus={recording?.task.title}
-                taskId={recording?.task.id}
-                onExit={(saved) => {
-                  setRecord(false);
-                  if (saved) reload();
-                }}
-              />
-            </Modal>
-          )}
-        </Sheet>
+          </SafeAreaProvider>
+        </Modal>
       )}
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  tile: { marginHorizontal: 7, marginBottom: 20, gap: 2 },
+  image: {
+    aspectRatio: 4 / 5,
+    backgroundColor: c.card,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 16,
+    overflow: "hidden",
+    marginBottom: 6,
+  },
+  saved: {
+    position: "absolute",
+    right: 8,
+    top: 8,
+    padding: 5,
+    borderRadius: 12,
+    backgroundColor: "#000b",
+  },
+  duration: {
+    position: "absolute",
+    right: 8,
+    bottom: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 7,
+    backgroundColor: "#000a",
+  },
+});

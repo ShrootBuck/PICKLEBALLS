@@ -70,7 +70,7 @@ for (let i = 0; i < 2; i++) {
   });
   ids.push(id);
 }
-await prisma.taskProof.update({
+await prisma.post.update({
   where: { id: "demo-proof-0" },
   data: { mediaIds: ids },
 });

@@ -34,7 +34,9 @@ public final class TimelapseModule: Module {
       }
     }
 
-    Function("stopPreview") { TimelapseRecorder.shared.stopPreview() }
+    AsyncFunction("stopPreview") { (promise: Promise) in
+      TimelapseRecorder.shared.stopPreview { promise.resolve(nil) }
+    }
 
     Function("setZoom") { (factor: Double) in TimelapseRecorder.shared.setZoom(factor) }
 
@@ -56,9 +58,14 @@ public final class TimelapseModule: Module {
       }
     }
 
-    Function("pauseRecording") { TimelapseRecorder.shared.pause() }
-
-    Function("resumeRecording") { TimelapseRecorder.shared.resume() }
+    AsyncFunction("setPaused") { (paused: Bool, promise: Promise) in
+      TimelapseRecorder.shared.setPaused(paused) { result in
+        switch result {
+        case .success: promise.resolve(nil)
+        case .failure(let error): promise.reject(error)
+        }
+      }
+    }
 
     AsyncFunction("stopRecording") { (promise: Promise) in
       TimelapseRecorder.shared.stop { result in
@@ -69,7 +76,9 @@ public final class TimelapseModule: Module {
       }
     }
 
-    Function("cancelRecording") { TimelapseRecorder.shared.cancel() }
+    AsyncFunction("cancelRecording") { (promise: Promise) in
+      TimelapseRecorder.shared.cancel { promise.resolve(nil) }
+    }
 
     Function("setDimmed") { (dimmed: Bool) in TimelapseRecorder.shared.setDimmed(dimmed) }
 
@@ -109,6 +118,14 @@ public final class TimelapseModule: Module {
     }
 
     View(TimelapsePreviewView.self) {}
+
+    View(TimelapsePlayerView.self) {
+      Events("onReady", "onFailure")
+      Prop("directory") { (view, directory: String) in view.directory = fileURL(directory) }
+      Prop("spec") { (view, spec: EditSpec) in view.spec = spec }
+      Prop("fraction") { (view, fraction: Double) in view.fraction = fraction }
+      OnViewDidUpdateProps { view in view.refresh() }
+    }
   }
 
   private func setCancelled(_ value: Bool) {

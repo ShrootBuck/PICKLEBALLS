@@ -4,7 +4,7 @@ import {
   requireOptionalNativeModule,
 } from "expo";
 import type { ComponentType } from "react";
-import type { ViewProps } from "react-native";
+import type { NativeSyntheticEvent, ViewProps } from "react-native";
 
 export type Camera = {
   id: string;
@@ -23,6 +23,7 @@ export type PreviewInfo = {
 };
 
 export type RecorderStatus = {
+  sessionId?: string | null;
   state: "idle" | "previewing" | "recording" | "paused";
   frames: number;
   activeSeconds: number;
@@ -75,12 +76,12 @@ export type ExportResult = {
   sizeBytes: number;
 };
 
-type Native = {
+export type Native = {
   isSimulator: boolean;
   requestPermission(): Promise<boolean>;
   getCameras(): Camera[];
   startPreview(cameraId: string | null): Promise<PreviewInfo>;
-  stopPreview(): void;
+  stopPreview(): Promise<void>;
   setZoom(factor: number): void;
   setLocks(exposure: boolean, focus: boolean): void;
   focusAt(x: number, y: number): Promise<void>;
@@ -89,10 +90,9 @@ type Native = {
     baseInterval: number,
     stageFrames: number,
   ): Promise<void>;
-  pauseRecording(): void;
-  resumeRecording(): void;
+  setPaused(paused: boolean): Promise<void>;
   stopRecording(): Promise<RecordingSummary>;
-  cancelRecording(): void;
+  cancelRecording(): Promise<void>;
   setDimmed(dimmed: boolean): void;
   /** Closes a session that never finished, keeping the frames that were saved. */
   recoverSession(directory: string): Promise<RecordingSummary>;
@@ -129,3 +129,15 @@ export function previewView() {
   preview ??= requireNativeView<ViewProps>("PickleTimelapse");
   return preview;
 }
+
+type PlayerProps = ViewProps & {
+  directory: string;
+  spec: EditSpec;
+  fraction: number;
+  onReady: () => void;
+  onFailure: (event: NativeSyntheticEvent<{ message: string }>) => void;
+};
+
+export const TimelapsePlayer = Timelapse
+  ? requireNativeView<PlayerProps>("PickleTimelapse", "TimelapsePlayerView")
+  : null;

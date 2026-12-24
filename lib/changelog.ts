@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1798151173121,
+    title: "Preview a timelapse before attaching it",
+    description:
+      "On iPhone and iPad, play or scrub through a recording and try different speeds and labels without waiting for an export. You can edit a clip right from a task, check-in or reply and return to your draft with the video attached.",
+  },
+  {
     timestamp: 1797844520519,
     title: "Fewer approvals each day for every post",
     description:

@@ -104,7 +104,7 @@ export function MediaPicker({
   multiple?: boolean;
   /** Small inline controls, for comment and verdict boxes. */
   compact?: boolean;
-  recording?: { task: SocialTask; closeEmptyDraft?: () => void };
+  recording?: SocialTask;
 }) {
   const { circle } = useApp();
   const [status, setStatus] = useState(""),
@@ -118,7 +118,9 @@ export function MediaPicker({
       label={
         status ||
         (value.length
-          ? `${value.length} attached · Change`
+          ? timelapseSupported && !photosOnly && !compact
+            ? `${value.length} attached`
+            : `${value.length} attached · Change`
           : photosOnly
             ? "Choose screenshot"
             : compact
@@ -150,8 +152,8 @@ export function MediaPicker({
     <TimelapseAttach
       compact={compact}
       recording={recording}
-      disabled={!!status}
-      onAttach={(id) => onChange(multiple ? [...value, id].slice(-6) : [id])}
+      disabled={!!status || (multiple && value.length >= 6)}
+      onAttach={(id) => onChange(multiple ? [...value, id] : [id])}
     />
   );
   return (
@@ -453,14 +455,7 @@ export function TaskDetail({
       )}
       {canPost && (
         <Card prominent title={task.proof ? "Try again" : "Post your proof"}>
-          <MediaPicker
-            value={ids}
-            onChange={setIds}
-            recording={{
-              task,
-              closeEmptyDraft: note || ids.length ? undefined : close,
-            }}
-          />
+          <MediaPicker value={ids} onChange={setIds} recording={task} />
           <Field
             label="Note (optional)"
             multiline
@@ -924,7 +919,7 @@ export function Today({ initialTask }: { initialTask?: string }) {
     actions.push({
       label: "Timelapse",
       icon: Video,
-      onPress: () => go("/timelapse/record"),
+      onPress: () => router.navigate("/timelapse/record" as never),
     });
   const recap = <DaySummary day={data.day} plan={plan} />;
   const entry = <Shortcuts items={actions} />;

@@ -96,7 +96,8 @@ final class FrameComposer {
       ])
     }
     if let static_ = overlay.image { image = static_.composited(over: image) }
-    if frame < timeline.frames.count, let counter = overlay.liveTime(timeline.frames[frame]) {
+    let elapsed = frame == timeline.frames.count - 1 ? timeline.activeSeconds : timeline.frames[frame]
+    if let counter = overlay.liveTime(elapsed) {
       image = counter.composited(over: image)
     }
     return image.cropped(to: bounds)
@@ -129,31 +130,14 @@ enum TimelapseRenderer {
 
   /// One finished frame as a JPEG, for the editor's live preview and thumbnails.
   static func preview(directory: URL, spec: EditSpec, fraction: Double, maxEdge: Int, output: URL) async throws -> [String: Any] {
-    let timeline = try Timeline.read(directory)
-    guard !timeline.frames.isEmpty else { throw TimelapseException("This timelapse has no frames.") }
-    let composer = FrameComposer(spec: spec, timeline: timeline, maxEdge: CGFloat(maxEdge))
-    let count = outputFrameCount(spec: spec, timeline: timeline)
-    let indices = timeline.frameIndices(count: count)
-    let index = indices[min(indices.count - 1, max(0, Int((fraction * Double(indices.count - 1)).rounded())))]
-    let asset = AVURLAsset(url: directory.appendingPathComponent("master.mov"))
-    let generator = AVAssetImageGenerator(asset: asset)
-    generator.appliesPreferredTrackTransform = false
-    generator.requestedTimeToleranceBefore = .zero
-    generator.requestedTimeToleranceAfter = .zero
-    // Decode only as many pixels as the preview needs.
-    let full = FrameComposer.outputSize(spec: spec, timeline: timeline)
-    let shrink = min(1, composer.size.width / full.width * 1.15)
-    generator.maximumSize = CGSize(width: CGFloat(timeline.width) * shrink, height: CGFloat(timeline.height) * shrink)
-    let time = CMTime(value: CMTimeValue(index), timescale: CMTimeScale(timeline.fps))
-    let cgImage = try await generator.image(at: time).image
-    let image = composer.compose(CIImage(cgImage: cgImage), frame: index)
-    guard let rendered = context.createCGImage(image, from: CGRect(origin: .zero, size: composer.size)),
-          let data = UIImage(cgImage: rendered).jpegData(compressionQuality: 0.86) else {
+    let frames = try PreviewFrames(directory: directory, spec: spec, maxEdge: CGFloat(maxEdge))
+    let rendered = try await frames.image(at: frames.index(at: fraction))
+    guard let data = UIImage(cgImage: rendered).jpegData(compressionQuality: 0.86) else {
       throw TimelapseException("The preview couldn't be drawn.")
     }
     try FileManager.default.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
     try data.write(to: output, options: .atomic)
-    return ["uri": output.absoluteString, "width": composer.size.width, "height": composer.size.height]
+    return ["uri": output.absoluteString, "width": rendered.width, "height": rendered.height]
   }
 
   /// Writes the finished video. Frames are read from the master in order and
@@ -281,5 +265,54 @@ enum TimelapseRenderer {
       "duration": Double(indices.count) / Double(fps),
       "sizeBytes": bytes,
     ]
+  }
+}
+
+/// An editor and a rendered MP4 share the same crop, overlays and sampling.
+/// Decode directly into the view, without a temporary file or a full export.
+final class PreviewFrames {
+  private let generator: AVAssetImageGenerator
+  private let composer: FrameComposer
+  private let indices: [Int]
+  private let fps: CMTimeScale
+
+  init(directory: URL, spec: EditSpec, maxEdge: CGFloat) throws {
+    let timeline = try Timeline.read(directory)
+    guard !timeline.frames.isEmpty else { throw TimelapseException("This timelapse has no frames.") }
+    fps = CMTimeScale(timeline.fps)
+    composer = FrameComposer(spec: spec, timeline: timeline, maxEdge: maxEdge)
+    indices = timeline.frameIndices(count: TimelapseRenderer.outputFrameCount(spec: spec, timeline: timeline))
+    let asset = AVURLAsset(url: directory.appendingPathComponent("master.mov"))
+    generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = false
+    generator.requestedTimeToleranceBefore = .zero
+    generator.requestedTimeToleranceAfter = .zero
+    let full = FrameComposer.outputSize(spec: spec, timeline: timeline)
+    let shrink = min(1, composer.size.width / full.width * 1.15)
+    generator.maximumSize = CGSize(width: CGFloat(timeline.width) * shrink, height: CGFloat(timeline.height) * shrink)
+  }
+
+  func index(at fraction: Double) -> Int {
+    indices[Int((min(1, max(0, fraction)) * Double(indices.count - 1)).rounded())]
+  }
+
+  func image(at index: Int) async throws -> CGImage {
+    let time = CMTime(value: CMTimeValue(index), timescale: fps)
+    let raw = try await generator.image(at: time).image
+    let frame = composer.compose(CIImage(cgImage: raw), frame: index)
+    guard let image = TimelapseRenderer.context.createCGImage(frame, from: CGRect(origin: .zero, size: composer.size))
+      else { throw TimelapseException("Couldn't draw this frame.") }
+    return image
+  }
+
+  static func draw(previous: PreviewFrames?, directory: URL, spec: EditSpec, fraction: Double)
+    async -> Result<(PreviewFrames, Int, CGImage), Error> {
+    do {
+      let frames = try previous ?? PreviewFrames(directory: directory, spec: spec, maxEdge: 1080)
+      let index = frames.index(at: fraction)
+      return .success((frames, index, try await frames.image(at: index)))
+    } catch {
+      return .failure(error)
+    }
   }
 }

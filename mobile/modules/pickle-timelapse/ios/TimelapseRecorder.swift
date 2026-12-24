@@ -28,6 +28,8 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
   // Everything below is only touched on `queue`.
   private var state = State.idle
   private var interrupted = false
+  private var backgrounded = false
+  private var cameraInterrupted = false
   private var directory: URL?
   private var timeline: Timeline?
   private var writer: AVAssetWriter?
@@ -46,6 +48,7 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
   private var lastStatus: CFAbsoluteTime = 0
   private var savedBrightness: CGFloat?
   #if targetEnvironment(simulator)
+  private var simulatorLandscape = false
   private var simulatorTimer: DispatchSourceTimer?
   private var simulatorPool: CVPixelBufferPool?
   private let simulatorContext = CIContext(options: [.cacheIntermediates: false])
@@ -135,10 +138,11 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
           #endif
         } else {
           try self.configure(cameraId: cameraId)
-          self.observe()
           if !self.session.isRunning { self.session.startRunning() }
         }
+        self.observe()
         self.state = .previewing
+        self.failure = nil
         self.emit(force: true)
         completion(.success(self.formatInfo()))
       } catch {
@@ -147,13 +151,16 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     }
   }
 
-  func stopPreview() {
+  func stopPreview(completion: @escaping () -> Void) {
     queue.async {
+      defer { completion() }
       guard self.state == .previewing || self.state == .idle else { return }
       self.state = .idle
       if self.session.isRunning { self.session.stopRunning() }
       self.failure = nil
       self.interrupted = false
+      self.cameraInterrupted = false
+      self.backgrounded = false
       #if targetEnvironment(simulator)
       self.simulatorTimer?.cancel()
       self.simulatorTimer = nil
@@ -248,6 +255,7 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
 
   /// Focuses and meters at a point given in capture-device coordinates.
   func focus(at point: CGPoint) {
+    guard (0...1).contains(point.x), (0...1).contains(point.y) else { return }
     queue.async {
       guard let device = self.device, (try? device.lockForConfiguration()) != nil else { return }
       defer { device.unlockForConfiguration() }
@@ -267,7 +275,7 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
   func start(directory: URL, baseInterval: Double, stageFrames: Int,
              completion: @escaping (Result<Void, Error>) -> Void) {
     queue.async {
-      guard self.state == .previewing else {
+      guard self.state == .previewing, !self.interrupted else {
         return completion(.failure(TimelapseException("Open the camera before recording.")))
       }
       do {
@@ -299,22 +307,22 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     }
   }
 
-  func pause() {
+  func setPaused(_ paused: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
     queue.async {
-      guard self.state == .recording else { return }
-      self.settleActive()
-      self.state = .paused
-      self.setDimmed(false)
+      guard self.state == .recording || self.state == .paused else {
+        return completion(.failure(TimelapseException("Nothing is recording.")))
+      }
+      if paused && self.state == .recording {
+        self.settleActive()
+        self.state = .paused
+        self.setDimmed(false)
+        if let directory = self.directory { try? self.timeline?.write(directory) }
+      } else if !paused && self.state == .paused {
+        self.state = .recording
+        if !self.interrupted { self.activeSince = CFAbsoluteTimeGetCurrent() }
+      }
       self.emit(force: true)
-    }
-  }
-
-  func resume() {
-    queue.async {
-      guard self.state == .paused else { return }
-      self.state = .recording
-      if !self.interrupted { self.activeSince = CFAbsoluteTimeGetCurrent() }
-      self.emit(force: true)
+      completion(.success(()))
     }
   }
 
@@ -339,15 +347,15 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
       self.writer = nil
       self.writerInput = nil
       self.adaptor = nil
+      let failure = self.failure
+      self.failure = nil
+      self.directory = nil
       self.emit(force: true)
       self.setDimmed(false)
-      if let failure = self.failure {
-        if writer?.status == .writing { writer?.cancelWriting() }
-        return completion(.failure(TimelapseException(failure)))
-      }
+      // Finalize the frames we did get if a later append failed.
       guard let writer, let input, timeline.frames.count >= 2 else {
         if writer?.status == .writing { writer?.cancelWriting() }
-        return completion(.failure(TimelapseException("That was too short to make a timelapse. Record for at least a few seconds.")))
+        return completion(.failure(TimelapseException(failure ?? "That was too short to make a timelapse. Record for at least a few seconds.")))
       }
       guard writer.status == .writing else {
         return completion(.failure(TimelapseException(writer.error?.localizedDescription ?? "Recording stopped unexpectedly.")))
@@ -370,8 +378,9 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     }
   }
 
-  func cancel() {
+  func cancel(completion: @escaping () -> Void) {
     queue.async {
+      defer { completion() }
       guard self.state == .recording || self.state == .paused else { return }
       if self.writer?.status == .writing { self.writer?.cancelWriting() }
       self.setDimmed(false)
@@ -379,6 +388,8 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
       self.writerInput = nil
       self.adaptor = nil
       self.timeline = nil
+      self.directory = nil
+      self.failure = nil
       self.activeSince = nil
       self.state = .previewing
       DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = false }
@@ -413,7 +424,9 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
   /// Clockwise degrees that turn a sensor frame upright, from how the phone
   /// is held when recording starts.
   private func captureRotation() -> Int {
-    if Self.simulator { return 90 }
+    #if targetEnvironment(simulator)
+    return simulatorLandscape ? 0 : 90
+    #else
     if #available(iOS 17.0, *), let device {
       let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
       let angle = Int(coordinator.videoRotationAngleForHorizonLevelCapture.rounded()) % 360
@@ -427,6 +440,7 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     case .portraitUpsideDown: return 270
     default: return 90
     }
+    #endif
   }
 
   // MARK: Frames
@@ -543,6 +557,7 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     lastStatus = now
     onStatus?([
       "state": state.rawValue,
+      "sessionId": directory?.lastPathComponent as Any,
       "frames": timeline?.frames.count ?? 0,
       "activeSeconds": state == .recording || state == .paused ? activeSeconds() : 0,
       "interval": interval,
@@ -554,6 +569,12 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
   private func observe() {
     guard observers.isEmpty else { return }
     let center = NotificationCenter.default
+    observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
+      self?.setInterrupted(true, background: true)
+    })
+    observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in
+      self?.setInterrupted(false, background: true)
+    })
     observers.append(center.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] _ in
       self?.setInterrupted(true)
     })
@@ -570,13 +591,17 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
 
   /// Frames stop while the app is in the background or another app takes the
   /// camera. That time doesn't count toward the session.
-  private func setInterrupted(_ value: Bool) {
+  private func setInterrupted(_ interrupted: Bool, background: Bool = false) {
     queue.async {
+      guard self.state != .idle else { return }
+      if background { self.backgrounded = interrupted } else { self.cameraInterrupted = interrupted }
+      let value = self.backgrounded || self.cameraInterrupted
       guard self.interrupted != value else { return }
       self.interrupted = value
       if value {
         self.setDimmed(false)
         self.settleActive()
+        if let directory = self.directory { try? self.timeline?.write(directory) }
       } else if self.state == .recording {
         self.activeSince = CFAbsoluteTimeGetCurrent()
       }
@@ -588,8 +613,12 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
 
   #if targetEnvironment(simulator)
   /// The simulator has no camera, so a moving test scene stands in for one.
-  /// Frames are stored sideways like a real sensor's, so exports exercise the
-  /// same orientation path.
+  /// The on-disk sensor buffer is always 2016 by 1512. Exercise both
+  /// landscape and portrait capture without rotating a take midway through.
+  func setSimulatorLandscape(_ landscape: Bool) {
+    queue.async { self.simulatorLandscape = landscape }
+  }
+
   private func startSimulator() {
     guard simulatorTimer == nil else { return }
     let timer = DispatchSource.makeTimerSource(queue: queue)
@@ -600,8 +629,10 @@ final class TimelapseRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDel
   }
 
   private func simulatedFrame() {
-    let upright = SimulatedScene.image(size: CGSize(width: 1512, height: 2016), time: Date())
-    let sensor = upright.oriented(.left)
+    let landscape = timeline == nil ? simulatorLandscape : rotation == 0
+    let size = landscape ? CGSize(width: 2016, height: 1512) : CGSize(width: 1512, height: 2016)
+    let upright = SimulatedScene.image(size: size, time: Date())
+    let sensor = landscape ? upright : upright.oriented(.left)
     let stored = sensor.transformed(by: CGAffineTransform(translationX: -sensor.extent.minX, y: -sensor.extent.minY))
     if simulatorPool == nil {
       let attributes: [String: Any] = [

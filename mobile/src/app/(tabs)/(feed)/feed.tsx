@@ -1,10 +1,11 @@
+import { router } from "expo-router";
 import { Smile, Timer } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { timelapseSupported } from "../../../data/timelapses";
 import { feedList, useFeed } from "../../../features/feed";
 import { MoodForm } from "../../../features/tasks";
-import { Button, go, layout } from "../../../ui/kit";
+import { Button, layout } from "../../../ui/kit";
 import { Screen } from "../../../ui/shell";
 
 export default function Page() {
@@ -28,7 +29,7 @@ export default function Page() {
               full
               icon={Timer}
               label="Timelapse"
-              onPress={() => go("/timelapse/record")}
+              onPress={() => router.navigate("/timelapse/record" as never)}
             />
           </View>
         )}

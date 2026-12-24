@@ -63,14 +63,14 @@ export const defaultSpec: EditSpec = {
   lengthMode: "fit",
   targetSeconds: 15,
   speed: 120,
-  style: "glass",
-  position: "top",
+  style: "minimal",
+  position: "bottom",
   tint: "dark",
   timeMode: "final",
   showTime: true,
   showFocus: true,
-  showRange: true,
-  showDate: true,
+  showRange: false,
+  showDate: false,
   showCircle: false,
   focus: "",
   circle: "",
@@ -117,18 +117,21 @@ export async function loadPrefs() {
 }
 
 export async function savePrefs(update: {
-  spec?: EditSpec;
+  spec?: Partial<EditSpec>;
   recorder?: RecorderPrefs;
 }) {
   ensureRoot();
   const file = prefsFile();
   // Use one synchronous read-modify-write for this tiny preferences file.
   // Edits made while typing must land in order.
-  let current: object = {};
+  let current: { spec?: Partial<EditSpec> } = {};
   try {
     if (file.exists) current = JSON.parse(file.textSync());
   } catch {}
-  file.write(JSON.stringify({ ...current, ...update }));
+  // A short take has an adaptive target. Editing a label must not impose
+  // that length (or the task title) on the next hour-long recording.
+  const spec = { ...current.spec, ...update.spec, focus: "", circle: "" };
+  file.write(JSON.stringify({ ...current, ...update, spec }));
 }
 
 export function newSession() {
@@ -227,10 +230,18 @@ export function formatBytes(bytes: number) {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+// Invalidate cached MP4s made with the previous overlay layout.
 export const specKey = (spec: EditSpec) =>
+  "2:" +
   JSON.stringify(Object.entries(spec).sort(([a], [b]) => a.localeCompare(b)));
 
-export const exportIsCurrent = (meta: TimelapseMeta) =>
+export type RenderedTimelapse = TimelapseMeta & {
+  export: NonNullable<TimelapseMeta["export"]>;
+};
+
+export const exportIsCurrent = (
+  meta: TimelapseMeta,
+): meta is RenderedTimelapse =>
   !!meta.export &&
   meta.export.specKey === specKey(meta.spec) &&
   // Old exports may have stretched the recording. Allow one frame of rounding.
@@ -244,9 +255,9 @@ export const exportIsCurrent = (meta: TimelapseMeta) =>
 export async function ensureExport(
   meta: TimelapseMeta,
   onProgress?: (progress: number) => void,
-) {
+): Promise<RenderedTimelapse> {
   if (!Timelapse) throw new Error("Timelapses need the iOS app.");
-  if (exportIsCurrent(meta) && meta.export) return meta;
+  if (exportIsCurrent(meta)) return meta;
   const output = new File(folder(meta.id), `timelapse-${Date.now()}.mp4`);
   const subscription = onProgress
     ? Timelapse.addListener("onExportProgress", (event) =>
@@ -260,7 +271,7 @@ export async function ensureExport(
       output.uri,
     );
 
-    const next: TimelapseMeta = {
+    const next: RenderedTimelapse = {
       ...meta,
       export: { ...result, specKey: specKey(meta.spec) },
     };
@@ -278,40 +289,29 @@ export async function ensureExport(
   }
 }
 
-export async function saveToPhotos(
-  meta: TimelapseMeta,
-  onProgress?: (progress: number) => void,
-) {
+export function cancelRender() {
+  Timelapse?.cancelExport();
+}
+
+export async function saveToPhotos(meta: RenderedTimelapse) {
   if (!Timelapse) throw new Error("Timelapses need the iOS app.");
-  const next = await ensureExport(meta, onProgress);
-  if (!next.export) throw new Error("The export is missing.");
-  await Timelapse.saveToPhotos(next.export.uri);
+  await Timelapse.saveToPhotos(meta.export.uri);
   const saved: TimelapseMeta = {
-    ...next,
-    export: { ...next.export, savedToPhotos: true },
+    ...meta,
+    export: { ...meta.export, savedToPhotos: true },
   };
   saveMeta(saved);
   return saved;
 }
 
-/** Exports if needed, then uploads with the session for the in-app badge. */
-export async function uploadTimelapse(
-  circle: string,
-  meta: TimelapseMeta,
-  onStatus?: (label: string) => void,
-) {
-  const next = await ensureExport(meta, (progress) =>
-    onStatus?.(`Rendering ${Math.round(progress * 100)}%…`),
-  );
-  if (!next.export) throw new Error("The export is missing.");
-  onStatus?.("Uploading timelapse…");
-  const { startedAt, endedAt, activeSeconds } = next.summary;
-  const id = await uploadFile(circle, new File(next.export.uri), "video/mp4", {
+/** Include the recorded session for the in-app badge. */
+export async function uploadTimelapse(circle: string, meta: RenderedTimelapse) {
+  const { startedAt, endedAt, activeSeconds } = meta.summary;
+  return uploadFile(circle, new File(meta.export.uri), "video/mp4", {
     startedAt: Math.round(startedAt),
     endedAt: Math.max(Math.round(endedAt), Math.round(startedAt) + 1),
     activeSeconds: Math.max(0.1, activeSeconds),
   });
-  return { id, meta: next };
 }
 
 /** A small plain frame for lists, made once per timelapse. */
@@ -326,25 +326,4 @@ export async function ensureThumbnail(meta: TimelapseMeta) {
     file.uri,
   );
   return file.uri;
-}
-
-/** The editor's still preview at one point in the finished video. */
-export async function renderEditorPreview(
-  id: string,
-  spec: EditSpec,
-  fraction: number,
-) {
-  if (!Timelapse) throw new Error("Timelapses need the iOS app.");
-  const file = new File(
-    Paths.cache,
-    `timelapse-preview-${id}-${Date.now()}.jpg`,
-  );
-  const result = await Timelapse.renderPreview(
-    folder(id).uri,
-    spec,
-    fraction,
-    1080,
-    file.uri,
-  );
-  return result;
 }

@@ -968,13 +968,14 @@ export function Discussion({
     hasMore: boolean;
   }>([base, ...befores.map((before) => `${base}&before=${before}`)]);
   const data = first.data;
+  // The API returns newest first, both within and across pages.
   const replies = [
     ...new Map(
       [first, ...pages]
         .flatMap((page) => page.data?.replies ?? [])
         .map((row) => [row.id, row]),
     ).values(),
-  ];
+  ].reverse();
   const last = pages.at(-1) ?? first;
   return (
     <>
@@ -984,6 +985,18 @@ export function Discussion({
           <Loading error={first.error} />
         ) : (
           <>
+            {last.data?.hasMore && (
+              <Button
+                kind="plain"
+                label="Show older comments"
+                onPress={() => {
+                  const oldest = replies[0]?.id;
+                  if (oldest && !befores.includes(oldest))
+                    setBefores([...befores, oldest]);
+                }}
+              />
+            )}
+            <Notice message={last === first ? undefined : last.error} />
             {replies.length ? (
               <Card list>
                 {replies.map((reply) => (
@@ -995,18 +1008,6 @@ export function Discussion({
                 No comments yet. Start the conversation.
               </T>
             )}
-            {last.data?.hasMore && (
-              <Button
-                kind="plain"
-                label="Show older comments"
-                onPress={() => {
-                  const oldest = replies.at(-1)?.id;
-                  if (oldest && !befores.includes(oldest))
-                    setBefores([...befores, oldest]);
-                }}
-              />
-            )}
-            <Notice message={last === first ? undefined : last.error} />
           </>
         )}
         <Composer type={type} id={id} />

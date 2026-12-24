@@ -1,10 +1,11 @@
-import { Stack, useLocalSearchParams } from "expo-router";
-import { Recorder } from "../../features/recorder";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { TimelapseFlow } from "../../features/timelapse";
 
 export default function Page() {
-  const { focus, task } = useLocalSearchParams<{
+  const { focus, task, from } = useLocalSearchParams<{
     focus?: string;
     task?: string;
+    from?: string;
   }>();
   return (
     <>
@@ -15,7 +16,12 @@ export default function Page() {
           gestureEnabled: false,
         }}
       />
-      <Recorder initialFocus={focus} taskId={task} />
+      <TimelapseFlow
+        initialFocus={focus}
+        taskId={task}
+        fromLibrary={from === "library"}
+        close={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      />
     </>
   );
 }
