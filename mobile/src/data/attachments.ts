@@ -1,9 +1,9 @@
 import { fetch as nativeFetch } from "expo/fetch";
-import * as Picker from "expo-document-picker";
 import { FileMode, File as LocalFile } from "expo-file-system";
 import { Platform } from "react-native";
 import type { TimelapseSession } from "../../../lib/timelapse-policy";
 import { request } from "./api";
+import { withLibraryFiles } from "./library";
 
 type Ticket = { id: string; url?: string; partSize?: number };
 export async function pickMedia(
@@ -12,24 +12,14 @@ export async function pickMedia(
   multiple = true,
   progress?: (label: string) => void,
 ) {
-  const picked = await Picker.getDocumentAsync({
-    type: photosOnly ? "image/*" : ["image/*", "video/*"],
+  return withLibraryFiles(
+    photosOnly,
     multiple,
-    copyToCacheDirectory: true,
-    base64: false,
-  });
-  if (picked.canceled) return [];
-  if (picked.assets.length > 6)
-    throw new Error("Choose up to six attachments at a time.");
-  const result: string[] = [];
-  for (const [index, asset] of picked.assets.entries()) {
-    progress?.(`Uploading ${index + 1} of ${picked.assets.length}…`);
-    const file = Platform.OS === "web" ? asset.file : new LocalFile(asset.uri);
-    if (!file?.size)
-      throw new Error("This file is empty or could not be opened.");
-    result.push(await uploadFile(circle, file, asset.mimeType || file.type));
-  }
-  return result;
+    ({ file, mimeType, index, count }) => {
+      progress?.(`Uploading ${index + 1} of ${count}…`);
+      return uploadFile(circle, file, mimeType);
+    },
+  );
 }
 
 /**

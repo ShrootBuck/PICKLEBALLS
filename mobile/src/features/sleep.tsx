@@ -1,12 +1,11 @@
 import { fetch as nativeFetch } from "expo/fetch";
-import * as Picker from "expo-document-picker";
-import { File as LocalFile } from "expo-file-system";
 import { Moon } from "lucide-react-native";
 import { useState } from "react";
 import { Platform } from "react-native";
 import type { SleepBoard } from "../../../lib/mobile-types";
 import { sleepConsent } from "../../../lib/privacy-disclosures";
 import { apiOrigin, credentials } from "../data/api";
+import { withLibraryFiles } from "../data/library";
 import { invalidate, useAction, useApp, useResource } from "../data/state";
 import {
   Button,
@@ -37,28 +36,16 @@ function label(day: string) {
 }
 
 async function pickScreenshot() {
-  const picked = await Picker.getDocumentAsync({
-    type: "image/*",
-    multiple: false,
-    copyToCacheDirectory: true,
-    base64: false,
-  });
-  if (picked.canceled) return null;
-  const asset = picked.assets[0];
-  const copy = Platform.OS === "web" ? null : new LocalFile(asset.uri);
-  const file = copy ?? asset.file;
-  try {
-    if (!file?.size || file.size > 10 * 1024 * 1024)
-      throw new Error("Choose a screenshot up to 10 MB.");
-    return {
-      name: asset.name,
-      type: asset.mimeType || file.type,
-      body: await file.arrayBuffer(),
-    };
-  } finally {
-    // The native picker creates a temporary copy. Never delete an original.
-    if (copy?.exists && copy.uri.includes("/DocumentPicker/")) copy.delete();
-  }
+  const screenshots = await withLibraryFiles(
+    true,
+    false,
+    async ({ file, mimeType, name }) => {
+      if (file.size > 10 * 1024 * 1024)
+        throw new Error("Choose a screenshot up to 10 MB.");
+      return { name, type: mimeType, body: await file.arrayBuffer() };
+    },
+  );
+  return screenshots.at(0) ?? null;
 }
 
 function SleepForm({
@@ -87,8 +74,7 @@ function SleepForm({
       <T weight="600">Last night · Woke up {label(today)}</T>
       <T color={c.muted}>
         Choose one night showing Time Asleep in Apple Health or Sleep Duration
-        in Garmin Connect.{" "}
-        {Platform.OS === "ios" ? "Save your screenshot to Files first." : ""}
+        in Garmin Connect.
       </T>
       <Button
         label={file ? "Change screenshot" : "Choose screenshot"}

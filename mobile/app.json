@@ -43,6 +43,13 @@
       "expo-router",
       "expo-secure-store",
       "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pickle Balls uses the photos, videos, and screenshots you choose to attach.",
+          "microphonePermission": false
+        }
+      ],
       "expo-video",
       "expo-font",
       "./modules/pickle-app-icon/app.plugin.js",
