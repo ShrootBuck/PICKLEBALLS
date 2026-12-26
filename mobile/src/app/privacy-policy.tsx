@@ -9,7 +9,7 @@ export default function PublicPrivacy() {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen options={{ headerShown: false }} />
       <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }}>
-        <Privacy />
+        <Privacy standalone />
       </ScrollView>
     </SafeAreaView>
   );

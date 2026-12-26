@@ -1,7 +1,11 @@
+import DateTimePicker from "@expo/ui/community/datetime-picker";
 import { router, useIsFocused } from "expo-router";
 import {
+  Check,
   CheckCheck,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   ClipboardList,
   Flame,
   ImagePlus,
@@ -19,8 +23,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Easing,
+  Keyboard,
+  Platform,
   Pressable,
-  ScrollView,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -33,11 +38,18 @@ import type {
 } from "../../../lib/social-types";
 import type { StreakView } from "../../../lib/streak-policy";
 import { canSubmitProof } from "../../../lib/task-policy";
+import {
+  browserTimeZone,
+  dateKey,
+  dayStart,
+  formatDayShort,
+  shiftDateKey,
+} from "../../../lib/time";
 import { pickMedia } from "../data/attachments";
 import { markTaskListInteractive } from "../data/observe";
 import { invalidatePath, useAction, useApp, useResource } from "../data/state";
 import { timelapseSupported } from "../data/timelapses";
-import { todayPlan } from "../data/today";
+import { taskDue, taskState, todayPlan } from "../data/today";
 import {
   alpha,
   Badge,
@@ -67,32 +79,11 @@ import { LogForm } from "./streaks";
 import { TimelapseAttach } from "./timelapse";
 
 const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const tones = {
-  OPEN: "outline",
-  AWAITING_REVIEW: "accent",
-  VERIFIED: "success",
-  MISSED: "danger",
-  RENEGOTIATED: "outline",
-  CANCELLED: "neutral",
-} as const;
-const due = (task: SocialTask) =>
-  new Date(task.dueAt).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-const statuses: Record<SocialTask["status"], string> = {
-  OPEN: "Open",
-  AWAITING_REVIEW: "In review",
-  VERIFIED: "Verified",
-  MISSED: "Missed",
-  RENEGOTIATED: "Revised",
-  CANCELLED: "Cancelled",
-};
 export function MediaPicker({
   value,
   onChange,
+  onBusyChange,
+  disabled,
   photosOnly = false,
   multiple = true,
   compact = false,
@@ -100,6 +91,8 @@ export function MediaPicker({
 }: {
   value: string[];
   onChange: (ids: string[]) => void;
+  onBusyChange: (busy: boolean) => void;
+  disabled: boolean;
   photosOnly?: boolean;
   multiple?: boolean;
   /** Small inline controls, for comment and verdict boxes. */
@@ -109,27 +102,38 @@ export function MediaPicker({
   const { circle } = useApp();
   const [status, setStatus] = useState(""),
     [error, setError] = useState("");
+  if (status)
+    return (
+      <View
+        accessibilityLiveRegion="polite"
+        style={[layout.row, { minHeight: compact ? 36 : 48 }]}
+      >
+        <ImagePlus size={17} color={c.muted} />
+        <T color={c.muted} style={layout.flex}>
+          {status}
+        </T>
+      </View>
+    );
+  const attached = value.length > 0;
   const pick = (
     <Button
       kind={compact ? "secondary" : "outline"}
       compact={compact}
       full={!compact}
-      icon={ImagePlus}
+      icon={attached ? CheckCheck : ImagePlus}
       label={
-        status ||
-        (value.length
-          ? timelapseSupported && !photosOnly && !compact
-            ? `${value.length} attached`
-            : `${value.length} attached · Change`
+        attached
+          ? `${value.length} attached · Replace`
           : photosOnly
             ? "Choose screenshot"
             : compact
               ? "Photos or video"
-              : "Library")
+              : "Library"
       }
-      disabled={!!status}
+      disabled={disabled}
       onPress={async () => {
-        if (!circle) return;
+        if (!circle || disabled) return;
+        onBusyChange(true);
         setError("");
         setStatus("Opening picker…");
         try {
@@ -141,113 +145,139 @@ export function MediaPicker({
           );
           if (ids.length) onChange(ids);
         } catch (e) {
-          setError(e instanceof Error ? e.message : "Upload failed.");
+          const message = e instanceof Error ? e.message : "Upload failed.";
+          setError(
+            attached
+              ? `${message} Your previous selection is still attached.`
+              : message,
+          );
         } finally {
           setStatus("");
+          onBusyChange(false);
         }
       }}
     />
   );
   const timelapse = !photosOnly && timelapseSupported && (
     <TimelapseAttach
-      compact={compact}
+      compact={compact || attached}
       recording={recording}
-      disabled={!!status || (multiple && value.length >= 6)}
-      onAttach={(id) => onChange(multiple ? [...value, id] : [id])}
+      disabled={disabled || (multiple && value.length >= 6)}
+      onAttach={(id) => {
+        setError("");
+        onChange(multiple ? [...value, id] : [id]);
+      }}
     />
   );
   return (
     <View style={{ gap: 8 }}>
-      {compact ? (
-        <View style={[layout.wrap, { gap: 6 }]}>
+      {attached ? (
+        <>
+          {pick}
+          <View style={[layout.wrap, { justifyContent: "space-between" }]}>
+            {timelapse}
+            <Button
+              kind="plain"
+              compact
+              icon={Trash2}
+              label={value.length > 1 ? "Remove all" : "Remove"}
+              disabled={disabled}
+              onPress={() => {
+                setError("");
+                onChange([]);
+              }}
+            />
+          </View>
+        </>
+      ) : compact ? (
+        <View style={layout.wrap}>
           {pick}
           {timelapse}
         </View>
       ) : (
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <View style={{ flex: 1 }}>{pick}</View>
-          {timelapse && <View style={{ flex: 1 }}>{timelapse}</View>}
+        <View style={layout.wrap}>
+          <View style={{ flexGrow: 1, flexBasis: 136 }}>{pick}</View>
+          {timelapse && (
+            <View style={{ flexGrow: 1, flexBasis: 136 }}>{timelapse}</View>
+          )}
         </View>
-      )}
-      {value.length > 0 && (
-        <Button
-          kind="plain"
-          compact
-          label={compact ? "Remove" : "Remove attachments"}
-          onPress={() => onChange([])}
-        />
       )}
       <Notice message={error} />
     </View>
   );
 }
-/** The next two weeks as chips, in the circle's time zone. */
+/** Calendar days always belong to the circle, even while travelling. */
 function DuePicker({
   value,
   onChange,
-  timeZone,
+  timeZone = browserTimeZone(),
 }: {
   value: string;
   onChange: (day: string) => void;
   timeZone?: string;
 }) {
   const accent = useAccent();
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-  const days = Array.from({ length: 14 }, (_, offset) => {
-    const date = new Date(`${today}T12:00:00Z`);
-    date.setUTCDate(date.getUTCDate() + offset);
-    const day = date.toISOString().slice(0, 10);
-    return {
-      day,
-      label:
-        offset === 0
-          ? "Today"
-          : offset === 1
-            ? "Tomorrow"
-            : date.toLocaleDateString("en-US", {
-                weekday: "short",
-                day: "numeric",
-                timeZone: "UTC",
-              }),
-    };
-  });
-  const options = [{ day: "", label: "In 24 hours" }, ...days];
+  const today = dateKey(timeZone);
+  const tomorrow = shiftDateKey(today, 1);
+  const [calendar, setCalendar] = useState(false);
+  const specific = !!value && value !== today && value !== tomorrow;
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -20 }}
-      contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}
-    >
-      {options.map((option) => {
-        const on = option.day === value;
-        return (
-          <Pressable
-            key={option.day || "default"}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: on }}
-            onPress={() => onChange(option.day)}
-            style={({ pressed }) => ({
-              minHeight: 38,
-              paddingHorizontal: 14,
-              borderRadius: 999,
-              justifyContent: "center",
-              backgroundColor: on ? accent : "rgba(255,255,255,0.08)",
-              opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <T size={14} weight="600" color={on ? c.onAccent : c.text}>
-              {option.label}
-            </T>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <View style={{ gap: 10 }}>
+      <T size={14} weight="500" color={c.muted}>
+        Proof due
+      </T>
+      <Segmented
+        options={[
+          { value: "", label: "24 hours" },
+          { value: today, label: "Today" },
+          { value: tomorrow, label: "Tomorrow" },
+          { value: "date", label: "Date" },
+        ]}
+        value={calendar || specific ? "date" : value}
+        onChange={(choice) => {
+          setCalendar(choice === "date");
+          if (choice === "date") {
+            Keyboard.dismiss();
+            if (!value) onChange(tomorrow);
+          } else onChange(choice);
+        }}
+      />
+      {(calendar || specific) &&
+        (Platform.OS === "ios" ? (
+          <DateTimePicker
+            themeVariant="dark"
+            display="inline"
+            mode="date"
+            accentColor={accent}
+            timeZoneName={timeZone}
+            minimumDate={dayStart(today, timeZone)}
+            value={dayStart(value || tomorrow, timeZone)}
+            onValueChange={(_, date) => onChange(dateKey(timeZone, date))}
+          />
+        ) : (
+          <input
+            type="date"
+            aria-label="Proof due date"
+            min={today}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            style={{
+              colorScheme: "dark",
+              color: c.text,
+              backgroundColor: c.bg,
+              border: `1px solid ${c.input}`,
+              borderRadius: 12,
+              padding: 12,
+              fontSize: 16,
+            }}
+          />
+        ))}
+      <T size={13} color={c.muted}>
+        {value
+          ? `End of ${formatDayShort(value)} · ${timeZone.replaceAll("_", " ")}`
+          : "You’ll have 24 hours from when you add the task."}
+      </T>
+    </View>
   );
 }
 export function TaskForm({
@@ -277,6 +307,7 @@ export function TaskForm({
     <Sheet
       title={task ? "Edit task" : repeat ? "Repeating task" : "Add a task"}
       close={close}
+      dismissible={!a.busy}
     >
       <Field
         label="Task"
@@ -298,23 +329,21 @@ export function TaskForm({
         />
       )}
       {!task && !repeat && !repeating && (
+        <DuePicker
+          value={dueDay}
+          onChange={setDueDay}
+          timeZone={circle?.timeZone}
+        />
+      )}
+      {repeating && (
         <View style={{ gap: 8 }}>
-          <T size={13} weight="500" color={c.muted}>
-            Proof due
+          <T size={14} weight="500" color={c.muted}>
+            Repeat on
           </T>
-          <DuePicker
-            value={dueDay}
-            onChange={setDueDay}
-            timeZone={circle?.timeZone}
-          />
-          <T size={13} color={c.muted}>
-            {dueDay
-              ? `Proof is due at the end of that day in ${circle?.timeZone ?? "your circle’s timezone"}.`
-              : "Proof is due 24 hours from now."}
-          </T>
+          <Days value={days} onChange={setDays} />
+          {!days.length && <T color={c.danger}>Choose at least one day.</T>}
         </View>
       )}
-      {repeating && <Days value={days} onChange={setDays} />}
       <Notice message={a.error} />
       <View style={{ gap: 10 }}>
         <Button
@@ -390,6 +419,7 @@ export function TaskDetail({
   const a = useAction();
   const [note, setNote] = useState(""),
     [ids, setIds] = useState<string[]>([]),
+    [uploading, setUploading] = useState(false),
     [edit, setEdit] = useState(false);
   const { circle } = useApp();
   const [cancel, setCancel] = useState(false);
@@ -408,13 +438,14 @@ export function TaskDetail({
         : null,
     }) &&
     (!task.proof || task.proof.reviewStatus === "CHALLENGED");
+  const state = taskState(task);
   if (edit) return <TaskForm task={task} close={close} />;
   return (
-    <Sheet title={task.title} close={close}>
-      <View style={[layout.row, { gap: 8, marginTop: -8 }]}>
-        <Badge label={statuses[task.status]} tone={tones[task.status]} />
-        <T size={13} color={c.muted}>
-          Proof due {due(task)}
+    <Sheet title={task.title} close={close} dismissible={!a.busy && !uploading}>
+      <View style={layout.wrap}>
+        <Badge label={state.label} tone={state.tone} />
+        <T size={14} color={c.muted} style={{ flexShrink: 1 }}>
+          Proof due {taskDue(task, circle?.timeZone)}
         </T>
       </View>
       {task.proof && (
@@ -440,7 +471,7 @@ export function TaskDetail({
             full
             kind="primary"
             label="Mark done"
-            disabled={a.busy}
+            disabled={a.busy || uploading}
             onPress={() =>
               a.run(async () => {
                 await a.mutate(`/api/commitments/${task.id}/complete`, "POST");
@@ -455,7 +486,13 @@ export function TaskDetail({
       )}
       {canPost && (
         <Card prominent title={task.proof ? "Try again" : "Post your proof"}>
-          <MediaPicker value={ids} onChange={setIds} recording={task} />
+          <MediaPicker
+            value={ids}
+            onChange={setIds}
+            onBusyChange={setUploading}
+            disabled={a.busy}
+            recording={task}
+          />
           <Field
             label="Note (optional)"
             multiline
@@ -475,7 +512,7 @@ export function TaskDetail({
                   ? "Replace proof"
                   : "Submit proof"
             }
-            disabled={!ids.length || a.busy}
+            disabled={!ids.length || a.busy || uploading}
             onPress={() =>
               a.run(async () => {
                 await a.mutate(`/api/commitments/${task.id}/proof`, "POST", {
@@ -507,7 +544,7 @@ export function TaskDetail({
               title="Edit task"
               icon={Pencil}
               color={c.muted}
-              onPress={() => setEdit(true)}
+              onPress={a.busy || uploading ? undefined : () => setEdit(true)}
             />
           )}
           {active && !canEdit && (
@@ -522,7 +559,7 @@ export function TaskDetail({
               icon={Trash2}
               chevron={false}
               onPress={() => {
-                if (a.busy) return;
+                if (a.busy || uploading) return;
                 if (!cancel) {
                   setCancel(true);
                   return;
@@ -571,7 +608,10 @@ function MoodScale({
           {label}
         </T>
       </View>
-      <View style={{ flexDirection: "row", gap: 6 }}>
+      <View
+        accessibilityRole="radiogroup"
+        style={{ flexDirection: "row", gap: 6 }}
+      >
         {moods.map(([level, name]) => {
           const on = level === value;
           const color = tone(level);
@@ -590,11 +630,14 @@ function MoodScale({
                 backgroundColor: on
                   ? color
                   : alpha(color === c.muted ? "#a1a1aa" : color, strength),
-                borderWidth: on ? 0 : 0,
+                alignItems: "center",
+                justifyContent: "center",
                 opacity: pressed ? 0.7 : 1,
                 transform: [{ scale: on ? 1.06 : 1 }],
               })}
-            />
+            >
+              {on && <Check size={19} strokeWidth={3} color={c.onAccent} />}
+            </Pressable>
           );
         })}
       </View>
@@ -611,6 +654,7 @@ function MoodScale({
 }
 export function MoodForm({ close }: { close: () => void }) {
   const a = useAction();
+  const [uploading, setUploading] = useState(false);
   const [level, setLevel] = useState(0),
     [journal, setJournal] = useState(""),
     [ids, setIds] = useState<string[]>([]);
@@ -619,11 +663,16 @@ export function MoodForm({ close }: { close: () => void }) {
   const [details, setDetails] = useState(false);
   const [search, setSearch] = useState("");
   return (
-    <Sheet title="How are you feeling?" close={close}>
+    <Sheet
+      title="How are you feeling?"
+      close={close}
+      dismissible={!a.busy && !uploading}
+    >
       <MoodScale value={level} onChange={setLevel} />
       <Button
-        kind="plain"
-        compact
+        kind="secondary"
+        icon={details ? ChevronUp : ChevronDown}
+        full
         label={
           details
             ? "Hide feelings and influences"
@@ -658,7 +707,9 @@ export function MoodForm({ close }: { close: () => void }) {
                 />
               ))}
           </View>
-          <T color={c.muted}>{selectedFeelings.join(", ")}</T>
+          {selectedFeelings.length > 0 && (
+            <T color={c.muted}>{selectedFeelings.join(", ")}</T>
+          )}
           <T weight="600">What's affecting you?</T>
           <View style={layout.wrap}>
             {impacts.map(({ id, label }) => (
@@ -697,13 +748,18 @@ export function MoodForm({ close }: { close: () => void }) {
         value={journal}
         onChangeText={setJournal}
       />
-      <MediaPicker value={ids} onChange={setIds} />
+      <MediaPicker
+        value={ids}
+        onChange={setIds}
+        onBusyChange={setUploading}
+        disabled={a.busy}
+      />
       <Notice message={a.error} />
       <Button
         full
         kind="primary"
         label="Share check-in"
-        disabled={a.busy}
+        disabled={a.busy || uploading}
         onPress={() =>
           a.run(async () => {
             await a.mutate("/api/mood", "POST", {
@@ -720,16 +776,6 @@ export function MoodForm({ close }: { close: () => void }) {
     </Sheet>
   );
 }
-const tickState = (status: SocialTask["status"]) =>
-  status === "VERIFIED"
-    ? "done"
-    : status === "AWAITING_REVIEW"
-      ? "review"
-      : status === "MISSED"
-        ? "missed"
-        : status === "CANCELLED"
-          ? "off"
-          : "open";
 export function TaskRow({
   task,
   onPress,
@@ -738,21 +784,19 @@ export function TaskRow({
   onPress: () => void;
 }) {
   const accent = useAccent();
-  const open = task.status === "OPEN" || task.status === "RENEGOTIATED";
+  const { circle } = useApp();
+  const state = taskState(task);
   const done = task.status === "VERIFIED";
-  const meta = [
-    open
-      ? `Due ${due(task)}`
-      : task.status === "AWAITING_REVIEW"
-        ? "In review"
-        : done
-          ? ""
-          : statuses[task.status],
-  ].filter(Boolean);
+  const meta =
+    state.tick === "open"
+      ? `Due ${taskDue(task, circle?.timeZone)}`
+      : done
+        ? ""
+        : state.label;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${task.title}, ${statuses[task.status]}`}
+      accessibilityLabel={`${task.title}, ${state.label}`}
       onPress={onPress}
       style={({ pressed }) => [
         layout.row,
@@ -765,7 +809,7 @@ export function TaskRow({
       ]}
     >
       <View style={{ marginTop: 1 }}>
-        <Tick state={tickState(task.status)} />
+        <Tick state={state.tick} />
       </View>
       <View style={[layout.flex, { gap: 2 }]}>
         <T
@@ -783,18 +827,18 @@ export function TaskRow({
         >
           {task.title}
         </T>
-        {meta.length > 0 && (
+        {!!meta && (
           <T
             size={13}
             color={
               task.status === "AWAITING_REVIEW"
                 ? accent
-                : task.status === "MISSED"
+                : state.tone === "danger"
                   ? c.danger
                   : c.muted
             }
           >
-            {meta.join(" · ")}
+            {meta}
           </T>
         )}
       </View>
@@ -811,6 +855,14 @@ function DaySummary({
   plan: ReturnType<typeof todayPlan>;
 }) {
   const { verified, total, open, pending } = plan;
+  const missed = total - verified - open - pending;
+  const remaining = [
+    open && `${open} open`,
+    pending && `${pending} in review`,
+    missed && `${missed} missed`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const accent = useAccent();
   const date = new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", {
     weekday: "long",
@@ -868,9 +920,7 @@ function DaySummary({
               />
             </View>
             <T size={13} color="#f4e2ef">
-              {verified === total
-                ? "All tasks verified"
-                : `${open} open  ·  ${pending} in review`}
+              {remaining || "All tasks verified"}
             </T>
           </>
         ) : (
@@ -888,6 +938,7 @@ export function Today({ initialTask }: { initialTask?: string }) {
   const { data, error } = useResource<MobileToday>("/api/mobile/today");
   const [form, setForm] = useState<"new" | "mood" | "recurring" | null>(null);
   const [taskId, setTask] = useState(initialTask);
+  const [showEarlier, setShowEarlier] = useState(false);
   const [repeat, setRepeat] = useState<SocialRecurringTask>();
   const [log, setLog] = useState<StreakView>();
   useEffect(() => setTask(initialTask), [initialTask]);
@@ -900,7 +951,7 @@ export function Today({ initialTask }: { initialTask?: string }) {
   }, [ready]);
   if (!data || !circle) return <Loading error={error} />;
   const task = data.tasks.find((t) => t.id === taskId);
-  const plan = todayPlan(data.tasks);
+  const plan = todayPlan(data.tasks, data.day);
   const actions: Shortcut[] = [
     {
       label: "New task",
@@ -971,6 +1022,31 @@ export function Today({ initialTask }: { initialTask?: string }) {
               </View>
             )}
           </Section>
+          {plan.unresolved.length > 0 && (
+            <Card list>
+              <Row
+                title={`Unresolved · ${plan.unresolved.length}`}
+                detail="Earlier tasks waiting for a review or new proof."
+                onPress={() => setShowEarlier(!showEarlier)}
+                chevron={false}
+                right={
+                  showEarlier ? (
+                    <ChevronUp color={c.muted} size={18} />
+                  ) : (
+                    <ChevronDown color={c.muted} size={18} />
+                  )
+                }
+              />
+              {showEarlier &&
+                plan.unresolved.map((item) => (
+                  <TaskRow
+                    key={item.id}
+                    task={item}
+                    onPress={() => setTask(item.id)}
+                  />
+                ))}
+            </Card>
+          )}
         </View>
         <View style={{ width: wide ? 350 : undefined, gap: 20, minWidth: 0 }}>
           {wide && entry}

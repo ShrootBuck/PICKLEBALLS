@@ -361,7 +361,9 @@ export function Screen<T>({
   const common = {
     style: { flex: 1 },
     contentInsetAdjustmentBehavior: "automatic" as const,
-    automaticallyAdjustKeyboardInsets: true,
+    // Root editors live in sheets. Only their own scroll view should move
+    // when the keyboard opens, or the tab can jump under the status bar.
+    automaticallyAdjustKeyboardInsets: !root,
     keyboardShouldPersistTaps: "handled" as const,
     keyboardDismissMode: "on-drag" as const,
     refreshControl,

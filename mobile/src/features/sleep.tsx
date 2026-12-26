@@ -67,6 +67,7 @@ function SleepForm({
   return (
     <Sheet
       title="Log sleep"
+      dismissible={!reading}
       close={() => {
         if (!reading) close();
       }}

@@ -10,6 +10,7 @@ import {
   sleepSharing,
 } from "../../../lib/privacy-disclosures";
 import type { SocialMember } from "../../../lib/social-types";
+import { browserTimeZone, dateKey } from "../../../lib/time";
 import {
   invalidate,
   invalidatePath,
@@ -521,12 +522,7 @@ export function History({
   embedded?: boolean;
 }) {
   const { circle } = useApp();
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: circle?.timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = dateKey(circle?.timeZone ?? browserTimeZone());
   const [day, setDay] = useState(today);
   const { data, error } = useResource<{
     day: string;
@@ -661,6 +657,7 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
   const { circle } = useApp();
   const { data, error } = useResource<ScreenData>("/api/mobile/screen-time");
   const [ids, setIds] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [runId, setRunId] = useState<string>();
   const [reading, setReading] = useState<ReadResult["reading"]>();
   const [readError, setReadError] = useState("");
@@ -690,7 +687,11 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
     return () => clearInterval(interval);
   }, [runId]);
   return (
-    <Sheet title="Post screen time" close={close}>
+    <Sheet
+      title="Post screen time"
+      close={close}
+      dismissible={!action.busy && !uploading}
+    >
       {!data ? (
         <Loading error={error} />
       ) : (
@@ -701,6 +702,8 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
           </T>
           <MediaPicker
             value={ids}
+            onBusyChange={setUploading}
+            disabled={action.busy || !!runId}
             onChange={(value) => {
               setIds(value);
               setReading(undefined);
@@ -709,12 +712,13 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
             photosOnly
             multiple={false}
           />
-          {ids.length > 0 && (
+          {ids.length > 0 && !uploading && (
             <T size={13} color={c.muted}>
               {screenTimeSharing}
             </T>
           )}
           <Button
+            full
             label={
               runId
                 ? "Reading screenshot…"
@@ -723,7 +727,7 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
                   : "Allow AI and post"
             }
             kind="primary"
-            disabled={action.busy || !!runId || !ids.length}
+            disabled={action.busy || uploading || !!runId || !ids.length}
             onPress={() =>
               action.run(async () => {
                 setReadError("");
@@ -859,10 +863,14 @@ export function ScreenTime({ initialPost = false }: { initialPost?: boolean }) {
   );
 }
 
-export function Privacy() {
+export function Privacy({ standalone = false }: { standalone?: boolean }) {
   return (
     <>
-      <Heading title="Privacy policy" detail="Updated December 19, 2026" />
+      <Heading
+        embedded={standalone}
+        title="Privacy policy"
+        detail="Updated December 19, 2026"
+      />
       <T color={c.muted}>
         Pickle Balls is a project operated by Zayd Krunz. The app uses account
         information and the content you share to provide tasks, habits, and

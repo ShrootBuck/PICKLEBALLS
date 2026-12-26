@@ -8,7 +8,8 @@ import {
   viewfinder,
 } from "../src/data/capture";
 import { feedPosts } from "../src/data/feed";
-import { todayPlan } from "../src/data/today";
+import { readAmount } from "../src/data/streaks";
+import { taskDue, taskState, todayPlan } from "../src/data/today";
 
 function task(status: TaskStatus, hour: number): SocialTask {
   const day = "2026-12-23";
@@ -32,7 +33,7 @@ test("Today puts the soonest actionable task first and leaves the shared cache a
     task("CANCELLED", 20),
   ];
   const before = [...tasks];
-  const plan = todayPlan(tasks);
+  const plan = todayPlan(tasks, "2026-12-23");
   expect(plan.ordered.map((t) => t.status)).toEqual([
     "RENEGOTIATED",
     "OPEN",
@@ -43,7 +44,48 @@ test("Today puts the soonest actionable task first and leaves the shared cache a
   ]);
   expect(plan).toMatchObject({ open: 2, pending: 1, verified: 1, total: 5 });
   expect(tasks).toEqual(before);
-  expect(todayPlan([]).total).toBe(0);
+  expect(todayPlan([], "2026-12-23").total).toBe(0);
+});
+
+test("Earlier reviews stay out of today's totals, but open deadlines carry over", () => {
+  const yesterday = "2026-12-23";
+  const review = task("AWAITING_REVIEW", 22);
+  const carried = { ...task("OPEN", 23), dueAt: "2026-12-24T08:00:00-07:00" };
+  const now = new Date("2026-12-24T06:00:00-07:00");
+  const plan = todayPlan([review, carried], "2026-12-24", now);
+  expect(plan).toMatchObject({
+    ordered: [carried],
+    unresolved: [review],
+    open: 1,
+    pending: 0,
+    total: 1,
+  });
+  expect(todayPlan([review], yesterday, now).pending).toBe(1);
+});
+
+test("A challenged proof stays distinct from an open task in rows and details", () => {
+  const challenged: SocialTask = {
+    ...task("OPEN", 18),
+    proof: { id: "proof", reviewStatus: "CHALLENGED" },
+  };
+  expect(taskState(challenged)).toMatchObject({
+    label: "Challenged",
+    tone: "danger",
+  });
+  expect(taskState({ ...challenged, status: "CANCELLED" }).label).toBe(
+    "Cancelled",
+  );
+  expect(taskDue(challenged, "Asia/Tokyo")).toContain("10:00");
+});
+
+test("Streak fields send hundredths from both decimal keypads and reject invalid amounts", () => {
+  expect(readAmount("10")).toBe(1000);
+  expect(readAmount("1.5")).toBe(150);
+  expect(readAmount("1,5")).toBe(150);
+  expect(readAmount("0,05", true)).toBe(5);
+  expect(readAmount("")).toBeNull();
+  expect(() => readAmount("1.123")).toThrow();
+  expect(() => readAmount("-1", true)).toThrow();
 });
 
 // Feed data arrives over the wire and can span two versions of the API.

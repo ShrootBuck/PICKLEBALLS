@@ -24,6 +24,7 @@ import type {
   SocialAuthor,
   SocialMember,
 } from "../../../lib/social-types";
+import { canEditReply, replyEditWindowMs } from "../../../lib/task-policy";
 import {
   formatTimelapseDuration,
   type TimelapseSession,
@@ -320,7 +321,7 @@ function PostContent({
           {post.feelings?.length ? ` · ${post.feelings.join(", ")}` : ""}
         </T>
       )}
-      {post.body && <T size={15}>{post.body}</T>}
+      {!!post.body && <T size={16}>{post.body}</T>}
     </>
   );
   const hasWords =
@@ -333,7 +334,7 @@ function PostContent({
             accessibilityRole="button"
             accessibilityHint="Opens the conversation"
             onPress={onOpen}
-            style={{ gap: 10 }}
+            style={({ pressed }) => ({ gap: 10, opacity: pressed ? 0.65 : 1 })}
           >
             {words}
           </Pressable>
@@ -506,7 +507,6 @@ export function Post({
   detail?: boolean;
 }) {
   const { boot, circle } = useApp();
-  const accent = useAccent();
   const a = useAction();
   const [likes, setLikes] = useState(false),
     [remove, setRemove] = useState(false);
@@ -551,12 +551,6 @@ export function Post({
       </T>
       <T size={13} color={c.muted}>
         {kindLabel(post.kind)} · {relative(post.createdAt)}
-        {status && (
-          <T size={13} color={status.color}>
-            {" "}
-            · {status.label}
-          </T>
-        )}
       </T>
     </>
   );
@@ -567,6 +561,7 @@ export function Post({
         accessibilityLabel={`${post.author.name}'s profile`}
         onPress={() => go(mine ? "/profile" : `/members/${post.author.id}`)}
         hitSlop={4}
+        style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
       >
         <Avatar person={post.author} size={40} />
       </Pressable>
@@ -577,7 +572,10 @@ export function Post({
           accessibilityRole="button"
           accessibilityHint="Opens the conversation"
           onPress={open}
-          style={layout.flex}
+          style={({ pressed }) => [
+            layout.flex,
+            { opacity: pressed ? 0.65 : 1 },
+          ]}
         >
           {meta}
         </Pressable>
@@ -602,7 +600,7 @@ export function Post({
       <PostContent post={post} onOpen={detail ? undefined : open} />
       <View
         style={[
-          layout.row,
+          layout.wrap,
           { gap: 4, marginLeft: -8, marginTop: -4, marginBottom: -6 },
         ]}
       >
@@ -626,20 +624,33 @@ export function Post({
             onPress={open}
           />
         )}
-        <View style={layout.flex} />
-        {!detail && post.canReview && (
-          <Button
-            compact
-            kind="primary"
-            icon={ShieldCheck}
-            label="Review"
-            onPress={open}
-          />
-        )}
-        {detail && post.canReview && (
-          <T size={13} weight="500" color={accent}>
-            Waiting for your verdict
-          </T>
+        {(status || (!detail && post.canReview)) && (
+          <View
+            style={[
+              layout.wrap,
+              { marginLeft: "auto", justifyContent: "flex-end" },
+            ]}
+          >
+            {status && (
+              <T
+                size={13}
+                weight="500"
+                color={status.color}
+                style={{ flexShrink: 1 }}
+              >
+                {status.label}
+              </T>
+            )}
+            {!detail && post.canReview && (
+              <Button
+                compact
+                kind="primary"
+                icon={ShieldCheck}
+                label="Review"
+                onPress={open}
+              />
+            )}
+          </View>
         )}
       </View>
       <Notice message={a.error} />
@@ -777,6 +788,7 @@ type Reply = {
   body: string;
   author: SocialAuthor;
   createdAt: string;
+  updatedAt?: string;
   mediaIds: string[];
   likedByMe: boolean;
   likeCount: number;
@@ -785,10 +797,23 @@ type Reply = {
 function ReplyRow({ reply }: { reply: Reply }) {
   const { boot, circle } = useApp();
   const a = useAction();
-  const [edit, setEdit] = useState(false),
-    [body, setBody] = useState(reply.body),
-    [deleting, setDeleting] = useState(false);
+  const [mode, setMode] = useState<"edit" | "delete" | null>(null);
+  const [body, setBody] = useState(reply.body);
   const mine = reply.author.id === boot?.viewer?.id;
+  const editable = mine && !reply.reviewDecision;
+  const [expired, setExpired] = useState(
+    () => !canEditReply(new Date(reply.createdAt)),
+  );
+  useEffect(() => {
+    if (!editable || expired) return;
+    const remaining =
+      Date.parse(reply.createdAt) + replyEditWindowMs - Date.now();
+    const timer = setTimeout(
+      () => setExpired(true),
+      Math.max(0, remaining + 1),
+    );
+    return () => clearTimeout(timer);
+  }, [editable, expired, reply.createdAt]);
   const like = () => {
     if (a.busy) return;
     const liked = !reply.likedByMe;
@@ -827,13 +852,18 @@ function ReplyRow({ reply }: { reply: Reply }) {
   return (
     <View style={{ paddingVertical: 14, gap: 8 }}>
       <View style={[layout.row, { gap: 10 }]}>
-        <Avatar person={reply.author} size={28} />
-        <T weight="600" style={{ flexShrink: 1 }} lines={1}>
-          {reply.author.name}
-        </T>
-        <T size={12} color={c.muted} style={layout.flex}>
-          {relative(reply.createdAt)}
-        </T>
+        <Avatar person={reply.author} size={36} />
+        <View style={layout.flex}>
+          <T size={15} weight="600" lines={1}>
+            {reply.author.name}
+          </T>
+          <T size={13} color={c.muted}>
+            {relative(reply.createdAt)}
+            {reply.updatedAt && reply.updatedAt !== reply.createdAt
+              ? " · Edited"
+              : ""}
+          </T>
+        </View>
         {reply.reviewDecision && (
           <Badge
             tone={reply.reviewDecision === "APPROVED" ? "success" : "danger"}
@@ -843,8 +873,9 @@ function ReplyRow({ reply }: { reply: Reply }) {
           />
         )}
       </View>
-      {edit ? (
+      {mode === "edit" ? (
         <Field
+          autoFocus
           label="Comment"
           value={body}
           onChangeText={setBody}
@@ -855,57 +886,82 @@ function ReplyRow({ reply }: { reply: Reply }) {
         !!reply.body && <T size={15}>{reply.body}</T>
       )}
       <Attachments ids={reply.mediaIds} />
-      <View style={[layout.wrap, { gap: 2, marginLeft: -8, marginBottom: -8 }]}>
-        <Action
-          icon={Heart}
-          label={reply.likedByMe ? "Unlike" : "Like"}
-          on={reply.likedByMe}
-          count={reply.likeCount}
-          onPress={like}
-        />
-        {!mine && reply.author.id !== "deleted" && (
-          <Button
-            kind="plain"
-            compact
-            label="Report"
-            onPress={() => go(safetyHref("reply", reply.id))}
-          />
-        )}
-        {!reply.reviewDecision && mine && (
+      {mode === "edit" && expired && (
+        <T size={13} color={c.muted}>
+          The 10-minute edit window has closed.
+        </T>
+      )}
+      <View style={[layout.wrap, { gap: 4, marginLeft: -8, marginBottom: -6 }]}>
+        {mode ? (
           <>
             <Button
               compact
               kind="plain"
-              label={edit ? "Save" : "Edit"}
+              label="Cancel"
               disabled={a.busy}
-              onPress={() => {
-                if (!edit) {
-                  setEdit(true);
-                  return;
-                }
-                void a.run(async () => {
-                  await a.mutate(`/api/replies/${reply.id}`, "PATCH", { body });
-                  setEdit(false);
-                });
-              }}
+              onPress={() => setMode(null)}
             />
             <Button
               compact
-              kind={deleting ? "danger" : "plain"}
-              label={deleting ? "Confirm delete" : "Delete"}
-              disabled={a.busy}
-              onPress={() => {
-                if (!deleting) {
-                  setDeleting(true);
-                  return;
-                }
-                void a.run(async () => {
-                  await a.mutate(`/api/content/reply/${reply.id}`, "DELETE", {
-                    circleId: circle?.id,
-                  });
-                });
-              }}
+              kind={mode === "delete" ? "danger" : "primary"}
+              label={mode === "delete" ? "Confirm delete" : "Save"}
+              disabled={
+                a.busy || (mode === "edit" && (expired || !body.trim()))
+              }
+              onPress={() =>
+                a.run(async () => {
+                  if (mode === "edit") {
+                    await a.mutate(`/api/replies/${reply.id}`, "PATCH", {
+                      body,
+                    });
+                  } else {
+                    await a.mutate(`/api/content/reply/${reply.id}`, "DELETE", {
+                      circleId: circle?.id,
+                    });
+                  }
+                  setMode(null);
+                })
+              }
             />
+          </>
+        ) : (
+          <>
+            <Action
+              icon={Heart}
+              label={reply.likedByMe ? "Unlike" : "Like"}
+              on={reply.likedByMe}
+              count={reply.likeCount}
+              onPress={like}
+            />
+            {!mine && reply.author.id !== "deleted" && (
+              <Button
+                kind="plain"
+                compact
+                label="Report"
+                onPress={() => go(safetyHref("reply", reply.id))}
+              />
+            )}
+            {editable && !expired && (
+              <Button
+                compact
+                kind="plain"
+                label="Edit"
+                disabled={a.busy}
+                onPress={() => {
+                  setBody(reply.body);
+                  setMode("edit");
+                }}
+              />
+            )}
+            {editable && (
+              <Button
+                compact
+                kind="plain"
+                label="Delete"
+                disabled={a.busy}
+                onPress={() => setMode("delete")}
+              />
+            )}
           </>
         )}
       </View>
@@ -977,6 +1033,7 @@ export function Discussion({
     ).values(),
   ].reverse();
   const last = pages.at(-1) ?? first;
+  const older = befores.at(-1);
   return (
     <>
       {post?.canReview && <Verdict post={post} id={id} />}
@@ -996,7 +1053,22 @@ export function Discussion({
                 }}
               />
             )}
-            <Notice message={last === first ? undefined : last.error} />
+            {older &&
+              !last.data &&
+              (last.error ? (
+                <View style={{ gap: 8 }}>
+                  <Notice message={last.error} />
+                  <Button
+                    label="Retry older comments"
+                    onPress={() => invalidatePath(`${base}&before=${older}`)}
+                  />
+                </View>
+              ) : (
+                <ActivityIndicator
+                  accessibilityLabel="Loading older comments"
+                  color={c.muted}
+                />
+              ))}
             {replies.length ? (
               <Card list>
                 {replies.map((reply) => (
@@ -1017,6 +1089,7 @@ export function Discussion({
 }
 function Composer({ type, id }: { type: string; id: string }) {
   const a = useAction();
+  const [uploading, setUploading] = useState(false);
   const [body, setBody] = useState(""),
     [ids, setIds] = useState<string[]>([]);
   return (
@@ -1030,13 +1103,19 @@ function Composer({ type, id }: { type: string; id: string }) {
         onChangeText={setBody}
         style={{ minHeight: 72 }}
       />
-      <MediaPicker value={ids} onChange={setIds} compact />
+      <MediaPicker
+        value={ids}
+        onChange={setIds}
+        onBusyChange={setUploading}
+        disabled={a.busy}
+        compact
+      />
       <Notice message={a.error} />
       <Button
         kind="primary"
         full
         label={a.busy ? "Sending…" : "Post comment"}
-        disabled={a.busy || (!body.trim() && !ids.length)}
+        disabled={a.busy || uploading || (!body.trim() && !ids.length)}
         onPress={() =>
           a.run(async () => {
             await a.mutate("/api/replies", "POST", {
@@ -1056,6 +1135,7 @@ function Composer({ type, id }: { type: string; id: string }) {
 /** A reviewer's approve-or-challenge decision, above the conversation. */
 function Verdict({ post, id }: { post: FeedPost; id: string }) {
   const a = useAction();
+  const [uploading, setUploading] = useState(false);
   const [body, setBody] = useState(""),
     [ids, setIds] = useState<string[]>([]),
     [decision, setDecision] = useState<"APPROVED" | "CHALLENGED">("APPROVED");
@@ -1088,7 +1168,13 @@ function Verdict({ post, id }: { post: FeedPost; id: string }) {
         onChangeText={setBody}
         style={{ minHeight: 72 }}
       />
-      <MediaPicker value={ids} onChange={setIds} compact />
+      <MediaPicker
+        value={ids}
+        onChange={setIds}
+        onBusyChange={setUploading}
+        disabled={a.busy}
+        compact
+      />
       <Notice message={a.error} />
       <Button
         full
@@ -1100,7 +1186,7 @@ function Verdict({ post, id }: { post: FeedPost; id: string }) {
               ? "Approve post"
               : "Challenge post"
         }
-        disabled={a.busy || !body.trim()}
+        disabled={a.busy || uploading || !body.trim()}
         onPress={() =>
           a.run(async () => {
             const note = body;

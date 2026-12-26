@@ -9,8 +9,29 @@
   margin: 12px auto;
   max-width: calc(100vw - 20px);
   background-color: #272630;
+  --expo-router-tabs-text-color: #b1aebb;
+  --expo-router-tabs-active-background-color: #393744;
+  --expo-router-tabs-badge-size: 18px;
+  --expo-router-tabs-badge-background-color: #ff939a;
+  --expo-router-tabs-badge-text-color: #211422;
 }
 
 [role="tablist"][aria-label="Main"] > [role="tab"] {
-  padding-inline: clamp(8px, 2.65vw, 20px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: clamp(6px, calc(6vw - 13px), 20px);
+}
+
+/* Reserve space for the review count even on the narrowest phones. */
+[role="tablist"][aria-label="Main"] > [role="tab"] > span + div {
+  position: static;
+  font-weight: 600;
+  line-height: 14px;
+}
+
+@media (max-width: 360px) {
+  [role="tablist"][aria-label="Main"] {
+    --expo-router-tabs-font-size: 13px;
+  }
 }

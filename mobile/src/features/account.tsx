@@ -1,3 +1,5 @@
+import { Host, Picker } from "@expo/ui";
+import { LinearGradient } from "expo-linear-gradient";
 import * as Linking from "expo-linking";
 import {
   ArrowRightLeft,
@@ -11,8 +13,15 @@ import {
   Trash2,
   Users,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { Image, Platform, Pressable, ScrollView, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  Image,
+  Platform,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import {
   availableProviders,
   providerNames,
@@ -36,15 +45,16 @@ import {
   layout,
   Notice,
   Row,
+  radius,
   Section,
   Sheet,
-  Stepper,
   surface,
   swatches,
   T,
   Tabs,
   Toggle,
   useAccent,
+  useTheme,
 } from "../ui/kit";
 import { Skyline } from "../ui/skyline";
 import { AppIconPicker } from "./app-icon";
@@ -83,6 +93,7 @@ function DemoSignIn({ close }: { close: () => void }) {
       <Notice message={a.error} />
       <Button
         full
+        kind="primary"
         label={a.busy ? "Signing in…" : "Sign in to demo"}
         disabled={a.busy || !username.trim() || !password}
         onPress={() =>
@@ -181,15 +192,17 @@ export function SignIn({ inviteToken }: { inviteToken?: string }) {
                   accessibilityState={{ disabled: a.busy }}
                   disabled={a.busy}
                   onPress={signIn}
-                  style={{
+                  style={({ pressed }) => ({
                     height: 48,
                     backgroundColor: "black",
                     borderColor: c.edge,
                     borderWidth: 1,
-                    borderRadius: 24,
+                    borderRadius: radius.control,
+                    borderCurve: "continuous",
                     alignItems: "center",
                     justifyContent: "center",
-                  }}
+                    opacity: a.busy ? 0.45 : pressed ? 0.7 : 1,
+                  })}
                 >
                   <Image
                     accessible={false}
@@ -211,10 +224,10 @@ export function SignIn({ inviteToken }: { inviteToken?: string }) {
             );
           })}
           <Notice message={a.error} />
-          <T size={12} color={c.muted}>
+          <T size={13} color={c.muted} style={{ textAlign: "center" }}>
             Free to join. Circles are private and invite-only.
           </T>
-          <View style={layout.wrap}>
+          <View style={[layout.wrap, { justifyContent: "center" }]}>
             <Button
               compact
               kind="plain"
@@ -360,6 +373,8 @@ export function Circles({
     </>
   );
 }
+const hours = Array.from({ length: 24 }, (_, hour) => hour);
+
 type Preferences = {
   directMessages: boolean;
   groupMessages: boolean;
@@ -377,10 +392,94 @@ const settingsTabs: { value: SettingsTab; label: string }[] = [
   { value: "alerts", label: "Alerts" },
 ];
 
+function AccentPicker({
+  cell,
+  value,
+  busy,
+  choose,
+}: {
+  cell: `${number}%`;
+  value: string;
+  busy: boolean;
+  choose: (name: string) => void;
+}) {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 10 }}>
+      {Object.entries(swatches).map(([name, color]) => {
+        const on = value === name;
+        const label = name[0].toUpperCase() + name.slice(1);
+        return (
+          <Pressable
+            key={name}
+            accessibilityRole="button"
+            accessibilityLabel={`${label} accent color`}
+            accessibilityState={{ selected: on, disabled: busy }}
+            disabled={busy}
+            onPress={() => choose(name)}
+            style={({ pressed }) => ({
+              width: cell,
+              alignItems: "center",
+              gap: 4,
+              opacity: pressed || (busy && !on) ? 0.6 : 1,
+            })}
+          >
+            <View
+              style={{
+                padding: 3,
+                borderRadius: 21,
+                borderWidth: 2,
+                borderColor: on ? color : "transparent",
+              }}
+            >
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  backgroundColor: color,
+                  borderRadius: 16,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {on && <Check size={17} color={c.onAccent} strokeWidth={3} />}
+              </View>
+            </View>
+            <T
+              size={13}
+              weight={on ? "600" : "400"}
+              color={on ? color : c.muted}
+              style={{ textAlign: "center" }}
+            >
+              {label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Settings() {
+  const { width, fontScale } = useWindowDimensions();
+  // Align the 16 colors and 8 icons in even rows, with room for each label.
+  const available = (Math.min(width, 700) - 68) / Math.max(1, fontScale);
+  const cell = available >= 544 ? "12.5%" : available >= 272 ? "25%" : "50%";
   const [tab, setTab] = useState<SettingsTab>("account");
   const { boot, circle, reload } = useApp();
   const a = useAction();
+  const { reduceMotion, accent: tint } = useTheme();
+  const accent = boot?.viewer?.primaryColor ?? "pink";
+  const lastSolid = useRef("neutral");
+  useEffect(() => {
+    if (accent !== "rainbow") lastSolid.current = accent;
+  }, [accent]);
+  const chooseAccent = (primaryColor: string) => {
+    if (primaryColor === accent) return;
+    void a.run(async () => {
+      await a.mutate("/api/settings/appearance", "PUT", { primaryColor });
+      await reload();
+    });
+  };
   const prefs = useResource<{ preferences: Preferences }>(
     tab === "alerts" ? "/api/notifications/preferences" : null,
   );
@@ -392,6 +491,10 @@ export function Settings() {
   const people = useResource<SocialMember[]>(
     form === "transfer" ? "/api/mobile/members" : null,
   );
+  const candidates = people.data?.filter(
+    (person) => person.id !== boot?.viewer?.id,
+  );
+  const selectedMember = candidates?.find((person) => person.id === successor);
   const [accounts, setAccounts] = useState<
     { id: string; providerId: string }[]
   >([]);
@@ -412,62 +515,49 @@ export function Settings() {
       <Tabs fill options={settingsTabs} value={tab} onChange={setTab} />
       {tab === "appearance" && (
         <>
-          <Card>
-            <View style={[layout.row, { justifyContent: "space-between" }]}>
-              <T weight="500">Accent color</T>
-              <T size={13} color={c.muted}>
-                {(boot?.viewer?.primaryColor ?? "pink").replace(/^./, (value) =>
-                  value.toUpperCase(),
-                )}
-              </T>
+          <Card title="Accent color" list>
+            <View style={{ paddingVertical: 12 }}>
+              <AccentPicker
+                cell={cell}
+                value={accent}
+                busy={a.busy}
+                choose={chooseAccent}
+              />
             </View>
-            <View style={[layout.wrap, { gap: 4 }]}>
-              {Object.entries(swatches).map(([name, color]) => {
-                const on = (boot?.viewer?.primaryColor ?? "pink") === name;
-                return (
-                  <Pressable
-                    key={name}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${name} accent color`}
-                    accessibilityState={{ selected: on, disabled: a.busy }}
-                    disabled={a.busy}
-                    style={({ pressed }) => ({
-                      width: 40,
-                      height: 40,
-                      borderRadius: 20,
-                      borderWidth: 2,
-                      borderColor: on ? color : "transparent",
-                      padding: 4,
-                      opacity: pressed || a.busy ? 0.6 : 1,
-                    })}
-                    onPress={() =>
-                      a.run(async () => {
-                        await a.mutate("/api/settings/appearance", "PUT", {
-                          primaryColor: name,
-                        });
-                        await reload();
-                      })
-                    }
-                  >
-                    <View
-                      style={{
-                        flex: 1,
-                        backgroundColor: color,
-                        borderRadius: 14,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {on && (
-                        <Check size={14} color={c.onAccent} strokeWidth={3} />
-                      )}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <Row
+              title="Rainbow mode"
+              detail={
+                reduceMotion
+                  ? "Color changes pause while Reduce Motion is on."
+                  : "Cycle through the accent colors."
+              }
+              left={
+                <LinearGradient
+                  colors={[
+                    c.pink,
+                    c.amber,
+                    c.mint,
+                    swatches.blue,
+                    swatches.violet,
+                  ]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{ width: 32, height: 32, borderRadius: 16 }}
+                />
+              }
+              right={
+                <Toggle
+                  label="Rainbow mode"
+                  value={accent === "rainbow"}
+                  disabled={a.busy}
+                  onValueChange={(on) =>
+                    chooseAccent(on ? "rainbow" : lastSolid.current)
+                  }
+                />
+              }
+            />
           </Card>
-          <AppIconPicker />
+          <AppIconPicker cell={cell} />
         </>
       )}
       {tab === "alerts" && (
@@ -526,24 +616,37 @@ export function Settings() {
                         [key]: next,
                       });
                     });
+                  const label =
+                    key === "streakMorningHour"
+                      ? "Morning reminder"
+                      : "Evening reminder";
                   return (
                     <Row
                       key={key}
-                      title={
-                        key === "streakMorningHour"
-                          ? "Morning reminder"
-                          : "Evening reminder"
-                      }
-                      detail={circle?.timeZone}
+                      title={label}
+                      detail={circle?.timeZone?.replaceAll("_", " ")}
                       right={
-                        <Stepper
-                          label={`${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`}
-                          previousLabel="Earlier"
-                          nextLabel="Later"
-                          disabled={a.busy}
-                          previous={() => set((hour + 23) % 24)}
-                          next={() => set((hour + 1) % 24)}
-                        />
+                        <Host
+                          colorScheme="dark"
+                          seedColor={tint}
+                          matchContents={{ vertical: true }}
+                          style={{ width: 104 }}
+                        >
+                          <Picker
+                            accessibilityLabel={label}
+                            selectedValue={hour}
+                            enabled={!a.busy}
+                            onValueChange={set}
+                          >
+                            {hours.map((h) => (
+                              <Picker.Item
+                                key={h}
+                                value={h}
+                                label={`${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`}
+                              />
+                            ))}
+                          </Picker>
+                        </Host>
                       }
                     />
                   );
@@ -563,33 +666,36 @@ export function Settings() {
                   icon={Users}
                 />
               ) : (
-                <>
-                  <Row
-                    title="Switch circles"
-                    icon={Users}
-                    onPress={() => go("/circles")}
-                  />
-                  {circle?.role === "OWNER" && (
-                    <Row
-                      title="Circle settings"
-                      icon={Shield}
-                      onPress={() => go("/admin")}
-                    />
-                  )}
-                  {circle?.role === "OWNER" ? (
-                    <Row
-                      title="Transfer ownership"
-                      icon={ArrowRightLeft}
-                      onPress={() => setForm("transfer")}
-                    />
-                  ) : (
-                    <Row
-                      title="Leave circle"
-                      icon={LogOut}
-                      onPress={() => setForm("leave")}
-                    />
-                  )}
-                </>
+                <Row
+                  title="Switch circles"
+                  detail={circle?.name}
+                  icon={Users}
+                  onPress={() => go("/circles")}
+                />
+              )}
+              {!boot?.demo && circle?.role === "OWNER" && (
+                <Row
+                  title="Circle settings"
+                  icon={Shield}
+                  onPress={() => go("/admin")}
+                />
+              )}
+              {!boot?.demo && circle?.role === "OWNER" && (
+                <Row
+                  title="Transfer ownership"
+                  icon={ArrowRightLeft}
+                  onPress={() => {
+                    setSuccessor("");
+                    setForm("transfer");
+                  }}
+                />
+              )}
+              {!boot?.demo && circle?.role !== "OWNER" && (
+                <Row
+                  title="Leave circle"
+                  icon={LogOut}
+                  onPress={() => setForm("leave")}
+                />
               )}
               <Row
                 title="Safety & moderation"
@@ -605,6 +711,7 @@ export function Settings() {
                 title="Sign out"
                 icon={LogOut}
                 color={c.muted}
+                chevron={false}
                 onPress={() =>
                   a.run(async () => {
                     // Native registration is deleted with the signed-out session.
@@ -725,18 +832,30 @@ export function Settings() {
           close={() => setForm(null)}
         >
           {form === "transfer" ? (
-            people.data
-              ?.filter((person) => person.id !== boot?.viewer?.id)
-              .map((person) => (
-                <Button
-                  full
-                  key={person.id}
-                  label={person.name}
-                  kind="outline"
-                  selected={successor === person.id}
-                  onPress={() => setSuccessor(person.id)}
-                />
-              ))
+            !candidates || people.error ? (
+              <Loading error={people.error} />
+            ) : candidates.length ? (
+              <>
+                <T color={c.muted}>Choose the new owner of {circle?.name}.</T>
+                {candidates.map((person) => (
+                  <Button
+                    full
+                    key={person.id}
+                    label={person.name}
+                    kind="outline"
+                    selected={successor === person.id}
+                    disabled={a.busy}
+                    onPress={() => setSuccessor(person.id)}
+                  />
+                ))}
+              </>
+            ) : (
+              <Empty
+                icon={Users}
+                title="No other members yet"
+                detail="Invite someone to your circle before transferring ownership."
+              />
+            )
           ) : (
             <T color={c.muted}>
               {form === "delete"
@@ -753,33 +872,41 @@ export function Settings() {
             />
           )}
           <Notice message={a.error} />
-          <Button
-            full
-            kind="danger"
-            label="Confirm"
-            disabled={
-              a.busy ||
-              (form === "delete" && confirmation !== "DELETE") ||
-              (form === "transfer" && !successor)
-            }
-            onPress={() =>
-              a.run(async () => {
-                await a.mutate(
-                  form === "delete"
-                    ? "/api/account"
-                    : `/api/circles/${circle?.id}`,
-                  form === "delete" ? "DELETE" : "PATCH",
-                  form === "delete"
-                    ? { confirmation }
-                    : { action: form, successorId: successor },
-                );
-                if (form === "delete") await auth.signOut();
-                setForm(null);
-                await reload();
-                go("/circles");
-              })
-            }
-          />
+          {(form !== "transfer" || (!!candidates?.length && !people.error)) && (
+            <Button
+              full
+              kind="danger"
+              label={
+                form === "delete"
+                  ? "Delete my account"
+                  : form === "leave"
+                    ? "Leave circle"
+                    : "Transfer ownership"
+              }
+              disabled={
+                a.busy ||
+                (form === "delete" && confirmation !== "DELETE") ||
+                (form === "transfer" && !selectedMember)
+              }
+              onPress={() =>
+                a.run(async () => {
+                  await a.mutate(
+                    form === "delete"
+                      ? "/api/account"
+                      : `/api/circles/${circle?.id}`,
+                    form === "delete" ? "DELETE" : "PATCH",
+                    form === "delete"
+                      ? { confirmation }
+                      : { action: form, successorId: successor },
+                  );
+                  if (form === "delete") await auth.signOut();
+                  setForm(null);
+                  await reload();
+                  go("/circles");
+                })
+              }
+            />
+          )}
         </Sheet>
       )}
     </>
@@ -803,16 +930,22 @@ export function Notifications() {
       <Heading
         title="Notifications"
         action={
-          <Button
-            compact
-            label="Mark all read"
-            disabled={a.busy}
-            onPress={() =>
-              a.run(async () => {
-                await a.mutate("/api/notifications/mark-all-read", "POST", {});
-              })
-            }
-          />
+          !!data?.unreadCount && (
+            <Button
+              compact
+              label="Mark all read"
+              disabled={a.busy}
+              onPress={() =>
+                a.run(async () => {
+                  await a.mutate(
+                    "/api/notifications/mark-all-read",
+                    "POST",
+                    {},
+                  );
+                })
+              }
+            />
+          )
         }
       />
       {!data ? (

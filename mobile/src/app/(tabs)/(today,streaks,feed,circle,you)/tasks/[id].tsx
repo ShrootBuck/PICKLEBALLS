@@ -3,22 +3,15 @@ import { MessageCircle, Settings2 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import type { SocialTask } from "../../../../../../lib/social-types";
-import { useResource } from "../../../../data/state";
+import { useApp, useResource } from "../../../../data/state";
+import { taskDue, taskState } from "../../../../data/today";
 import { Discussion } from "../../../../features/feed";
 import { TaskDetail } from "../../../../features/tasks";
 import { Card, c, go, Loading, layout, Row, T, Tick } from "../../../../ui/kit";
 import { Screen } from "../../../../ui/shell";
 
-const label: Record<SocialTask["status"], string> = {
-  OPEN: "Open",
-  AWAITING_REVIEW: "In review",
-  VERIFIED: "Verified",
-  MISSED: "Missed",
-  RENEGOTIATED: "Revised",
-  CANCELLED: "Cancelled",
-};
-
 export default function Page() {
+  const { circle } = useApp();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error } = useResource<{ task: SocialTask; mine: boolean }>(
     `/api/mobile/task?id=${encodeURIComponent(id)}`,
@@ -30,30 +23,14 @@ export default function Page() {
       {task ? (
         <>
           <View style={[layout.row, { gap: 14, paddingHorizontal: 4 }]}>
-            <Tick
-              state={
-                task.status === "VERIFIED"
-                  ? "done"
-                  : task.status === "AWAITING_REVIEW"
-                    ? "review"
-                    : task.status === "MISSED"
-                      ? "missed"
-                      : "open"
-              }
-            />
+            <Tick state={taskState(task).tick} />
             <View style={[layout.flex, { gap: 2 }]}>
               <T size={22} weight="600">
                 {task.title}
               </T>
               <T size={14} color={c.muted}>
-                {label[task.status]} · Proof due{" "}
-                {new Date(task.dueAt).toLocaleString(undefined, {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}
+                {taskState(task).label} · Proof due{" "}
+                {taskDue(task, circle?.timeZone)}
               </T>
             </View>
           </View>

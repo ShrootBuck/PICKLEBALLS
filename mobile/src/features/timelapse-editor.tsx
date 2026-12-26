@@ -536,6 +536,7 @@ export function TimelapseEditor({
       {panel === "proof" && (
         <Sheet
           title="Submit proof"
+          dismissible={!busy && !action.busy}
           close={() => {
             if (!locked.current) setPanel(null);
           }}

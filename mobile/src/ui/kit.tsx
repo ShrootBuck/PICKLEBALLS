@@ -1,6 +1,8 @@
+import SegmentedControl from "@expo/ui/community/segmented-control";
 import { router, useNavigation } from "expo-router";
 import {
   AlertCircle,
+  AlertTriangle,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -11,6 +13,7 @@ import {
   Children,
   type ComponentType,
   createContext,
+  isValidElement,
   type ReactNode,
   useContext,
   useEffect,
@@ -23,7 +26,6 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -39,6 +41,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { formatDayShort, shiftDateKey } from "../../../lib/time";
 import { useApp } from "../data/state";
 
 export const c = {
@@ -80,10 +83,9 @@ export const swatches: Record<string, string> = {
   orange: "#f5ad72",
   coral: "#ffa68f",
   red: "#f58e8e",
-  rainbow: "#e99af5",
 };
 const rainbow = Object.entries(swatches)
-  .filter(([name]) => name !== "neutral" && name !== "rainbow")
+  .filter(([name]) => name !== "neutral")
   .map(([, color]) => color);
 const channels = (hex: string) =>
   [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
@@ -381,17 +383,7 @@ export function Button({
           : hovered
             ? c.subtle
             : "transparent";
-  const height = ios
-    ? compact
-      ? 34
-      : 48
-    : compact
-      ? touch
-        ? 36
-        : 32
-      : touch
-        ? 44
-        : 36;
+  const height = compact ? (touch ? 36 : 32) : touch ? 48 : 38;
   return (
     <Pressable
       accessibilityRole="button"
@@ -403,14 +395,15 @@ export function Button({
       onHoverOut={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      hitSlop={compact && touch ? 6 : undefined}
+      hitSlop={compact && touch ? { top: 4, bottom: 4 } : undefined}
       style={({ pressed }) => [
         {
-          alignSelf: full ? "stretch" : "flex-start",
+          alignSelf: full ? "stretch" : "auto",
           maxWidth: "100%",
           minHeight: height,
           opacity: disabled ? 0.45 : pressed ? 0.7 : 1,
           borderRadius: compact ? 12 : radius.control,
+          borderCurve: "continuous",
           paddingHorizontal:
             kind === "plain" && compact ? 8 : compact ? 12 : touch ? 18 : 12,
           paddingVertical: 6,
@@ -428,11 +421,10 @@ export function Button({
     >
       {Icon && <Icon size={compact ? 15 : 17} color={fg} />}
       <T
-        size={compact ? 14 : ios ? 16 : 14}
-        weight={ios ? "600" : "500"}
+        size={compact || !touch ? 14 : 16}
+        weight="600"
         color={fg}
-        lines={1}
-        style={{ flexShrink: 1 }}
+        style={{ flexShrink: 1, textAlign: "center" }}
       >
         {label}
       </T>
@@ -444,7 +436,9 @@ export function IconButton({
   label,
   onPress,
   color = c.text,
+  disabled = false,
 }: {
+  disabled?: boolean;
   icon: LucideIcon;
   label: string;
   onPress: () => void;
@@ -459,6 +453,8 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
@@ -468,15 +464,17 @@ export function IconButton({
         {
           width: size,
           height: size,
+          opacity: disabled ? 0.4 : 1,
           justifyContent: "center",
           alignItems: "center",
-          borderRadius: radius.control,
-          backgroundColor: hovered || pressed ? c.subtle : "transparent",
+          borderRadius: size / 2,
+          backgroundColor:
+            !disabled && (hovered || pressed) ? c.subtle : "transparent",
         },
         focusRing(focused, accent),
       ]}
     >
-      <Icon color={color} size={18} />
+      <Icon color={color} size={touch ? 20 : 18} />
     </Pressable>
   );
 }
@@ -499,8 +497,9 @@ export function Badge({
   return (
     <View
       style={{
-        alignSelf: "flex-start",
-        minHeight: 22,
+        maxWidth: "100%",
+        alignSelf: "center",
+        minHeight: 24,
         justifyContent: "center",
         paddingHorizontal: 7,
         borderRadius: radius.chip,
@@ -565,7 +564,7 @@ export function Card({
           ]}
         >
           <View style={[layout.flex, { flexBasis: 150, gap: 2 }]}>
-            <T size={prominent ? 17 : 15} weight="600">
+            <T size={prominent ? 17 : 16} weight="600">
               {title}
             </T>
             {!!detail && (
@@ -580,8 +579,7 @@ export function Card({
       {list ? (
         rows.map((row, index) => (
           <View
-            // biome-ignore lint/suspicious/noArrayIndexKey: rows are static per render
-            key={index}
+            key={isValidElement(row) ? row.key : String(row)}
             style={{ paddingHorizontal: pad }}
           >
             {index > 0 && (
@@ -647,7 +645,7 @@ export function Row({
         </View>
       )}
       <View style={[layout.flex, { gap: 1 }]}>
-        <T size={ios ? 16 : 14} weight="500" color={danger ? c.danger : c.text}>
+        <T size={16} weight="500" color={danger ? c.danger : c.text}>
           {title}
         </T>
         {!!detail && (
@@ -682,7 +680,6 @@ export function Row({
         >
           {lead}
         </Pressable>
-        {/* Buttons align themselves to the start; the wrapper centers them. */}
         <View>{right}</View>
         {chevron && (
           <Pressable
@@ -709,7 +706,7 @@ export function Row({
   );
 }
 /**
- * The page title. On iOS the native bar shows the title itself, so this only
+ * The stack header shows the page title on every platform. This only
  * adds the supporting line and action, if any. `embedded` leaves the bar alone
  * for sections shown inside another page.
  */
@@ -726,18 +723,18 @@ export function Heading({
   action?: ReactNode;
   embedded?: boolean;
 }) {
-  const { width } = useWindowDimensions();
   const navigation = useNavigation();
   useLayoutEffect(() => {
-    if (ios && !embedded) navigation.setOptions({ title });
+    if (!embedded) navigation.setOptions({ title });
   }, [navigation, title, embedded]);
-  if (ios)
-    return eyebrow || detail || action ? (
-      <View style={[layout.row, { gap: 16, justifyContent: "space-between" }]}>
-        <View style={[layout.flex, { gap: 2 }]}>
+  if (!embedded && !eyebrow && !detail && !action) return null;
+  return (
+    <View style={[layout.wrap, { justifyContent: "space-between" }]}>
+      {(eyebrow || embedded || detail) && (
+        <View style={[layout.flex, { flexBasis: 140, gap: 4 }]}>
           {eyebrow && <Kicker>{eyebrow}</Kicker>}
           {embedded && (
-            <T size={20} weight="600">
+            <T size={20} weight="700">
               {title}
             </T>
           )}
@@ -747,38 +744,7 @@ export function Heading({
             </T>
           )}
         </View>
-        {action}
-      </View>
-    ) : embedded ? (
-      <T size={20} weight="600">
-        {title}
-      </T>
-    ) : null;
-  return (
-    <View
-      style={[
-        layout.row,
-        {
-          gap: 16,
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          paddingBottom: 20,
-          borderBottomWidth: 1,
-          borderBottomColor: c.edge,
-        },
-      ]}
-    >
-      <View style={[layout.flex, { flexBasis: 140, gap: 6 }]}>
-        {eyebrow && <Kicker>{eyebrow}</Kicker>}
-        <T size={width >= 768 ? 34 : 28} weight="600">
-          {title}
-        </T>
-        {detail && (
-          <T color={c.muted} style={{ maxWidth: 560 }}>
-            {detail}
-          </T>
-        )}
-      </View>
+      )}
       {action}
     </View>
   );
@@ -801,12 +767,12 @@ export function Section({
           layout.row,
           {
             justifyContent: "space-between",
-            alignItems: "flex-end",
-            paddingHorizontal: ios ? 4 : 0,
+            flexWrap: "wrap",
+            paddingHorizontal: 2,
           },
         ]}
       >
-        <View style={[layout.flex, { gap: 2 }]}>
+        <View style={[layout.flex, { flexBasis: 116, gap: 2 }]}>
           <T size={20} weight="700">
             {title}
           </T>
@@ -884,7 +850,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
-      <T size={13} weight="500" color={ios ? c.muted : c.text}>
+      <T size={14} weight="500" color={c.muted}>
         {label}
       </T>
       <TextInput
@@ -903,8 +869,9 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
         }}
         style={[
           {
-            borderRadius: ios ? 14 : radius.control,
-            borderWidth: ios ? 1 : 1,
+            borderRadius: radius.control,
+            borderCurve: "continuous",
+            borderWidth: 1,
             borderColor: focused
               ? accent
               : ios
@@ -1013,6 +980,7 @@ export function Loading({ error }: { error?: string }) {
  * bottom drawer or centered dialog.
  */
 export function Sheet({
+  dismissible = true,
   title,
   children,
   close,
@@ -1020,6 +988,7 @@ export function Sheet({
   title: string;
   children: ReactNode;
   close: () => void;
+  dismissible?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const inset = useSafeAreaInsets();
@@ -1042,8 +1011,9 @@ export function Sheet({
       <Modal
         visible
         animationType={reduceMotion ? "none" : "slide"}
+        allowSwipeDismissal={dismissible}
         presentationStyle={dialog ? "formSheet" : "pageSheet"}
-        onRequestClose={close}
+        onRequestClose={dismissible ? close : undefined}
       >
         <View
           accessibilityViewIsModal
@@ -1068,6 +1038,8 @@ export function Sheet({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close"
+              disabled={!dismissible}
+              accessibilityState={{ disabled: !dismissible }}
               onPress={close}
               hitSlop={8}
               style={({ pressed }) => ({
@@ -1077,7 +1049,7 @@ export function Sheet({
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: "rgba(255,255,255,0.1)",
-                opacity: pressed ? 0.6 : 1,
+                opacity: !dismissible ? 0.4 : pressed ? 0.6 : 1,
               })}
             >
               <X size={17} color={c.muted} strokeWidth={2.5} />
@@ -1104,11 +1076,10 @@ export function Sheet({
       transparent
       animationType={Platform.OS === "web" || reduceMotion ? "none" : "slide"}
       visible
-      onRequestClose={close}
+      onRequestClose={dismissible ? close : undefined}
       statusBarTranslucent
     >
-      <KeyboardAvoidingView
-        behavior={undefined}
+      <View
         style={{
           flex: 1,
           justifyContent: dialog ? "center" : "flex-end",
@@ -1118,6 +1089,7 @@ export function Sheet({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Dismiss"
+          disabled={!dismissible}
           onPress={close}
           style={[
             StyleSheet.absoluteFill,
@@ -1167,7 +1139,12 @@ export function Sheet({
             <T size={18} weight="600" style={layout.flex}>
               {title}
             </T>
-            <IconButton icon={X} label="Close" onPress={close} />
+            <IconButton
+              icon={X}
+              label="Close"
+              onPress={close}
+              disabled={!dismissible}
+            />
           </View>
           <ScrollView
             keyboardShouldPersistTaps="handled"
@@ -1182,7 +1159,7 @@ export function Sheet({
             {children}
           </ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
@@ -1198,11 +1175,26 @@ export function Segmented<V extends string>({
   onChange: (value: V) => void;
 }) {
   const touch = useTouch();
+  const { fontScale } = useWindowDimensions();
+  // Use the platform's segmented picker for short choices. Web needs radio
+  // semantics, and large text needs room to wrap beyond a native segment.
+  if (Platform.OS !== "web" && fontScale <= 1.3)
+    return (
+      <SegmentedControl
+        appearance="dark"
+        values={options.map((item) => item.label)}
+        selectedIndex={options.findIndex((item) => item.value === value)}
+        onChange={({ nativeEvent }) => {
+          const item = options[nativeEvent.selectedSegmentIndex];
+          if (item) onChange(item.value);
+        }}
+      />
+    );
   return (
     <View
       accessibilityRole="radiogroup"
       style={{
-        flexDirection: "row",
+        flexDirection: fontScale > 1.3 ? "column" : "row",
         gap: 2,
         padding: 3,
         borderRadius: radius.control,
@@ -1219,10 +1211,10 @@ export function Segmented<V extends string>({
             accessibilityState={{ checked: on }}
             onPress={() => onChange(item)}
             style={({ pressed }) => ({
-              flex: 1,
+              flex: fontScale > 1.3 ? undefined : 1,
               flexDirection: "row",
               gap: 6,
-              minHeight: touch ? 36 : 30,
+              minHeight: touch ? 40 : 32,
               paddingHorizontal: 6,
               alignItems: "center",
               justifyContent: "center",
@@ -1241,9 +1233,8 @@ export function Segmented<V extends string>({
             <T
               size={13}
               weight={on ? "600" : "500"}
-              lines={1}
               color={on ? c.text : c.muted}
-              style={{ flexShrink: 1 }}
+              style={{ flexShrink: 1, textAlign: "center" }}
             >
               {label}
             </T>
@@ -1266,11 +1257,13 @@ export function Tabs<V extends string>({
   fill?: boolean;
 }) {
   const accent = useAccent();
+  const { fontScale } = useWindowDimensions();
   return (
     <View
       accessibilityRole="tablist"
       style={{
         flexDirection: "row",
+        flexWrap: "wrap",
         borderBottomWidth: 1,
         borderBottomColor: c.edge,
       }}
@@ -1283,8 +1276,10 @@ export function Tabs<V extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(item)}
-            style={{
-              flex: fill ? 1 : undefined,
+            style={({ pressed }) => ({
+              opacity: pressed ? 0.65 : 1,
+              flexGrow: fill ? 1 : 0,
+              flexBasis: fill && fontScale <= 1.15 ? 0 : "auto",
               minHeight: 44,
               paddingHorizontal: fill ? 4 : 14,
               alignItems: "center",
@@ -1292,9 +1287,14 @@ export function Tabs<V extends string>({
               borderBottomWidth: 2,
               borderBottomColor: on ? accent : "transparent",
               marginBottom: -1,
-            }}
+            })}
           >
-            <T size={15} weight="600" lines={1} color={on ? accent : c.muted}>
+            <T
+              size={15}
+              style={{ textAlign: "center" }}
+              weight="600"
+              color={on ? accent : c.muted}
+            >
               {label}
             </T>
           </Pressable>
@@ -1313,8 +1313,10 @@ export function Days({
 }) {
   const accent = useAccent();
   const touch = useTouch();
+  const { fontScale, width } = useWindowDimensions();
+  const narrow = width / fontScale < 370;
   return (
-    <View style={{ flexDirection: "row", gap: 6 }}>
+    <View style={{ flexDirection: "row", gap: narrow ? 4 : 6 }}>
       {[1, 2, 3, 4, 5, 6, 0].map((day) => {
         const on = value.includes(day);
         return (
@@ -1343,7 +1345,7 @@ export function Days({
             })}
           >
             <T size={12} weight="500" color={on ? c.onAccent : c.muted}>
-              {dayNames[day]}
+              {narrow ? dayNames[day][0] : dayNames[day]}
             </T>
           </Pressable>
         );
@@ -1353,73 +1355,6 @@ export function Days({
 }
 export const go = (path: string) => router.push(path as never);
 export const replace = (path: string) => router.replace(path as never);
-export function Stepper({
-  label,
-  previous,
-  next,
-  previousLabel = "Previous",
-  nextLabel = "Next",
-  nextDisabled = false,
-  disabled = false,
-}: {
-  label: string;
-  previous: () => void;
-  next: () => void;
-  previousLabel?: string;
-  nextLabel?: string;
-  nextDisabled?: boolean;
-  disabled?: boolean;
-}) {
-  const arrow = (
-    Icon: LucideIcon,
-    name: string,
-    press: () => void,
-    off: boolean,
-  ) => (
-    <View
-      style={{ opacity: off ? 0.4 : 1 }}
-      pointerEvents={off ? "none" : "auto"}
-    >
-      <IconButton icon={Icon} label={name} onPress={press} />
-    </View>
-  );
-  return (
-    <View
-      style={[
-        layout.row,
-        {
-          alignSelf: "flex-start",
-          gap: 2,
-          ...(ios
-            ? {
-                borderRadius: 999,
-                backgroundColor: "rgba(255,255,255,0.08)",
-              }
-            : {
-                borderWidth: 1,
-                borderColor: c.edge,
-                borderRadius: radius.control + 2,
-                backgroundColor: c.card,
-              }),
-        },
-      ]}
-    >
-      {arrow(ChevronLeft, previousLabel, previous, disabled)}
-      <T
-        weight="500"
-        style={{
-          minWidth: 56,
-          paddingHorizontal: 6,
-          textAlign: "center",
-          fontVariant: ["tabular-nums"],
-        }}
-      >
-        {label}
-      </T>
-      {arrow(ChevronRight, nextLabel, next, disabled || nextDisabled)}
-    </View>
-  );
-}
 export function DateStepper({
   value,
   change,
@@ -1431,23 +1366,43 @@ export function DateStepper({
   latest: string;
   step?: number;
 }) {
-  const shift = (n: number) => {
-    const d = new Date(`${value}T12:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + n);
-    change(d.toISOString().slice(0, 10));
-  };
+  const next = shiftDateKey(value, step);
   return (
-    <Stepper
-      label={new Date(`${value}T12:00:00Z`).toLocaleDateString("en-US", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-        timeZone: "UTC",
-      })}
-      previous={() => shift(-step)}
-      next={() => shift(step)}
-      nextDisabled={value >= latest}
-    />
+    <View
+      style={[
+        layout.row,
+        {
+          alignSelf: "flex-start",
+          maxWidth: "100%",
+          gap: 2,
+          borderRadius: 999,
+          backgroundColor: c.subtle,
+        },
+      ]}
+    >
+      <IconButton
+        icon={ChevronLeft}
+        label={step === 7 ? "Previous week" : "Previous day"}
+        onPress={() => change(shiftDateKey(value, -step))}
+      />
+      <T
+        weight="500"
+        style={{
+          flexShrink: 1,
+          paddingHorizontal: 6,
+          textAlign: "center",
+          fontVariant: ["tabular-nums"],
+        }}
+      >
+        {formatDayShort(value)}
+      </T>
+      <IconButton
+        icon={ChevronRight}
+        label={step === 7 ? "Next week" : "Next day"}
+        onPress={() => change(next)}
+        disabled={next > latest}
+      />
+    </View>
   );
 }
 /** A task's state at a glance: open ring, check, review clock, or miss. */
@@ -1456,7 +1411,7 @@ export function Tick({
   state,
 }: {
   done?: boolean;
-  state?: "open" | "done" | "review" | "missed" | "off";
+  state?: "open" | "done" | "review" | "challenged" | "missed" | "off";
 }) {
   const accent = useAccent();
   const look = state ?? (done ? "done" : "open");
@@ -1465,9 +1420,10 @@ export function Tick({
       ? c.mint
       : look === "review"
         ? accent
-        : look === "missed"
+        : look === "missed" || look === "challenged"
           ? c.danger
           : c.quiet;
+  if (look === "challenged") return <AlertTriangle color={color} size={22} />;
   const filled = look === "done" || look === "missed";
   return (
     <View
