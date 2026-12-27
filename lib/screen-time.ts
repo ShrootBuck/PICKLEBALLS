@@ -118,7 +118,6 @@ export type ScreenTimeStanding = {
   name: string;
   dailyAverageMinutes: number | null;
   previousDailyAverageMinutes: number | null;
-  mediaId: string | null;
   topApps: ScreenTimeApp[];
 };
 

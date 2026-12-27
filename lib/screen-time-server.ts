@@ -100,7 +100,7 @@ export async function publishScreenTime(
   tx: Prisma.TransactionClient,
   userId: string,
   circleId: string,
-  reading: { id: string; mediaId: string; weekStart: Date },
+  reading: { id: string; weekStart: Date },
 ) {
   const { weekStart } = reading;
   const existing = await tx.screenTimeSubmission.findUnique({
@@ -111,7 +111,6 @@ export async function publishScreenTime(
       kind: "SCREEN_TIME",
       circleId,
       authorId: userId,
-      mediaIds: [reading.mediaId],
     });
     return tx.screenTimeSubmission.create({
       data: { id: post.id, userId, circleId, weekStart, readingId: reading.id },
@@ -123,7 +122,7 @@ export async function publishScreenTime(
   await tx.post.update({
     where: { id: existing.id },
     data: {
-      mediaIds: [reading.mediaId],
+      mediaIds: [],
       revision: { increment: 1 },
       requiredApprovals: Math.min(
         post.requiredApprovals,

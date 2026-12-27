@@ -29,10 +29,11 @@ export async function authorizedMedia(headers: Headers, id: string) {
   const circleId = auth.membership.circleId;
   const hidden = await visibility(auth.session.user.id, circleId);
   if (hidden.users.includes(media.ownerId)) return null;
-  const [post, reply, screenTime] = await Promise.all([
+  const [post, reply] = await Promise.all([
     prisma.post.findFirst({
       where: {
         id: { notIn: hidden.ids("post") },
+        kind: { not: "SCREEN_TIME" },
         circleId,
         mediaIds: { has: id },
       },
@@ -46,13 +47,8 @@ export async function authorizedMedia(headers: Headers, id: string) {
       },
       select: { id: true },
     }),
-    // A screenshot being read is visible to its owner before it posts.
-    prisma.screenTimeReading.findFirst({
-      where: { mediaId: id, circleId, userId: auth.session.user.id },
-      select: { id: true },
-    }),
   ]);
-  return post || reply || screenTime ? media : null;
+  return post || reply ? media : null;
 }
 
 // A DM upload stays attached to its conversation when the active circle changes.

@@ -129,12 +129,9 @@ function ScreenTimeBody({ post }: { post: ScreenTimePost }) {
       <p className="text-[17px] font-semibold tracking-tight">
         {formatScreenTime(post.dailyAverageMinutes)} daily average
       </p>
-      <p className="mt-0.5 mb-3 text-sm text-muted-foreground">
+      <p className="mt-0.5 text-sm text-muted-foreground">
         {screenTimeWeekLabel(post.weekStart)}
       </p>
-      <div className="feed-media">
-        <MediaGallery ids={post.mediaIds} />
-      </div>
       <Link
         href={`/screen-time?${new URLSearchParams({ circle: post.circleId, week: post.weekStart })}`}
         className="mt-3 inline-flex w-fit items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"

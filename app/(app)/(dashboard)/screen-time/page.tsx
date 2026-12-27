@@ -1,7 +1,6 @@
 import {
   ChevronLeft,
   ChevronRight,
-  Image as ImageIcon,
   Smartphone,
   Trophy,
   Upload,
@@ -117,7 +116,6 @@ export default async function ScreenTimePage({
         dailyAverageMinutes: current?.dailyAverageMinutes ?? null,
         previousDailyAverageMinutes:
           byWeek(member.userId, previous)?.dailyAverageMinutes ?? null,
-        mediaId: current?.mediaId ?? null,
         topApps: parseTopApps(current?.topApps),
       };
     }),
@@ -143,7 +141,7 @@ export default async function ScreenTimePage({
               variant={ownAverage === null ? "default" : "outline"}
             >
               <Upload data-icon="inline-start" />
-              {ownAverage === null ? "Post your week" : "Update screenshot"}
+              {ownAverage === null ? "Post your week" : "Update my week"}
             </PostScreenTimeButton>
           ) : (
             <Link
@@ -269,22 +267,7 @@ export default async function ScreenTimePage({
                         ? "Not submitted"
                         : formatScreenTime(row.dailyAverageMinutes)}
                     </p>
-                    {row.mediaId ? (
-                      <a
-                        href={`/api/media/${row.mediaId}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={buttonVariants({
-                          variant: "ghost",
-                          size: "icon-sm",
-                          className: "text-muted-foreground",
-                        })}
-                        aria-label={`View ${row.name}’s screenshot`}
-                        title="View screenshot"
-                      >
-                        <ImageIcon />
-                      </a>
-                    ) : (
+                    {row.dailyAverageMinutes === null &&
                       row.userId === session.user.id &&
                       week === latest && (
                         <PostScreenTimeButton
@@ -295,8 +278,7 @@ export default async function ScreenTimePage({
                         >
                           Add yours
                         </PostScreenTimeButton>
-                      )
-                    )}
+                      )}
                   </div>
                 </article>
               );

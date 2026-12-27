@@ -49,6 +49,22 @@ try {
     0,
     "Accepted current week hides the reminder.",
   );
+  assert.equal(await page.getByTitle("View screenshot").count(), 0);
+  const { rows } = await db.query(
+    'SELECT "mediaId" FROM "ScreenTimeReading" WHERE id = $1',
+    [saved.readingId],
+  );
+  const screenshot = await context.request.get(
+    `${origin}/api/media/${rows[0].mediaId}`,
+  );
+  assert.equal(screenshot.status(), 404);
+  await page.screenshot({ path: `${output}/leaderboard-desktop.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: `${output}/leaderboard-mobile.png`,
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
   // The submission shares its post's id and goes with it.
   await db.query('DELETE FROM "Post" WHERE id = $1', [saved.id]);
   await banner.waitFor();
@@ -113,7 +129,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await banner.getByRole("button", { name: "Post screen time" }).click();
   const picker = page.getByRole("dialog", { name: "Post screen time" });
-  const post = picker.getByRole("button", { name: "Post screenshot" });
+  const post = picker.getByRole("button", { name: "Post results" });
   const input = picker.locator('input[type="file"]');
   assert(await post.isDisabled(), "A screenshot is required.");
   assert.equal(await picker.getByRole("checkbox").count(), 0);

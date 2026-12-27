@@ -937,10 +937,18 @@ test("screen-time readings stay private until confirmation and confirmation is i
   const first = await confirmScreenTime(ids.owner, ids.circle, reading.id);
   const second = await confirmScreenTime(ids.owner, ids.circle, reading.id);
   expect(first.id).toBe(second.id);
+  // Legacy posts have the screenshot attached in storage.
+  await prisma.post.update({
+    where: { id: first.id },
+    data: { mediaIds: [reading.mediaId] },
+  });
   const after = await getFeedPage({ viewerId: ids.peer, circleId: ids.circle });
   expect(
     after.items.some(
-      (post) => post.kind === "screen-time" && post.id === first.id,
+      (post) =>
+        post.kind === "screen-time" &&
+        post.id === first.id &&
+        post.mediaIds.length === 0,
     ),
   ).toBe(true);
   expect(
