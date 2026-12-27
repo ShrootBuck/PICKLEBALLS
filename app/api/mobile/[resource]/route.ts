@@ -149,6 +149,7 @@ async function screenTimeData(
           dailyAverageMinutes: current?.dailyAverageMinutes ?? null,
           previousDailyAverageMinutes:
             reading(user.id, previous)?.dailyAverageMinutes ?? null,
+          mediaId: current?.mediaId ?? null,
           topApps: parseTopApps(current?.topApps),
         };
       }),

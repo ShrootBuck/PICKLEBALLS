@@ -8,12 +8,6 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
-    timestamp: 1798361615820,
-    title: "Screen Time shares only your results",
-    description:
-      "Your circle can see your daily average and top apps. Screenshots are private, including those from past weeks.",
-  },
-  {
     timestamp: 1798151173121,
     title: "Preview a timelapse before attaching it",
     description:

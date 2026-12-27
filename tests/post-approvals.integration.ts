@@ -251,7 +251,7 @@ test("screen-time replacement archives old votes and rejects stale evidence", as
   expect(post).toMatchObject({
     kind: "SCREEN_TIME",
     body: "Down an hour",
-    mediaIds: [],
+    mediaIds: [a.mediaId],
     requiredApprovals: 3,
   });
   const input = {
@@ -278,7 +278,7 @@ test("screen-time replacement archives old votes and rejects stale evidence", as
     body: "Down an hour",
     revision: 1,
     reviewStatus: "PENDING",
-    mediaIds: [],
+    mediaIds: [b.mediaId],
   });
   expect(approvalTarget(replaced, 4, replaced.reviewStartedAt).target).toBe(3);
   expect(replaced.approvals).toHaveLength(1);

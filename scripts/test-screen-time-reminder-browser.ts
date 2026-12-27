@@ -49,7 +49,7 @@ try {
     0,
     "Accepted current week hides the reminder.",
   );
-  assert.equal(await page.getByTitle("View screenshot").count(), 0);
+  await page.getByTitle("View screenshot").first().waitFor();
   const { rows } = await db.query(
     'SELECT "mediaId" FROM "ScreenTimeReading" WHERE id = $1',
     [saved.readingId],
@@ -57,7 +57,7 @@ try {
   const screenshot = await context.request.get(
     `${origin}/api/media/${rows[0].mediaId}`,
   );
-  assert.equal(screenshot.status(), 404);
+  assert.equal(screenshot.status(), 200);
   await page.screenshot({ path: `${output}/leaderboard-desktop.png` });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
@@ -129,7 +129,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await banner.getByRole("button", { name: "Post screen time" }).click();
   const picker = page.getByRole("dialog", { name: "Post screen time" });
-  const post = picker.getByRole("button", { name: "Post results" });
+  const post = picker.getByRole("button", { name: "Post screenshot" });
   const input = picker.locator('input[type="file"]');
   assert(await post.isDisabled(), "A screenshot is required.");
   assert.equal(await picker.getByRole("checkbox").count(), 0);
@@ -187,8 +187,8 @@ try {
   if (!restored.rowCount)
     await db.query(
       `WITH post AS (
-         INSERT INTO "Post" (id, kind, "circleId", "authorId", "mediaIds")
-         SELECT $1, 'SCREEN_TIME', $2, $3, ARRAY[r."mediaId"]
+         INSERT INTO "Post" (id, kind, "circleId", "authorId", "mediaIds", "requiredApprovals")
+         SELECT $1, 'SCREEN_TIME', $2, $3, ARRAY[r."mediaId"], 2
          FROM "ScreenTimeReading" r WHERE r.id = $5
          RETURNING id
        )

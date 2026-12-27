@@ -131,18 +131,16 @@ export async function moderationTarget(
   const heading =
     post.proof?.commitment.title ??
     post.streakEvent?.streak.title ??
-    (post.kind === "SCREEN_TIME" ? "Screen Time" : null);
+    (post.kind === "SCREEN_TIME" ? "Screen Time screenshot" : null);
   return {
     authorId: post.authorId,
     text:
       [heading, post.body].filter(Boolean).join(" · ") ||
       (post.kind === "CHECK_IN" ? "Check-in" : "Post"),
     mediaIds:
-      post.kind === "SCREEN_TIME"
-        ? []
-        : !post.mediaIds.length && post.proof?.image
-          ? [legacyProofAttachment]
-          : post.mediaIds,
+      !post.mediaIds.length && post.proof?.image
+        ? [legacyProofAttachment]
+        : post.mediaIds,
   };
 }
 

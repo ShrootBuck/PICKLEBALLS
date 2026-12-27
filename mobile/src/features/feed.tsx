@@ -345,6 +345,8 @@ function PostContent({
         <Attachment id={post.id} legacyProof />
       ) : post.kind === "proof" || post.kind === "check-in" ? (
         <Attachments ids={post.mediaIds} />
+      ) : post.kind === "screen-time" ? (
+        <Attachments ids={post.mediaIds} />
       ) : null}
     </View>
   );

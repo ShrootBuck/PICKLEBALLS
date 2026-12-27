@@ -101,7 +101,7 @@ export async function publishScreenTime(
   tx: Prisma.TransactionClient,
   userId: string,
   circleId: string,
-  reading: { id: string; weekStart: Date },
+  reading: { id: string; mediaId: string; weekStart: Date },
   caption?: string,
 ) {
   const { weekStart } = reading;
@@ -114,6 +114,7 @@ export async function publishScreenTime(
       circleId,
       authorId: userId,
       body: caption,
+      mediaIds: [reading.mediaId],
     });
     return tx.screenTimeSubmission.create({
       data: { id: post.id, userId, circleId, weekStart, readingId: reading.id },
@@ -126,7 +127,7 @@ export async function publishScreenTime(
     where: { id: existing.id },
     data: {
       body: caption ?? post.body,
-      mediaIds: [],
+      mediaIds: [reading.mediaId],
       revision: { increment: 1 },
       requiredApprovals: Math.min(
         post.requiredApprovals,

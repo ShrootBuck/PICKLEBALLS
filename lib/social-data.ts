@@ -421,7 +421,6 @@ function toFeedPost(
     return {
       ...base,
       kind: "screen-time",
-      mediaIds: [], // Older posts stored the screenshot as an attachment.
       weekStart: row.screenTime.weekStart.toISOString().slice(0, 10),
       dailyAverageMinutes: row.screenTime.reading.dailyAverageMinutes,
     };

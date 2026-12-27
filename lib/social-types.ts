@@ -72,6 +72,7 @@ export type StreakPost = PostBase & {
   units: number | null;
 };
 
+// The screenshot is the post's only media.
 export type ScreenTimePost = PostBase & {
   kind: "screen-time";
   weekStart: string;

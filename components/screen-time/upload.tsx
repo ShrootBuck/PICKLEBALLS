@@ -218,8 +218,8 @@ export function ScreenTimeUpload({
             : pending
               ? "Uploading…"
               : average !== null
-                ? "Update results"
-                : "Post results"}
+                ? "Replace screenshot"
+                : "Post screenshot"}
         </Button>
         {(status || runId) && (
           <div aria-live="polite" aria-atomic="true">

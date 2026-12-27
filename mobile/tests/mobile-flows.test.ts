@@ -108,7 +108,7 @@ test("Profile keeps the first copy of a paged post and retains distinct post kin
     ]),
   ).toEqual([post, checkIn]);
 });
-test("Profiles tolerate damaged posts and hide old Screen Time photos", () => {
+test("A damaged post does not hide the rest of a profile or break older screen time photos", () => {
   const legacy = {
     id: "2",
     author: { id: "author" },
@@ -119,7 +119,7 @@ test("Profiles tolerate damaged posts and hide old Screen Time photos", () => {
   const items = feedPosts([
     page(null, { id: "1", author: null }, legacy, noPhotos),
   ]);
-  expect(items.map((item) => item.mediaIds)).toEqual([[], []]);
+  expect(items.map((item) => item.mediaIds)).toEqual([["screen"], []]);
   expect(legacy).not.toHaveProperty("mediaIds");
 });
 test("Fit and speed match the native export duration, including the one and 600 second bounds", () => {

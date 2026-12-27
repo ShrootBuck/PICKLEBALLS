@@ -38,7 +38,7 @@ import {
   T,
   Toggle,
 } from "../ui/kit";
-import { relative } from "./feed";
+import { Attachments, relative } from "./feed";
 import { MediaPicker, TaskRow } from "./tasks";
 
 type Invite = {
@@ -638,6 +638,7 @@ type ScreenData = {
     name: string;
     dailyAverageMinutes: number | null;
     previousDailyAverageMinutes: number | null;
+    mediaId: string | null;
     rank: number | null;
     improvement: number | null;
     topApps: { name: string; minutes: number }[];
@@ -651,7 +652,7 @@ type ReadResult = {
 };
 const minutesLabel = (minutes: number) =>
   `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-/** Share last week's Screen Time results. */
+/** Posts last week's screenshot. The server reads it, then it joins the feed. */
 export function ScreenTimeForm({ close }: { close: () => void }) {
   const { circle } = useApp();
   const { data, error } = useResource<ScreenData>("/api/mobile/screen-time");
@@ -777,6 +778,7 @@ export function ScreenTime({ initialPost = false }: { initialPost?: boolean }) {
   const { data, error } = useResource<ScreenData>(
     `/api/mobile/screen-time${week ? `?week=${week}` : ""}`,
   );
+  const [visibleScreenshot, setVisibleScreenshot] = useState<string>();
   const [posting, setPosting] = useState(initialPost);
   if (!data) return <Loading error={error} />;
   return (
@@ -821,14 +823,32 @@ export function ScreenTime({ initialPost = false }: { initialPost?: boolean }) {
                   .join(", ")}
               </T>
             )}
+            {person.mediaId && (
+              <Button
+                compact
+                kind="plain"
+                label={`View ${person.name}’s screenshot`}
+                onPress={() =>
+                  setVisibleScreenshot(person.mediaId ?? undefined)
+                }
+              />
+            )}
           </View>
         ))}
       </Card>
+      {visibleScreenshot && (
+        <Sheet
+          title="Screen Time screenshot"
+          close={() => setVisibleScreenshot(undefined)}
+        >
+          <Attachments ids={[visibleScreenshot]} />
+        </Sheet>
+      )}
       {data.week === data.latest && (
         <Button
           kind="primary"
           icon={Smartphone}
-          label="Post last week’s Screen Time"
+          label="Post last week’s screenshot"
           onPress={() => setPosting(true)}
         />
       )}

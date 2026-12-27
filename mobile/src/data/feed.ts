@@ -10,12 +10,17 @@ export function feedPosts(pages: (FeedPage | undefined)[]) {
       if (!post?.id || !post.author?.id) continue;
       const key = `${post.kind}:${post.id}`;
       if (posts.has(key)) continue;
-      posts.set(
-        key,
-        post.kind === "screen-time" || !Array.isArray(post.mediaIds)
-          ? { ...post, mediaIds: [] }
-          : post,
-      );
+      if (Array.isArray(post.mediaIds)) posts.set(key, post);
+      else {
+        const id =
+          post.kind === "screen-time" && "mediaId" in post
+            ? post.mediaId
+            : undefined;
+        posts.set(key, {
+          ...post,
+          mediaIds: typeof id === "string" ? [id] : [],
+        });
+      }
     }
   }
   return [...posts.values()];
