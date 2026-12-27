@@ -659,6 +659,7 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
   const [uploading, setUploading] = useState(false);
   const [runId, setRunId] = useState<string>();
   const [reading, setReading] = useState<ReadResult["reading"]>();
+  const [caption, setCaption] = useState("");
   const [readError, setReadError] = useState("");
   const read = useResource<ReadResult>(
     runId ? `/api/screen-time/read?runId=${runId}` : null,
@@ -668,6 +669,7 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
     if (!runId) return;
     if (read.data?.reading) {
       setReading(read.data.reading);
+      setCaption("");
       setIds([]);
       setRunId(undefined);
       invalidate(["screen-time", "feed"]);
@@ -711,6 +713,14 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
             photosOnly
             multiple={false}
           />
+          <Field
+            label="Caption (optional)"
+            value={caption}
+            onChangeText={setCaption}
+            multiline
+            maxLength={500}
+            editable={!action.busy && !runId}
+          />
           {ids.length > 0 && !uploading && (
             <T size={13} color={c.muted}>
               {screenTimeSharing}
@@ -735,13 +745,17 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
                   "POST",
                   {
                     mediaId: ids[0],
+                    caption: caption.trim(),
                     circleId: circle?.id,
                     weekStart: data.latest,
                   },
                 );
                 if (result.error) throw new Error(result.error);
                 setReading(result.reading);
-                if (result.reading) setIds([]);
+                if (result.reading) {
+                  setIds([]);
+                  setCaption("");
+                }
                 setRunId(result.runId);
               })
             }

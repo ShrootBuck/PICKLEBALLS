@@ -13,6 +13,7 @@ import { isScreenTimeRunId } from "@/lib/worker-status";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 const schema = z.object({
+  caption: z.string().trim().max(500).optional(),
   mediaId: z.string().startsWith("i_").max(100),
   weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   circleId: z.string().min(1).max(64),
@@ -38,6 +39,7 @@ async function handlePOST(request: Request) {
       auth.membership.circleId,
       parsed.data.mediaId,
       parsed.data.weekStart,
+      parsed.data.caption || undefined,
     );
     return Response.json(result, { status: result.runId ? 202 : 200 });
   } catch (error) {

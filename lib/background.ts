@@ -12,6 +12,7 @@ export async function readScreenTimeInBackground(
   circleId: string,
   mediaId: string,
   week: string,
+  caption?: string,
 ) {
   if (!usesLocalWorker())
     throw new DomainError(
@@ -23,6 +24,7 @@ export async function readScreenTimeInBackground(
     circleId,
     mediaId,
     week,
+    caption,
   });
   return { runId: handle.id };
 }

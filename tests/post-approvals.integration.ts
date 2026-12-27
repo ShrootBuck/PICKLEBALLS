@@ -18,6 +18,7 @@ const publishScreenTimeForTest = (
   userId: string,
   circleId: string,
   readingId: string,
+  caption?: string,
 ) =>
   serializable(async (tx) =>
     publishScreenTime(
@@ -27,6 +28,7 @@ const publishScreenTimeForTest = (
       await tx.screenTimeReading.findUniqueOrThrow({
         where: { id: readingId },
       }),
+      caption,
     ),
   );
 const { getFeedPage, countProofsAwaitingVerdict } = await import(
@@ -243,10 +245,12 @@ test("screen-time replacement archives old votes and rejects stale evidence", as
     f.users[0],
     f.circleId,
     a.id,
+    "Down an hour",
   );
   const post = await status(submission.id);
   expect(post).toMatchObject({
     kind: "SCREEN_TIME",
+    body: "Down an hour",
     mediaIds: [],
     requiredApprovals: 3,
   });
@@ -271,6 +275,7 @@ test("screen-time replacement archives old votes and rejects stale evidence", as
   );
   const replaced = await status(submission.id);
   expect(replaced).toMatchObject({
+    body: "Down an hour",
     revision: 1,
     reviewStatus: "PENDING",
     mediaIds: [],

@@ -21,6 +21,7 @@ export async function readScreenTime(
   circleId: string,
   mediaId: string,
   requestedWeek: string,
+  caption?: string,
 ) {
   const expectedWeek = latestScreenTimeWeek(await circleTimeZone(circleId));
   if (requestedWeek !== expectedWeek)
@@ -89,7 +90,7 @@ export async function readScreenTime(
         ...values,
       },
     });
-    await publishScreenTime(tx, userId, circleId, reading);
+    await publishScreenTime(tx, userId, circleId, reading, caption);
     return reading;
   });
 }
@@ -101,6 +102,7 @@ export async function publishScreenTime(
   userId: string,
   circleId: string,
   reading: { id: string; weekStart: Date },
+  caption?: string,
 ) {
   const { weekStart } = reading;
   const existing = await tx.screenTimeSubmission.findUnique({
@@ -111,6 +113,7 @@ export async function publishScreenTime(
       kind: "SCREEN_TIME",
       circleId,
       authorId: userId,
+      body: caption,
     });
     return tx.screenTimeSubmission.create({
       data: { id: post.id, userId, circleId, weekStart, readingId: reading.id },
@@ -122,6 +125,7 @@ export async function publishScreenTime(
   await tx.post.update({
     where: { id: existing.id },
     data: {
+      body: caption ?? post.body,
       mediaIds: [],
       revision: { increment: 1 },
       requiredApprovals: Math.min(

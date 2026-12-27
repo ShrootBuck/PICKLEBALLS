@@ -9,6 +9,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import { holdAppRefresh, requestAppRefresh } from "@/lib/app-refresh";
 import { uploadMedia } from "@/lib/media-upload";
 import { formatScreenTime } from "@/lib/screen-time";
@@ -34,6 +35,7 @@ export function ScreenTimeUpload({
 }) {
   const [file, setFile] = useState<File | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [caption, setCaption] = useState("");
   const uploadedId = useRef<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
   const [takingLonger, setTakingLonger] = useState(false);
@@ -70,6 +72,7 @@ export function ScreenTimeUpload({
         if (disposed) return;
         if ("reading" in result) {
           setSavedAverage(result.reading.dailyAverageMinutes);
+          setCaption("");
           setFile(null);
           if (inputRef.current) inputRef.current.value = "";
           uploadedId.current = null;
@@ -93,7 +96,7 @@ export function ScreenTimeUpload({
     };
   }, [runId, storageKey]);
 
-  useDeploymentBlocker(!!file && !runId);
+  useDeploymentBlocker((!!file || !!caption) && !runId);
   const busy = pending || runId !== null;
   useEffect(() => {
     onBusyChange?.(busy);
@@ -112,7 +115,12 @@ export function ScreenTimeUpload({
       const response = await fetch("/api/screen-time/read", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mediaId, weekStart, circleId }),
+        body: JSON.stringify({
+          mediaId,
+          weekStart,
+          circleId,
+          caption: caption.trim(),
+        }),
       });
       const result = await response.json();
       if (!response.ok)
@@ -124,6 +132,7 @@ export function ScreenTimeUpload({
         setRunId(result.runId);
       } else {
         setSavedAverage(result.reading.dailyAverageMinutes);
+        setCaption("");
         setFile(null);
         if (inputRef.current) inputRef.current.value = "";
         uploadedId.current = null;
@@ -190,6 +199,18 @@ export function ScreenTimeUpload({
           </span>
         </label>
 
+        <Textarea
+          aria-label="Caption (optional)"
+          placeholder={
+            average === null
+              ? "Add a caption (optional)"
+              : "New caption (leave blank to keep the current one)"
+          }
+          value={caption}
+          onChange={(event) => setCaption(event.target.value)}
+          disabled={busy}
+          maxLength={500}
+        />
         <Button type="submit" disabled={!file || busy}>
           {busy && <Spinner data-icon="inline-start" />}
           {runId

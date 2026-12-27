@@ -14,6 +14,7 @@ export type JobPayloads = {
     circleId: string;
     mediaId: string;
     week: string;
+    caption?: string;
   };
   // One queue, served one job at a time in the order queued. `copies` jobs make
   // the smaller copies of an already published upload; the rest encode a new video.

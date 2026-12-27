@@ -55,6 +55,7 @@ export const handlers = {
           data.circleId,
           data.mediaId,
           data.week,
+          data.caption,
         ),
       };
     } catch (error) {

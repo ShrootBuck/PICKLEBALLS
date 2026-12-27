@@ -132,6 +132,7 @@ function ScreenTimeBody({ post }: { post: ScreenTimePost }) {
       <p className="mt-0.5 text-sm text-muted-foreground">
         {screenTimeWeekLabel(post.weekStart)}
       </p>
+      {post.body && <p className="social-post-caption">{post.body}</p>}
       <Link
         href={`/screen-time?${new URLSearchParams({ circle: post.circleId, week: post.weekStart })}`}
         className="mt-3 inline-flex w-fit items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
