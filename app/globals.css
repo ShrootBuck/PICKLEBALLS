@@ -4418,14 +4418,6 @@ section:first-child > .mood-group-label {
   justify-content: space-between;
   gap: 16px;
 }
-.app-shell[data-page="sleep"] .page-heading {
-  flex-basis: auto;
-}
-@media (width < 48rem) {
-  .app-shell[data-page="sleep"] .screen-time-row {
-    padding-block: 12px;
-  }
-}
 .screen-time-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

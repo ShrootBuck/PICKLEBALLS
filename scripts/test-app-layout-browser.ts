@@ -62,6 +62,7 @@ try {
   await ready();
   assert.equal(await page.locator('a[href^="/goals"]').count(), 0);
   for (const path of [
+    "/sleep",
     "/goals",
     "/goals/removed",
     "/api/goals",
@@ -253,6 +254,7 @@ try {
     .click();
   const sheet = page.locator('[data-slot="sheet-content"]');
   await sheet.getByRole("heading", { name: "What’s happening?" }).waitFor();
+  assert.equal(await sheet.getByText("Log sleep").count(), 0);
   await page.screenshot({ path: `${output}/320-create-final.png` });
   await sheet.getByRole("button", { name: "Close", exact: true }).click();
   await sheet.waitFor({ state: "hidden" });

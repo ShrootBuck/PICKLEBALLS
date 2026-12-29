@@ -4,10 +4,10 @@ import { Linking, Share, View } from "react-native";
 import type { Banner, BannerSnapshot } from "../../../lib/banner-types";
 import {
   deliveryPrivacy,
+  legacySleepPrivacy,
   moderationPrivacy,
   observePrivacy,
   screenTimeSharing,
-  sleepSharing,
 } from "../../../lib/privacy-disclosures";
 import type { SocialMember } from "../../../lib/social-types";
 import { browserTimeZone, dateKey } from "../../../lib/time";
@@ -916,11 +916,7 @@ export function Privacy({ standalone = false }: { standalone?: boolean }) {
           cookies are stored using the device's secure storage.
         </T>
         <T color={c.muted}>{screenTimeSharing}</T>
-        <T color={c.muted}>
-          For Sleep, you can choose to send a screenshot and your account ID to
-          OpenRouter and its DeepSeek provider to extract time asleep.{" "}
-          {sleepSharing}
-        </T>
+        <T color={c.muted}>{legacySleepPrivacy}</T>
         <T color={c.muted}>{deliveryPrivacy}</T>
         <T color={c.muted}>{observePrivacy}</T>
         <T color={c.muted}>{moderationPrivacy}</T>

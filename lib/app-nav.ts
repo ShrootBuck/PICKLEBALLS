@@ -7,7 +7,6 @@ export type NavItemId =
   | "review"
   | "members"
   | "screen-time"
-  | "sleep"
   | "history"
   | "profile"
   | "settings"
@@ -58,7 +57,6 @@ export const navItems: NavItem[] = [
     href: "/screen-time",
     section: "squad",
   },
-  { id: "sleep", label: "Sleep", href: "/sleep", section: "squad" },
   { id: "history", label: "History", href: "/history", section: "squad" },
   { id: "profile", label: "Profile", href: "/profile", section: "you" },
   { id: "settings", label: "Settings", href: "/settings", section: "you" },
@@ -100,7 +98,6 @@ export function activeNavItem(
   }
   if (under(pathname, "/members")) return "members";
   if (under(pathname, "/screen-time")) return "screen-time";
-  if (under(pathname, "/sleep")) return "sleep";
   if (under(pathname, "/history")) return "history";
   if (under(pathname, "/profile")) return "profile";
   if (under(pathname, "/settings")) return "settings";
@@ -133,7 +130,6 @@ const widePages = new Set<NavItemId>([
   "streaks",
   "members",
   "screen-time",
-  "sleep",
   "history",
   "owner",
   "settings",

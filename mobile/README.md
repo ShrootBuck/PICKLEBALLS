@@ -90,7 +90,7 @@ five minutes after the initial 15-minute receipt delay.
 4. Answer App Privacy using the actual release and third-party services.
    Account-linked data includes names, email addresses, account identifiers,
    photos and videos, posts and replies, task and streak entries, and optional
-   mood, sleep and Screen Time submissions. Check health-related entries, device
+   mood and Screen Time submissions. Check health-related entries, device
    identifiers for push delivery, app interactions, support correspondence,
    and operational diagnostics against Apple's definitions. Review OpenRouter
    and the inference provider's current data practices. Complete the age

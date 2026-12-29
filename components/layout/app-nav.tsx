@@ -9,7 +9,6 @@ import {
   History,
   type LucideIcon,
   Menu,
-  Moon,
   Newspaper,
   Plus,
   ScrollText,
@@ -62,7 +61,6 @@ export const navIcons: Record<NavItemId, LucideIcon> = {
   review: CheckCheck,
   members: Users,
   "screen-time": Smartphone,
-  sleep: Moon,
   history: History,
   profile: UserRound,
   settings: Settings,
@@ -309,7 +307,6 @@ export function AppSidebar({
         className="app-sidebar-create"
         onClick={() => openComposer()}
         aria-label="Create a task, proof, check-in, streak, or screen-time post"
-        aria-description="You can also log sleep."
       >
         <Plus data-icon="inline-start" /> <span>Create</span>
       </Button>
@@ -422,7 +419,6 @@ export function MobileTabBar({
         <Button
           className="app-create"
           aria-label="Create a task, proof, check-in, streak, or screen-time post"
-          aria-description="You can also log sleep."
           onClick={() => openComposer()}
         >
           <Plus strokeWidth={2.2} />

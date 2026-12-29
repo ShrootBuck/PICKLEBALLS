@@ -123,7 +123,7 @@ try {
           "",
           "Open Feed to see Riley's pink glass study. In Circle, open Review to approve or challenge a pending post. Pending posts can be verified automatically over time. From Today, tap + and choose Task to create a task, open it and submit photo or video proof. To test owner tools, create a separate circle. Settings includes notifications and account deletion.",
           "",
-          "The + menu also includes Sleep and Screen time. Both are optional. For Sleep, choose a sample Apple Health or Garmin Connect screenshot from Files. Sleep shares only the duration with the circle. Screen Time shares a valid screenshot and its results. Both flows explain third-party AI processing and ask permission before sending data to the AI provider.",
+          "The + menu also includes optional Screen Time posts. The app asks permission before sending a screenshot to the AI provider and shares an accepted screenshot and its results with the circle.",
           "",
           "Operator reference (omit from App Review notes):",
           `Review ID: ${review.id}`,

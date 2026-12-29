@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1798577119505,
+    title: "Sleep tracking has ended",
+    description:
+      "You can no longer log nights or view your circle’s sleep history. You can still tag sleep in a mood check-in.",
+  },
+  {
     timestamp: 1798151173121,
     title: "Preview a timelapse before attaching it",
     description:

@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   deliveryPrivacy,
+  legacySleepPrivacy,
   moderationPrivacy,
   observePrivacy,
   screenTimeSharing,
-  sleepSharing,
 } from "@/lib/privacy-disclosures";
 import { sourceRepositoryUrl } from "@/lib/source-code";
 
@@ -83,11 +83,7 @@ export default function PrivacyPage() {
           loaded from the provider.
         </p>
         <p>{screenTimeSharing}</p>
-        <p>
-          For Sleep, you can choose to send a screenshot and your account ID to
-          OpenRouter and its DeepSeek provider to extract time asleep.{" "}
-          {sleepSharing}
-        </p>
+        <p>{legacySleepPrivacy}</p>
         <p>{deliveryPrivacy}</p>
         <p>{observePrivacy}</p>
         <p>{moderationPrivacy}</p>
