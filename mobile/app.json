@@ -37,6 +37,7 @@
       },
       "infoPlist": {
         "NSHealthShareUsageDescription": "Read your sleep times and stages, including past nights and naps, to automatically share your sleep log with the destinations you choose in Pickle Balls.",
+        "NSHealthUpdateUsageDescription": "Pickle Balls reads sleep times and stages to update the sleep log you choose to share. It never adds, changes or deletes records in Apple Health.",
         "UIBackgroundModes": ["fetch"],
         "BGTaskSchedulerPermittedIdentifiers": [
           "com.pickleballs.app.sleep-refresh"
