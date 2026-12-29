@@ -9,7 +9,6 @@ import {
   messageUploadSchema,
   type SavedMessageFile,
 } from "@/lib/message-file-policy";
-import { prepareProofPhoto } from "@/lib/proof-upload";
 import { watchRealtime } from "@/lib/watch-realtime";
 
 type UploadState = {
@@ -18,7 +17,6 @@ type UploadState = {
   url?: string;
   partSize?: number;
   parts: Set<number>;
-  file: File;
   transferred?: boolean;
   finalized: boolean;
 };
@@ -169,18 +167,6 @@ async function withRetries<T>(
   }
 }
 
-// Canvas conversion holds a full-size bitmap; one at a time keeps several
-// large HEIC photos from exhausting a phone browser's memory.
-let conversion = Promise.resolve();
-function convertPhoto(file: File) {
-  const result = conversion.then(() => prepareProofPhoto(file));
-  conversion = result.then(
-    () => undefined,
-    () => undefined,
-  );
-  return result;
-}
-
 function describe(files: File[], generic: boolean) {
   const videos = files.filter((file) =>
     mediaMimeType(file).startsWith("video/"),
@@ -312,8 +298,8 @@ export async function uploadMedia(
     const ids: string[] = [];
     report();
 
-    await inParallel(files, fileConcurrency, signal, async (source, index) => {
-      let state = uploads.get(source);
+    await inParallel(files, fileConcurrency, signal, async (file, index) => {
+      let state = uploads.get(file);
       if (
         state?.scope !== scope ||
         (options?.savedFiles?.[index] &&
@@ -321,18 +307,14 @@ export async function uploadMedia(
       )
         state = undefined;
       const resumed = Boolean(state?.finalized);
+      const mimeType = scope ? file.type : mediaMimeType(file);
       if (!state) {
-        const file =
-          !scope && source.type.startsWith("image/")
-            ? await convertPhoto(source)
-            : source;
         signal.throwIfAborted();
-        const mimeType = scope ? file.type : mediaMimeType(file);
         const input = scope
           ? messageUploadSchema.safeParse({
               mimeType,
               sizeBytes: file.size,
-              fileName: source.name,
+              fileName: file.name,
               directConversationId: scope,
               uploadKey:
                 options?.savedFiles?.[index]?.uploadKey ?? crypto.randomUUID(),
@@ -353,14 +335,13 @@ export async function uploadMedia(
         state = {
           ...ticket,
           scope,
-          file,
           parts: new Set(),
           finalized: ticket.finalized ?? false,
         };
-        uploads.set(source, state as UploadState);
+        uploads.set(file, state as UploadState);
       }
       const current = state as UploadState;
-      const size = current.file.size || 1;
+      const size = file.size || 1;
       if (scope && current.partSize && !current.finalized) {
         const progress = await jsonRequest(
           `/api/media/${current.id}`,
@@ -375,7 +356,7 @@ export async function uploadMedia(
         if (current.partSize) {
           const partSize = current.partSize;
           const partBytes = (part: number) =>
-            Math.min(partSize, current.file.size - (part - 1) * partSize);
+            Math.min(partSize, file.size - (part - 1) * partSize);
           const inFlight = new Map<number, number>();
           const update = () => {
             let bytes = 0;
@@ -386,12 +367,12 @@ export async function uploadMedia(
           };
           update();
           const remaining = Array.from(
-            { length: Math.ceil(current.file.size / partSize) },
+            { length: Math.ceil(file.size / partSize) },
             (_, offset) => offset + 1,
           ).filter((part) => !current.parts.has(part));
           await inParallel(remaining, partConcurrency, signal, async (part) => {
             const start = (part - 1) * partSize;
-            const chunk = current.file.slice(start, start + partBytes(part));
+            const chunk = file.slice(start, start + partBytes(part));
             await withRetries(
               async () => {
                 inFlight.set(part, 0);
@@ -424,8 +405,8 @@ export async function uploadMedia(
             () =>
               putChunk(
                 current.url as string,
-                current.file,
-                current.file.type,
+                file,
+                mimeType,
                 (loaded) => {
                   sent[index] = Math.max(sent[index], loaded / size);
                   report();

@@ -2,6 +2,7 @@ import type { ErrorBoundaryProps } from "expo-router";
 import {
   ClipboardList,
   History,
+  Moon,
   Smartphone,
   Timer,
   UserRound,
@@ -41,6 +42,12 @@ const tabs: { label: string; value: Tab }[] = [
 function PersonalTools() {
   const items: Shortcut[] = [
     { label: "History", icon: History, onPress: () => go("/history") },
+    {
+      label: "Sleep",
+      icon: Moon,
+      color: "#c4afff",
+      onPress: () => go("/sleep"),
+    },
     {
       label: "Screen time",
       icon: Smartphone,

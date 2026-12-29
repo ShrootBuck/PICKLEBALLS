@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { Shield, Smartphone } from "lucide-react-native";
+import { Moon, Shield, Smartphone } from "lucide-react-native";
 import { useEffect } from "react";
 import { useApp, useResource } from "../../../data/state";
 import { feedList, Members, useFeed } from "../../../features/feed";
@@ -75,6 +75,7 @@ export default function Page() {
                   title="Screen time leaderboard"
                   onPress={() => go("/screen-time")}
                 />
+                <Row icon={Moon} title="Sleep" onPress={() => go("/sleep")} />
               </Card>
             </>
           ) : view === "log" ? (

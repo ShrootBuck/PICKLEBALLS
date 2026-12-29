@@ -2,6 +2,7 @@ import { expoClient } from "@better-auth/expo/client";
 import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { sleepDevice } from "../../modules/pickle-sleep";
 
 const web = Platform.OS === "web";
 export const apiOrigin =
@@ -46,6 +47,7 @@ let cookieRead: { at: number; value: Promise<string> } | null = null;
 export async function signOut() {
   const { error } = await auth.signOut();
   if (error) throw new Error("Could not sign out. Please try again.");
+  await sleepDevice?.reconcile(null);
   cookieRead = null;
   known.clear();
 }

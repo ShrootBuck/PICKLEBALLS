@@ -75,6 +75,10 @@ alerts and repeat, then disable the device or sign out and verify it stops
 receiving alerts. Expo push receipts are polled by the scheduled worker every
 five minutes after the initial 15-minute receipt delay.
 
+## Apple Health
+
+Sleep requires a new native build. Check the signed HealthKit and background delivery entitlements, test with a physical iPhone and include the [sleep data flows](../docs/sleep.md) in App Review notes. Disclose optional account-linked Health data for App Functionality.
+
 ## App Store submission
 
 1. Verify Sign in with Apple with both Share My Email and Hide My Email.

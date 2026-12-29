@@ -3,7 +3,7 @@
     "name": "Pickle Balls",
     "slug": "pickle-balls",
     "scheme": "pickleballs",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
@@ -11,10 +11,20 @@
       "bundleIdentifier": "com.pickleballs.app",
       "supportsTablet": true,
       "entitlements": {
+        "com.apple.developer.healthkit": true,
+        "com.apple.developer.healthkit.background-delivery": true,
         "com.apple.developer.applesignin": ["Default"]
       },
       "privacyManifests": {
         "NSPrivacyCollectedDataTypes": [
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeHealth",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
           {
             "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeCoarseLocation",
             "NSPrivacyCollectedDataTypeLinked": false,
@@ -26,6 +36,11 @@
         ]
       },
       "infoPlist": {
+        "NSHealthShareUsageDescription": "Read your sleep times and stages, including past nights and naps, to automatically share your sleep log with the destinations you choose in Pickle Balls.",
+        "UIBackgroundModes": ["fetch"],
+        "BGTaskSchedulerPermittedIdentifiers": [
+          "com.pickleballs.app.sleep-refresh"
+        ],
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Pickle Balls uses the camera to record timelapses of your work sessions.",
         "NSPhotoLibraryAddUsageDescription": "Pickle Balls saves your timelapses to Photos when you ask it to."

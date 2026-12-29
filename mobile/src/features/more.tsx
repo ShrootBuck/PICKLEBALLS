@@ -4,10 +4,10 @@ import { Linking, Share, View } from "react-native";
 import type { Banner, BannerSnapshot } from "../../../lib/banner-types";
 import {
   deliveryPrivacy,
-  legacySleepPrivacy,
   moderationPrivacy,
   observePrivacy,
   screenTimeSharing,
+  sleepPrivacy,
 } from "../../../lib/privacy-disclosures";
 import type { SocialMember } from "../../../lib/social-types";
 import { browserTimeZone, dateKey } from "../../../lib/time";
@@ -883,7 +883,7 @@ export function Privacy({ standalone = false }: { standalone?: boolean }) {
       <Heading
         embedded={standalone}
         title="Privacy policy"
-        detail="Updated December 19, 2026"
+        detail="Updated December 29, 2026"
       />
       <T color={c.muted}>
         Pickle Balls is a project operated by Zayd Krunz. The app uses account
@@ -916,7 +916,7 @@ export function Privacy({ standalone = false }: { standalone?: boolean }) {
           cookies are stored using the device's secure storage.
         </T>
         <T color={c.muted}>{screenTimeSharing}</T>
-        <T color={c.muted}>{legacySleepPrivacy}</T>
+        <T color={c.muted}>{sleepPrivacy}</T>
         <T color={c.muted}>{deliveryPrivacy}</T>
         <T color={c.muted}>{observePrivacy}</T>
         <T color={c.muted}>{moderationPrivacy}</T>

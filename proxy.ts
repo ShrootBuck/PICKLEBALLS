@@ -63,6 +63,9 @@ export function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/ingest/") ||
     request.nextUrl.pathname === "/help" ||
     request.nextUrl.pathname === "/api/health" ||
+    // These two routes authenticate a scoped device or site token themselves.
+    path === "/api/sleep/sync" ||
+    path === "/api/sleep/published" ||
     request.nextUrl.pathname === "/api/mobile/bootstrap" ||
     request.nextUrl.pathname === "/api/banners" ||
     request.nextUrl.pathname === "/api/release"

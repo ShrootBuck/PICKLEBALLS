@@ -16,11 +16,11 @@ Everything runs on the home server: the browser uploads to Garage (S3-compatible
 
 `MediaUpload` records `objectKey` (the full-size file), `width` and `height`, `originalKey`, and `variants` (the smaller copies with their sizes). `variantsAt` is set once every smaller copy exists.
 
-Originals are kept so a future change to quality, codecs or sizes can be re-run over old uploads. They are private, are never sent to a browser, and are deleted with their upload. Uploads from before this pipeline have no original (it was discarded at the time); they keep their existing files and gain smaller copies made from those. HEIC photos are converted to JPEG in the browser before upload (the server cannot decode HEIC), at up to 4096 px, so their kept original is that JPEG.
+Originals are kept so a future change to quality, codecs or sizes can be re-run over old uploads. They are private, are never sent to a browser, and are deleted with their upload. Uploads from before this pipeline have no original (it was discarded at the time); they keep their existing files and gain smaller copies made from those. Web and iPhone upload HEIC files unchanged. For HEVC photos, a short-lived server worker decodes the primary image with libheif before sharp creates the sanitized WebP and feed sizes. Earlier web uploads keep the JPEG the browser sent at the time.
 
 ## Photos
 
-The browser uploads to a staging key and calls `POST /api/media/<id>`. The web server queues a `process-image` job and holds the request until the worker has published the photo, so clients see the same synchronous answer as before. The worker decodes the upload once, writes the original, the full-size WebP and the smaller copies, then switches the database row and removes the staging object.
+The client uploads to a staging key and calls `POST /api/media/<id>`. The web server queues a `process-image` job and holds the request until the worker has published the photo, so clients see the same synchronous answer as before. The worker decodes the upload once, writes the original, the full-size WebP and the smaller copies, then switches the database row and removes the staging object.
 
 A re-encode can never look better than its source, so the full-size photo is the upload itself when that is smaller than the WebP and already fits: a JPEG, PNG, GIF or WebP that needs no rotation or resizing and is not CMYK. Its metadata (EXIF, XMP, IPTC, comments, embedded thumbnails and anything after the image data, such as gain maps) is removed without touching the pixels, and the result must decode at the recorded size. JPEG color profiles are kept. Anything the stripper does not fully understand, such as arithmetic-coded JPEG, falls back to the WebP. The smaller copies are always WebP. See `lib/image-metadata.ts`.
 
@@ -68,7 +68,7 @@ Photos work with no worker: the web server processes them itself. Videos need th
 
 ## Verification
 
-- `bun run test` covers size selection, playback tickets, lossless metadata removal for each kept photo format, and when a photo upload is kept or re-encoded.
+- `bun run test` covers HEIC uploads and decoding, size selection, playback tickets, lossless metadata removal for each kept photo format, and when a photo upload is kept or re-encoded.
 - `bun run test:media` encodes landscape, 240 fps, portrait and rotated sources and the 720p renditions, and checks resolution, frame count, duration, faststart layout, seeking, posters and cancellation. It also checks that an already playable upload is rewrapped without its metadata when that is smaller, and that sparse keyframes or 10-bit video keep the encode.
 - `bun scripts/test-integration.ts --media-only` runs multipart upload, video publication, kept originals, renditions, photo processing and cleanup-failure regressions against disposable Postgres and storage.
 - `bun run test:fixture --video` serves a browser fixture at `http://localhost:3318/login`; `bun run test:browser media` (add `--webkit` for Safari's engine) asserts playback, looping, seeking, authorization and recovery.

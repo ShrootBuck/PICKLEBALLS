@@ -46,6 +46,11 @@ export const uploadTicketSchema = z
 
 export function mediaMimeType(file: Pick<File, "name" | "type">) {
   const extension = file.name.split(".").at(-1)?.toLowerCase();
+  if (
+    (!file.type || file.type === "application/octet-stream") &&
+    (extension === "heic" || extension === "heif")
+  )
+    return `image/${extension}`;
   const types: Record<string, string> = {
     mp4: "video/mp4",
     mov: "video/quicktime",

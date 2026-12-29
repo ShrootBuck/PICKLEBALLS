@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "New opt-in HealthKit connections, circle grants and sleep samples use independent tables. No screenshot totals or existing consents are repurposed. Revoking the last audience deletes only that user's synced samples. Previous services ignore the new tables and already accept sleep invalidations. Rolling back leaves data intact."
+}

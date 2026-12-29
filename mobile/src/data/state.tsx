@@ -16,6 +16,7 @@ import {
   mutationResources,
   type RealtimeResource,
 } from "../../../lib/realtime-resources";
+import { sleepDevice } from "../../modules/pickle-sleep";
 import { apiOrigin, auth, credentials, request, savedCircle } from "./api";
 import { reportTaskListError } from "./observe";
 
@@ -76,6 +77,7 @@ function dependsOn(path: string): RealtimeResource[] | "never" | "all" {
     return ["tasks", "feed", "activity", "circles"];
   if (route === "/api/mobile/activity") return ["activity", "tasks", "feed"];
   if (route.includes("screen-time")) return ["screen-time"];
+  if (route === "/api/sleep/board") return ["sleep", "profile", "circles"];
   if (route === "/api/media/pending") return ["tasks", "feed"];
   if (route.startsWith("/api/media/")) return "never";
   if (route.startsWith("/api/admin")) return ["circles"];
@@ -149,6 +151,8 @@ function load(path: string, circle: string | undefined) {
       if (path === "/api/mobile/today") reportTaskListError();
       put(key, {
         loading: false,
+        // A failed recheck may mean the viewer has lost access to the log.
+        ...(path.startsWith("/api/sleep/board") ? { data: undefined } : {}),
         error: e instanceof Error ? e.message : "Couldn't load this screen.",
       });
     },
@@ -173,6 +177,7 @@ function useAppState() {
           next = { ...next, activeId: prior };
       }
       if (mounted.current && ticket === generation.current) {
+        void sleepDevice?.reconcile(next.viewer?.id ?? null).catch(() => {});
         setBoot(next);
         setError("");
       }

@@ -12,6 +12,8 @@ type Progress = [message: string, percent?: number];
 function fakeBrowser(
   send: (request: {
     url: string;
+    body: Blob;
+    contentType: string;
     loaded: (bytes: number) => void;
     done: () => void;
   }) => void,
@@ -29,10 +31,15 @@ function fakeBrowser(
     open(_method: string, url: string) {
       this.url = url;
     }
-    setRequestHeader() {}
-    send() {
+    contentType = "";
+    setRequestHeader(name: string, value: string) {
+      if (name === "content-type") this.contentType = value;
+    }
+    send(body: Blob) {
       send({
         url: this.url,
+        body,
+        contentType: this.contentType,
         loaded: (bytes) => this.upload.onprogress?.({ loaded: bytes }),
         done: () => this.onload?.(),
       });
@@ -61,6 +68,35 @@ function fakeBrowser(
       else Reflect.deleteProperty(globalThis, name);
   };
 }
+
+test("the browser sends the original HEIC or HEIF and the ticket MIME type", async () => {
+  for (const type of ["image/heic", "", "application/octet-stream"]) {
+    const file = new File(["original"], type ? "IMG.HEIC" : "img.heif", {
+      type,
+    });
+    const mime = type ? "image/heic" : "image/heif";
+    const restore = fakeBrowser(({ body, contentType, done }) => {
+      expect(body).toBe(file);
+      expect(contentType).toBe(mime);
+      queueMicrotask(done);
+    });
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      if (url === "/api/media") {
+        expect(JSON.parse(String(init.body))).toEqual({
+          mimeType: mime,
+          sizeBytes: file.size,
+        });
+        return Response.json({ id: "i_photo", url: "https://upload.example" });
+      }
+      return Response.json({ ready: true });
+    }) as typeof fetch;
+    try {
+      expect(await uploadMedia([file])).toEqual(["i_photo"]);
+    } finally {
+      restore();
+    }
+  }
+});
 
 test("a processing video waits for realtime progress, and a retry reuses the upload", async () => {
   let ready = false;

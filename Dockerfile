@@ -57,7 +57,7 @@ RUN --mount=type=cache,id=pickleballs-next-cache,target=/app/.next/cache,sharing
 # than the full 1 GB development dependency tree.
 FROM dependencies AS runtime-modules
 COPY deploy/collect-runtime-modules.mjs ./deploy/
-RUN --mount=type=secret,id=SOURCE_COMMIT node deploy/collect-runtime-modules.mjs /app /runtime prisma pg
+RUN --mount=type=secret,id=SOURCE_COMMIT node deploy/collect-runtime-modules.mjs /app /runtime prisma pg libheif-js
 
 FROM runtime AS web
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
@@ -79,6 +79,7 @@ LABEL traefik.http.services.pickleballs-web.loadbalancer.server.port="3000" \
       traefik.http.routers.pickleballs-web-realtime.service="pickleballs-web"
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=runtime-modules /runtime/node_modules ./node_modules
+COPY --chown=node:node lib/heic-decoder.mjs ./lib/heic-decoder.mjs
 COPY --from=build --chown=node:node /app/.release-commit ./
 COPY --from=build --chown=node:node /app/.next/static ./release-static
 COPY --from=build --chown=node:node /app/prisma ./prisma

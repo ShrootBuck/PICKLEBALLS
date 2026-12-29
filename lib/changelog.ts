@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1798578265245,
+    title: "Share sleep from Apple Health",
+    description:
+      "Open Sleep under Squad on iPhone to share your full sleep history, including times, stages and naps. Choose each circle separately. New nights sync automatically, and everyone in that circle can explore them on mobile or web.",
+  },
+  {
     timestamp: 1798577119505,
     title: "Sleep tracking has ended",
     description:

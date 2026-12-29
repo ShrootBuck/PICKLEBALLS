@@ -199,6 +199,7 @@ model User {
   supportPushDeliveries SupportPushDelivery[]
   bannerPushDeliveries BannerPushDelivery[]
   postApprovals PostApproval[]
+  sleepSync SleepSync?
 
 }
 
@@ -215,6 +216,7 @@ model Session {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   nativePushDevices NativePushDevice[]
+  sleepSync SleepSync?
 
   @@index([userId])
   @@index([expiresAt])
@@ -301,6 +303,7 @@ model Membership {
   createdAt DateTime       @default(now())
   groupReadThrough Int @default(0)
   sleepEntries SleepEntry[]
+  sleepShare SleepShare?
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
@@ -310,7 +313,49 @@ model Membership {
   @@index([circleId])
 }
 
-// One night per wake-up date. Leaving the circle removes this member's sleep history.
+// One read-only HealthKit connection per account. A session revocation invalidates
+// the device grant without silently changing the user's existing sharing choices.
+model SleepSync {
+  userId       String    @id
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId    String?   @unique
+  session      Session?  @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  connectionId String    @unique
+  tokenHash    String    @unique
+  publishing   Boolean   @default(false)
+  syncedAt     DateTime?
+  importing    Boolean   @default(true)
+  batch        Int       @default(0)
+  shares       SleepShare[]
+  samples      SleepSample[]
+}
+
+// No logs are copied to a circle. Deleting its membership revokes access.
+model SleepShare {
+  userId     String
+  circleId   String
+  membership Membership @relation(fields: [userId, circleId], references: [userId, circleId], onDelete: Cascade)
+  sync       SleepSync @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, circleId])
+  @@index([circleId])
+}
+
+model SleepSample {
+  userId    String
+  sampleId  String   @db.Uuid
+  start     DateTime @db.Timestamptz(3)
+  end       DateTime @db.Timestamptz(3)
+  stage     String
+  timeZone  String
+  importId  String
+  sync      SleepSync @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, sampleId])
+  @@index([userId, end])
+}
+
+// Legacy screenshot totals. These were never consent for Apple Health sharing.
 // The image is processed in memory and never becomes a media upload.
 model SleepEntry {
   userId     String

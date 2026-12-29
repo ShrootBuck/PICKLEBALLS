@@ -1,5 +1,7 @@
 import "server-only";
 
+import { join } from "node:path";
+import { Worker } from "node:worker_threads";
 import sharp, { type Metadata } from "sharp";
 import { DomainError } from "@/lib/errors";
 import {
@@ -28,6 +30,57 @@ const attachmentMimeTypes = new Set([...allowedMimeTypes, "image/gif"]);
 const pixelLimit = 100_000_000;
 export const maxUploadBytes = maxPhotoBytes;
 
+function needsHevcDecoder(metadata: Metadata) {
+  return metadata.format === "heif" && metadata.compression === "hevc";
+}
+
+async function photoInput(
+  input: Uint8Array,
+  metadata: Metadata,
+  animated = false,
+) {
+  if (!needsHevcDecoder(metadata))
+    return sharp(input, {
+      animated,
+      failOn: "error",
+      limitInputPixels: animated ? false : pixelLimit,
+    });
+
+  // Sharp's prebuilt HEIF loader reads the header but lacks an HEVC codec.
+  // Bound each decode and release the WASM heap when the worker exits.
+  const worker = new Worker(
+    /* turbopackIgnore: true */ join(process.cwd(), "lib/heic-decoder.mjs"),
+    {
+      workerData: { input, pixelLimit },
+      execArgv: [],
+      env: {},
+      stdout: true,
+      stderr: true,
+    },
+  );
+  worker.stdout.resume();
+  worker.stderr.resume();
+  const timeout = setTimeout(() => void worker.terminate(), 30_000);
+  try {
+    const { pixels, width, height } = await new Promise<{
+      pixels: Uint8Array;
+      width: number;
+      height: number;
+    }>((resolve, reject) => {
+      worker.once("message", resolve);
+      worker.once("error", reject);
+      worker.once("exit", () => reject(new Error("HEIC decoder exited")));
+    });
+    return sharp(pixels, {
+      raw: { width, height, channels: 4 },
+      limitInputPixels: pixelLimit,
+    });
+  } finally {
+    clearTimeout(timeout);
+    await worker.terminate();
+  }
+}
+
 export async function sanitizeImage(file: File) {
   if (file.size <= 0 || file.size > maxUploadBytes) {
     throw new DomainError("Image must be between 1 byte and 100 MB.");
@@ -37,7 +90,7 @@ export async function sanitizeImage(file: File) {
   }
 
   const input = Buffer.from(await file.arrayBuffer());
-  let metadata: { format?: string } | undefined;
+  let metadata: Metadata;
   try {
     metadata = await sharp(input, {
       failOn: "error",
@@ -51,10 +104,8 @@ export async function sanitizeImage(file: File) {
   }
 
   try {
-    const { data, info } = await sharp(input, {
-      failOn: "error",
-      limitInputPixels: pixelLimit,
-    })
+    const image = await photoInput(input, metadata);
+    const { data, info } = await image
       .rotate()
       .resize({
         width: 2048,
@@ -136,7 +187,7 @@ export async function renderPhoto(input: Uint8Array, mimeType: string) {
   if (!metadata.format || !attachmentFormats.has(metadata.format))
     throw new DomainError("Use a real PNG, JPEG, WebP, HEIC, or GIF image.");
   const pages = metadata.pages ?? 1;
-  const animated = pages > 1;
+  const animated = !needsHevcDecoder(metadata) && pages > 1;
   // Every frame is decoded, so the pixel budget covers the whole animation.
   if (
     animated &&
@@ -147,11 +198,8 @@ export async function renderPhoto(input: Uint8Array, mimeType: string) {
     );
   const edge = animated ? animatedPhotoEdge : photoMasterEdge;
   try {
-    const { data, info } = await sharp(input, {
-      animated,
-      failOn: "error",
-      limitInputPixels: animated ? false : pixelLimit,
-    })
+    const image = await photoInput(input, metadata, animated);
+    const { data, info } = await image
       .rotate()
       .resize({
         width: edge,

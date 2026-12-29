@@ -3,6 +3,7 @@ import { Platform, ScrollView, View } from "react-native";
 import type { MobileToday } from "../../../../lib/mobile-types";
 import { useApp, useResource } from "../../data/state";
 import { Circles, SignIn } from "../../features/account";
+import { PersonalSleep } from "../../features/sleep";
 import { c, Loading, useTheme } from "../../ui/kit";
 import { Backdrop } from "../../ui/shell";
 
@@ -36,6 +37,7 @@ export default function Layout() {
       >
         <Backdrop scrolling />
         <Circles standalone />
+        <PersonalSleep />
       </ScrollView>
     );
   return (

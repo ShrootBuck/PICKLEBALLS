@@ -11,6 +11,7 @@ All content mutations check the active circle, current membership, and ownership
 - Proof: owners can remove every proof version and its discussions for a task. An already verified task stays verified. Unreviewed proof cannot receive more approvals after removal; the task reopens and retains its original deadline and timely-submission eligibility. Removing proof does not reopen task-title editing.
 - Check-ins: authors can delete individual updates. The daily aggregate falls back to the latest surviving update, or disappears if no updates remain.
 - Screen Time: deletion removes the week's submission and all of that user's earlier reads/screenshots for the same circle and week. A new submission still follows the ordinary reporting window.
+- Leaving or disabling a circle revokes that circle's access to the Apple Health sleep log. Website publishing is independent. The last opt-out, last membership removal without publishing, or account deletion removes the synced samples and upload grant. The original Health records stay on the phone.
 - Bucket-list plans: proposer or circle owner can permanently delete the plan, votes, and discussion. Withdrawal remains the reversible-history alternative.
 - Streaks: existing author-only deletion also queues cleanup of discussion attachments.
 

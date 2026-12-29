@@ -17,6 +17,7 @@
 !/lib/moderation-types.ts
 !/lib/mood.ts
 !/lib/sign-in-providers.ts
+!/lib/sleep.ts
 !/lib/social-types.ts
 !/lib/source-code.ts
 !/lib/streak-policy.ts

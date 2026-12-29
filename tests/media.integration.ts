@@ -8,6 +8,7 @@ import {
   CreateMultipartUploadCommand,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
+import { heicPhoto } from "./fixtures/heic";
 
 if (
   process.env.PB_TEST_DATABASE !== "disposable-docker" ||
@@ -401,6 +402,23 @@ const photo = (width: number, height: number) =>
   })
     .png()
     .toBuffer();
+
+test("HEIC keeps the exact private original and publishes WebP with a smaller copy", async () => {
+  const media = await photoTicket(heicPhoto, "image/heic");
+  await processImageMedia(media.id);
+  const ready = await prisma.mediaUpload.findUniqueOrThrow({
+    where: { id: media.id },
+  });
+  expect(ready.ready).toBe(true);
+  expect(ready.mimeType).toBe("image/webp");
+  expect([ready.width, ready.height]).toEqual([640, 480]);
+  expect(mediaVariants(ready.variants).map((v) => v.width)).toEqual([480]);
+  expect(ready.originalKey).toStartWith(`originals/${media.id}/`);
+  const original = objects.get(`/media/${ready.originalKey}`);
+  expect(original?.type).toBe("image/heic");
+  expect(heicPhoto.equals(original?.bytes ?? new Uint8Array())).toBe(true);
+  expect(objects.has(`/media/${media.objectKey}`)).toBe(false);
+});
 
 test("a photo is published full size with smaller copies and its original kept", async () => {
   const content = await photo(3000, 2000);

@@ -62,7 +62,6 @@ try {
   await ready();
   assert.equal(await page.locator('a[href^="/goals"]').count(), 0);
   for (const path of [
-    "/sleep",
     "/goals",
     "/goals/removed",
     "/api/goals",
@@ -82,6 +81,7 @@ try {
     "/squad",
     "/squad?view=members",
     "/screen-time",
+    "/sleep",
     "/history",
     "/streaks",
     "/settings",
@@ -212,6 +212,7 @@ try {
       "/profile",
       "/streaks",
       "/screen-time",
+      "/sleep",
       "/settings",
       "/admin",
       "/history",

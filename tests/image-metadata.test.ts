@@ -1,9 +1,32 @@
 import { expect, mock, test } from "bun:test";
 import sharp from "sharp";
+import { heicPhoto } from "./fixtures/heic";
 
 mock.module("server-only", () => ({}));
 const { stripImageMetadata } = await import("@/lib/image-metadata");
-const { renderPhoto } = await import("@/lib/image");
+const { renderPhoto, sanitizeImage } = await import("@/lib/image");
+
+test("10-bit HEIC decodes on the server for both attachments and profile photos", async () => {
+  const { master, variants } = await renderPhoto(heicPhoto, "image/heic");
+  expect(master.mimeType).toBe("image/webp");
+  expect([master.width, master.height]).toEqual([640, 480]);
+  expect(variants.map((item) => [item.width, item.height])).toEqual([
+    [480, 360],
+  ]);
+  const rgb = await sharp(master.data).removeAlpha().raw().toBuffer();
+  expect(rgb[2]).toBeGreaterThan(100);
+  expect(rgb.at(-3)).toBeGreaterThan(rgb[0] + 100);
+  const profile = await sanitizeImage(
+    new File([new Uint8Array(heicPhoto)], "profile.heif", {
+      type: "image/heif",
+    }),
+  );
+  expect(profile.mimeType).toBe("image/webp");
+  expect([profile.width, profile.height]).toEqual([640, 480]);
+  await expect(
+    renderPhoto(heicPhoto.subarray(0, 48), "image/heic"),
+  ).rejects.toThrow();
+});
 
 const secret = "40.7128N 74.0060W secret";
 const contains = (bytes: Uint8Array, text: string) =>
