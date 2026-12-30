@@ -204,7 +204,7 @@ export function TimelapseFlow({
   fromLibrary = false,
 }: {
   close: () => void;
-  attach?: (id: string) => void;
+  attach?: (id: string, uri: string) => void;
   initialFocus?: string;
   taskId?: string;
   fromLibrary?: boolean;
@@ -276,7 +276,7 @@ export function TimelapseAttach({
   recording,
 }: {
   disabled?: boolean;
-  onAttach: (id: string) => void;
+  onAttach: (id: string, uri: string) => void;
   compact?: boolean;
   recording?: SocialTask;
 }) {
@@ -300,8 +300,8 @@ export function TimelapseAttach({
               initialFocus={recording?.title}
               taskId={recording?.id}
               close={() => setOpen(false)}
-              attach={(id) => {
-                onAttach(id);
+              attach={(id, uri) => {
+                onAttach(id, uri);
                 setOpen(false);
               }}
             />

@@ -31,6 +31,7 @@ export async function uploadFile(
   file: File | LocalFile,
   mimeType: string,
   timelapse?: TimelapseSession,
+  progress?: (fraction: number) => void,
 ) {
   const ticket = await request<Ticket>("/api/media", {
     circle,
@@ -88,6 +89,7 @@ export async function uploadFile(
           if (!response.ok)
             throw new Error("Upload failed. Check your connection.");
           done = true;
+          progress?.((offset + length) / file.size);
         } catch (error) {
           if (attempt === 2) throw error;
           await new Promise((resolve) =>

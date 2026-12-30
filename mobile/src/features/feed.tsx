@@ -62,6 +62,7 @@ import {
   useAccent,
 } from "../ui/kit";
 import type { ScreenList } from "../ui/shell";
+import { MoodSummary } from "./composers";
 import { MediaPicker } from "./tasks";
 
 export { Avatar };
@@ -311,16 +312,31 @@ function PostContent({
           </T>
         </View>
       )}
-      {post.kind === "check-in" && post.valence != null && (
-        <T color={accent} weight="500">
-          {post.valence < -30
-            ? "Feeling low"
-            : post.valence > 30
-              ? "Feeling good"
-              : "Checking in"}
-          {post.feelings?.length ? ` · ${post.feelings.join(", ")}` : ""}
-        </T>
-      )}
+      {post.kind === "check-in" &&
+        post.valence != null &&
+        (MoodSummary ? (
+          <>
+            <MoodSummary
+              value={post.valence}
+              feelings={post.feelings}
+              impacts={post.impacts}
+            />
+            {!!post.prompt && (
+              <T color={c.muted} weight="600">
+                {post.prompt}
+              </T>
+            )}
+          </>
+        ) : (
+          <T color={accent} weight="500">
+            {post.valence < -30
+              ? "Feeling low"
+              : post.valence > 30
+                ? "Feeling good"
+                : "Checking in"}
+            {post.feelings?.length ? ` · ${post.feelings.join(", ")}` : ""}
+          </T>
+        ))}
       {!!post.body && <T size={16}>{post.body}</T>}
     </>
   );

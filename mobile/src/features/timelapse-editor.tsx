@@ -96,7 +96,7 @@ export function TimelapseEditor({
 }: {
   id: string;
   close?: () => void;
-  attach?: (id: string) => void;
+  attach?: (id: string, uri: string) => void;
 }) {
   const safe = useSafeAreaInsets();
   const window = useWindowDimensions();
@@ -318,7 +318,9 @@ export function TimelapseEditor({
             icon={Paperclip}
             label="Attach"
             kind="primary"
-            onPress={() => run(async (clip) => attach(await add(clip)))}
+            onPress={() =>
+              run(async (clip) => attach(await add(clip), clip.export.uri))
+            }
           />
         </View>
       ) : proof ? (

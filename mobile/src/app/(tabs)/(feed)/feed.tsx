@@ -1,40 +1,61 @@
 import { router } from "expo-router";
-import { Smile, Timer } from "lucide-react-native";
+import { Camera, Smile, Timer } from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { timelapseSupported } from "../../../data/timelapses";
 import { feedList, useFeed } from "../../../features/feed";
-import { MoodForm } from "../../../features/tasks";
-import { Button, layout } from "../../../ui/kit";
+import { MoodForm, ProofPicker } from "../../../features/tasks";
+import { Button, c, layout } from "../../../ui/kit";
 import { Screen } from "../../../ui/shell";
+import { Shortcuts } from "../../../ui/shortcuts";
 
 export default function Page() {
   const feed = useFeed("filter=timeline");
-  const [checkIn, setCheckIn] = useState(false);
+  const [form, setForm] = useState<"proof" | "check-in" | null>(null);
   return (
     <Screen root="feed" list={feedList(feed)}>
-      <View style={layout.row}>
-        <View style={layout.flex}>
-          <Button
-            full
-            icon={Smile}
-            kind="primary"
-            label="Check in"
-            onPress={() => setCheckIn(true)}
-          />
-        </View>
-        {timelapseSupported && (
+      {Platform.OS === "ios" ? (
+        <Shortcuts
+          items={[
+            {
+              label: "Post proof",
+              icon: Camera,
+              primary: true,
+              onPress: () => setForm("proof"),
+            },
+            {
+              label: "Check in",
+              icon: Smile,
+              color: c.amber,
+              onPress: () => setForm("check-in"),
+            },
+            ...(timelapseSupported
+              ? [
+                  {
+                    label: "Timelapse",
+                    icon: Timer,
+                    onPress: () =>
+                      router.navigate("/timelapse/record" as never),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      ) : (
+        <View style={layout.row}>
           <View style={layout.flex}>
             <Button
               full
-              icon={Timer}
-              label="Timelapse"
-              onPress={() => router.navigate("/timelapse/record" as never)}
+              icon={Smile}
+              kind="primary"
+              label="Check in"
+              onPress={() => setForm("check-in")}
             />
           </View>
-        )}
-      </View>
-      {checkIn && <MoodForm close={() => setCheckIn(false)} />}
+        </View>
+      )}
+      {form === "check-in" && <MoodForm close={() => setForm(null)} />}
+      {form === "proof" && <ProofPicker close={() => setForm(null)} />}
     </Screen>
   );
 }

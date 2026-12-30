@@ -18,6 +18,7 @@ import {
 } from "../../../lib/realtime-resources";
 import { sleepDevice } from "../../modules/pickle-sleep";
 import { apiOrigin, auth, credentials, request, savedCircle } from "./api";
+import { ComposerDrafts } from "./composer-drafts";
 import { reportTaskListError } from "./observe";
 
 /**
@@ -200,6 +201,11 @@ function useAppState() {
     void reload();
   }, [reload, sessionId]);
   const userId = boot?.viewer?.id;
+  const drafts = useMemo(
+    () => (userId ? new ComposerDrafts() : null),
+    [userId],
+  );
+  useEffect(() => () => drafts?.clear(), [drafts]);
   const circle = useMemo(
     () => boot?.circles.find((c) => c.id === boot.activeId) ?? null,
     [boot],
@@ -322,8 +328,8 @@ function useAppState() {
     };
   }, [userId, circleId, reload]);
   return useMemo(
-    () => ({ boot, circle, error, reload, select, refresh }),
-    [boot, circle, error, reload, select, refresh],
+    () => ({ boot, circle, error, reload, select, refresh, drafts }),
+    [boot, circle, error, reload, select, refresh, drafts],
   );
 }
 const Context = createContext<ReturnType<typeof useAppState> | null>(null);

@@ -56,15 +56,19 @@ export async function withLibraryFiles<T>(
     return result;
   } finally {
     for (const { uri } of assets) {
-      try {
-        if (Platform.OS === "web") URL.revokeObjectURL(uri);
-        else if (uri.startsWith(`${Paths.cache.uri.replace(/\/$/, "")}/`)) {
-          const copy = new LocalFile(uri);
-          if (copy.exists) copy.delete();
-        }
-      } catch {
-        // A cache cleanup failure must not turn a successful upload into a retry.
-      }
+      releasePickerCopy(uri);
     }
+  }
+}
+
+export function releasePickerCopy(uri: string) {
+  try {
+    if (Platform.OS === "web") URL.revokeObjectURL(uri);
+    else if (uri.startsWith(`${Paths.cache.uri.replace(/\/$/, "")}/`)) {
+      const copy = new LocalFile(uri);
+      if (copy.exists) copy.delete();
+    }
+  } catch {
+    // A cache cleanup failure must not turn a successful upload into a retry.
   }
 }

@@ -75,6 +75,7 @@ import {
 } from "../ui/kit";
 import { type Shortcut, Shortcuts } from "../ui/shortcuts";
 import { Skyline } from "../ui/skyline";
+import { MoodComposer, ProofComposer } from "./composers";
 import { LogForm } from "./streaks";
 import { TimelapseAttach } from "./timelapse";
 
@@ -404,14 +405,79 @@ export function TaskForm({
     </Sheet>
   );
 }
+function acceptsProof(task: SocialTask) {
+  return (
+    canSubmitProof({
+      ...task,
+      dueAt: new Date(task.dueAt),
+      proofSubmittedAt: task.proofSubmittedAt
+        ? new Date(task.proofSubmittedAt)
+        : null,
+    }) &&
+    (!task.proof || task.proof.reviewStatus === "CHALLENGED")
+  );
+}
+
+export function ProofPicker({ close }: { close: () => void }) {
+  const { data, error } = useResource<MobileToday>("/api/mobile/today");
+  const [taskId, select] = useState<string>();
+  const [create, setCreate] = useState(false);
+  const task = data?.tasks.find((item) => item.id === taskId);
+  if (create) return <TaskForm close={close} />;
+  if (task)
+    return (
+      <TaskDetail
+        task={task}
+        solo={data?.solo}
+        close={close}
+        back={() => select(undefined)}
+      />
+    );
+  const eligible = data?.tasks.filter(acceptsProof);
+  return (
+    <Sheet title="Show the work" close={close}>
+      {!eligible ? (
+        <Loading error={error} />
+      ) : eligible.length ? (
+        <>
+          <T color={c.muted} size={15}>
+            Pick the task you finished.
+          </T>
+          <Card list>
+            {eligible.map((item) => (
+              <TaskRow
+                key={item.id}
+                task={item}
+                onPress={() => select(item.id)}
+              />
+            ))}
+          </Card>
+        </>
+      ) : (
+        <>
+          <Empty icon={ClipboardList} title="No tasks waiting for proof" />
+          <Button
+            label="Add a task"
+            kind="primary"
+            icon={Plus}
+            onPress={() => setCreate(true)}
+          />
+        </>
+      )}
+    </Sheet>
+  );
+}
+
 export function TaskDetail({
   task,
+  back,
   close,
   showDiscussionLink = true,
   solo = false,
 }: {
   task: SocialTask;
   close: () => void;
+  back?: () => void;
   showDiscussionLink?: boolean;
   // Solo circles have no reviewers, so tasks can be marked done directly.
   solo?: boolean;
@@ -429,25 +495,11 @@ export function TaskDetail({
     !task.proof &&
     !task.proofSubmittedAt &&
     new Date(task.dueAt).getTime() > Date.now();
-  const canPost =
-    canSubmitProof({
-      ...task,
-      dueAt: new Date(task.dueAt),
-      proofSubmittedAt: task.proofSubmittedAt
-        ? new Date(task.proofSubmittedAt)
-        : null,
-    }) &&
-    (!task.proof || task.proof.reviewStatus === "CHALLENGED");
+  const canPost = acceptsProof(task);
   const state = taskState(task);
   if (edit) return <TaskForm task={task} close={close} />;
-  return (
-    <Sheet title={task.title} close={close} dismissible={!a.busy && !uploading}>
-      <View style={layout.wrap}>
-        <Badge label={state.label} tone={state.tone} />
-        <T size={14} color={c.muted} style={{ flexShrink: 1 }}>
-          Proof due {taskDue(task, circle?.timeZone)}
-        </T>
-      </View>
+  const taskOptions = (
+    <>
       {task.proof && (
         <Card list>
           <Row
@@ -484,48 +536,10 @@ export function TaskDetail({
           </T>
         </View>
       )}
-      {canPost && (
-        <Card prominent title={task.proof ? "Try again" : "Post your proof"}>
-          <MediaPicker
-            value={ids}
-            onChange={setIds}
-            onBusyChange={setUploading}
-            disabled={a.busy}
-            recording={task}
-          />
-          <Field
-            label="Note (optional)"
-            multiline
-            maxLength={500}
-            placeholder="Anything your circle should know?"
-            value={note}
-            onChangeText={setNote}
-            style={{ minHeight: 72 }}
-          />
-          <Button
-            full
-            kind="primary"
-            label={
-              a.busy
-                ? "Posting…"
-                : task.proof
-                  ? "Replace proof"
-                  : "Submit proof"
-            }
-            disabled={!ids.length || a.busy || uploading}
-            onPress={() =>
-              a.run(async () => {
-                await a.mutate(`/api/commitments/${task.id}/proof`, "POST", {
-                  mediaIds: ids,
-                  note,
-                });
-                close();
-              })
-            }
-          />
-        </Card>
-      )}
-      <Notice message={a.error} />
+    </>
+  );
+  const actions = (
+    <>
       {(showDiscussionLink || canEdit || active) && (
         <Card list>
           {showDiscussionLink && (
@@ -575,6 +589,74 @@ export function TaskDetail({
           )}
         </Card>
       )}
+    </>
+  );
+  if (ProofComposer && canPost)
+    return (
+      <ProofComposer
+        key={task.id}
+        task={task}
+        close={close}
+        back={back}
+        action={a}
+      >
+        <T color={c.muted}>Proof due {taskDue(task, circle?.timeZone)}</T>
+        {taskOptions}
+        {actions}
+      </ProofComposer>
+    );
+  return (
+    <Sheet title={task.title} close={close} dismissible={!a.busy && !uploading}>
+      <View style={layout.wrap}>
+        <Badge label={state.label} tone={state.tone} />
+        <T size={14} color={c.muted} style={{ flexShrink: 1 }}>
+          Proof due {taskDue(task, circle?.timeZone)}
+        </T>
+      </View>
+      {taskOptions}
+      {canPost && (
+        <Card prominent title={task.proof ? "Try again" : "Post your proof"}>
+          <MediaPicker
+            value={ids}
+            onChange={setIds}
+            onBusyChange={setUploading}
+            disabled={a.busy}
+            recording={task}
+          />
+          <Field
+            label="Note (optional)"
+            multiline
+            maxLength={500}
+            placeholder="Anything your circle should know?"
+            value={note}
+            onChangeText={setNote}
+            style={{ minHeight: 72 }}
+          />
+          <Button
+            full
+            kind="primary"
+            label={
+              a.busy
+                ? "Posting…"
+                : task.proof
+                  ? "Replace proof"
+                  : "Submit proof"
+            }
+            disabled={!ids.length || a.busy || uploading}
+            onPress={() =>
+              a.run(async () => {
+                await a.mutate(`/api/commitments/${task.id}/proof`, "POST", {
+                  mediaIds: ids,
+                  note,
+                });
+                close();
+              })
+            }
+          />
+        </Card>
+      )}
+      <Notice message={a.error} />
+      {actions}
     </Sheet>
   );
 }
@@ -653,6 +735,17 @@ function MoodScale({
   );
 }
 export function MoodForm({ close }: { close: () => void }) {
+  const { circle, boot } = useApp();
+  if (MoodComposer)
+    return (
+      <MoodComposer
+        key={JSON.stringify([boot?.viewer?.id, circle?.id])}
+        close={close}
+      />
+    );
+  return <BasicMoodForm close={close} />;
+}
+function BasicMoodForm({ close }: { close: () => void }) {
   const a = useAction();
   const [uploading, setUploading] = useState(false);
   const [level, setLevel] = useState(0),
