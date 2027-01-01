@@ -30,7 +30,11 @@ try {
   // Shared type-only imports use the web project's generated Prisma types.
   // Install the locked root and mobile dependencies before invoking this gate.
   await run(mobile, ["bun", "run", "typecheck"]);
-  await run(mobile, ["bun", "test", "./tests"]);
+  // Bun module mocks persist across files, including conflicting picker mocks.
+  const tests = new Bun.Glob("tests/**/*.{test,spec}.{js,jsx,ts,tsx}");
+  const files = Array.from(tests.scanSync({ cwd: mobile })).sort();
+  if (!files.length) throw new Error("No mobile tests found.");
+  for (const file of files) await run(mobile, ["bun", "test", `./${file}`]);
   await run(root, ["bun", "run", "test"]);
 
   // Use the same archive selection as EAS Build. An in-repo Metro export could
