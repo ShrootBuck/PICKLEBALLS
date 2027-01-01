@@ -1,3 +1,4 @@
+import { useIsFocused } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import {
   ChevronLeft,
@@ -10,11 +11,13 @@ import {
   ShieldCheck,
   Timer,
 } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   DeviceEventEmitter,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   View,
@@ -64,6 +67,7 @@ import {
   useAccent,
 } from "../ui/kit";
 import type { ScreenList } from "../ui/shell";
+import { VideoViewport } from "../ui/video-viewport";
 import { MoodSummary } from "./composers";
 import { MediaPicker } from "./tasks";
 
@@ -81,18 +85,65 @@ function Video({
   /** Looks up whether this video was recorded in the app as a timelapse. */
   mediaId?: string;
 }) {
-  const player = useVideoPlayer({ uri, headers });
+  const viewport = useContext(VideoViewport);
+  const autoplay = Platform.OS === "ios" && !!mediaId && !!viewport;
+  const player = useVideoPlayer({ uri, headers }, (video) => {
+    if (autoplay) {
+      video.loop = true;
+      video.muted = true;
+    }
+  });
+  const frame = useRef<React.ComponentRef<typeof View>>(null);
+  const focused = useIsFocused();
   const [fullscreen, setFullscreen] = useState(false);
+  const [pip, setPip] = useState(false);
+  const [foreground, setForeground] = useState(
+    AppState.currentState === "active",
+  );
+  const [selected, setSelected] = useState(false);
   useEffect(() => {
-    if (!active) player.pause();
-  }, [active, player]);
+    if (!autoplay) return;
+    const subscription = AppState.addEventListener("change", (state) =>
+      setForeground(state === "active"),
+    );
+    return () => subscription.remove();
+  }, [autoplay]);
+  useEffect(() => {
+    if (!autoplay || !active || !focused || !frame.current) {
+      setSelected(false);
+      return;
+    }
+    return viewport?.observe(frame.current, setSelected);
+  }, [active, autoplay, focused, viewport]);
+  const eligible = active && focused && foreground && selected;
+  const previous = useRef<typeof player | null>(null);
+  useEffect(() => {
+    if (!autoplay) {
+      if (!active) player.pause();
+      return;
+    }
+    if (pip || fullscreen) return;
+    if (!eligible) player.pause();
+    else if (previous.current !== player) {
+      player.muted = true;
+      player.play();
+    }
+    previous.current = eligible ? player : null;
+  }, [active, autoplay, eligible, fullscreen, pip, player]);
   const { data } = useResource<{ timelapse?: TimelapseSession | null }>(
     mediaId ? `/api/media/${encodeURIComponent(mediaId)}?playback=1` : null,
   );
   const timelapse = data?.timelapse;
   return (
-    <View style={{ flex: 1 }}>
+    <View
+      ref={frame}
+      collapsable={false}
+      onLayout={viewport?.update}
+      style={{ flex: 1 }}
+    >
       <VideoView
+        onPictureInPictureStart={() => setPip(true)}
+        onPictureInPictureStop={() => setPip(false)}
         player={player}
         nativeControls
         style={{ flex: 1 }}

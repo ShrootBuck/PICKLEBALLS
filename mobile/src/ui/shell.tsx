@@ -6,6 +6,7 @@ import { Bell, Check, ChevronDown, Settings, Users } from "lucide-react-native";
 import type { ReactElement, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useState } from "react";
 import {
+  Dimensions,
   FlatList,
   Platform,
   Pressable,
@@ -34,6 +35,7 @@ import {
   T,
   useTheme,
 } from "./kit";
+import { createVideoViewport, VideoViewport } from "./video-viewport";
 
 function Announcements() {
   const { boot } = useApp();
@@ -358,7 +360,16 @@ export function Screen<T>({
     </>
   );
 
+  const [viewport] = useState(() =>
+    createVideoViewport(() => Dimensions.get("window").height),
+  );
   const common = {
+    ...(Platform.OS === "ios" && {
+      onScroll: viewport.update,
+      onContentSizeChange: viewport.update,
+      onLayout: viewport.update,
+      scrollEventThrottle: 100,
+    }),
     style: { flex: 1 },
     contentInsetAdjustmentBehavior: "automatic" as const,
     // Root editors live in sheets. Only their own scroll view should move
@@ -378,35 +389,37 @@ export function Screen<T>({
       }}
     >
       <Backdrop />
-      {list ? (
-        <FlatList
-          {...common}
-          data={list.data}
-          keyExtractor={list.key}
-          renderItem={({ item }) => list.render(item)}
-          ListHeaderComponent={
-            <View style={{ gap: 19, marginBottom: 16 }}>{header}</View>
-          }
-          ItemSeparatorComponent={Gap}
-          ListEmptyComponent={list.empty}
-          ListFooterComponent={
-            list.footer ? (
-              <View style={{ marginTop: 16 }}>{list.footer}</View>
-            ) : undefined
-          }
-          onEndReached={list.more}
-          onEndReachedThreshold={1}
-          initialNumToRender={4}
-          maxToRenderPerBatch={4}
-          windowSize={7}
-          removeClippedSubviews={Platform.OS === "android"}
-          contentContainerStyle={pad}
-        />
-      ) : (
-        <ScrollView {...common} contentContainerStyle={{ ...pad, gap: 19 }}>
-          {header}
-        </ScrollView>
-      )}
+      <VideoViewport.Provider value={viewport}>
+        {list ? (
+          <FlatList
+            {...common}
+            data={list.data}
+            keyExtractor={list.key}
+            renderItem={({ item }) => list.render(item)}
+            ListHeaderComponent={
+              <View style={{ gap: 19, marginBottom: 16 }}>{header}</View>
+            }
+            ItemSeparatorComponent={Gap}
+            ListEmptyComponent={list.empty}
+            ListFooterComponent={
+              list.footer ? (
+                <View style={{ marginTop: 16 }}>{list.footer}</View>
+              ) : undefined
+            }
+            onEndReached={list.more}
+            onEndReachedThreshold={1}
+            initialNumToRender={4}
+            maxToRenderPerBatch={4}
+            windowSize={7}
+            removeClippedSubviews={Platform.OS === "android"}
+            contentContainerStyle={pad}
+          />
+        ) : (
+          <ScrollView {...common} contentContainerStyle={{ ...pad, gap: 19 }}>
+            {header}
+          </ScrollView>
+        )}
+      </VideoViewport.Provider>
     </View>
   );
 }
