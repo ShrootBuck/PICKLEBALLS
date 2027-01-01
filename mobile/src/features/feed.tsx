@@ -1,5 +1,7 @@
 import { useVideoPlayer, VideoView } from "expo-video";
 import {
+  ChevronLeft,
+  ChevronRight,
   Expand,
   Heart,
   ImageOff,
@@ -8,7 +10,7 @@ import {
   ShieldCheck,
   Timer,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   DeviceEventEmitter,
@@ -70,24 +72,33 @@ export { Avatar };
 function Video({
   uri,
   headers,
+  active,
   mediaId,
 }: {
+  active: boolean;
   uri: string;
   headers: Record<string, string>;
   /** Looks up whether this video was recorded in the app as a timelapse. */
   mediaId?: string;
 }) {
   const player = useVideoPlayer({ uri, headers });
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    if (!active) player.pause();
+  }, [active, player]);
   const { data } = useResource<{ timelapse?: TimelapseSession | null }>(
     mediaId ? `/api/media/${encodeURIComponent(mediaId)}?playback=1` : null,
   );
   const timelapse = data?.timelapse;
   return (
-    <View>
+    <View style={{ flex: 1 }}>
       <VideoView
         player={player}
         nativeControls
-        style={{ height: 235, borderRadius: radius.control }}
+        style={{ flex: 1 }}
+        contentFit={fullscreen ? "contain" : "cover"}
+        onFullscreenEnter={() => setFullscreen(true)}
+        onFullscreenExit={() => setFullscreen(false)}
         fullscreenOptions={{ enable: true }}
         allowsPictureInPicture
       />
@@ -98,7 +109,8 @@ function Video({
             flexDirection: "row",
             alignItems: "center",
             gap: 6,
-            paddingTop: 8,
+            paddingVertical: 6,
+            paddingHorizontal: 10,
           }}
         >
           <Timer size={14} color={c.mint} />
@@ -111,15 +123,15 @@ function Video({
     </View>
   );
 }
-/** Known image shapes, so a photo keeps its size when its row remounts. */
-const ratios = new Map<string, number>();
 function Attachment({
   id,
   reportId,
+  active,
   legacyProof = false,
 }: {
   id: string;
   reportId?: string;
+  active: boolean;
   legacyProof?: boolean;
 }) {
   const { circle } = useApp();
@@ -146,18 +158,7 @@ function Attachment({
     : reportId
       ? `${apiOrigin}/api/moderation/media/${reportId}/${id}`
       : `${apiOrigin}/api/media/${encodeURIComponent(id)}`;
-  const [ratio, setRatio] = useState(ratios.get(uri) ?? 1.33);
-  if (!headers)
-    return (
-      <View
-        style={{
-          aspectRatio: ratio,
-          maxHeight: 480,
-          borderRadius: radius.control,
-          backgroundColor: "rgba(255,255,255,0.05)",
-        }}
-      />
-    );
+  if (!headers) return <ActivityIndicator />;
   if (failed)
     return (
       <Row
@@ -168,18 +169,18 @@ function Attachment({
         onPress={() => setFailed(false)}
       />
     );
-  const resize = (width: number, height: number) => {
-    if (!width || !height) return;
-    const next = Math.max(0.65, Math.min(2.4, width / height));
-    ratios.set(uri, next);
-    setRatio(next);
-  };
   return !legacyProof && id.startsWith("v_") ? (
-    <Video uri={uri} headers={headers} mediaId={reportId ? undefined : id} />
+    <Video
+      active={active}
+      uri={uri}
+      headers={headers}
+      mediaId={reportId ? undefined : id}
+    />
   ) : (
     <>
       <Pressable
         accessibilityRole="button"
+        style={{ flex: 1 }}
         accessibilityLabel="Expand photo"
         onPress={() => setExpanded(true)}
       >
@@ -187,19 +188,8 @@ function Attachment({
           accessibilityLabel="Post attachment"
           source={{ uri, headers }}
           resizeMode="cover"
-          onLoad={(event) => {
-            const dimensions = event.nativeEvent?.source;
-            if (dimensions) resize(dimensions.width, dimensions.height);
-            else Image.getSize(uri, resize, () => {});
-          }}
           onError={() => setFailed(true)}
-          style={{
-            width: "100%",
-            aspectRatio: ratio,
-            maxHeight: 480,
-            backgroundColor: "rgba(255,255,255,0.05)",
-            borderRadius: radius.control,
-          }}
+          style={{ flex: 1 }}
         />
         <View
           style={{
@@ -234,19 +224,124 @@ function Attachment({
     </>
   );
 }
-export function Attachments({
-  ids,
-  reportId,
-}: {
-  ids: string[];
-  reportId?: string;
-}) {
-  if (!ids.length) return null;
+type MediaProps = { ids: string[]; reportId?: string; legacyProof?: boolean };
+
+export function Attachments(props: MediaProps) {
+  if (!props.ids.length) return null;
+  return <MediaPager key={JSON.stringify(props.ids)} {...props} />;
+}
+
+function MediaPager({ ids, reportId, legacyProof }: MediaProps) {
+  const pager = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [width, setWidth] = useState(0);
+  const [index, setIndex] = useState(0);
+  const multiple = ids.length > 1;
+  const slide = (id: string, i: number) => (
+    <View key={id} style={{ width, height: "100%", justifyContent: "center" }}>
+      <Attachment
+        id={id}
+        reportId={reportId}
+        legacyProof={legacyProof}
+        active={i === index}
+      />
+    </View>
+  );
+  const arrow = (delta: number) => {
+    const destination = index + delta;
+    if (destination < 0 || destination >= ids.length) return null;
+    const Icon = delta < 0 ? ChevronLeft : ChevronRight;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          delta < 0 ? "Previous attachment" : "Next attachment"
+        }
+        onPress={() =>
+          pager.current?.scrollTo({ x: destination * width, animated: true })
+        }
+        style={{
+          position: "absolute",
+          top: "50%",
+          marginTop: -22,
+          [delta < 0 ? "left" : "right"]: 2,
+          width: 44,
+          height: 44,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: "#111113aa",
+            borderRadius: 999,
+            padding: 5,
+          }}
+        >
+          <Icon size={22} color="white" />
+        </View>
+      </Pressable>
+    );
+  };
   return (
-    <View style={{ gap: 8 }}>
-      {ids.map((id) => (
-        <Attachment key={id} id={id} reportId={reportId} />
-      ))}
+    <View
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      style={{
+        width: "100%",
+        aspectRatio: 3 / 4,
+        maxHeight: 600,
+        overflow: "hidden",
+        borderRadius: radius.control,
+        backgroundColor: "rgba(255,255,255,0.05)",
+      }}
+    >
+      {width > 0 &&
+        (multiple ? (
+          <>
+            <ScrollView
+              ref={pager}
+              horizontal
+              pagingEnabled
+              directionalLockEnabled
+              showsHorizontalScrollIndicator={false}
+              onLayout={() =>
+                pager.current?.scrollTo({ x: index * width, animated: false })
+              }
+              onMomentumScrollEnd={({ nativeEvent }) =>
+                setIndex(
+                  Math.max(
+                    0,
+                    Math.min(
+                      ids.length - 1,
+                      Math.round(nativeEvent.contentOffset.x / width),
+                    ),
+                  ),
+                )
+              }
+            >
+              {ids.map(slide)}
+            </ScrollView>
+            {arrow(-1)}
+            {arrow(1)}
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 10,
+                right: 10,
+                borderRadius: 999,
+                backgroundColor: "#111113aa",
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+              }}
+            >
+              <T size={12} weight="600" color="white">
+                {index + 1} / {ids.length}
+              </T>
+            </View>
+          </>
+        ) : (
+          slide(ids[0], 0)
+        ))}
     </View>
   );
 }
@@ -358,7 +453,7 @@ function PostContent({
           words
         ))}
       {post.kind === "proof" && !post.mediaIds.length ? (
-        <Attachment id={post.id} legacyProof />
+        <Attachments ids={[post.id]} legacyProof />
       ) : post.kind === "proof" || post.kind === "check-in" ? (
         <Attachments ids={post.mediaIds} />
       ) : post.kind === "screen-time" ? (
