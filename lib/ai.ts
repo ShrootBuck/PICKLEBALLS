@@ -18,7 +18,7 @@ import { getPrisma } from "@/lib/prisma";
 import { limitAction } from "@/lib/rate-limit";
 import { screenTimeExtractionSchema } from "@/lib/screen-time";
 
-export function model(userId: string) {
+function model(userId: string) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) throw new Error("OPENROUTER_API_KEY_MISSING");
   const openrouter = createOpenRouter({

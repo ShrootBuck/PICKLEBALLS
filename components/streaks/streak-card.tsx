@@ -76,7 +76,7 @@ function streakStatus(view: StreakView) {
   return "Not logged today yet.";
 }
 
-export function StreakNudgeButton({ view }: { view: StreakView }) {
+function StreakNudgeButton({ view }: { view: StreakView }) {
   const [nudged, setNudged] = useState(view.nudged);
   const [pending, setPending] = useState(false);
   async function nudge() {

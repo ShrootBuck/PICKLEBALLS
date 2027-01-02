@@ -3,7 +3,7 @@ import { z } from "zod";
 // Shared by the server and the Expo app. No server imports.
 
 /** Longest session a timelapse can claim. */
-export const maxTimelapseSeconds = 48 * 3600;
+const maxTimelapseSeconds = 48 * 3600;
 /** How far a phone clock may run ahead of the server. */
 const clockSkewMs = 5 * 60 * 1000;
 

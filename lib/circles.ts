@@ -14,9 +14,8 @@ import { timeZoneSchema } from "@/lib/time-zone-schema";
 import { serializable } from "@/lib/transaction";
 
 export { ACTIVE_CIRCLE_COOKIE, parseActiveCircleId } from "@/lib/circle-cookie";
-export { MAX_CIRCLE_NAME_LENGTH } from "@/lib/circle-name";
 
-export function slugifyCircleName(name: string) {
+function slugifyCircleName(name: string) {
   const slug = name
     .toLowerCase()
     .trim()

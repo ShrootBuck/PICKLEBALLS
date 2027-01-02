@@ -2,9 +2,9 @@ import { drainObjectDeletions } from "@/lib/deletion-storage";
 import { getPrisma } from "@/lib/prisma";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-export const notificationRetentionMs = 7 * DAY_MS;
+const notificationRetentionMs = 7 * DAY_MS;
 // Retain every active daily upload window; only older counters expire.
-export const rateLimitRetentionMs = DAY_MS;
+const rateLimitRetentionMs = DAY_MS;
 
 export async function pruneExpiredData(now = new Date()) {
   const prisma = getPrisma();

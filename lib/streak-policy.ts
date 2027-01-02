@@ -6,11 +6,11 @@ import { timeZoneSchema } from "@/lib/time-zone-schema";
 export type StreakKind = "QUIT" | "BUILD";
 export type StreakVisibility = "CIRCLE" | "PRIVATE";
 export type StreakStatus = "ACTIVE" | "RETIRED";
-export type StreakEntryKind = "CLEAN" | "SLIP" | "LOG";
+type StreakEntryKind = "CLEAN" | "SLIP" | "LOG";
 export type StreakDayState = "done" | "slipped" | "missed" | "pending" | "off";
 export type StreakTier = "spark" | "flame" | "blaze" | "inferno";
 
-export const STREAK_MILESTONES = [7, 30, 60, 100, 180, 365] as const;
+const STREAK_MILESTONES = [7, 30, 60, 100, 180, 365] as const;
 const YEAR = 365;
 const MAX_AMOUNT = 1_000_000;
 
@@ -27,8 +27,8 @@ export const WEEKDAY_NAMES = [
   "Friday",
   "Saturday",
 ];
-export type StreakScheduleSource = { fromDay: DateLike; weekdays: number[] };
-export type StreakBreakSource = {
+type StreakScheduleSource = { fromDay: DateLike; weekdays: number[] };
+type StreakBreakSource = {
   startDay: DateLike;
   resumeDay: DateLike | null;
 };
@@ -90,7 +90,7 @@ export type StreakEntrySource = {
   units: number | null;
 };
 
-export type StreakDay = {
+type StreakDay = {
   day: string;
   state: StreakDayState;
   units: number;
@@ -98,7 +98,7 @@ export type StreakDay = {
   slips: number;
 };
 
-export type StreakTotals = { costCents: number; units: number };
+type StreakTotals = { costCents: number; units: number };
 
 export type StreakSummary = {
   // When this summary was computed: now, or the retirement time.
@@ -383,7 +383,7 @@ export function isEntryDayOpen(
   return day >= shiftDateKey(dateKey(timeZone, now), -1);
 }
 
-export type StreakHistoryEntry = {
+type StreakHistoryEntry = {
   id: string;
   kind: StreakEntryKind;
   at: string;

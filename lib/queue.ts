@@ -30,7 +30,7 @@ export type JobPayloads = {
   "streak-reminders": Record<string, never>;
 };
 export type JobName = keyof JobPayloads;
-export const queues: Record<JobName, Omit<Queue, "name">> = {
+const queues: Record<JobName, Omit<Queue, "name">> = {
   "read-screen-time": { policy: "exclusive", expireInSeconds: 300 },
   "process-media": {
     policy: "exclusive",

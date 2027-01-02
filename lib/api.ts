@@ -24,7 +24,7 @@ export function jsonError(error: unknown) {
 }
 
 // Guard against giant JSON bodies allocating before Zod ever sees them.
-export const maxJsonBytes = 1024 * 1024;
+const maxJsonBytes = 1024 * 1024;
 
 export async function readJson(request: Request, maxBytes = maxJsonBytes) {
   const text = new TextDecoder().decode(

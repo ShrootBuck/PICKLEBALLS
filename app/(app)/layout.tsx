@@ -7,7 +7,6 @@ import { RegisterSw } from "@/components/pwa/register-sw";
 import { AppearanceProvider } from "@/components/settings/appearance-provider";
 import { ViewerTimeZoneProvider } from "@/components/time-zone-provider";
 import { Toaster } from "@/components/ui/toast";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { parsePrimaryColor } from "@/lib/appearance";
 import { bannerSnapshot } from "@/lib/banners";
 import { getPrisma } from "@/lib/prisma";
@@ -52,25 +51,23 @@ export default async function RootLayout({
               key={session?.user.id ?? "guest"}
               initialColor={primaryColor}
             >
-              <TooltipProvider>
-                <Toaster>
+              <Toaster>
+                <div
+                  data-slot="app-frame"
+                  className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+                >
+                  <GlobalBanners
+                    initial={banners}
+                    signedIn={Boolean(session)}
+                  />
                   <div
-                    data-slot="app-frame"
-                    className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+                    data-slot="page-frame"
+                    className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto"
                   >
-                    <GlobalBanners
-                      initial={banners}
-                      signedIn={Boolean(session)}
-                    />
-                    <div
-                      data-slot="page-frame"
-                      className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto"
-                    >
-                      {children}
-                    </div>
+                    {children}
                   </div>
-                </Toaster>
-              </TooltipProvider>
+                </div>
+              </Toaster>
             </AppearanceProvider>
           </AppRefreshProvider>
         </ViewerTimeZoneProvider>

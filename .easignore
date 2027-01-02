@@ -5,7 +5,6 @@
 /lib/*
 !/lib/banner-types.ts
 !/lib/feeling-vocabulary.ts
-!/lib/reviewer-demo.ts
 !/lib/feelings.ts
 !/lib/media-policy.ts
 !/lib/timelapse-policy.ts

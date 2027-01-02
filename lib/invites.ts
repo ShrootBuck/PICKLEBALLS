@@ -13,7 +13,7 @@ import { getPrisma } from "@/lib/prisma";
 import { requirePersonalAccount } from "@/lib/review-peer";
 
 export const inviteLifetimeMs = 7 * 24 * 60 * 60 * 1000;
-export const inviteClaimLifetimeMs = 10 * 60 * 1000;
+const inviteClaimLifetimeMs = 10 * 60 * 1000;
 
 export function createInviteToken() {
   return randomBytes(32).toString("base64url");

@@ -11,7 +11,7 @@ import { DomainError } from "@/lib/errors";
 import { mediaPartBytes, uploadLifetimeMs } from "@/lib/media-policy";
 import { r2 } from "@/lib/r2";
 
-export function assertUploadOpen(media: MediaUpload) {
+function assertUploadOpen(media: MediaUpload) {
   if (
     media.ready ||
     media.uploadedAt ||

@@ -71,8 +71,6 @@ import { VideoViewport } from "../ui/video-viewport";
 import { MoodSummary } from "./composers";
 import { MediaPicker } from "./tasks";
 
-export { Avatar };
-
 function Video({
   uri,
   headers,
@@ -646,13 +644,7 @@ function patchPost(post: FeedPost, update: (post: FeedPost) => FeedPost) {
     },
   );
 }
-export function Post({
-  post,
-  detail = false,
-}: {
-  post: FeedPost;
-  detail?: boolean;
-}) {
+function Post({ post, detail = false }: { post: FeedPost; detail?: boolean }) {
   const { boot, circle } = useApp();
   const a = useAction();
   const [likes, setLikes] = useState(false),

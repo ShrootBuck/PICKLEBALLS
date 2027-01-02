@@ -129,26 +129,6 @@ export function postReviewState(
   };
 }
 
-export const postReviewInclude = {
-  approvals: {
-    select: {
-      reviewerId: true,
-      revision: true,
-      active: true,
-      decision: true,
-    },
-  },
-  proof: {
-    select: {
-      isLate: true,
-      replacedById: true,
-      commitment: {
-        select: { status: true, dueAt: true, proofSubmittedAt: true },
-      },
-    },
-  },
-} satisfies Prisma.PostInclude;
-
 // Posts still waiting on this viewer's verdict.
 export function awaitingReviewFrom(viewerId: string) {
   return {

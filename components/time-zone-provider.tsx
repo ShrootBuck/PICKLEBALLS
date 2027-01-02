@@ -46,7 +46,7 @@ export function TimeZoneProvider({
   return <CircleZone value={timeZone}>{children}</CircleZone>;
 }
 
-export function useViewerTimeZone() {
+function useViewerTimeZone() {
   return useContext(ViewerZone);
 }
 export function useTimeZone() {

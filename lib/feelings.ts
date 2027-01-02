@@ -139,7 +139,7 @@ export function relatedFeelings(
 
 /** Words a chosen feeling reveals, fixed when revealed so chips never reshuffle. */
 export type FeelingExpansions = Readonly<Record<string, readonly string[]>>;
-export type VisibleFeeling = { word: string; suggested: boolean };
+type VisibleFeeling = { word: string; suggested: boolean };
 export const revealedPerWord = 3;
 
 // A group is open when its word is chosen or it revealed a chosen word, so walk

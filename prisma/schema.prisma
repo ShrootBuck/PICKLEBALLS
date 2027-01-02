@@ -317,7 +317,7 @@ model Membership {
   circleId  String
   role      MembershipRole @default(MEMBER)
   createdAt DateTime       @default(now())
-  groupReadThrough Int @default(0)
+  groupReadThrough Int @default(0) @ignore
   sleepEntries SleepEntry[]
   sleepShare SleepShare?
 

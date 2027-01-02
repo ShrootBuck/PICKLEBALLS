@@ -55,7 +55,7 @@ import {
 } from "@/lib/app-nav";
 import { cn } from "@/lib/utils";
 
-export const navIcons: Record<NavItemId, LucideIcon> = {
+const navIcons: Record<NavItemId, LucideIcon> = {
   today: SunMedium,
   streaks: Flame,
   feed: Newspaper,
@@ -107,7 +107,7 @@ function isCurrentUrl(href: string) {
 }
 
 // Reselecting a destination returns to the top without losing feed state.
-export function NavLink({
+function NavLink({
   href,
   active,
   className,

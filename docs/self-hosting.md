@@ -536,6 +536,9 @@ Generation 6 retires chat, bucket lists and support tickets. It preserves
 archived records and their account and circle deletion rules. The only new
 migration adds session release reports. Do not remove the historical SQL.
 
+Generation 7 also excludes the chat read position from Prisma membership reads.
+Require generation 7 on both services before dropping that column.
+
 Deploy the web and worker together. Check both release stamps, test the iOS
 preview against that deployment and promote the tested group as described
 in [the iOS guide](../mobile/README.md). Check Versions in the admin console

@@ -10,7 +10,7 @@ export type VideoInfo = {
   hdr: boolean;
   fps: number;
 };
-export const networkArgs = [
+const networkArgs = [
   "-format_whitelist",
   "mov,matroska,webm,avi,mpeg,mpegts",
   "-protocol_whitelist",
@@ -31,7 +31,7 @@ function background<T extends { pid?: number }>(child: T) {
 }
 
 // Keep subprocess diagnostics out of task logs: input URLs carry storage credentials.
-export function processExit(child: ReturnType<typeof spawn>, label: string) {
+function processExit(child: ReturnType<typeof spawn>, label: string) {
   return new Promise<void>((resolve, reject) => {
     child.once("error", () => reject(new Error(`${label} could not start.`)));
     child.once("close", (code) =>
@@ -126,7 +126,7 @@ export async function probeVideo(
   };
 }
 
-export function videoFilters(info: VideoInfo) {
+function videoFilters(info: VideoInfo) {
   const filters = [];
   if (info.hdr)
     filters.push(
@@ -295,7 +295,7 @@ const maxKeyframeGap = 5;
 // Whether an upload already meets every rule the encode enforces: 8-bit 4:2:0
 // H.264 in a profile every browser decodes, square pixels, even dimensions, no
 // rotation, no HDR, progressive frames, and silent or stereo AAC audio.
-export async function browserSafeVideo(input: string, signal: AbortSignal) {
+async function browserSafeVideo(input: string, signal: AbortSignal) {
   const { video, audio } = await probeStreams(input, signal);
   if (!video?.width || !video.height) return false;
   const rotation =
@@ -371,7 +371,7 @@ async function keyframesWithin(
 
 // Rewraps the upload's first video and audio streams without re-encoding,
 // dropping metadata such as location, with the index at the front.
-export function remuxVideo(input: string, output: string, signal: AbortSignal) {
+function remuxVideo(input: string, output: string, signal: AbortSignal) {
   const child = spawn(
     /*turbopackIgnore: true*/ process.env.FFMPEG_PATH || "ffmpeg",
     [

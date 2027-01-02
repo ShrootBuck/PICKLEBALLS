@@ -6,31 +6,12 @@ import type {
 import type { PostKind } from "@/lib/social-types";
 import { requiredApprovalsForCircle } from "@/lib/task-policy";
 
-// Every feed item is a Post. Kind-specific details share the post's id.
-export const postKinds = [
-  "proof",
-  "check-in",
-  "streak",
-  "screen-time",
-] as const;
-
-export const databasePostKind = {
-  proof: "PROOF",
-  "check-in": "CHECK_IN",
-  streak: "STREAK",
-  "screen-time": "SCREEN_TIME",
-} as const satisfies Record<PostKind, DatabasePostKind>;
-
 export const postKindOf = {
   PROOF: "proof",
   CHECK_IN: "check-in",
   STREAK: "streak",
   SCREEN_TIME: "screen-time",
 } as const satisfies Record<DatabasePostKind, PostKind>;
-
-export function isPostKind(value: unknown): value is PostKind {
-  return postKinds.includes(value as PostKind);
-}
 
 // A new post needs every other member to sign off; solo circles verify on post.
 export async function createPost(

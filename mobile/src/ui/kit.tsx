@@ -153,7 +153,7 @@ export function useTheme() {
   return useContext(Appearance);
 }
 /** Touch layouts get 44pt targets; pointer layouts use the denser web sizes. */
-export function useTouch() {
+function useTouch() {
   const { width } = useWindowDimensions();
   return Platform.OS !== "web" || width < 768;
 }
@@ -226,7 +226,7 @@ export function T({
     </Text>
   );
 }
-export function Kicker({
+function Kicker({
   children,
   color = c.muted,
 }: {
@@ -513,9 +513,6 @@ export function Badge({
       </T>
     </View>
   );
-}
-export function Divider() {
-  return <View style={{ height: 1, backgroundColor: c.edge }} />;
 }
 /** The resting surface for grouped content. */
 export const surface: ViewStyle = {

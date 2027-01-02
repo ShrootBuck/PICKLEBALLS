@@ -11,8 +11,6 @@ import { getPrisma } from "@/lib/prisma";
 import { replyEditSchema, socialReplySchema } from "@/lib/schemas";
 import { canEditReply } from "@/lib/task-policy";
 
-export { replyEditWindowMs } from "@/lib/task-policy";
-
 const authorSelect = {
   id: true,
   name: true,

@@ -268,8 +268,3 @@ export function getRealtimeHub() {
   globals.pickleBallsRealtime ??= new RealtimeHub();
   return globals.pickleBallsRealtime;
 }
-
-export async function publishRealtime(envelope: RealtimeEnvelope) {
-  await getPrisma()
-    .$executeRaw`SELECT pg_notify(${realtimeChannel}, ${JSON.stringify(envelope)})`;
-}

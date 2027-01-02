@@ -185,11 +185,6 @@ export function formatHistoryTime(date: Date | string, timeZone: string) {
     new Date(date),
   );
 }
-export function formatProofTime(date: Date | string, timeZone: string) {
-  return formatter(timeZone, { dateStyle: "short", timeStyle: "short" }).format(
-    new Date(date),
-  );
-}
 export function formatCalendarDate(date: Date | string, timeZone: string) {
   return formatter(timeZone, {
     month: "short",

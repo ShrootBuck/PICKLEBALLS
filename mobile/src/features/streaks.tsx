@@ -50,7 +50,7 @@ import {
   useTheme,
 } from "../ui/kit";
 
-export function StreakForm({
+function StreakForm({
   streak,
   close,
 }: {
@@ -278,7 +278,7 @@ function streakStatus(streak: StreakView) {
     : "Done today";
 }
 
-export function StreakCard({
+function StreakCard({
   streak,
   link = true,
 }: {

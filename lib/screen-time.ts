@@ -28,7 +28,7 @@ export function formatScreenTime(minutes: number) {
   return hours ? `${hours}h ${rest}m` : `${rest}m`;
 }
 
-export const screenTimeAppSchema = z.object({
+const screenTimeAppSchema = z.object({
   name: z.string().trim().min(1).max(80),
   minutes: z.number().int().min(0).max(10080),
 });

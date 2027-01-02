@@ -32,8 +32,6 @@ import {
 import { dateKey, dayDueAt, requireDateKey } from "@/lib/time";
 import { serializable } from "@/lib/transaction";
 
-export { DomainError };
-
 export async function reconcileMissedTasks(circleId: string, now = new Date()) {
   // The hourly pass also adds today's repeating tasks for members who have
   // not opened the app, so a skipped day still counts.
@@ -442,8 +440,6 @@ export async function completeSoloTask(
     return updated;
   });
 }
-
-export { requiredApprovalsForCircle };
 
 export async function setCheckIn(
   userId: string,

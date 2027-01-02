@@ -77,7 +77,7 @@ async function photoInput(
   }
 }
 
-export type RenderedPhoto = {
+type RenderedPhoto = {
   data: Uint8Array;
   width: number;
   height: number;

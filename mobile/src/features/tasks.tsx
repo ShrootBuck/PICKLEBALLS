@@ -289,7 +289,7 @@ function DuePicker({
     </View>
   );
 }
-export function TaskForm({
+function TaskForm({
   task,
   repeat,
   close,

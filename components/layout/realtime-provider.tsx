@@ -13,7 +13,7 @@ import type { PresenceSnapshot } from "@/lib/realtime-presence";
 import { installRealtimeRecovery } from "@/lib/realtime-recovery";
 
 const Context = createContext<Status>("connecting");
-export const useRealtimeStatus = () => useContext(Context);
+const useRealtimeStatus = () => useContext(Context);
 const PresenceContext = createContext<PresenceSnapshot | null>(null);
 export function useUserPresence(userId: string | undefined) {
   const snapshot = useContext(PresenceContext);
@@ -125,7 +125,7 @@ export function RealtimeProvider({
   );
 }
 
-export function RealtimeStatus() {
+function RealtimeStatus() {
   const status = useRealtimeStatus();
   return (
     <output

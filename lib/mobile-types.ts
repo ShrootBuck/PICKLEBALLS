@@ -5,7 +5,7 @@ import type {
 } from "@/lib/social-types";
 import type { StreakView } from "@/lib/streak-policy";
 
-export type MobileCircle = {
+type MobileCircle = {
   id: string;
   name: string;
   role: "OWNER" | "MEMBER";

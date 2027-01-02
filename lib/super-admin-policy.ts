@@ -1,9 +1,9 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
 
-export const SUPER_ADMIN_DISCORD_ID = "1104218586039455774";
+const SUPER_ADMIN_DISCORD_ID = "1104218586039455774";
 
-export const superAdminUserFilter = {
+const superAdminUserFilter = {
   OR: [
     { discordId: SUPER_ADMIN_DISCORD_ID },
     {

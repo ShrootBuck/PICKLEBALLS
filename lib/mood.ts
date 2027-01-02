@@ -4,7 +4,7 @@ import { feelingFamilies } from "@/lib/feeling-vocabulary";
 import { feelingByWord, feelings } from "@/lib/feelings";
 import { mediaIdsSchema } from "@/lib/media-policy";
 
-export const moodLevels = [
+const moodLevels = [
   "Very unpleasant",
   "Unpleasant",
   "Slightly unpleasant",

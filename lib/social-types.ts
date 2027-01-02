@@ -6,8 +6,7 @@ export type SocialAuthor = {
 };
 
 export type PostKind = "proof" | "check-in" | "screen-time" | "streak";
-export type LikeTarget = "POST" | "REPLY";
-export type ProofStatus = "PENDING" | "APPROVED" | "CHALLENGED";
+type ProofStatus = "PENDING" | "APPROVED" | "CHALLENGED";
 export type TaskStatus =
   | "OPEN"
   | "AWAITING_REVIEW"
@@ -16,7 +15,7 @@ export type TaskStatus =
   | "RENEGOTIATED"
   | "CANCELLED";
 
-export type PostApprovalProgress = {
+type PostApprovalProgress = {
   reviewStatus: ProofStatus;
   autoApprovedAt?: string | null;
   canReview: boolean;
@@ -38,7 +37,7 @@ type PostBase = PostApprovalProgress & {
   commentCount: number;
 };
 
-export type ProofPost = PostBase & {
+type ProofPost = PostBase & {
   kind: "proof";
   title: string;
   commitmentId: string;

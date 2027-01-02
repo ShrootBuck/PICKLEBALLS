@@ -21,7 +21,7 @@ export const primaryColors = {
 
 export type SolidPrimaryColor = keyof typeof primaryColors;
 export type PrimaryColor = SolidPrimaryColor | "rainbow";
-export const primaryColorSchema = z.enum([
+const primaryColorSchema = z.enum([
   "rainbow",
   ...(Object.keys(primaryColors) as SolidPrimaryColor[]),
 ]);

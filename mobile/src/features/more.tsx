@@ -652,7 +652,7 @@ type ReadResult = {
 const minutesLabel = (minutes: number) =>
   `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 /** Posts last week's screenshot. The server reads it, then it joins the feed. */
-export function ScreenTimeForm({ close }: { close: () => void }) {
+function ScreenTimeForm({ close }: { close: () => void }) {
   const { circle } = useApp();
   const { data, error } = useResource<ScreenData>("/api/mobile/screen-time");
   const [ids, setIds] = useState<string[]>([]);

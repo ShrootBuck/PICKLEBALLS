@@ -143,8 +143,6 @@ export function newSession() {
 }
 
 export const sessionUri = (id: string) => folder(id).uri;
-export const thumbnailUri = (id: string) =>
-  new File(folder(id), "thumbnail.jpg").uri;
 
 /** What a session was set up with, kept in case it never finishes. */
 type Draft = Pick<TimelapseMeta, "spec" | "taskId" | "circleId">;
@@ -231,7 +229,7 @@ export function formatBytes(bytes: number) {
 }
 
 // Invalidate cached MP4s made with the previous overlay layout.
-export const specKey = (spec: EditSpec) =>
+const specKey = (spec: EditSpec) =>
   "2:" +
   JSON.stringify(Object.entries(spec).sort(([a], [b]) => a.localeCompare(b)));
 

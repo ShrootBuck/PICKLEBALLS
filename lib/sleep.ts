@@ -37,7 +37,7 @@ export type SleepNight = {
   asleep: number;
   sessions: SleepSession[];
 };
-export type SleepMember = {
+type SleepMember = {
   id: string;
   name: string;
   initials: string;

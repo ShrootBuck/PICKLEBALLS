@@ -15,7 +15,7 @@ import { requiredApprovalsForCircle, taskDeadline } from "@/lib/task-policy";
 import { dateKey, dayStart, requireDateKey, shiftDateKey } from "@/lib/time";
 import { serializable } from "@/lib/transaction";
 
-export function toSocialRecurringTask(task: {
+function toSocialRecurringTask(task: {
   id: string;
   title: string;
   weekdays: number[];

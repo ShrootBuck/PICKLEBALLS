@@ -39,7 +39,7 @@ export function CrewAvatar({ id }: { id: CrewId }) {
     </Avatar>
   );
 }
-export function CrewLink({ id }: { id: CrewId }) {
+function CrewLink({ id }: { id: CrewId }) {
   return (
     <Link href={`/demo/crew#${id}`} className="demo-person">
       <CrewAvatar id={id} />
