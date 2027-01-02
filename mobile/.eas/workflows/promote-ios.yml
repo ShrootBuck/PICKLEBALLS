@@ -23,6 +23,8 @@ jobs:
       TESTED_BACKEND: ${{ inputs.tested_backend }}
     steps:
       - uses: eas/checkout
+      - name: Install mobile dependencies for Expo config plugins
+        run: npm ci --include=dev --no-audit --no-fund
       - run: |
           npm install --global eas-cli@27.10.0 --no-audit --no-fund
           node scripts/promote-ios.mjs
