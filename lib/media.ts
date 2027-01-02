@@ -1,7 +1,7 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/lib/errors";
-import { mediaIdsSchema } from "@/lib/media-policy";
+import { maxMediaCount, mediaIdsSchema } from "@/lib/media-policy";
 
 export async function claimMedia(
   transaction: Prisma.TransactionClient,
@@ -11,7 +11,7 @@ export async function claimMedia(
   reservation?: string | { postId: string },
 ) {
   if (!mediaIdsSchema.safeParse(ids).success)
-    throw new DomainError("Choose up to six attachments.");
+    throw new DomainError(`Choose up to ${maxMediaCount} attachments.`);
   if (!ids.length) return;
   const reservationId =
     typeof reservation === "string" ? reservation : reservation?.postId;

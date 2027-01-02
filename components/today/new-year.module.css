@@ -1,0 +1,90 @@
+.banner {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  height: 108px;
+  overflow: hidden;
+  border: 1px solid #69405e;
+  border-radius: 20px;
+  background: linear-gradient(
+    110deg,
+    #442040,
+    #201630 45%,
+    #201630 55%,
+    #472140
+  );
+  cursor: pointer;
+  container-type: inline-size;
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  opacity: 0.66;
+  mask-image: linear-gradient(
+    90deg,
+    black,
+    black calc(50% - 110px),
+    transparent calc(50% - 80px),
+    transparent calc(50% + 80px),
+    black calc(50% + 110px),
+    black
+  );
+}
+.year {
+  width: 182px;
+  height: 52px;
+}
+.message {
+  color: #fff1dc;
+  font-weight: 800;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.19em;
+  margin-top: 4px;
+}
+.burst {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+  aspect-ratio: 1;
+  max-width: 21%;
+}
+@container (width < 630px) {
+  .burst:nth-child(n + 4) {
+    display: none;
+  }
+}
+@container (width < 320px) {
+  .burst {
+    max-width: 14%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .burst {
+    animation: pop 1.25s ease-out both;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.05);
+    opacity: 0;
+  }
+  35% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+  71% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}

@@ -3,6 +3,7 @@ import * as Picker from "expo-image-picker";
 import {
   maxMediaCount,
   mediaMimeType,
+  mediaSizeHint,
   uploadTicketSchema,
 } from "../../../lib/media-policy";
 import { uploadFile } from "./attachments";
@@ -43,7 +44,7 @@ export async function chooseAttachments(
   const keys = new Set(current.map((item) => item.key));
   try {
     if (result.assets.length > limit)
-      throw new Error("You can attach up to six files.");
+      throw new Error(`You can attach up to ${maxMediaCount} files.`);
     return result.assets.map((asset) => {
       const file = new File(asset.uri);
       const name = asset.fileName || file.name;
@@ -56,7 +57,7 @@ export async function chooseAttachments(
       if (keys.has(key)) throw new Error(`${name} is already selected.`);
       keys.add(key);
       if (!uploadTicketSchema.safeParse({ mimeType, sizeBytes: size }).success)
-        throw new Error("Choose photos up to 100 MB or videos up to 5 GB.");
+        throw new Error(mediaSizeHint);
       return { uri: asset.uri, key, name, mimeType, size };
     });
   } catch (error) {

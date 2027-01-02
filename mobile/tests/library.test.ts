@@ -18,7 +18,7 @@ mock.module("expo-file-system", () => ({
 }));
 const { withLibraryFiles } = await import("../src/data/library");
 
-test("Photos allows six ordered photos and videos and reads each before cleanup", async () => {
+test("Photos allows ten ordered photos and videos and reads each before cleanup", async () => {
   deleted.length = 0;
   const photo = "file:///cache/ImagePicker/photo.heic";
   const video = "file:///cache/ImagePicker/movie.mov";
@@ -41,7 +41,7 @@ test("Photos allows six ordered photos and videos and reads each before cleanup"
     expect.objectContaining({
       mediaTypes: ["images", "videos"],
       allowsMultipleSelection: true,
-      selectionLimit: 6,
+      selectionLimit: 10,
       orderedSelection: true,
     }),
   );
@@ -71,11 +71,11 @@ test("oversized selections cannot partially upload and originals are never delet
   const read = mock();
   launch.mockResolvedValueOnce({
     canceled: false,
-    assets: Array.from({ length: 7 }, () => ({
+    assets: Array.from({ length: 11 }, () => ({
       uri: "file:///camera/photo.jpg",
     })),
   });
-  await expect(withLibraryFiles(false, true, read)).rejects.toThrow("six");
+  await expect(withLibraryFiles(false, true, read)).rejects.toThrow("10");
   expect(read).not.toHaveBeenCalled();
   expect(deleted).toEqual([]);
 });

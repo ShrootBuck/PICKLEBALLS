@@ -2,7 +2,9 @@
 
 import { useSocial } from "@/components/social/social-provider";
 import { Progress } from "@/components/ui/progress";
+import { celebrating } from "@/lib/new-year";
 import { isCurrentDayTask } from "@/lib/task-policy";
+import { NewYear } from "./new-year";
 
 export function TodaySummary({ date }: { date: string }) {
   const { day, tasks: allTasks } = useSocial();
@@ -16,6 +18,7 @@ export function TodaySummary({ date }: { date: string }) {
   ).length;
   return (
     <header className="today-overview">
+      {celebrating(day) && <NewYear day={day} />}
       <div className="today-heading">
         <h1 className="page-title">{date}</h1>
       </div>

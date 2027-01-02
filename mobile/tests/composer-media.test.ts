@@ -41,7 +41,7 @@ test("iOS keeps picker copies for review and limits additions to the slots left"
   });
   const added = await chooseAttachments([first], false);
   expect(library).toHaveBeenLastCalledWith(
-    expect.objectContaining({ selectionLimit: 5, orderedSelection: true }),
+    expect.objectContaining({ selectionLimit: 9, orderedSelection: true }),
   );
   expect(added.map((item) => item.mimeType)).toEqual([
     "image/jpeg",

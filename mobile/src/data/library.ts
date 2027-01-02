@@ -2,7 +2,7 @@ import { File as LocalFile, Paths } from "expo-file-system";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { Platform } from "react-native";
 
-const attachmentLimit = 6;
+import { maxMediaCount } from "../../../lib/media-policy";
 
 // Keep picker copies alive until the upload or screenshot read has finished.
 export async function withLibraryFiles<T>(
@@ -16,7 +16,7 @@ export async function withLibraryFiles<T>(
     count: number;
   }) => Promise<T>,
 ): Promise<T[]> {
-  const limit = multiple ? attachmentLimit : 1;
+  const limit = multiple ? maxMediaCount : 1;
   const picked = await launchImageLibraryAsync({
     mediaTypes: photosOnly ? ["images"] : ["images", "videos"],
     allowsMultipleSelection: multiple,
@@ -31,7 +31,7 @@ export async function withLibraryFiles<T>(
     if (assets.length > limit)
       throw new Error(
         multiple
-          ? "Choose up to six attachments at a time."
+          ? `Choose up to ${maxMediaCount} attachments at a time.`
           : "Choose one attachment.",
       );
     const result: T[] = [];

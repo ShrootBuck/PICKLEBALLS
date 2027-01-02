@@ -2,7 +2,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { Camera, ImagePlus, Upload, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Image, Pressable, useWindowDimensions, View } from "react-native";
-import { maxMediaCount } from "../../../lib/media-policy";
+import { maxMediaCount, mediaHint } from "../../../lib/media-policy";
 import type { SocialTask } from "../../../lib/social-types";
 import {
   type Attachment,
@@ -299,9 +299,7 @@ export function ComposerMedia({
         </>
       )}
       <T color={c.muted} size={13}>
-        {full
-          ? "Remove an attachment to add another."
-          : "Up to 6 files. Photos up to 100 MB, videos up to 5 GB."}
+        {full ? "Remove an attachment to add another." : mediaHint}
       </T>
       <Notice message={media.error} />
       <Previews media={media} editable={!busy} />

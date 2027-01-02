@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { timelapseSchema } from "@/lib/timelapse-policy";
 
-export const maxMediaCount = 6;
+export const maxMediaCount = 10;
 export const maxPhotoBytes = 100 * 1024 * 1024;
-export const maxVideoBytes = 5 * 1024 * 1024 * 1024;
+export const maxVideoBytes = 10 * 1024 ** 3;
+export const mediaSizeHint = `Photos up to ${maxPhotoBytes / 1024 ** 2} MB, videos up to ${maxVideoBytes / 1024 ** 3} GB.`;
+export const mediaHint = `Up to ${maxMediaCount} files. ${mediaSizeHint}`;
 export const mediaPartBytes = 8 * 1024 * 1024;
 export const uploadLifetimeMs = 24 * 60 * 60 * 1000;
 export const mediaIdsSchema = z
@@ -41,7 +43,7 @@ export const uploadTicketSchema = z
     (v) =>
       v.sizeBytes <=
       (v.mimeType.startsWith("video/") ? maxVideoBytes : maxPhotoBytes),
-    "Photo must be at most 100 MB; video must be at most 5 GB.",
+    mediaSizeHint,
   );
 
 export function mediaMimeType(file: Pick<File, "name" | "type">) {

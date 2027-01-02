@@ -7,7 +7,9 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   maxMediaCount,
+  mediaHint,
   mediaMimeType,
+  mediaSizeHint,
   uploadTicketSchema,
 } from "@/lib/media-policy";
 import { cn } from "@/lib/utils";
@@ -56,12 +58,10 @@ export function MediaPicker({
           sizeBytes: file.size,
         }).success
       ) {
-        problems.push(
-          `${file.name} can't be attached. Use a photo or GIF up to 100 MB, or a video up to 5 GB.`,
-        );
+        problems.push(`${file.name} can't be attached. ${mediaSizeHint}`);
       } else if (next.length >= maxMediaCount) {
         problems.push(
-          "You can attach up to six files. Remove one to add another.",
+          `You can attach up to ${maxMediaCount} files. Remove one to add another.`,
         );
         break;
       } else {
@@ -167,8 +167,7 @@ export function MediaPicker({
         <Camera data-icon="inline-start" /> Take a photo
       </Button>
       <FieldDescription id={`${id}-help`} aria-live="polite">
-        {error ||
-          "Up to 6 files. Photos up to 100 MB, videos up to 5 GB. Keep this tab open while files upload."}
+        {error || `${mediaHint} Keep this tab open while files upload.`}
       </FieldDescription>
       <output className="text-xs text-muted-foreground">
         {files.length} of {maxMediaCount} attachments selected

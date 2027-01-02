@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   maxVideoBytes,
+  mediaIdsSchema,
   mediaMimeType,
   uploadTicketSchema,
 } from "@/lib/media-policy";
@@ -208,7 +209,23 @@ test("files upload together under one bar that only moves forward", async () => 
   }
 });
 
-test("video limits accept 5 GB exactly and normalize common camera/container extensions", () => {
+test("allow ten mixed attachments and keep photos at 100 MB", () => {
+  const ids = Array.from(
+    { length: 11 },
+    (_, i) => `${i % 2 ? "i" : "v"}_${crypto.randomUUID()}`,
+  );
+  expect(mediaIdsSchema.safeParse(ids.slice(0, 10)).success).toBe(true);
+  expect(mediaIdsSchema.safeParse(ids).success).toBe(false);
+  const photo = { mimeType: "image/jpeg", sizeBytes: 100 * 1024 ** 2 };
+  expect(uploadTicketSchema.safeParse(photo).success).toBe(true);
+  expect(
+    uploadTicketSchema.safeParse({ ...photo, sizeBytes: photo.sizeBytes + 1 })
+      .success,
+  ).toBe(false);
+});
+
+test("video limits accept 10 GB exactly and normalize common camera/container extensions", () => {
+  expect(maxVideoBytes).toBe(10 * 1024 ** 3);
   expect(
     uploadTicketSchema.safeParse({
       mimeType: "video/mp4",

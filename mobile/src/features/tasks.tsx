@@ -30,8 +30,10 @@ import {
   View,
 } from "react-native";
 import { searchFeelings } from "../../../lib/feelings";
+import { maxMediaCount, mediaHint } from "../../../lib/media-policy";
 import type { MobileToday } from "../../../lib/mobile-types";
 import { impacts, journalPrompts } from "../../../lib/mood";
+import { celebrating } from "../../../lib/new-year";
 import type {
   SocialRecurringTask,
   SocialTask,
@@ -73,6 +75,7 @@ import {
   useAccent,
   useTheme,
 } from "../ui/kit";
+import { NewYear } from "../ui/new-year";
 import { type Shortcut, Shortcuts } from "../ui/shortcuts";
 import { Skyline } from "../ui/skyline";
 import { MoodComposer, ProofComposer } from "./composers";
@@ -163,7 +166,7 @@ export function MediaPicker({
     <TimelapseAttach
       compact={compact || attached}
       recording={recording}
-      disabled={disabled || (multiple && value.length >= 6)}
+      disabled={disabled || (multiple && value.length >= maxMediaCount)}
       onAttach={(id) => {
         setError("");
         onChange(multiple ? [...value, id] : [id]);
@@ -202,6 +205,11 @@ export function MediaPicker({
             <View style={{ flexGrow: 1, flexBasis: 136 }}>{timelapse}</View>
           )}
         </View>
+      )}
+      {!compact && multiple && !photosOnly && (
+        <T color={c.muted} size={13}>
+          {mediaHint}
+        </T>
       )}
       <Notice message={error} />
     </View>
@@ -1071,6 +1079,7 @@ export function Today({ initialTask }: { initialTask?: string }) {
     <>
       <Notice message={error} />
       <PendingProofs />
+      {celebrating(data.day) && <NewYear day={data.day} />}
       <View
         style={{ flexDirection: wide ? "row" : "column", gap: wide ? 22 : 20 }}
       >

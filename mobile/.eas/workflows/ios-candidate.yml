@@ -21,6 +21,7 @@ on:
       - lib/task-policy.ts
       - lib/moderation-types.ts
       - lib/mood.ts
+      - lib/new-year.ts
       - lib/sign-in-providers.ts
       - lib/sleep.ts
       - lib/social-types.ts

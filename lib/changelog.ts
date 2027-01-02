@@ -8,6 +8,12 @@ export type ChangelogEntry = {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    timestamp: 1798848646962,
+    title: "More attachments and larger videos",
+    description:
+      "Attach up to 10 photos and videos in total to a check-in, proof, or reply. Each video can be up to 10 GB. Photos still have a 100 MB limit.",
+  },
+  {
     timestamp: 1798578265245,
     title: "Share sleep from Apple Health",
     description:

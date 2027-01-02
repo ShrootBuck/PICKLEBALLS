@@ -166,7 +166,7 @@ test("invalid attachment sets roll back all claims and leave proof reviewable", 
   }
   for (const mediaIds of [
     [valid, valid],
-    Array.from({ length: 7 }, () => `i_${randomUUID()}`),
+    Array.from({ length: 11 }, () => `i_${randomUUID()}`),
   ])
     await expect(
       reviewProof(posted.id, reviewer, circle, {

@@ -2,6 +2,7 @@ import { holdAppRefresh } from "@/lib/app-refresh";
 import {
   maxMediaCount,
   mediaMimeType,
+  mediaSizeHint,
   uploadTicketSchema,
 } from "@/lib/media-policy";
 import {
@@ -272,7 +273,9 @@ export async function uploadMedia(
       files.length >
         (options?.directConversationId ? maxMessageFiles : maxMediaCount)
     )
-      throw new Error("Choose one to six photos or videos.");
+      throw new Error(
+        `Choose between 1 and ${maxMediaCount} photos or videos.`,
+      );
     const scope = options?.directConversationId;
     const label = `Uploading ${describe(files, Boolean(scope))}`;
     // One bar for the whole batch, weighted by size, that never moves back.
@@ -324,7 +327,7 @@ export async function uploadMedia(
           throw new Error(
             scope
               ? "Attach up to 10 nonempty files, each at most 1 GB."
-              : "Use a photo or GIF up to 100 MB, or a video up to 5 GB.",
+              : mediaSizeHint,
           );
         const ticket = await jsonRequest(
           "/api/media",

@@ -328,8 +328,8 @@ test("check-ins accept optional media and reject invalid attachments", () => {
     [id, id],
     ["invalid"],
     Array.from(
-      { length: 7 },
-      (_, i) => `i_00000000-0000-0000-0000-00000000000${i}`,
+      { length: 11 },
+      (_, i) => `i_00000000-0000-0000-0000-${String(i).padStart(12, "0")}`,
     ),
   ]) {
     expect(moodCheckInSchema.safeParse({ valence: 0, mediaIds }).success).toBe(

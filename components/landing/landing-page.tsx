@@ -9,6 +9,7 @@ import {
   Paperclip,
   Users,
 } from "lucide-react";
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { GithubMark } from "@/components/github-mark";
 import {
@@ -300,13 +301,24 @@ export function LandingPage() {
                 <ArrowRight data-icon="inline-end" />
               </a>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">
-              Free to use, and{" "}
-              <a href={sourceRepositoryUrl} className="landing-source-link">
-                <GithubMark />
-                open source
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <a href="https://apps.apple.com/us/app/pickle-balls-task-circles/id6843584777">
+                <Image
+                  src="/app-store.svg"
+                  width={120}
+                  height={40}
+                  alt="Download Pickle Balls on the App Store"
+                  unoptimized
+                />
               </a>
-            </p>
+              <p className="text-xs text-muted-foreground">
+                Free to use, and{" "}
+                <a href={sourceRepositoryUrl} className="landing-source-link">
+                  <GithubMark />
+                  open source
+                </a>
+              </p>
+            </div>
           </div>
           <DayPreview />
         </section>

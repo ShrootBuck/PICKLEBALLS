@@ -1,7 +1,8 @@
 import {
   CompleteMultipartUploadCommand,
   HeadObjectCommand,
-  ListPartsCommand,
+  type Part,
+  paginateListParts,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -46,6 +47,19 @@ export async function signMediaPart(media: MediaUpload, part: number) {
   );
 }
 
+// A 10 GB video has 1,280 chunks. S3 returns at most 1,000 per page.
+async function listUploadParts(Key: string, UploadId: string) {
+  const { client, bucket } = r2();
+  const parts: Part[] = [];
+  for await (const page of paginateListParts(
+    { client, stopOnSameToken: true },
+    { Bucket: bucket, Key, UploadId },
+  )) {
+    if (page.Parts) parts.push(...page.Parts);
+  }
+  return parts;
+}
+
 // Read the manifest from storage, never trust sizes or ETags supplied by the browser.
 export async function completeMediaUpload(media: MediaUpload) {
   const { client, bucket } = r2();
@@ -63,17 +77,9 @@ export async function completeMediaUpload(media: MediaUpload) {
       throw error;
   }
   if (!media.uploadId) throw new DomainError("Upload not found.");
-  const listed = await client.send(
-    new ListPartsCommand({
-      ...input,
-      UploadId: media.uploadId,
-      MaxParts: 1000,
-    }),
-  );
-  const parts = listed.Parts ?? [];
+  const parts = await listUploadParts(media.objectKey, media.uploadId);
   const size = Number(media.sizeBytes);
   if (
-    listed.IsTruncated ||
     parts.length !== Math.ceil(size / mediaPartBytes) ||
     parts.some(
       (part, i) =>
@@ -130,17 +136,11 @@ export async function mediaUploadProgress(media: MediaUpload) {
       throw error;
   }
   if (!media.uploadId) return { finalized: false, parts: [] };
-  const result = await client.send(
-    new ListPartsCommand({
-      ...input,
-      UploadId: media.uploadId,
-      MaxParts: 1000,
-    }),
-  );
+  const parts = await listUploadParts(media.objectKey, media.uploadId);
   const size = Number(media.sizeBytes);
   return {
     finalized: false,
-    parts: (result.Parts ?? [])
+    parts: parts
       .filter((part) => {
         const n = part.PartNumber ?? 0;
         return (
