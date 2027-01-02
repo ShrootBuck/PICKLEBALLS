@@ -8,6 +8,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+# UI SDK
+
+Before using ui-sdk, follow the `ui-sdk` skill if installed and read
+`node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also
+search `node_modules/@ui-sdk/react/docs/core.md` by heading and read
+`rendering.md` in the same directory.
+
 # Copy
 
 Never use em dashes in copy. Use commas, colons, parentheses, or separate sentences instead.
