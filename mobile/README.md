@@ -18,6 +18,21 @@ The preview and store builds share a bundle ID. Installing one replaces the
 other on that iPhone. Register new preview phones with `eas device:create`,
 then refresh their ad hoc profile and rebuild or re-sign the preview.
 
+## Live updates
+
+One foreground WebSocket watches the signed-in session. On first connection,
+network change or resume, the client reconciles bootstrap and visible reads.
+A lost connection falls back to foreground reads while retrying. Hidden pages
+refresh when focused, and switching viewer or circle discards cached reads.
+Expo Observe records connection status and elapsed time in `realtime.connection`.
+For `realtime.sync`, time runs from the first queued hint to completion of the
+requested reads. This is a client measurement, not server-to-screen latency.
+Neither event includes content, request paths or account identifiers.
+
+The local `expo-task-proof` browser suite runs two simultaneous authenticated
+clients. It checks a live proof badge and verdict on opposite clients before
+reloading to confirm persistence.
+
 ## Candidate builds and updates
 
 The Expo GitHub integration uses `mobile` as its base directory. On a relevant

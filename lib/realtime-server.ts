@@ -2,9 +2,11 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
+import { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/lib/errors";
 import { LiveRefresh } from "@/lib/live-refresh";
 import { getPrisma } from "@/lib/prisma";
+import { queueRealtimeEvent } from "@/lib/realtime-batch";
 import {
   presenceChannel,
   presenceHeartbeatMs,
@@ -53,29 +55,38 @@ export class RealtimeHub {
   private presenceQueue = new LiveRefresh(
     async () => {
       const revision = this.presenceRevision;
-      await Promise.all(
-        [...this.listeners.keys()].map(async (viewerId) => {
-          const members = await getPrisma().membership.findMany({
-            where: { circle: { memberships: { some: { userId: viewerId } } } },
-            select: { userId: true },
-          });
-          if (!this.ready || revision !== this.presenceRevision) return;
-          const allowed = new Set([
-            viewerId,
-            ...members.map((member) => member.userId),
-          ]);
-          const snapshot = this.presence.snapshot();
-          const event: RealtimeEvent = {
-            type: "presence",
-            onlineUserIds: snapshot.onlineUserIds.filter((id) =>
-              allowed.has(id),
-            ),
-            idleUserIds: snapshot.idleUserIds.filter((id) => allowed.has(id)),
-          };
-          for (const listener of [...(this.listeners.get(viewerId) ?? [])])
-            listener(event);
-        }),
-      );
+      const viewers = [...this.listeners.keys()];
+      const snapshot = this.presence.snapshot();
+      const visible = [...snapshot.onlineUserIds, ...snapshot.idleUserIds];
+      // Resolve the active audience in one database read per burst, even
+      // when a group of phones reconnects together after a deployment.
+      const allowed = new Map(viewers.map((id) => [id, new Set([id])]));
+      if (visible.length && viewers.length) {
+        const pairs = await getPrisma().$queryRaw<
+          { viewer: string; peer: string }[]
+        >`
+          SELECT DISTINCT a."userId" AS viewer, b."userId" AS peer
+          FROM "Membership" a JOIN "Membership" b USING ("circleId")
+          WHERE a."userId" IN (${Prisma.join(viewers)})
+            AND b."userId" IN (${Prisma.join(visible)})
+            AND NOT EXISTS (
+              SELECT 1 FROM "UserBlock"
+              WHERE ("blockerId" = a."userId" AND "blockedId" = b."userId")
+                 OR ("blockerId" = b."userId" AND "blockedId" = a."userId")
+            )
+        `;
+        for (const { viewer, peer } of pairs) allowed.get(viewer)?.add(peer);
+      }
+      if (!this.ready || revision !== this.presenceRevision) return;
+      for (const [viewer, peers] of allowed) {
+        const event: RealtimeEvent = {
+          type: "presence",
+          onlineUserIds: snapshot.onlineUserIds.filter((id) => peers.has(id)),
+          idleUserIds: snapshot.idleUserIds.filter((id) => peers.has(id)),
+        };
+        for (const listener of [...(this.listeners.get(viewer) ?? [])])
+          listener(event);
+      }
     },
     () => this.ready && this.listeners.size > 0,
   );
@@ -148,7 +159,7 @@ export class RealtimeHub {
     client.on("error", disconnected);
     client.on("end", disconnected);
     client.on("notification", ({ channel, payload }) => {
-      if (!payload) return;
+      if (this.client !== client || !payload) return;
       try {
         if (channel === presenceChannel) {
           const parsed = presenceMessageSchema.safeParse(JSON.parse(payload));
@@ -167,7 +178,7 @@ export class RealtimeHub {
         }
         // Collapse transaction fan-out and worker progress bursts, without
         // dropping a second change that arrives while an audience lookup runs.
-        this.pending.set(JSON.stringify(envelope), envelope);
+        queueRealtimeEvent(this.pending, envelope);
         if (!this.flushTimer) {
           this.flushTimer = setTimeout(() => {
             this.flushTimer = undefined;
@@ -229,6 +240,7 @@ export class RealtimeHub {
     if (!this.listeners.size) return;
     // Check current membership for every batch, never trust a connection-time
     // snapshot after someone leaves or is removed from a circle.
+    const client = this.client;
     const members = await getPrisma().membership.findMany({
       where: {
         circleId: envelope.id,
@@ -236,6 +248,9 @@ export class RealtimeHub {
       },
       select: { userId: true },
     });
+    // A disconnected listener might finish this lookup after the next
+    // generation of sockets has already caught up.
+    if (!this.ready || this.client !== client) return;
     for (const { userId } of members)
       for (const listener of [...(this.listeners.get(userId) ?? [])])
         listener(

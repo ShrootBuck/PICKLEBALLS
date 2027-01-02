@@ -18,7 +18,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BannerSnapshot } from "../../../lib/banner-types";
-import { refetchVisible, useApp, useResource } from "../data/state";
+import { useApp, useResource } from "../data/state";
 import {
   Avatar,
   alpha,
@@ -314,7 +314,7 @@ export function Screen<T>({
 }) {
   const navigation = useNavigation();
   const { accent } = useTheme();
-  const { circle, reload, error } = useApp();
+  const { circle, reload, error, cache } = useApp();
   const network = useNetworkState();
   const { width } = useWindowDimensions();
   const safe = useSafeAreaInsets();
@@ -338,7 +338,7 @@ export function Screen<T>({
       onRefresh={async () => {
         setRefreshing(true);
         try {
-          await Promise.all([refetchVisible(), reload()]);
+          await Promise.all([cache.invalidate(), reload()]);
         } finally {
           setRefreshing(false);
         }
@@ -393,6 +393,14 @@ export function Screen<T>({
         {list ? (
           <FlatList
             {...common}
+            maintainVisibleContentPosition={
+              Platform.OS === "ios"
+                ? {
+                    minIndexForVisible: 1,
+                    autoscrollToTopThreshold: 60,
+                  }
+                : undefined
+            }
             data={list.data}
             keyExtractor={list.key}
             renderItem={({ item }) => list.render(item)}

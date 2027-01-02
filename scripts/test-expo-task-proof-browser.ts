@@ -12,6 +12,8 @@ const circleId = `workflow-${randomUUID()}`;
 const db = new Client({ connectionString: fixtureEnvironment.DATABASE_URL });
 // Screenshots stay outside the repository.
 const shots = "/private/tmp/pb-app-review";
+const connected = new Set<Page>();
+const changes = new Map<Page, number>();
 await db.connect();
 const browser = await launchFixtureBrowser();
 let active: Page | undefined;
@@ -40,7 +42,23 @@ async function enter(user: "you" | "eddie") {
     });
     return route.fulfill({ response: asset });
   });
+  // Metro dev sockets would otherwise queue behind a pending upgrade on Next.
+  // Leave the application's actual /api/realtime connection untouched.
+  await ctx.routeWebSocket(
+    (url) => ["/hot", "/message"].includes(url.pathname),
+    () => {},
+  );
   const page = await ctx.newPage();
+  page.on("websocket", (socket) => {
+    if (new URL(socket.url()).pathname !== "/api/realtime") return;
+    socket.on("framereceived", ({ payload }) => {
+      const frame = JSON.parse(payload.toString());
+      if (frame.type === "ready") connected.add(page);
+      if (frame.type === "refresh")
+        changes.set(page, (changes.get(page) ?? 0) + 1);
+    });
+    socket.on("close", () => connected.delete(page));
+  });
   page.on("pageerror", (error) => console.error("Page error:", error.message));
   page.on("console", (message) => {
     if (message.type() === "error") console.error(message.text().slice(0, 250));
@@ -65,6 +83,10 @@ try {
   const owner = await enter("you");
   active = owner;
   await owner.goto(app);
+  // Both sessions must already be watching when proof is posted.
+  const peer = await enter("eddie");
+  await peer.goto(app);
+  await peer.getByRole("button", { name: "New task", exact: true }).waitFor();
   await owner.getByRole("button", { name: "New task", exact: true }).click();
   await owner
     .getByRole("textbox", { name: "Task", exact: true })
@@ -87,11 +109,32 @@ try {
     .getByRole("textbox", { name: "Note (optional)" })
     .fill("The highlight and shadow passes are complete.");
   await owner.screenshot({ path: `${shots}/expo-task-proof-phone.png` });
+  assert.ok(
+    connected.has(peer) && connected.has(owner),
+    "Both sockets must have received ready",
+  );
+  assert.equal(
+    await peer.getByText("Review 1 post", { exact: true }).count(),
+    0,
+  );
+  const peerChanges = changes.get(peer) ?? 0;
   const submitResponse = owner.waitForResponse(
     (r) => r.url().includes("/proof") && r.request().method() === "POST",
   );
   await owner.getByRole("button", { name: "Submit proof" }).click();
   assert.ok((await submitResponse).ok());
+  const submitted = Date.now();
+  await peer
+    .getByText("Review 1 post", { exact: true })
+    .waitFor({ timeout: 10000 });
+  assert.ok(
+    (changes.get(peer) ?? 0) > peerChanges,
+    "Peer missed live proof notification",
+  );
+  console.log(
+    "Proof response to peer review badge (ms)",
+    Date.now() - submitted,
+  );
   await owner
     .getByRole("button", { name: "Your profile", exact: true })
     .click();
@@ -107,9 +150,14 @@ try {
     .getByText("The highlight and shadow passes are complete.", { exact: true })
     .filter({ visible: true })
     .waitFor();
-  const peer = await enter("eddie");
+  await owner.getByRole("tab", { name: "Tasks", exact: true }).click();
+  await owner
+    .getByRole("button", {
+      name: "Finish the pink glass study, In review",
+      exact: true,
+    })
+    .waitFor();
   active = peer;
-  await peer.goto(app);
   await peer.getByText("Review 1 post", { exact: true }).click();
   await peer
     .getByRole("button", { name: "Review", exact: true })
@@ -119,11 +167,29 @@ try {
   await peer
     .getByRole("textbox", { name: "Why it checks out" })
     .fill("Both passes are visible in the submitted image.");
+  const ownerChanges = changes.get(owner) ?? 0;
   const verdict = peer.waitForResponse(
     (r) => r.url().includes("/post-reviews") && r.request().method() === "POST",
   );
   await peer.getByRole("button", { name: "Approve post", exact: true }).click();
   assert.ok((await verdict).ok());
+  const reviewed = Date.now();
+  active = owner;
+  await owner
+    .getByRole("button", {
+      name: "Finish the pink glass study, Verified",
+      exact: true,
+    })
+    .waitFor({ timeout: 10000 });
+  assert.ok(
+    (changes.get(owner) ?? 0) > ownerChanges,
+    "Owner missed live verdict notification",
+  );
+  console.log("Approval response to owner tasks (ms)", Date.now() - reviewed);
+  await owner.screenshot({ path: `${shots}/expo-live-approval.png` });
+  await owner.setViewportSize({ width: 1280, height: 850 });
+  await owner.screenshot({ path: `${shots}/expo-live-desktop.png` });
+  active = peer;
   const persisted = await db.query(
     'SELECT t.status, p."mediaIds", r."reviewerId", r.decision FROM "Commitment" t JOIN "TaskProof" tp ON tp."commitmentId"=t.id JOIN "Post" p ON p.id=tp.id JOIN "PostApproval" r ON r."postId"=p.id WHERE t."circleId"=$1',
     [circleId],

@@ -10,7 +10,7 @@ import {
 import { useState } from "react";
 import { View } from "react-native";
 import type { SocialMember } from "../../../lib/social-types";
-import { invalidate, useApp, useResource } from "../data/state";
+import { useApp, useResource } from "../data/state";
 import { timelapseSupported } from "../data/timelapses";
 import {
   Avatar,
@@ -161,6 +161,7 @@ export function Profile({ id }: { id?: string }) {
 
 // Isolate a render failure in a profile or one of its posts from the other tabs.
 export function ProfileError({ retry }: ErrorBoundaryProps) {
+  const { cache } = useApp();
   return (
     <Screen title="Profile">
       <Empty
@@ -171,7 +172,7 @@ export function ProfileError({ retry }: ErrorBoundaryProps) {
             label="Try again"
             kind="primary"
             onPress={() => {
-              invalidate();
+              cache.invalidate();
               void retry();
             }}
           />

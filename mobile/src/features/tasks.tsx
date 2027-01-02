@@ -38,7 +38,6 @@ import type {
   SocialRecurringTask,
   SocialTask,
 } from "../../../lib/social-types";
-import type { StreakView } from "../../../lib/streak-policy";
 import { canSubmitProof } from "../../../lib/task-policy";
 import {
   browserTimeZone,
@@ -49,7 +48,13 @@ import {
 } from "../../../lib/time";
 import { pickMedia } from "../data/attachments";
 import { markTaskListInteractive } from "../data/observe";
-import { invalidatePath, useAction, useApp, useResource } from "../data/state";
+import { patchOnSave, type SavedTask, saveTask } from "../data/optimistic";
+import {
+  useAction,
+  useApp,
+  useResource,
+  useVisibleInterval,
+} from "../data/state";
 import { timelapseSupported } from "../data/timelapses";
 import { taskDue, taskState, todayPlan } from "../data/today";
 import {
@@ -298,11 +303,13 @@ function TaskForm({
   repeat?: SocialRecurringTask;
   close: () => void;
 }) {
-  const { circle } = useApp();
+  const { circle, cache } = useApp();
   const a = useAction();
-  const [title, setTitle] = useState(task?.title ?? repeat?.title ?? ""),
+  const [titleDraft, setTitle] = useState<string>(),
     [repeating, setRepeating] = useState(!!repeat),
-    [days, setDays] = useState(repeat?.weekdays ?? [1, 2, 3, 4, 5]);
+    [daysDraft, setDays] = useState<number[]>();
+  const days = daysDraft ?? repeat?.weekdays ?? [1, 2, 3, 4, 5];
+  const title = titleDraft ?? task?.title ?? repeat?.title ?? "";
   const [dueDay, setDueDay] = useState("");
   const [remove, setRemove] = useState(false);
   const path = repeat
@@ -364,12 +371,23 @@ function TaskForm({
           disabled={!title.trim() || a.busy || (repeating && !days.length)}
           onPress={() =>
             a.run(async () => {
-              await a.mutate(path, task || repeat ? "PATCH" : "POST", {
-                title,
-                circleId: circle?.id,
-                ...(repeating ? { weekdays: days } : {}),
-                ...(!task && !repeating && dueDay ? { dueDay } : {}),
-              });
+              const commit = patchOnSave<MobileToday>(
+                cache,
+                "/api/mobile/today",
+              );
+              const result = await a.mutate<{ task?: SavedTask }>(
+                path,
+                task || repeat ? "PATCH" : "POST",
+                {
+                  title,
+                  circleId: circle?.id,
+                  ...(repeating ? { weekdays: days } : {}),
+                  ...(!task && !repeating && dueDay ? { dueDay } : {}),
+                },
+              );
+              const saved = result.task;
+              if (!repeating && saved)
+                commit((today) => saveTask(today, saved, !task));
               close();
             })
           }
@@ -1040,8 +1058,10 @@ export function Today({ initialTask }: { initialTask?: string }) {
   const [form, setForm] = useState<"new" | "mood" | "recurring" | null>(null);
   const [taskId, setTask] = useState(initialTask);
   const [showEarlier, setShowEarlier] = useState(false);
-  const [repeat, setRepeat] = useState<SocialRecurringTask>();
-  const [log, setLog] = useState<StreakView>();
+  const [repeatId, setRepeat] = useState<string>();
+  const [logId, setLog] = useState<string>();
+  const repeat = data?.recurring.find((item) => item.id === repeatId);
+  const log = data?.streaks.find((item) => item.id === logId);
   useEffect(() => setTask(initialTask), [initialTask]);
   const { width } = useWindowDimensions();
   const wide = width >= 850;
@@ -1179,7 +1199,7 @@ export function Today({ initialTask }: { initialTask?: string }) {
                         compact
                         selected
                         label={streak.kind === "QUIT" ? "Slip" : "Log"}
-                        onPress={() => setLog(streak)}
+                        onPress={() => setLog(streak.id)}
                       />
                     }
                   />
@@ -1237,7 +1257,7 @@ export function Today({ initialTask }: { initialTask?: string }) {
                 }
                 onPress={() => {
                   setForm(null);
-                  setRepeat(item);
+                  setRepeat(item.id);
                 }}
               />
             ))}
@@ -1268,6 +1288,7 @@ export function Today({ initialTask }: { initialTask?: string }) {
 const quietMs = 1500;
 
 function PendingProofs() {
+  const { cache, live } = useApp();
   const { data } = useResource<{
     pending: {
       id: string;
@@ -1280,12 +1301,11 @@ function PendingProofs() {
   const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const processing = data?.pending.some((item) => !item.proofId && !item.error);
-  // Only this list is polled while a video is processing.
-  useEffect(() => {
-    if (!processing) return;
-    const timer = setInterval(() => invalidatePath("/api/media/pending"), 4000);
-    return () => clearInterval(timer);
-  }, [processing]);
+  // Media events normally advance progress. Poll only as a visible fallback.
+  useVisibleInterval(
+    () => cache.invalidatePath("/api/media/pending"),
+    processing ? (live ? 15_000 : 4_000) : null,
+  );
   useEffect(() => {
     for (const item of data?.pending ?? [])
       if (!item.proofId && !item.error && !timers.current.has(item.id))

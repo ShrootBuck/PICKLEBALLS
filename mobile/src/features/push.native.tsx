@@ -9,7 +9,7 @@ import { AppState, Linking, Platform } from "react-native";
 
 import { request } from "../data/api";
 import { notificationPath } from "../data/notification-path";
-import { invalidate, useAction, useApp } from "../data/state";
+import { useAction, useApp } from "../data/state";
 import { Button, c, go, Notice, T } from "../ui/kit";
 
 const storageKey = "pb.push.installation";
@@ -173,10 +173,11 @@ export function PushSettings() {
 }
 
 export function PushEvents() {
-  const { boot, select } = useApp();
+  const { boot, select, cache, updates } = useApp();
   const navigationKey = useRootNavigationState()?.key;
   const viewerId = boot?.viewer?.id;
   const lastHandled = useRef("");
+  const switching = useRef("");
   const [response, setResponse] =
     useState<Notifications.NotificationResponse | null>(null);
   useEffect(() => {
@@ -213,39 +214,71 @@ export function PushEvents() {
     };
   }, [viewerId]);
   useEffect(() => {
+    if (!binarySupportsPush || !viewerId) return;
+    const sub = Notifications.addNotificationReceivedListener(
+      (notification) => {
+        if (AppState.currentState !== "active") return;
+        const data = notification.request.content.data;
+        if (data?.recipientId !== viewerId) return;
+        const path = notificationPath(data.url);
+        const circle = new URL(
+          path,
+          "https://pickle-balls.com",
+        ).searchParams.get("circle");
+        updates.push(circle ?? undefined);
+      },
+    );
+    return () => sub.remove();
+  }, [viewerId, updates]);
+  useEffect(() => {
     if (!response || !boot || !navigationKey) return;
     const { request: received } = response.notification;
     if (lastHandled.current === received.identifier) return;
-    lastHandled.current = received.identifier;
-    Notifications.clearLastNotificationResponse();
+    const finish = () => {
+      lastHandled.current = received.identifier;
+      Notifications.clearLastNotificationResponse();
+    };
     const data = received.content.data ?? {};
     if (
       !viewerId ||
       data.recipientId !== viewerId ||
       response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER
     )
-      return;
+      return finish();
     const path = notificationPath(data.url);
     const url = new URL(path, "https://pickle-balls.com");
-    if (url.origin !== "https://pickle-balls.com") return;
+    if (url.origin !== "https://pickle-balls.com") return finish();
     const circle = url.searchParams.get("circle");
-    if (circle && !boot.circles.some((item) => item.id === circle)) return;
-    void (async () => {
-      if (circle && circle !== boot.activeId) await select(circle);
-      if (typeof data.notificationId === "string") {
-        await request(
-          `/api/notifications/${encodeURIComponent(data.notificationId)}`,
-          {
-            method: "PATCH",
-            circle,
-            body: { read: true },
-          },
-        )
-          .then(() => invalidate(["notifications"]))
-          .catch(() => {});
+    if (circle && circle !== boot.activeId) {
+      if (!boot.circles.some((item) => item.id === circle)) return finish();
+      // Let the keyed native tabs mount before navigating or marking read.
+      // A reconnect can also refresh bootstrap while the selection is pending.
+      if (switching.current !== received.identifier) {
+        switching.current = received.identifier;
+        void select(circle).catch(() => {
+          if (switching.current === received.identifier) {
+            finish();
+            go("/notifications");
+          }
+        });
       }
-      go(path);
-    })().catch(() => go("/notifications"));
-  }, [response, boot, navigationKey, viewerId, select]);
+      return;
+    }
+    switching.current = "";
+    finish();
+    go(path);
+    if (typeof data.notificationId === "string") {
+      void request(
+        `/api/notifications/${encodeURIComponent(data.notificationId)}`,
+        {
+          method: "PATCH",
+          circle,
+          body: { read: true },
+        },
+      )
+        .then(() => cache.invalidate(["notifications"]))
+        .catch(() => {});
+    }
+  }, [response, boot, navigationKey, viewerId, select, cache]);
   return null;
 }

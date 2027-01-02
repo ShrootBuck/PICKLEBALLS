@@ -12,6 +12,7 @@ export const realtimeResources = [
   "sleep",
   "circles",
   "activity",
+  "moderation",
 ] as const;
 export type RealtimeResource = (typeof realtimeResources)[number];
 
@@ -35,6 +36,8 @@ export function refreshesRoute(pathname: string, event: RealtimeEvent) {
   // These also supply shared navigation/task controls in DashboardShell.
   if (affects(event, "tasks", "circles", "profile", "screen-time")) return true;
   if (pathname.startsWith("/superadmin")) return true;
+  if (pathname === "/safety")
+    return affects(event, "moderation", "comments", "feed");
   if (pathname.startsWith("/streaks")) return affects(event, "streaks");
   if (pathname === "/sleep") return affects(event, "sleep");
   if (pathname === "/screen-time") return affects(event, "screen-time");

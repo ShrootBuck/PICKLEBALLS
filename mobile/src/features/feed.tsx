@@ -35,15 +35,23 @@ import {
   type TimelapseSession,
 } from "../../../lib/timelapse-policy";
 import { apiOrigin, credentials, knownCredentials } from "../data/api";
-import { feedPosts } from "../data/feed";
 import {
-  invalidatePath,
-  patchCache,
-  useAction,
-  useApp,
-  useResource,
-  useResources,
-} from "../data/state";
+  discussionReplies,
+  feedPosts,
+  olderReplies,
+  pageBoundary,
+  type Reply,
+  type ReplyPage,
+} from "../data/feed";
+import {
+  addReply,
+  applyVerdict,
+  optimisticLike,
+  patchOnSave,
+  type SavedReply,
+  type VerdictResult,
+} from "../data/optimistic";
+import { useAction, useApp, useResource, useResources } from "../data/state";
 import {
   Avatar,
   Badge,
@@ -184,26 +192,32 @@ function Attachment({
   const { circle } = useApp();
   const [headers, setHeaders] = useState(() => knownCredentials(circle?.id)),
     [failed, setFailed] = useState(false),
+    [retry, setRetry] = useState(0),
     [expanded, setExpanded] = useState(false);
   useEffect(() => {
     let live = true;
-    void credentials(circle?.id).then((value) => {
-      if (live)
-        setHeaders((prior) =>
-          prior?.Cookie === value.Cookie &&
-          prior?.["x-pb-circle"] === value["x-pb-circle"]
-            ? prior
-            : value,
-        );
-    });
+    if (retry) setFailed(false);
+    void credentials(circle?.id).then(
+      (value) => {
+        if (live)
+          setHeaders((prior) =>
+            prior?.Cookie === value.Cookie &&
+            prior?.["x-pb-circle"] === value["x-pb-circle"]
+              ? prior
+              : value,
+          );
+      },
+      () => {
+        if (live) setFailed(true);
+      },
+    );
     return () => {
       live = false;
     };
-  }, [circle?.id]);
+  }, [circle?.id, retry]);
   const uri = reportId
     ? `${apiOrigin}/api/moderation/media/${reportId}/${id}`
     : `${apiOrigin}/api/media/${encodeURIComponent(id)}`;
-  if (!headers) return <ActivityIndicator />;
   if (failed)
     return (
       <Row
@@ -211,9 +225,10 @@ function Attachment({
         detail="Tap to try again."
         icon={ImageOff}
         color={c.muted}
-        onPress={() => setFailed(false)}
+        onPress={() => setRetry((n) => n + 1)}
       />
     );
+  if (!headers) return <ActivityIndicator />;
   return id.startsWith("v_") ? (
     <Video
       active={active}
@@ -624,28 +639,8 @@ const kindLabel = (kind: FeedPost["kind"]) =>
       : kind === "streak"
         ? "Streak"
         : "Screen time";
-/** Updates one post everywhere it is cached: feed pages and its own page. */
-function patchPost(post: FeedPost, update: (post: FeedPost) => FeedPost) {
-  const same = (item: FeedPost) =>
-    item.kind === post.kind && item.id === post.id;
-  patchCache(
-    (path) =>
-      path.startsWith("/api/feed") || path.startsWith("/api/mobile/post"),
-    (data) => {
-      const page = data as Partial<FeedPage> & Partial<FeedPost>;
-      if (Array.isArray(page.items)) {
-        if (!page.items.some(same)) return data;
-        return {
-          ...page,
-          items: page.items.map((item) => (same(item) ? update(item) : item)),
-        };
-      }
-      return same(data as FeedPost) ? update(data as FeedPost) : data;
-    },
-  );
-}
 function Post({ post, detail = false }: { post: FeedPost; detail?: boolean }) {
-  const { boot, circle } = useApp();
+  const { boot, circle, cache } = useApp();
   const a = useAction();
   const [likes, setLikes] = useState(false),
     [remove, setRemove] = useState(false);
@@ -653,22 +648,17 @@ function Post({ post, detail = false }: { post: FeedPost; detail?: boolean }) {
   const like = () => {
     if (a.busy) return;
     const liked = !post.likedByMe;
-    const apply = (value: boolean) =>
-      patchPost(post, (item) => ({
-        ...item,
-        likedByMe: value,
-        likeCount: Math.max(0, item.likeCount + (value ? 1 : -1)),
-      }));
-    apply(liked);
+    let undo: (() => void) | undefined;
     void a.run(
       async () => {
+        undo = optimisticLike(cache, post, liked);
         await a.mutate("/api/likes", "PUT", {
           targetType: "POST",
           targetId: post.id,
           liked,
         });
       },
-      () => apply(!liked),
+      () => undo?.(),
     );
   };
   const open = () => go(`/posts/${post.kind}/${post.id}`);
@@ -822,54 +812,83 @@ function Post({ post, detail = false }: { post: FeedPost; detail?: boolean }) {
     </Card>
   );
 }
-/**
- * The feed's pages, loaded as the reader nears the end. Every loaded page
- * stays cached, so going back to the feed lands where it was.
- */
-export function useFeed(query: string | null) {
-  const { circle } = useApp();
-  const key = JSON.stringify([circle?.id, query]);
+// Repair changing page boundaries without discarding the rest of the list.
+// Keep the current page mounted while its replacement loads so active media,
+// sheets and comment drafts survive a refresh.
+function usePaged<T>(
+  base: string | null,
+  param: "cursor" | "before",
+  nextCursor: (page: T) => string | null,
+) {
+  const { cache } = useApp();
   const [pagination, setPagination] = useState<{
-    key: string;
+    base: string | null;
     cursors: string[];
-  }>({ key, cursors: [] });
-  const cursors = pagination.key === key ? pagination.cursors : [];
+  }>({ base, cursors: [] });
+  const cursors = pagination.base === base ? pagination.cursors : [];
   useEffect(() => {
     const subscription = DeviceEventEmitter.addListener(
       "moderation-changed",
-      () => setPagination({ key, cursors: [] }),
+      () => setPagination({ base, cursors: [] }),
     );
     return () => subscription.remove();
-  }, [key]);
-  const paths =
-    query === null
-      ? [null]
-      : [
-          `/api/feed?${query}`,
-          ...cursors.map(
-            (cursor) =>
-              `/api/feed?${query}&cursor=${encodeURIComponent(cursor)}`,
-          ),
-        ];
-  const pages = useResources<FeedPage>(paths);
-  const posts = feedPosts(pages.map((page) => page.data));
+  }, [base]);
+  const path = (cursor: string) =>
+    `${base}&${param}=${encodeURIComponent(cursor)}`;
+  const paths = [base, ...cursors.map(path)];
+  const pages = useResources<T>(paths);
+  const boundary = pageBoundary(cursors, pages, nextCursor);
+  const index = boundary?.index;
+  const cursor = boundary?.cursor;
+  const replacementPath = cursor ? path(cursor) : null;
+  const replacement = useResource<T>(replacementPath);
+  const ready =
+    !!replacement.data && !replacement.loading && !replacement.error;
+  useEffect(() => {
+    if (index === undefined || (cursor && !ready)) return;
+    setPagination((current) => {
+      if (current.base !== base || current.cursors.length <= index)
+        return current;
+      const changed = current.cursors.slice(0, index);
+      if (cursor)
+        changed.push(
+          cursor,
+          ...current.cursors.slice(index + 1).filter((key) => key !== cursor),
+        );
+      return { base, cursors: changed };
+    });
+  }, [index, cursor, base, ready]);
   const last = pages[pages.length - 1];
-  const next = last.data?.nextCursor ?? null;
+  const next = last.data ? nextCursor(last.data) : null;
+  const failed = pages.findIndex((page, index) => index > 0 && !!page.error);
+  const pageError = replacement.error ?? pages[failed]?.error;
   return {
-    posts,
-    ready: !!pages[0].data,
-    error: pages[0].error,
-    pageError: cursors.length ? last.error : undefined,
-    loadingMore: cursors.length > 0 && !last.data && !last.error,
-    hasMore: !!next,
+    pages,
+    pageError,
+    loadingMore: cursors.length > 0 && !last.data && !pageError,
+    hasMore: !!next || !!boundary,
     retry: () => {
-      const path = paths.at(-1);
-      if (path) invalidatePath(path);
+      const retryPath = replacement.error ? replacementPath : paths[failed];
+      if (retryPath) void cache.invalidatePath(retryPath);
     },
     more: () => {
-      if (!next || !last.data || cursors.includes(next)) return;
-      setPagination({ key, cursors: [...cursors, next] });
+      if (!next || boundary || pageError || cursors.includes(next)) return;
+      setPagination({ base, cursors: [...cursors, next] });
     },
+  };
+}
+
+export function useFeed(query: string | null) {
+  const { pages, ...pagination } = usePaged<FeedPage>(
+    query === null ? null : `/api/feed?${query}`,
+    "cursor",
+    (page) => page.nextCursor,
+  );
+  return {
+    ...pagination,
+    posts: feedPosts(pages.map((page) => page.data)),
+    ready: !!pages[0].data,
+    error: pages[0].error,
   };
 }
 /** The list half of a feed page, for `Screen`. */
@@ -922,19 +941,8 @@ export function feedList(
     ) : undefined,
   };
 }
-type Reply = {
-  id: string;
-  body: string;
-  author: SocialAuthor;
-  createdAt: string;
-  updatedAt?: string;
-  mediaIds: string[];
-  likedByMe: boolean;
-  likeCount: number;
-  reviewDecision?: "APPROVED" | "CHALLENGED" | null;
-};
 function ReplyRow({ reply }: { reply: Reply }) {
-  const { boot, circle } = useApp();
+  const { boot, circle, cache } = useApp();
   const a = useAction();
   const [mode, setMode] = useState<"edit" | "delete" | null>(null);
   const [body, setBody] = useState(reply.body);
@@ -956,36 +964,17 @@ function ReplyRow({ reply }: { reply: Reply }) {
   const like = () => {
     if (a.busy) return;
     const liked = !reply.likedByMe;
-    const apply = (value: boolean) =>
-      patchCache(
-        (path) => path.startsWith("/api/replies"),
-        (data) => {
-          const page = data as { replies?: Reply[] };
-          const swap = (rows?: Reply[]) =>
-            rows?.map((row) =>
-              row.id === reply.id
-                ? {
-                    ...row,
-                    likedByMe: value,
-                    likeCount: Math.max(0, row.likeCount + (value ? 1 : -1)),
-                  }
-                : row,
-            );
-          return page.replies?.some((row) => row.id === reply.id)
-            ? { ...page, replies: swap(page.replies) }
-            : data;
-        },
-      );
-    apply(liked);
+    let undo: (() => void) | undefined;
     void a.run(
       async () => {
+        undo = optimisticLike(cache, reply, liked);
         await a.mutate("/api/likes", "PUT", {
           targetType: "REPLY",
           targetId: reply.id,
           liked,
         });
       },
-      () => apply(!liked),
+      () => undo?.(),
     );
   };
   return (
@@ -1146,68 +1135,31 @@ export function Discussion({
   post?: FeedPost;
 }) {
   const base = `/api/replies?targetType=${type}&targetId=${encodeURIComponent(id)}`;
-  const [befores, setBefores] = useState<string[]>([]);
-  useEffect(() => {
-    const subscription = DeviceEventEmitter.addListener(
-      "moderation-changed",
-      () => setBefores([]),
-    );
-    return () => subscription.remove();
-  }, []);
-  useEffect(() => {
-    void base;
-    setBefores([]);
-  }, [base]);
-  const [first, ...pages] = useResources<{
-    replies: Reply[];
-    hasMore: boolean;
-  }>([base, ...befores.map((before) => `${base}&before=${before}`)]);
-  const data = first.data;
-  // The API returns newest first, both within and across pages.
-  const replies = [
-    ...new Map(
-      [first, ...pages]
-        .flatMap((page) => page.data?.replies ?? [])
-        .map((row) => [row.id, row]),
-    ).values(),
-  ].reverse();
-  const last = pages.at(-1) ?? first;
-  const older = befores.at(-1);
+  const { pages, pageError, loadingMore, hasMore, more, retry } =
+    usePaged<ReplyPage>(base, "before", olderReplies);
+  const first = pages[0];
+  const replies = discussionReplies(pages.map((page) => page.data));
   return (
     <>
-      {post?.canReview && <Verdict post={post} id={id} />}
+      {post?.canReview && <Verdict key={id} post={post} id={id} />}
       <Section title="Conversation">
-        {!data ? (
+        {!first.data ? (
           <Loading error={first.error} />
         ) : (
           <>
-            {last.data?.hasMore && (
-              <Button
-                kind="plain"
-                label="Show older comments"
-                onPress={() => {
-                  const oldest = replies[0]?.id;
-                  if (oldest && !befores.includes(oldest))
-                    setBefores([...befores, oldest]);
-                }}
+            {pageError ? (
+              <View style={{ gap: 8 }}>
+                <Notice message={pageError} />
+                <Button label="Retry older comments" onPress={retry} />
+              </View>
+            ) : loadingMore ? (
+              <ActivityIndicator
+                accessibilityLabel="Loading older comments"
+                color={c.muted}
               />
-            )}
-            {older &&
-              !last.data &&
-              (last.error ? (
-                <View style={{ gap: 8 }}>
-                  <Notice message={last.error} />
-                  <Button
-                    label="Retry older comments"
-                    onPress={() => invalidatePath(`${base}&before=${older}`)}
-                  />
-                </View>
-              ) : (
-                <ActivityIndicator
-                  accessibilityLabel="Loading older comments"
-                  color={c.muted}
-                />
-              ))}
+            ) : hasMore ? (
+              <Button kind="plain" label="Show older comments" onPress={more} />
+            ) : null}
             {replies.length ? (
               <Card list>
                 {replies.map((reply) => (
@@ -1221,13 +1173,22 @@ export function Discussion({
             )}
           </>
         )}
-        <Composer type={type} id={id} />
+        <Composer key={base} type={type} id={id} base={base} />
       </Section>
     </>
   );
 }
-function Composer({ type, id }: { type: string; id: string }) {
+function Composer({
+  type,
+  id,
+  base,
+}: {
+  type: string;
+  id: string;
+  base: string;
+}) {
   const a = useAction();
+  const { cache } = useApp();
   const [uploading, setUploading] = useState(false);
   const [body, setBody] = useState(""),
     [ids, setIds] = useState<string[]>([]);
@@ -1257,13 +1218,19 @@ function Composer({ type, id }: { type: string; id: string }) {
         disabled={a.busy || uploading || (!body.trim() && !ids.length)}
         onPress={() =>
           a.run(async () => {
-            await a.mutate("/api/replies", "POST", {
-              targetType: type,
-              targetId: id,
-              body,
-              mediaIds: ids,
-            });
-            setBody("");
+            const commit = patchOnSave<ReplyPage>(cache, base);
+            const { reply } = await a.mutate<{ reply: SavedReply }>(
+              "/api/replies",
+              "POST",
+              {
+                targetType: type,
+                targetId: id,
+                body,
+                mediaIds: ids,
+              },
+            );
+            commit((page) => addReply(page, reply));
+            setBody((current) => (current === body ? "" : current));
             setIds([]);
           })
         }
@@ -1274,6 +1241,8 @@ function Composer({ type, id }: { type: string; id: string }) {
 /** A reviewer's approve-or-challenge decision, above the conversation. */
 function Verdict({ post, id }: { post: FeedPost; id: string }) {
   const a = useAction();
+  const { cache } = useApp();
+  const [revision, setRevision] = useState(post.approvalRevision);
   const [uploading, setUploading] = useState(false);
   const [body, setBody] = useState(""),
     [ids, setIds] = useState<string[]>([]),
@@ -1328,15 +1297,25 @@ function Verdict({ post, id }: { post: FeedPost; id: string }) {
         disabled={a.busy || uploading || !body.trim()}
         onPress={() =>
           a.run(async () => {
-            const note = body;
-            await a.mutate("/api/post-reviews", "POST", {
-              id,
-              revision: post.approvalRevision,
-              note,
-              decision,
-              mediaIds: ids,
-            });
-            setBody("");
+            if (revision !== post.approvalRevision) {
+              setRevision(post.approvalRevision);
+              throw new Error(
+                "This post changed. Check the new version before sending your verdict.",
+              );
+            }
+            const result = await a.mutate<VerdictResult>(
+              "/api/post-reviews",
+              "POST",
+              {
+                id,
+                revision,
+                note: body,
+                decision,
+                mediaIds: ids,
+              },
+            );
+            applyVerdict(cache, post, result);
+            setBody((current) => (current === body ? "" : current));
             setIds([]);
           })
         }

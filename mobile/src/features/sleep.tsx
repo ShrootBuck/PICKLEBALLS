@@ -18,7 +18,7 @@ import {
 import { shiftDateKey } from "../../../lib/time";
 import { sleepDevice } from "../../modules/pickle-sleep";
 import { apiOrigin } from "../data/api";
-import { invalidatePath, useAction, useApp, useResource } from "../data/state";
+import { useAction, useApp, useResource } from "../data/state";
 import {
   Avatar,
   Button,
@@ -349,7 +349,7 @@ function SessionChart({ session }: { session: SleepSession }) {
 }
 
 export function Sleep() {
-  const { circle } = useApp();
+  const { circle, cache } = useApp();
   const { accent } = useTheme();
   const [day, change] = useState("");
   const [member, select] = useState("");
@@ -361,7 +361,10 @@ export function Sleep() {
         title="Couldn’t open Sleep"
         detail={error}
         action={
-          <Button label="Retry" onPress={() => invalidatePath(endpoint)} />
+          <Button
+            label="Retry"
+            onPress={() => cache.invalidatePath(endpoint)}
+          />
         }
       />
     ) : (

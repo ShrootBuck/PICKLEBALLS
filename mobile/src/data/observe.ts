@@ -61,3 +61,21 @@ export function markTaskListInteractive() {
 export function reportTaskListError() {
   bestEffort(() => observe?.reportError("Task list request failed"));
 }
+
+// Fixed labels and times only. Never log server messages, routes, IDs or data.
+export function reportConnection(status: string, elapsedMs: number) {
+  if (status !== "live" && status !== "retry") return;
+  bestEffort(() =>
+    observe?.logEvent("realtime.connection", {
+      attributes: { status, elapsedMs },
+    }),
+  );
+}
+
+export function reportSync(reason: string, elapsedMs: number, reads: number) {
+  bestEffort(() =>
+    observe?.logEvent("realtime.sync", {
+      attributes: { reason, elapsedMs, reads },
+    }),
+  );
+}

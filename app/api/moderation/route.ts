@@ -6,6 +6,7 @@ import {
   moderationTarget,
   safetyState,
 } from "@/lib/moderation";
+import { blockChanged, reportsChanged } from "@/lib/moderation-realtime";
 import { moderationKinds, reportReasons } from "@/lib/moderation-types";
 import { getPrisma } from "@/lib/prisma";
 import { limitAction } from "@/lib/rate-limit";
@@ -61,32 +62,28 @@ export async function POST(request: Request) {
         a.id,
         a.decision,
       );
-    } else if (a.action === "unblock") {
-      await db.userBlock.deleteMany({
-        where: { blockerId: viewer, blockedId: a.id },
-      });
     } else {
-      const t = await moderationTarget(circle, a.kind, a.id);
-      if (!t || t.authorId === viewer)
-        throw new DomainError("Content unavailable.", 404);
-      if (a.action === "block") {
-        await db.userBlock.upsert({
-          where: {
-            blockerId_blockedId: { blockerId: viewer, blockedId: t.authorId },
-          },
-          create: { blockerId: viewer, blockedId: t.authorId },
-          update: {},
-        });
-      } else {
-        await db.contentReport.upsert({
-          where: {
-            reporterId_targetKind_targetId: {
-              reporterId: viewer,
-              targetKind: a.kind,
-              targetId: a.id,
-            },
-          },
-          create: {
+      await db.$transaction(async (tx) => {
+        if (a.action === "unblock") {
+          const result = await tx.userBlock.deleteMany({
+            where: { blockerId: viewer, blockedId: a.id },
+          });
+          if (result.count) await blockChanged(tx, viewer, a.id);
+          return;
+        }
+        const t = await moderationTarget(circle, a.kind, a.id, tx);
+        if (!t || t.authorId === viewer)
+          throw new DomainError("Content unavailable.", 404);
+        if (a.action === "block") {
+          const result = await tx.userBlock.createMany({
+            data: { blockerId: viewer, blockedId: t.authorId },
+            skipDuplicates: true,
+          });
+          if (result.count) await blockChanged(tx, viewer, t.authorId);
+          return;
+        }
+        const result = await tx.contentReport.createMany({
+          data: {
             reporterId: viewer,
             circleId: circle,
             authorId: t.authorId,
@@ -94,9 +91,11 @@ export async function POST(request: Request) {
             targetId: a.id,
             reason: a.reason,
           },
-          update: {},
+          skipDuplicates: true,
         });
-      }
+        if (result.count)
+          await reportsChanged(tx, circle, t.authorId, [viewer], false);
+      });
     }
     return Response.json({ ok: true });
   } catch (error) {

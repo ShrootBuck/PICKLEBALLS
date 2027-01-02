@@ -12,166 +12,37 @@ import {
 } from "react";
 import { AppState, Platform } from "react-native";
 import type { MobileBootstrap } from "../../../lib/mobile-types";
-import {
-  mutationResources,
-  type RealtimeResource,
-} from "../../../lib/realtime-resources";
+import { mutationResources } from "../../../lib/realtime-resources";
 import { sleepDevice } from "../../modules/pickle-sleep";
-import { apiOrigin, auth, credentials, request, savedCircle } from "./api";
+import {
+  auth,
+  clearCredentials,
+  RequestError,
+  request,
+  savedCircle,
+} from "./api";
 import { ComposerDrafts } from "./composer-drafts";
-import { reportTaskListError } from "./observe";
-
-/**
- * One shared cache for every screen. A screen shows what it last loaded at
- * once and refreshes it in the background, so moving around never blanks the
- * page. Changes only refetch the screens that show the affected data, and
- * screens in other tabs wait until they are opened again.
- */
-type Entry = {
-  data?: unknown;
-  error?: string;
-  /** Needs a background refetch the next time a visible screen reads it. */
-  stale: boolean;
-  loading: boolean;
-};
-const entries = new Map<string, Entry>();
-const listeners = new Set<() => void>();
-let scope = "guest:";
-const notify = () => {
-  for (const listener of listeners) listener();
-};
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
-const put = (key: string, next: Partial<Entry>) => {
-  entries.set(key, {
-    stale: false,
-    loading: false,
-    ...entries.get(key),
-    ...next,
-  });
-  notify();
-};
-/** Request paths are the cache keys, prefixed with the viewer and circle. */
-const keyOf = (path: string) => scope + path;
-const pathOf = (key: string) => key.slice(key.indexOf("/api/"));
-
-/** Which realtime resources each read depends on. */
-function dependsOn(path: string): RealtimeResource[] | "never" | "all" {
-  const route = path.split("?")[0];
-  if (route === "/api/mobile/changelog") return "never";
-  if (route === "/api/banners") return "never";
-  if (route === "/api/mobile/today")
-    return ["tasks", "feed", "streaks", "screen-time", "circles"];
-  if (route.startsWith("/api/mobile/streak") || route.includes("streaks"))
-    return ["streaks", "profile"];
-  if (route === "/api/feed" || route === "/api/mobile/post")
-    return ["feed", "comments", "tasks"];
-  if (route === "/api/replies") return ["comments", "feed"];
-  if (route === "/api/likes") return ["feed", "comments"];
-  if (route === "/api/notifications/preferences") return ["preferences"];
-  if (route === "/api/notifications") return ["notifications"];
-  if (route === "/api/mobile/members")
-    return ["tasks", "profile", "circles", "feed"];
-  if (route === "/api/mobile/history")
-    return ["tasks", "feed", "activity", "circles"];
-  if (route === "/api/mobile/activity") return ["activity", "tasks", "feed"];
-  if (route.includes("screen-time")) return ["screen-time"];
-  if (route === "/api/sleep/board") return ["sleep", "profile", "circles"];
-  if (route === "/api/media/pending") return ["tasks", "feed"];
-  if (route.startsWith("/api/media/")) return "never";
-  if (route.startsWith("/api/admin")) return ["circles"];
-  return "all";
-}
-
-/**
- * Marks matching reads stale. Visible screens refetch them right away; other
- * screens keep showing their copy and refetch when they come back into view.
- * No resources means everything.
- */
-export function invalidate(resources?: RealtimeResource[] | "banners") {
-  let changed = false;
-  for (const [key, entry] of entries) {
-    const path = pathOf(key);
-    const needs = dependsOn(path);
-    const hit =
-      resources === "banners"
-        ? path.startsWith("/api/banners")
-        : !resources
-          ? needs !== "never"
-          : needs === "all" ||
-            (needs !== "never" &&
-              needs.some((resource) => resources.includes(resource)));
-    if (hit && !entry.stale) {
-      entries.set(key, { ...entry, stale: true });
-      changed = true;
-    }
-  }
-  if (changed) notify();
-}
-
-/** Marks reads whose path starts with `prefix` stale, for polling one thing. */
-export function invalidatePath(prefix: string) {
-  let changed = false;
-  for (const [key, entry] of entries)
-    if (pathOf(key).startsWith(prefix) && !entry.stale) {
-      entries.set(key, { ...entry, stale: true });
-      changed = true;
-    }
-  if (changed) notify();
-}
-
-/** Edits cached copies in place, for instant feedback before the server answers. */
-export function patchCache(
-  match: (path: string) => boolean,
-  update: (data: unknown) => unknown,
-) {
-  let changed = false;
-  for (const [key, entry] of entries) {
-    if (!key.startsWith(scope) || entry.data === undefined) continue;
-    if (!match(pathOf(key))) continue;
-    const data = update(entry.data);
-    if (data !== entry.data) {
-      entries.set(key, { ...entry, data });
-      changed = true;
-    }
-  }
-  if (changed) notify();
-}
-
-const inFlight = new Map<string, Promise<void>>();
-function load(path: string, circle: string | undefined) {
-  const key = keyOf(path);
-  const running = inFlight.get(key);
-  if (running) return running;
-  put(key, { loading: true, stale: false });
-  const task = request<unknown>(path, { circle }).then(
-    (data) => put(key, { data, error: undefined, loading: false }),
-    (e) => {
-      if (path === "/api/mobile/today") reportTaskListError();
-      put(key, {
-        loading: false,
-        // A failed recheck may mean the viewer has lost access to the log.
-        ...(path.startsWith("/api/sleep/board") ? { data: undefined } : {}),
-        error: e instanceof Error ? e.message : "Couldn't load this screen.",
-      });
-    },
-  );
-  const tracked = task.finally(() => inFlight.delete(key));
-  inFlight.set(key, tracked);
-  return tracked;
-}
+import { createLiveUpdates } from "./live-updates";
+import { reportConnection, reportSync, reportTaskListError } from "./observe";
+import { type Change, ReadCache } from "./read-cache";
+import { startRealtime } from "./realtime-connection";
 
 function useAppState() {
   const [boot, setBoot] = useState<MobileBootstrap | null>(null);
   const [error, setError] = useState("");
   const generation = useRef(0);
   const mounted = useRef(true);
+  const bootRequest = useRef<AbortController | null>(null);
   const reload = useCallback(async () => {
     const ticket = ++generation.current;
+    bootRequest.current?.abort();
+    const controller = new AbortController();
+    bootRequest.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
-      let next = await request<MobileBootstrap>("/api/mobile/bootstrap");
+      let next = await request<MobileBootstrap>("/api/mobile/bootstrap", {
+        signal: controller.signal,
+      });
       if (next.viewer && Platform.OS !== "web") {
         const prior = await savedCircle.read(next.viewer.id);
         if (next.circles.some((c) => c.id === prior))
@@ -184,7 +55,16 @@ function useAppState() {
       }
     } catch (e) {
       if (mounted.current && ticket === generation.current)
-        setError(e instanceof Error ? e.message : "Check your connection.");
+        setError(
+          controller.signal.aborted
+            ? "Check your connection."
+            : e instanceof Error
+              ? e.message
+              : "Check your connection.",
+        );
+    } finally {
+      clearTimeout(timeout);
+      if (bootRequest.current === controller) bootRequest.current = null;
     }
   }, []);
   const session = auth.useSession();
@@ -194,10 +74,17 @@ function useAppState() {
     return () => {
       mounted.current = false;
       generation.current++;
+      bootRequest.current?.abort();
     };
   }, []);
   useEffect(() => {
-    void sessionId;
+    // A confirmed switch must hide the prior account even if the next
+    // bootstrap fails. A transient empty auth snapshot is not a sign-out.
+    if (sessionId)
+      setBoot((old) =>
+        old?.viewer && old.viewer.id !== sessionId ? null : old,
+      );
+    clearCredentials();
     void reload();
   }, [reload, sessionId]);
   const userId = boot?.viewer?.id;
@@ -211,8 +98,7 @@ function useAppState() {
     [boot],
   );
   const circleId = circle?.id;
-  // Cached reads belong to one viewer in one circle.
-  scope = `${userId ?? "guest"}:${circleId ?? ""}:`;
+
   const select = useCallback(
     async (id: string) => {
       if (!userId) return;
@@ -221,115 +107,127 @@ function useAppState() {
         body: { circleId: id },
       });
       if (Platform.OS !== "web") await savedCircle.write(userId, id);
+      // Membership is confirmed by the POST. A simultaneous reconnect may
+      // supersede the next bootstrap, but must not lose the user's selection.
+      setBoot((old) =>
+        old?.viewer?.id === userId && old.circles.some((c) => c.id === id)
+          ? { ...old, activeId: id }
+          : old,
+      );
       await reload();
     },
     [userId, reload],
   );
-  const refresh = useCallback(() => invalidate(), []);
-  useEffect(() => {
-    if (!userId) return;
-    let disposed = false,
-      active = true,
-      failures = 0;
-    let socket: WebSocket | undefined,
-      retry: ReturnType<typeof setTimeout> | undefined,
-      update: ReturnType<typeof setTimeout> | undefined;
-    // Bursts of events arrive together, so collect them for a moment.
-    let pending: Set<RealtimeResource> | "all" | null = null;
-    const changed = (resources?: RealtimeResource[]) => {
-      pending =
-        !resources || pending === "all"
-          ? "all"
-          : new Set([...(pending ?? []), ...resources]);
-      if (!update)
-        update = setTimeout(() => {
-          update = undefined;
-          const next = pending;
-          pending = null;
-          invalidate(next === "all" || !next ? undefined : [...next]);
-        }, 250);
-    };
-    const connect = async () => {
-      const headers = await credentials(circleId);
-      if (disposed || !active) return;
-      const url = `${apiOrigin.replace(/^http/, "ws")}/api/realtime`;
-      if (Platform.OS !== "web" && circleId)
-        headers.Cookie = `pb_active_circle=${encodeURIComponent(circleId)}; ${headers.Cookie ?? ""}`;
-      const current =
-        Platform.OS === "web"
-          ? new WebSocket(url)
-          : new (
-              WebSocket as unknown as {
-                new (
-                  url: string,
-                  protocols: undefined,
-                  options: { headers: Record<string, string> },
-                ): WebSocket;
-              }
-            )(url, undefined, { headers });
-      socket = current;
-      let opened = false;
-      current.onopen = () => {
-        current.send(JSON.stringify({ type: "presence", status: "online" }));
-        // A reconnect may have missed events, so catch up once.
-        if (failures > 0) changed();
-        failures = 0;
-        opened = true;
-      };
-      current.onmessage = (event) => {
-        try {
-          const frame = JSON.parse(String(event.data));
-          if (frame.type === "reconnect") {
-            current.close();
-            return;
-          }
-          if (frame.type === "signed-out" || frame.type === "session") {
-            void reload();
-            return;
-          }
-          if (frame.type === "refresh") changed(frame.resources);
-          else if (frame.type === "media") changed(["tasks", "feed"]);
-          else if (frame.type === "banners") invalidate("banners");
-          else if (frame.type === "ready" && opened && frame.release) changed();
-        } catch {}
-      };
-      current.onclose = () => {
-        if (!disposed && active && socket === current) {
-          failures++;
-          retry = setTimeout(
-            () => void connect(),
-            Math.min(15000, 1000 * 2 ** Math.min(failures, 4)),
-          );
-        }
-      };
-    };
-    void connect();
-    const sub = AppState.addEventListener("change", (state) => {
-      const was = active;
-      active = state === "active";
-      if (active === was) return;
-      clearTimeout(retry);
-      socket?.close();
-      socket = undefined;
-      if (active) {
-        // Coming back after a while: everything may have moved on.
-        invalidate();
-        void reload();
-        failures = 0;
-        void connect();
+  const [live, setLive] = useState(false);
+  const cache = useMemo(() => {
+    const current = new ReadCache(async (path, signal) => {
+      try {
+        return await request(path, { circle: circleId, signal });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        if (path === "/api/mobile/today") reportTaskListError();
+        // This can also be a removed membership. Bootstrap will select the
+        // next available circle or return the viewer to sign-in.
+        if (userId && error instanceof RequestError && error.status === 401)
+          void reload();
+        throw error;
       }
     });
-    return () => {
-      disposed = true;
-      sub.remove();
-      clearTimeout(retry);
-      clearTimeout(update);
-      socket?.close();
-    };
+    return current;
   }, [userId, circleId, reload]);
+  const updates = useMemo(
+    () =>
+      createLiveUpdates({
+        circleId,
+        cache,
+        reload,
+        synced: reportSync,
+      }),
+    [circleId, cache, reload],
+  );
+
+  useEffect(() => {
+    cache.resume();
+    return () => {
+      updates.cancel();
+      cache.clear();
+    };
+  }, [cache, updates]);
+
+  const forgetViewer = useCallback(() => {
+    generation.current++;
+    bootRequest.current?.abort();
+    updates.cancel();
+    cache.clear();
+    clearCredentials();
+    setLive(false);
+    setBoot(
+      (old) =>
+        old && {
+          ...old,
+          viewer: null,
+          circles: [],
+          activeId: null,
+          superAdmin: false,
+          demo: false,
+        },
+    );
+  }, [cache, updates]);
+
+  useEffect(() => {
+    if (!userId) {
+      setLive(false);
+      return;
+    }
+    return startRealtime({
+      circleId,
+      onStatus(status, elapsedMs) {
+        reportConnection(status, elapsedMs);
+        setLive(status === "live");
+        if (status === "paused" || status === "offline") {
+          updates.cancel();
+          cache.pause();
+        } else cache.resume();
+      },
+      onFrame(frame) {
+        if (frame.type === "signed-out") {
+          forgetViewer();
+          void reload();
+        } else updates.receive(frame);
+      },
+      onCatchUp: updates.catchUp,
+    });
+  }, [cache, updates, userId, circleId, reload, forgetViewer]);
+  const refresh = useCallback(() => {
+    void cache.invalidate();
+  }, [cache]);
   return useMemo(
-    () => ({ boot, circle, error, reload, select, refresh, drafts }),
-    [boot, circle, error, reload, select, refresh, drafts],
+    () => ({
+      boot,
+      circle,
+      error,
+      reload,
+      select,
+      forgetViewer,
+      refresh,
+      drafts,
+      cache,
+      updates,
+      live,
+    }),
+    [
+      boot,
+      circle,
+      error,
+      reload,
+      select,
+      forgetViewer,
+      refresh,
+      drafts,
+      cache,
+      updates,
+      live,
+    ],
   );
 }
 const Context = createContext<ReturnType<typeof useAppState> | null>(null);
@@ -344,34 +242,24 @@ export function useApp() {
 
 /** Several cached reads at once, refetched while the screen is visible. */
 export function useResources<T>(paths: (string | null)[]) {
-  const { circle } = useApp();
+  const { cache } = useApp();
   const focused = useIsFocused();
-  const keys = paths.map((path) => (path ? keyOf(path) : null));
-  const joined = keys.join("\n");
-  const last = useRef<(Entry | undefined)[]>([]);
-  const snapshot = useCallback(() => {
-    const next = joined
-      .split("\n")
-      .map((key) => (key ? entries.get(key) : undefined));
-    const prior = last.current;
-    if (
-      prior.length === next.length &&
-      next.every((entry, index) => entry === prior[index])
-    )
-      return prior;
-    last.current = next;
-    return next;
-  }, [joined]);
-  const current = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const joined = paths.join("\n");
+  const snapshot = useMemo(() => {
+    const keys = joined
+      ? joined.split("\n")
+      : Array<string>(paths.length).fill("");
+    let last = keys.map((path) => cache.get(path));
+    return () => {
+      const next = keys.map((path) => cache.get(path));
+      if (next.some((entry, index) => entry !== last[index])) last = next;
+      return last;
+    };
+  }, [cache, joined, paths.length]);
+  const current = useSyncExternalStore(cache.subscribe, snapshot, snapshot);
   useEffect(() => {
-    if (!focused) return;
-    joined.split("\n").forEach((key, index) => {
-      if (!key) return;
-      const entry = current[index];
-      if (!entry || (entry.stale && !entry.loading))
-        void load(pathOf(key), circle?.id);
-    });
-  }, [focused, joined, current, circle?.id]);
+    if (focused) return cache.watch(joined.split("\n").filter(Boolean));
+  }, [cache, focused, joined]);
   return current.map((entry) => ({
     data: entry?.data as T | undefined,
     error: entry?.error,
@@ -382,19 +270,39 @@ export function useResources<T>(paths: (string | null)[]) {
 export function useResource<T>(path: string | null) {
   return useResources<T>([path])[0];
 }
-/** Refetches visible reads now and resolves once they finish. */
-export async function refetchVisible() {
-  invalidate();
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await Promise.all(inFlight.values());
+/** Progress fallback only while the operation and screen are active. */
+export function useVisibleInterval(
+  callback: () => void,
+  delayMs: number | null,
+) {
+  const focused = useIsFocused();
+  const latest = useRef(callback);
+  useEffect(() => {
+    latest.current = callback;
+  }, [callback]);
+  useEffect(() => {
+    if (!focused || delayMs === null) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const change = (state: string) => {
+      clearInterval(timer);
+      if (state === "active")
+        timer = setInterval(() => latest.current(), delayMs);
+    };
+    change(AppState.currentState ?? "active");
+    const sub = AppState.addEventListener("change", change);
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [focused, delayMs]);
 }
 
 export function useAction() {
-  const { circle } = useApp();
+  const { circle, updates } = useApp();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const locked = useRef(false);
-  const touched = useRef<RealtimeResource[] | undefined | null>(null);
+  const touched = useRef<Change[] | undefined | null>(null);
   const run = async (work: () => Promise<void>, undo?: () => void) => {
     if (locked.current) return;
     locked.current = true;
@@ -407,16 +315,21 @@ export function useAction() {
       undo?.();
       setError(e instanceof Error ? e.message : "Please try again.");
     } finally {
-      // Refetch only what the request could have changed. The server's
-      // realtime event follows, but this keeps our own change prompt.
       if (touched.current !== null)
-        invalidate(touched.current ? touched.current : undefined);
+        updates.mutation(touched.current ?? undefined);
       locked.current = false;
       setBusy(false);
     }
   };
   const mutate = <T,>(path: string, method: string, body?: unknown) => {
-    const resources = mutationResources(path);
+    const resources: Change[] | undefined = path.startsWith(
+      "/api/superadmin/banners",
+    )
+      ? ["banners"]
+      : path.startsWith("/api/likes") &&
+          (body as { targetType?: string })?.targetType === "REPLY"
+        ? ["comments", "feed"]
+        : mutationResources(path);
     if (touched.current === null) touched.current = resources;
     else if (touched.current && resources)
       touched.current = [...new Set([...touched.current, ...resources])];

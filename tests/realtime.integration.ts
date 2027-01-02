@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { Client } from "pg";
 import type NodeWebSocket from "ws";
 import type { RealtimeFrame } from "@/lib/realtime-protocol";
+import type { RealtimeResource } from "@/lib/realtime-resources";
 import type { RealtimeEvent } from "@/lib/realtime-types";
 
 if (
@@ -182,6 +183,110 @@ test("private streaks and processing updates stay owner-scoped", async () => {
   });
   expect(events.get(b)).toEqual([]);
   expect(events.get(outsider)).toEqual([]);
+});
+
+test("connected clients see shared changes while private alerts, repeat schedules and media stay scoped", async () => {
+  const [author, peer, external] = await Promise.all(
+    [a, b, outsider].map(openSocket),
+  );
+  const received = (
+    frames: RealtimeFrame[],
+    circleId: string | undefined,
+    ...resources: RealtimeResource[]
+  ) =>
+    frames.some(
+      (frame) =>
+        frame.type === "refresh" &&
+        frame.circleId === circleId &&
+        resources.every((resource) => frame.resources?.includes(resource)),
+    );
+  try {
+    const day = new Date();
+    await db.$transaction([
+      db.commitment.create({
+        data: {
+          userId: a,
+          circleId: circle,
+          day,
+          title: "Read",
+          dueAt: new Date(Date.now() + 3600_000),
+          requiredApprovals: 1,
+        },
+      }),
+      db.activityEvent.create({
+        data: {
+          circleId: circle,
+          actorId: a,
+          kind: "TASK_CREATED",
+          summary: "Read",
+        },
+      }),
+      db.notification.create({
+        data: {
+          recipientId: b,
+          actorId: a,
+          circleId: circle,
+          kind: "TASK_CREATED",
+          title: "Read",
+          body: "Read today",
+        },
+      }),
+    ]);
+    await until(
+      () =>
+        [author, peer].every(({ frames }) =>
+          received(frames, circle, "tasks", "feed", "activity"),
+        ) && received(peer.frames, undefined, "notifications"),
+    );
+    await db.recurringTask.create({
+      data: {
+        userId: a,
+        circleId: circle,
+        title: "Run",
+        weekdays: [1, 2],
+        scheduledThrough: day,
+      },
+    });
+    await until(() => received(author.frames, undefined, "feed", "tasks"));
+    await db.user.update({ where: { id: a }, data: { name: "Changed name" } });
+    await until(() => received(peer.frames, circle, "profile"));
+    await db.membership.update({
+      where: { userId_circleId: { userId: b, circleId: circle } },
+      data: { role: "OWNER" },
+    });
+    await until(
+      () =>
+        received(author.frames, circle, "circles") &&
+        received(peer.frames, undefined, "circles"),
+    );
+    const upload = await db.mediaUpload.create({
+      data: {
+        id: `i_${randomUUID()}`,
+        ownerId: a,
+        circleId: circle,
+        mimeType: "image/png",
+        sizeBytes: 32,
+        objectKey: `rt/${randomUUID()}`,
+      },
+    });
+    await until(() => author.frames.some((frame) => frame.type === "media"));
+    expect(received(author.frames, undefined, "notifications")).toBe(false);
+    author.frames.length = 0;
+    await db.mediaUpload.update({
+      where: { id: upload.id },
+      data: { ready: true, progress: 100 },
+    });
+    await until(() => author.frames.some((frame) => frame.type === "media"));
+    expect(received(peer.frames, undefined, "tasks")).toBe(false);
+    expect(peer.frames.some((frame) => frame.type === "media")).toBe(false);
+    expect(
+      external.frames.some(
+        (frame) => frame.type === "refresh" || frame.type === "media",
+      ),
+    ).toBe(false);
+  } finally {
+    for (const { socket } of [author, peer, external]) socket.terminate();
+  }
 });
 
 test("membership revocation refreshes the removed user but cuts off later circle events", async () => {

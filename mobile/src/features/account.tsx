@@ -32,6 +32,7 @@ import { sourceRepositoryUrl } from "../../../lib/source-code";
 import { auth, signInToDemo, signOut } from "../data/api";
 import { updateLabel, versionLabel } from "../data/client-release";
 import { notificationPath } from "../data/notification-path";
+import { type Inbox, optimisticRead } from "../data/optimistic";
 import { useAction, useApp, useResource } from "../data/state";
 import { GithubMark } from "../ui/github-mark";
 import {
@@ -465,7 +466,7 @@ export function Settings() {
   const available = (Math.min(width, 700) - 68) / Math.max(1, fontScale);
   const cell = available >= 544 ? "12.5%" : available >= 272 ? "25%" : "50%";
   const [tab, setTab] = useState<SettingsTab>("account");
-  const { boot, circle, reload } = useApp();
+  const { boot, circle, reload, forgetViewer } = useApp();
   const a = useAction();
   const { reduceMotion, accent: tint } = useTheme();
   const accent = boot?.viewer?.primaryColor ?? "pink";
@@ -717,6 +718,7 @@ export function Settings() {
                     // Native registration is deleted with the signed-out session.
                     if (Platform.OS === "web") await disconnectPush();
                     await signOut();
+                    forgetViewer();
                     await reload();
                     go("/");
                   })
@@ -905,7 +907,10 @@ export function Settings() {
                       ? { confirmation }
                       : { action: form, successorId: successor },
                   );
-                  if (form === "delete") await auth.signOut();
+                  if (form === "delete") {
+                    forgetViewer();
+                    await auth.signOut();
+                  }
                   setForm(null);
                   await reload();
                   go("/circles");
@@ -919,18 +924,27 @@ export function Settings() {
   );
 }
 export function Notifications() {
-  const { data, error } = useResource<{
-    notifications: {
-      id: string;
-      title: string;
-      body: string;
-      readAt: string | null;
-      data: { url?: string } | null;
-    }[];
-    unreadCount: number;
-  }>("/api/notifications");
+  const { cache } = useApp();
+  const { data, error } = useResource<Inbox>("/api/notifications");
   const a = useAction();
   const accent = useAccent();
+  const markRead = (item?: Inbox["notifications"][number]) => {
+    let undo: (() => void) | undefined;
+    return a.run(
+      async () => {
+        if (!item?.readAt) {
+          undo = optimisticRead(cache, item?.id);
+          if (item)
+            await a.mutate(`/api/notifications/${item.id}`, "PATCH", {
+              read: true,
+            });
+          else await a.mutate("/api/notifications/mark-all-read", "POST", {});
+        }
+        if (item) go(notificationPath(item.data?.url));
+      },
+      () => undo?.(),
+    );
+  };
   return (
     <>
       <Heading
@@ -941,15 +955,7 @@ export function Notifications() {
               compact
               label="Mark all read"
               disabled={a.busy}
-              onPress={() =>
-                a.run(async () => {
-                  await a.mutate(
-                    "/api/notifications/mark-all-read",
-                    "POST",
-                    {},
-                  );
-                })
-              }
+              onPress={() => markRead()}
             />
           )
         }
@@ -978,14 +984,7 @@ export function Notifications() {
                   />
                 )
               }
-              onPress={() =>
-                a.run(async () => {
-                  await a.mutate(`/api/notifications/${item.id}`, "PATCH", {
-                    read: true,
-                  });
-                  go(notificationPath(item.data?.url));
-                })
-              }
+              onPress={() => markRead(item)}
             />
           ))}
         </Card>

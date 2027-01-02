@@ -48,3 +48,13 @@ test("catch-up and previous release events still refresh all readers", () => {
     release: "new",
   });
 });
+
+test("private moderation updates refresh the queue without reloading ordinary feeds", () => {
+  const event = realtimeEventSchema.parse({
+    type: "refresh",
+    resources: ["moderation"],
+  });
+  expect(refreshesRoute("/safety", event)).toBe(true);
+  expect(refreshesRoute("/feed", event)).toBe(false);
+  expect(affects(event, "notifications")).toBe(false);
+});

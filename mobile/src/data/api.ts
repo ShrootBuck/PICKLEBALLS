@@ -46,12 +46,12 @@ export const auth = createAuthClient({
 // A screen fires several requests at once, so share one Keychain read among
 // them. The short lifetime still picks up sign-in changes almost at once.
 let cookieRead: { at: number; value: Promise<string> } | null = null;
+let credentialEpoch = 0;
 export async function signOut() {
   const { error } = await auth.signOut();
   if (error) throw new Error("Could not sign out. Please try again.");
+  clearCredentials();
   await sleepDevice?.reconcile(null);
-  cookieRead = null;
-  known.clear();
 }
 export async function signInToDemo(username: string, password: string) {
   const { error } = await auth.$fetch("/sign-in/review", {
@@ -67,12 +67,33 @@ export async function signInToDemo(username: string, password: string) {
           : "Could not open the demo. Please try again.",
     );
   // Expo has saved the new cookie. Do not reuse the cached signed-out read.
-  cookieRead = null;
+  clearCredentials();
 }
+export function clearCredentials() {
+  credentialEpoch++;
+  cookieRead = null;
+  known.clear();
+}
+
+export class RequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 function storedCookie() {
   const now = Date.now();
-  if (!cookieRead || now - cookieRead.at > 2000)
-    cookieRead = { at: now, value: auth.getCookie().catch(() => "") };
+  if (!cookieRead || now - cookieRead.at > 2000) {
+    // A locked Keychain is not evidence that the viewer signed out.
+    const value = auth.getCookie().catch(() => {
+      if (cookieRead?.value === value) cookieRead = null;
+      throw new Error("Could not read your session. Please retry.");
+    });
+    cookieRead = { at: now, value };
+  }
   return cookieRead.value;
 }
 export async function credentials(
@@ -80,15 +101,18 @@ export async function credentials(
 ): Promise<Record<string, string>> {
   const headers: Record<string, string> = {};
   if (!web) {
+    const epoch = credentialEpoch;
     // Development builds can borrow a local fixture session for simulator work.
     const cookie =
       (await storedCookie()) ||
       (__DEV__ ? process.env.EXPO_PUBLIC_DEV_COOKIE : undefined);
+    if (epoch !== credentialEpoch)
+      throw new Error("Your session changed. Please retry.");
     if (cookie) headers.Cookie = cookie;
     headers.Origin = apiOrigin;
   }
   if (circle) headers["x-pb-circle"] = circle;
-  known.set(circle ?? "", headers);
+  known.set(circle ?? "", { ...headers });
   return headers;
 }
 const known = new Map<string, Record<string, string>>();
@@ -119,10 +143,11 @@ export async function request<T>(
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload === null)
-    throw new Error(
+    throw new RequestError(
       typeof payload?.error === "string"
         ? payload.error
         : `Pickle Balls could not load this request (${response.status}).`,
+      response.status,
     );
   return payload as T;
 }

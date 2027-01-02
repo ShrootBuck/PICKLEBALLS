@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useSocial } from "@/components/social/social-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +21,7 @@ import {
 } from "@/lib/moderation-types";
 
 export function Safety({
-  initial,
+  initial: state,
   kind,
   id,
 }: {
@@ -31,13 +31,16 @@ export function Safety({
 }) {
   const router = useRouter();
   const { feeds } = useSocial();
-  const [state, setState] = useState(initial),
-    [reason, setReason] = useState<string>(reportReasons[0]);
-  const [busy, setBusy] = useState(false),
+  // Use the latest server snapshot for reports and blocks. Form choices
+  // and pending submissions survive refreshes from other devices.
+  const [reason, setReason] = useState<string>(reportReasons[0]);
+  const [refreshing, startTransition] = useTransition();
+  const [submitting, setSubmitting] = useState(false),
     [message, setMessage] = useState(""),
     [done, setDone] = useState(false);
+  const busy = submitting || refreshing;
   async function act(body: Record<string, string>, confirmation: string) {
-    setBusy(true);
+    setSubmitting(true);
     setMessage("");
     try {
       const response = await appFetch("/api/moderation", {
@@ -49,14 +52,12 @@ export function Safety({
         throw new Error((await response.json()).error ?? "Could not save.");
       if (body.action === "report" || body.action === "block") setDone(true);
       feeds.clear();
-      router.refresh();
+      startTransition(() => router.refresh());
       setMessage(confirmation);
-      const refresh = await appFetch("/api/moderation", { cache: "no-store" });
-      if (refresh.ok) setState(await refresh.json());
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Please try again.");
     } finally {
-      setBusy(false);
+      setSubmitting(false);
     }
   }
   return (

@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/lib/errors";
 import { postMediaIds } from "@/lib/media-policy";
+import { reportsChanged } from "@/lib/moderation-realtime";
 import type { ModerationKind, SafetyState } from "@/lib/moderation-types";
 import { visiblePost } from "@/lib/posts";
 import { getPrisma } from "@/lib/prisma";
@@ -216,17 +217,27 @@ export async function moderateReport(
     },
   });
   if (!report) throw new DomainError("Report is no longer pending.", 404);
-  const result = await db.contentReport.updateMany({
-    where: {
-      circleId: report.circleId,
-      targetKind: report.targetKind,
-      targetId: report.targetId,
-      status: "PENDING",
-    },
-    data: { status: decision, resolvedAt: new Date() },
+  await db.$transaction(async (tx) => {
+    const resolved = await tx.contentReport.updateManyAndReturn({
+      where: {
+        circleId: report.circleId,
+        targetKind: report.targetKind,
+        targetId: report.targetId,
+        status: "PENDING",
+      },
+      data: { status: decision, resolvedAt: new Date() },
+      select: { reporterId: true },
+    });
+    if (!resolved.length)
+      throw new DomainError("Another moderator resolved this report.", 409);
+    await reportsChanged(
+      tx,
+      report.circleId,
+      report.authorId,
+      resolved.flatMap(({ reporterId }) => (reporterId ? [reporterId] : [])),
+      decision === "HIDDEN",
+    );
   });
-  if (!result.count)
-    throw new DomainError("Another moderator resolved this report.", 409);
 }
 
 const interactionKinds: Record<string, ModerationKind> = {

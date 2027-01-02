@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, mock, test } from "bun:test";
 import { randomUUID } from "node:crypto";
+import type { RealtimeEvent } from "@/lib/realtime-types";
 import { createCheckInPost } from "../scripts/post-fixtures";
 
 if (
@@ -207,4 +208,89 @@ test("blocking prevents interaction in both directions and can be undone", async
   );
   expect(await isBlockedPair(writer, reader)).toBe(false);
   expect(await feed(reader)).toContain(second);
+});
+
+test("live visibility follows both sides of a block and report updates stay private until hidden", async () => {
+  const { RealtimeHub } = await import("@/lib/realtime-server");
+  const hub = new RealtimeHub();
+  const users = [owner, writer, reader, outsider];
+  const updates = new Map<string, RealtimeEvent[]>();
+  const online = new Map<string, string[]>();
+  const subscriptions = users.map((id) => {
+    const events: RealtimeEvent[] = [];
+    updates.set(id, events);
+    return hub.subscribe(id, (event) => {
+      if (event.type === "presence") online.set(id, event.onlineUserIds);
+      if (event.type === "refresh") events.push(event);
+    });
+  });
+  const devices = [writer, reader].map((id) => hub.trackPresence(id));
+  const seeEachOther = (visible: boolean) =>
+    online.get(reader)?.includes(writer) === visible &&
+    online.get(writer)?.includes(reader) === visible;
+  async function until(predicate: () => boolean) {
+    const end = Date.now() + 3000;
+    while (!predicate() && Date.now() < end) await Bun.sleep(20);
+    expect(predicate()).toBe(true);
+  }
+  try {
+    await until(() => seeEachOther(true));
+    expect(
+      (await post(reader, { action: "block", kind: "post", id: second }))
+        .status,
+    ).toBe(200);
+    await until(() => seeEachOther(false));
+    for (const user of [writer, reader])
+      expect(updates.get(user)).toContainEqual({
+        type: "refresh",
+        resources: expect.arrayContaining([
+          "feed",
+          "comments",
+          "notifications",
+          "profile",
+        ]),
+      });
+    expect(updates.get(owner)).toEqual([]);
+    expect((await post(reader, { action: "unblock", id: writer })).status).toBe(
+      200,
+    );
+    await until(() => seeEachOther(true));
+    for (const events of updates.values()) events.length = 0;
+    expect(
+      (
+        await post(reader, {
+          action: "report",
+          kind: "post",
+          id: second,
+          reason: "Privacy violation",
+        })
+      ).status,
+    ).toBe(200);
+    await until(
+      () => !!updates.get(owner)?.length && !!updates.get(reader)?.length,
+    );
+    expect(updates.get(owner)).toEqual([
+      { type: "refresh", resources: ["moderation"] },
+    ]);
+    expect(updates.get(reader)).toContainEqual({
+      type: "refresh",
+      resources: expect.arrayContaining(["feed", "notifications"]),
+    });
+    expect(updates.get(writer)).toEqual([]);
+    const [{ id }] = (await state(owner)).queue;
+    expect(
+      (await post(owner, { action: "resolve", decision: "HIDDEN", id })).status,
+    ).toBe(200);
+    await until(() => !!updates.get(writer)?.length);
+    expect(updates.get(writer)).toContainEqual({
+      type: "refresh",
+      circleId: circle,
+      resources: expect.arrayContaining(["feed", "comments"]),
+    });
+    expect(updates.get(outsider)).toEqual([]);
+  } finally {
+    for (const device of devices) device.leave();
+    for (const unsubscribe of subscriptions) unsubscribe();
+    await hub.close();
+  }
 });

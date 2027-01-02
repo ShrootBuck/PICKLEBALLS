@@ -12,11 +12,10 @@ import {
 import type { SocialMember } from "../../../lib/social-types";
 import { browserTimeZone, dateKey } from "../../../lib/time";
 import {
-  invalidate,
-  invalidatePath,
   useAction,
   useApp,
   useResource,
+  useVisibleInterval,
 } from "../data/state";
 import {
   Avatar,
@@ -54,12 +53,16 @@ export function Admin() {
     circle?.role === "OWNER" ? "/api/admin/invite-links" : null,
   );
   const action = useAction();
-  const [name, setName] = useState(circle?.name ?? "");
-  const [zone, setZone] = useState(circle?.timeZone ?? "America/Phoenix");
+  const [nameDraft, setName] = useState<string>();
+  const [zoneDraft, setZone] = useState<string>();
+  const name = nameDraft ?? circle?.name ?? "";
+  const zone = zoneDraft ?? circle?.timeZone ?? "America/Phoenix";
   const [personalName, setPersonalName] = useState("");
   const [personal, setPersonal] = useState<{ id: string; url: string }>();
-  const [member, setMember] = useState<SocialMember>();
-  const [memberName, setMemberName] = useState("");
+  const [memberId, setMember] = useState<string>();
+  const member = members.data?.find((person) => person.id === memberId);
+  const [memberNameDraft, setMemberName] = useState<string>();
+  const memberName = memberNameDraft ?? member?.name ?? "";
   const [removing, setRemoving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmation, setConfirmation] = useState("");
@@ -88,6 +91,8 @@ export function Admin() {
                 timeZone: zone,
               });
               await reload();
+              setName((current) => (current === name ? undefined : current));
+              setZone((current) => (current === zone ? undefined : current));
             })
           }
         />
@@ -209,8 +214,8 @@ export function Admin() {
               title={person.name}
               detail={person.role === "OWNER" ? "Owner" : "Member"}
               onPress={() => {
-                setMember(person);
-                setMemberName(person.name);
+                setMember(person.id);
+                setMemberName(undefined);
                 setRemoving(false);
               }}
             />
@@ -653,7 +658,7 @@ const minutesLabel = (minutes: number) =>
   `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 /** Posts last week's screenshot. The server reads it, then it joins the feed. */
 function ScreenTimeForm({ close }: { close: () => void }) {
-  const { circle } = useApp();
+  const { circle, cache, live } = useApp();
   const { data, error } = useResource<ScreenData>("/api/mobile/screen-time");
   const [ids, setIds] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -672,21 +677,16 @@ function ScreenTimeForm({ close }: { close: () => void }) {
       setCaption("");
       setIds([]);
       setRunId(undefined);
-      invalidate(["screen-time", "feed"]);
+      cache.invalidate(["screen-time", "feed"]);
     } else if (read.data?.error) {
       setReadError(read.data.error);
       setRunId(undefined);
     }
-  }, [runId, read.data]);
-  // Poll only the reading while the screenshot is being read.
-  useEffect(() => {
-    if (!runId) return;
-    const interval = setInterval(
-      () => invalidatePath("/api/screen-time/read"),
-      3000,
-    );
-    return () => clearInterval(interval);
-  }, [runId]);
+  }, [runId, read.data, cache]);
+  useVisibleInterval(
+    () => cache.invalidatePath(`/api/screen-time/read?runId=${runId}`),
+    runId ? (live ? 15_000 : 3_000) : null,
+  );
   return (
     <Sheet
       title="Post screen time"
