@@ -46,8 +46,6 @@ async function handleGET(request: Request) {
               some: { circle: { memberships: { some: { userId: viewerId } } } },
             },
           },
-          { directConversationsA: { some: { userBId: viewerId } } },
-          { directConversationsB: { some: { userAId: viewerId } } },
         ],
       },
       select,

@@ -6,6 +6,7 @@ import {
   Bell,
   Check,
   FileText,
+  Info,
   LogOut,
   Megaphone,
   ScrollText,
@@ -28,7 +29,9 @@ import {
 } from "../../../lib/sign-in-providers";
 import type { SocialMember } from "../../../lib/social-types";
 import { sourceRepositoryUrl } from "../../../lib/source-code";
-import { auth, localPath, signInToDemo, signOut } from "../data/api";
+import { auth, signInToDemo, signOut } from "../data/api";
+import { updateLabel, versionLabel } from "../data/client-release";
+import { notificationPath } from "../data/notification-path";
 import { useAction, useApp, useResource } from "../data/state";
 import { GithubMark } from "../ui/github-mark";
 import {
@@ -376,9 +379,6 @@ export function Circles({
 const hours = Array.from({ length: 24 }, (_, hour) => hour);
 
 type Preferences = {
-  directMessages: boolean;
-  groupMessages: boolean;
-  supportReplies: boolean;
   proofsSubmitted: boolean;
   streakReminders: boolean;
   streakWarnings: boolean;
@@ -799,6 +799,12 @@ export function Settings() {
           <Section title="About">
             <Card list>
               <Row
+                icon={Info}
+                title={versionLabel}
+                detail={updateLabel || null}
+                chevron={false}
+              />
+              <Row
                 icon={ScrollText}
                 title="What's new"
                 onPress={() => go("/changelog")}
@@ -977,7 +983,7 @@ export function Notifications() {
                   await a.mutate(`/api/notifications/${item.id}`, "PATCH", {
                     read: true,
                   });
-                  go(localPath(item.data?.url));
+                  go(notificationPath(item.data?.url));
                 })
               }
             />

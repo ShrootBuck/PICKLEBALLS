@@ -7,6 +7,7 @@ import {
   type FeedCursor,
   parseFeedCursor,
 } from "@/lib/feed-cursor";
+import { postMediaIds } from "@/lib/media-policy";
 import { visibility } from "@/lib/moderation";
 import { awaitingReviewFrom, postReviewState } from "@/lib/post-approvals";
 import { visiblePost } from "@/lib/posts";
@@ -287,6 +288,7 @@ function feedPostInclude(viewerId: string, includeReplaced: boolean) {
     proof: {
       select: {
         commitmentId: true,
+        image: { select: { proofId: true } },
         isLate: true,
         replacedById: true,
         replaces: includeReplaced ? { select: { id: true } } : false,
@@ -347,7 +349,7 @@ function toFeedPost(
     createdAt: row.createdAt.toISOString(),
     author: row.author,
     body: row.body,
-    mediaIds: row.mediaIds,
+    mediaIds: postMediaIds(row.mediaIds, row.proof?.image),
     likeCount: row._count.likes,
     likedByMe: row.likes.length > 0,
     commentCount: row._count.replies,

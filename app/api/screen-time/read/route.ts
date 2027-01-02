@@ -41,7 +41,7 @@ async function handlePOST(request: Request) {
       parsed.data.weekStart,
       parsed.data.caption || undefined,
     );
-    return Response.json(result, { status: result.runId ? 202 : 200 });
+    return Response.json(result, { status: 202 });
   } catch (error) {
     return jsonError(error);
   }

@@ -9,6 +9,7 @@ const SUPER_ADMIN_DISCORD_ID = "1104218586039455774";
 const origin = "http://localhost:3317";
 const output = process.env.PB_SHOT_DIR ?? "/private/tmp/pb-admin";
 await mkdir(output, { recursive: true });
+const browser = await launchFixtureBrowser();
 const db = new Client({ connectionString: fixtureEnvironment.DATABASE_URL });
 await db.connect();
 const previous = (
@@ -25,7 +26,6 @@ const circleId = (
   )
 ).rows[0].circleId as string;
 
-const browser = await launchFixtureBrowser();
 const errors: string[] = [];
 
 async function checkPage(page: Page, path: string, heading: string) {
@@ -44,6 +44,7 @@ const pages = [
   { path: "/superadmin/users/demo-you", heading: "", name: "user" },
   { path: "/superadmin/circles", heading: "Circles", name: "circles" },
   { path: `/superadmin/circles/${circleId}`, heading: "", name: "circle" },
+  { path: "/superadmin/versions", heading: "Versions", name: "versions" },
 ];
 
 try {
@@ -56,6 +57,43 @@ try {
   pages[2].heading = userName;
   pages[4].heading = circleName;
 
+  // Exercise the authenticated bootstrap used on iOS foreground and launch.
+  for (const [user, release] of [
+    [
+      "sam",
+      {
+        version: "1.2.3",
+        build: "17",
+        channel: "production",
+        runtime: "fixture",
+        updateId: "embedded",
+      },
+    ],
+    [
+      "eddie",
+      {
+        version: "1.2.3",
+        build: "17",
+        channel: "production",
+        runtime: "fixture",
+        updateId: "ca48a283-f9f6-4a0a-a750-b5d6aa2e4548",
+      },
+    ],
+    ["jules", null],
+  ] as const) {
+    const device = await browser.newContext();
+    await device.request.get(`http://localhost:3318/login?user=${user}`, {
+      maxRedirects: 0,
+    });
+    const boot = await device.request.get(`${origin}/api/mobile/bootstrap`, {
+      headers: {
+        origin,
+        ...(release ? { "x-pb-ios-release": JSON.stringify(release) } : {}),
+      },
+    });
+    assert.equal(boot.status(), 200);
+    await device.close();
+  }
   for (const viewport of [
     { name: "desktop", width: 1440, height: 1000 },
     { name: "mobile", width: 390, height: 844 },
@@ -95,6 +133,21 @@ try {
         height: viewport.height,
       });
     }
+    await page.getByText("iOS · Unreported", { exact: true }).first().waitFor();
+    await page
+      .getByText(/production · Update ca48a283/)
+      .first()
+      .waitFor();
+    await page
+      .getByText(/production · Built-in release/)
+      .first()
+      .waitFor();
+    await page.getByRole("link", { name: /iOS 1.2.3 .*ca48a283/ }).click();
+    await page.getByText("Matching sessions (1)").waitFor();
+    await checkPage(page, "/settings", "Settings");
+    const build = page.getByText(/Web build /);
+    await build.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${output}/settings-${viewport.name}.png` });
     await context.close();
   }
 
@@ -104,7 +157,11 @@ try {
     maxRedirects: 0,
   });
   // Streaming sends the not-found UI with a 200 status, so check the content.
-  for (const path of ["/superadmin", "/superadmin/users"]) {
+  for (const path of [
+    "/superadmin",
+    "/superadmin/users",
+    "/superadmin/versions",
+  ]) {
     const body = await (await member.request.get(`${origin}${path}`)).text();
     assert.match(body, /not found/i, `${path} should look missing`);
     assert.doesNotMatch(body, /Admin console sections|Total users/);

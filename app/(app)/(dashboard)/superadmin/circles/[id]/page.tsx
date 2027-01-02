@@ -6,7 +6,6 @@ import { PageHeader } from "@/components/layout/page-header";
 import {
   ActivityFeed,
   formatNumber,
-  humanize,
   Person,
   plural,
   RelativeTime,
@@ -43,13 +42,6 @@ function inviteStatus(invite: {
     return { label: "Expired", variant: "outline" as const };
   return { label: "Active", variant: "success" as const };
 }
-
-const bucketVariant = {
-  PROPOSED: "outline",
-  ACTIVE: "default",
-  COMPLETED: "success",
-  WITHDRAWN: "secondary",
-} as const;
 
 export default async function SuperAdminCirclePage({
   params,
@@ -103,18 +95,10 @@ export default async function SuperAdminCirclePage({
           hint={plural(circle._count.postLikes, "like")}
         />
         <Stat
-          label="Bucket list ideas"
-          value={formatNumber(circle._count.bucketItems)}
-        />
-        <Stat
           label="Screen Time posts"
           value={formatNumber(circle._count.screenTimeSubmissions)}
         />
-        <Stat
-          label="Group chat messages"
-          value={formatNumber(data.groupMessages)}
-          hint={`${plural(circle._count.aiRuns, "AI run")}`}
-        />
+        <Stat label="AI runs" value={formatNumber(circle._count.aiRuns)} />
         <Stat
           label="Active streaks"
           value={formatNumber(circle._count.streaks)}
@@ -202,56 +186,14 @@ export default async function SuperAdminCirclePage({
         </CardContent>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent activity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ActivityFeed items={data.activity} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Bucket list</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {circle.bucketItems.length ? (
-              <ul className="flex flex-col divide-y divide-border">
-                {circle.bucketItems.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                  >
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <span className="font-medium [overflow-wrap:anywhere]">
-                        {item.title}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        <Link
-                          href={
-                            item.proposer ? userHref(item.proposer.id) : "#"
-                          }
-                          className="hover:underline"
-                        >
-                          {item.proposer?.name ?? "Deleted member"}
-                        </Link>
-                        , <RelativeTime date={item.createdAt} />
-                      </span>
-                    </div>
-                    <Badge variant={bucketVariant[item.status]}>
-                      {humanize(item.status)}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">No ideas yet.</p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent activity</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ActivityFeed items={data.activity} />
+        </CardContent>
+      </Card>
 
       <Card className="pb-0">
         <CardHeader>

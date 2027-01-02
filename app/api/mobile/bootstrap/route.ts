@@ -1,8 +1,11 @@
+import { after } from "next/server";
 import { appleSignInEnabled, auth, googleSignInEnabled } from "@/lib/auth";
 import { parseActiveCircleId } from "@/lib/circle-cookie";
 import { listMyCircles } from "@/lib/circles";
+import { mobileObservation, observeRelease } from "@/lib/client-release";
 import type { MobileBootstrap } from "@/lib/mobile-types";
 import { getPrisma } from "@/lib/prisma";
+import { hasSameOrigin } from "@/lib/request-origin";
 import { isReviewMember } from "@/lib/review-peer";
 import { isSuperAdmin } from "@/lib/super-admin";
 
@@ -25,6 +28,12 @@ export async function GET(request: Request) {
       } satisfies MobileBootstrap,
       { headers },
     );
+  if (hasSameOrigin(request)) {
+    const observation = mobileObservation(
+      request.headers.get("x-pb-ios-release"),
+    );
+    after(() => observeRelease(session.session.id, observation));
+  }
   const [rows, superAdmin, viewer] = await Promise.all([
     listMyCircles(session.user.id),
     isSuperAdmin(session.user.id),

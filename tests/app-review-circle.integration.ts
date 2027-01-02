@@ -95,7 +95,9 @@ test("reviewer credentials issue a scoped member session and revocation ends acc
         )
       ).status,
     ).toBe(403);
-    await expect(createCircle(userId, "Test")).rejects.toThrow("shared demo");
+    await expect(
+      createCircle(userId, "Test", "America/Phoenix"),
+    ).rejects.toThrow("shared demo");
     await expect(
       changeCircleLifecycle(userId, sample.circleId, "leave"),
     ).rejects.toThrow("shared demo");

@@ -63,6 +63,16 @@ export async function deleteMediaRows(
   await tx.mediaUpload.deleteMany({ where });
 }
 
+// Generation 6 runs on either side of the retired social tables migration.
+// Share the migration's transaction lock while touching the archive.
+export async function hasSocialArchive(tx: Prisma.TransactionClient) {
+  await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock_shared(706271,6)`;
+  const [result] = await tx.$queryRaw<
+    { present: boolean }[]
+  >`SELECT to_regclass('"DirectConversation"') IS NOT NULL AS present`;
+  return result.present;
+}
+
 export async function deleteSupportAttachments(
   tx: Prisma.TransactionClient,
   where: Prisma.SupportAttachmentWhereInput,
@@ -93,6 +103,7 @@ export async function drainObjectDeletions(now = new Date()) {
   const prisma = getPrisma();
   // Abandoned or interrupted screenshot uploads are never kept indefinitely.
   await prisma.$transaction(async (tx) => {
+    if (!(await hasSocialArchive(tx))) return;
     const abandoned = await tx.supportAttachment.findMany({
       where: {
         messageId: null,
@@ -106,13 +117,11 @@ export async function drainObjectDeletions(now = new Date()) {
       messageId: null,
     });
   });
-  // An expired message upload must not accumulate indefinitely. Serialize with
-  // sendDirectMessage so cleanup can never delete an attachment being claimed.
+  // Clear abandoned private uploads without touching claimed archive files.
   await serializable(async (tx) => {
     const where = {
       claimed: false,
-      directConversationId: { not: null },
-      fileName: { not: null },
+      circleId: null,
       createdAt: { lt: new Date(now.getTime() - uploadLifetimeMs) },
     };
     const abandoned = await tx.mediaUpload.findMany({

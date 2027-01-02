@@ -112,18 +112,8 @@ export default async function SuperAdminOverviewPage() {
             hint={plural(content.likes, "like")}
           />
           <Stat
-            label="Bucket list ideas"
-            value={formatNumber(content.bucketItems)}
-            hint={`${formatNumber(content.bucketCompleted)} completed`}
-          />
-          <Stat
             label="Screen Time posts"
             value={formatNumber(content.screenTime)}
-          />
-          <Stat
-            label="Messages this week"
-            value={formatNumber(content.messagesThisWeek)}
-            hint="Direct and group chats"
           />
           <Stat
             label="Active streaks"
@@ -152,7 +142,7 @@ export default async function SuperAdminOverviewPage() {
         <CardHeader>
           <CardTitle>Last 30 days</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <CardContent className="grid gap-6 md:grid-cols-2">
           <DailyBars
             label="New users"
             data={data.series.map((point) => ({
@@ -165,13 +155,6 @@ export default async function SuperAdminOverviewPage() {
             data={data.series.map((point) => ({
               day: point.day,
               value: point.activity,
-            }))}
-          />
-          <DailyBars
-            label="Messages"
-            data={data.series.map((point) => ({
-              day: point.day,
-              value: point.messages,
             }))}
           />
         </CardContent>
@@ -303,18 +286,6 @@ export default async function SuperAdminOverviewPage() {
                   {system.mediaFailures ? (
                     <Badge variant="destructive">
                       {formatNumber(system.mediaFailures)}
-                    </Badge>
-                  ) : (
-                    "0"
-                  )}
-                </dd>
-                <dt className="text-muted-foreground">
-                  Zed reply failures (7 days)
-                </dt>
-                <dd className="text-right tabular-nums">
-                  {system.zedFailures ? (
-                    <Badge variant="destructive">
-                      {formatNumber(system.zedFailures)}
                     </Badge>
                   ) : (
                     "0"

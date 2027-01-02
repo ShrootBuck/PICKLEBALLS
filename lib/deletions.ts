@@ -4,10 +4,10 @@ import { revokeAppleAccess } from "@/lib/apple-revocation";
 import {
   deleteMediaRows,
   deleteSupportAttachments,
+  hasSocialArchive,
   queueObjectDeletion,
   queueReplyMedia,
 } from "@/lib/deletion-storage";
-import { touchReplies } from "@/lib/direct-messages";
 import { DomainError } from "@/lib/errors";
 import { settlePostApprovalsInTransaction } from "@/lib/post-approvals";
 import { requirePersonalAccount } from "@/lib/review-peer";
@@ -26,7 +26,7 @@ export async function deletionMembership(
 }
 
 // Removes everything stored for these posts outside their rows: attachments,
-// comment attachments, legacy proof images, activity and notifications.
+// comment attachments, stored proof images, activity and notifications.
 async function postFiles(
   tx: Prisma.TransactionClient,
   where: Prisma.PostWhereInput,
@@ -64,7 +64,7 @@ async function removeTaskProof(tx: Prisma.TransactionClient, taskId: string) {
   });
 }
 
-export type DeletableContent = "reply" | "post" | "bucket-item" | "task";
+export type DeletableContent = "reply" | "post" | "task";
 export async function deleteContent(
   kind: DeletableContent,
   id: string,
@@ -73,10 +73,15 @@ export async function deleteContent(
 ) {
   return serializable(
     async (tx) => {
-      const member = await deletionMembership(tx, userId, circleId);
+      await deletionMembership(tx, userId, circleId);
       if (kind === "reply") {
         const reply = await tx.socialReply.findFirst({
-          where: { id, authorId: userId, circleId },
+          where: {
+            id,
+            authorId: userId,
+            circleId,
+            OR: [{ postId: { not: null } }, { commitmentId: { not: null } }],
+          },
         });
         if (!reply) throw new DomainError("Reply not found.", 404);
         await deleteMediaRows(tx, { id: { in: reply.mediaIds } });
@@ -162,12 +167,6 @@ export async function deleteContent(
           where: { id },
           data: { status: "CANCELLED" },
         });
-      } else {
-        const item = await tx.bucketItem.findFirst({ where: { id, circleId } });
-        if (!item || (member.role !== "OWNER" && item.proposerId !== userId))
-          throw new DomainError("Idea not found.", 404);
-        await queueReplyMedia(tx, { bucketItemId: id });
-        await tx.bucketItem.delete({ where: { id } });
       }
       // Activity summaries and notifications may contain the removed text.
       await tx.activityEvent.deleteMany({ where: { circleId, entityId: id } });
@@ -180,9 +179,14 @@ export async function deleteContent(
 
 async function circleFiles(tx: Prisma.TransactionClient, circleId: string) {
   await postFiles(tx, { circleId });
-  await deleteMediaRows(tx, {
-    OR: [{ circleId }, { directConversation: { circleId } }],
-  });
+  await deleteMediaRows(tx, { circleId });
+  if (await hasSocialArchive(tx)) {
+    const files = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT m.id FROM "MediaUpload" m
+      JOIN "DirectConversation" d ON d.id=m."directConversationId" WHERE d."circleId"=${circleId}`;
+    await deleteMediaRows(tx, { id: { in: files.map((f) => f.id) } });
+  }
   await tx.pendingProof.deleteMany({ where: { circleId } });
 }
 
@@ -288,58 +292,24 @@ export async function deleteOwnAccount(
       await queueReplyMedia(tx, {
         OR: [{ authorId: userId }, { commitment: { userId } }],
       });
-      // Conversations cascade with either account, including the other sender's files.
-      await deleteMediaRows(tx, {
-        OR: [
-          { ownerId: userId },
-          {
-            directConversation: {
-              OR: [{ userAId: userId }, { userBId: userId }],
-            },
-          },
-        ],
-      });
-      // Keep the shared conversation and other members' messages. Tombstones
-      // let connected clients remove this account's content through revisions.
-      const groupMessages = await tx.directMessage.findMany({
-        where: {
-          conversation: { circleId: { not: null } },
-          OR: [
-            { senderId: userId },
-            { reactions: { some: { userId } } },
-            { poll: { options: { some: { votes: { some: { userId } } } } } },
-          ],
-        },
-        select: { id: true, conversationId: true, senderId: true },
-      });
-      for (const message of groupMessages) {
-        if (message.senderId === userId)
-          await tx.messagePoll.deleteMany({ where: { messageId: message.id } });
-        else
-          await tx.messagePollVote.deleteMany({
-            where: { userId, option: { pollId: message.id } },
-          });
-        const conversation = await tx.directConversation.update({
-          where: { id: message.conversationId },
-          data: { revision: { increment: 1 } },
-        });
-        await tx.directReaction.deleteMany({
+      await deleteMediaRows(tx, { ownerId: userId });
+      if (await hasSocialArchive(tx)) {
+        // Private conversations cascade with either account, including peer files.
+        const files = await tx.$queryRaw<
+          { id: string }[]
+        >`SELECT m.id FROM "MediaUpload" m
+          JOIN "DirectConversation" d ON d.id=m."directConversationId"
+          WHERE d."userAId"=${userId} OR d."userBId"=${userId}`;
+        await deleteMediaRows(tx, { id: { in: files.map((f) => f.id) } });
+        await tx.directMessage.deleteMany({
           where: {
-            messageId: message.id,
-            ...(message.senderId === userId ? {} : { userId }),
+            senderId: userId,
+            conversation: { circleId: { not: null } },
           },
         });
-        await tx.directMessage.update({
-          where: { id: message.id },
-          data: {
-            ...(message.senderId === userId
-              ? { body: "", mediaIds: [], deletedAt: new Date() }
-              : {}),
-            revision: conversation.revision,
-          },
+        await deleteSupportAttachments(tx, {
+          OR: [{ ownerId: userId }, { message: { thread: { userId } } }],
         });
-        if (message.senderId === userId)
-          await touchReplies(tx, message.conversationId, message.id);
       }
       await tx.pendingProof.deleteMany({ where: { ownerId: userId } });
       await tx.invite.updateMany({
@@ -348,9 +318,6 @@ export async function deleteOwnAccount(
       });
       await tx.rateLimit.deleteMany({
         where: { key: { startsWith: "app:", endsWith: `:${userId}` } },
-      });
-      await deleteSupportAttachments(tx, {
-        OR: [{ ownerId: userId }, { message: { thread: { userId } } }],
       });
       const memberships = await tx.membership.findMany({
         where: { userId },

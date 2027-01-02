@@ -44,17 +44,8 @@ try {
   const errors: string[] = [];
   for (const tab of [page, peer, idlePeer])
     tab.on("pageerror", (error) => errors.push(error.message));
-  const { conversations } = await (
-    await you.request.get(`${app}/api/messages`)
-  ).json();
-  const chat = conversations.find(
-    (chat: { person: { id: string } | null }) =>
-      chat.person?.id === "demo-eddie",
-  );
-  assert.ok(chat);
-  await page.goto(`${app}/messages?chat=${chat.id}`);
-  await peer.goto(`${app}/messages?chat=${chat.id}`);
-  await idlePeer.goto(`${app}/messages`);
+  for (const tab of [page, peer, idlePeer])
+    await tab.goto(`${app}/squad?view=members`);
   for (const tab of [page, peer, idlePeer])
     await tab
       .locator('[data-realtime-connection="live"]')
@@ -63,7 +54,6 @@ try {
   await status(page, "demo-eddie", "online");
   await status(page, "demo-sam", "idle");
   await status(page, "demo-jules", "offline");
-  await page.locator('[data-presence-label="online"]').waitFor();
   await visibility(peer, "hidden");
   await status(page, "demo-eddie", "idle");
   await peer
@@ -73,7 +63,7 @@ try {
   await status(page, "demo-eddie", "online");
 
   const second = await eddie.newPage();
-  await second.goto(`${app}/messages`);
+  await second.goto(`${app}/squad?view=members`);
   await second
     .locator('[data-realtime-connection="live"]')
     .waitFor({ state: "attached" });
@@ -83,9 +73,6 @@ try {
   await status(page, "demo-eddie", "idle");
   await visibility(peer, "visible");
   await status(page, "demo-eddie", "online");
-  await page
-    .getByRole("textbox", { name: "Message Eddie" })
-    .fill("This draft survives reconnecting.");
   await you.setOffline(true);
   await page
     .locator('[data-realtime-connection="offline"]')
@@ -98,18 +85,13 @@ try {
   await you.setOffline(false);
   await status(page, "demo-eddie", "online");
   await page.waitForLoadState("networkidle");
-  assert.equal(
-    await page.getByRole("textbox", { name: "Message Eddie" }).inputValue(),
-    "This draft survives reconnecting.",
-  );
-  await page.getByRole("textbox", { name: "Message Eddie" }).fill("");
 
-  for (const name of ["messages", "members", "profile", "feed"]) {
+  for (const name of ["members", "profile", "feed"]) {
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 960 });
       // Use real in-app navigation so WebKit does not abort pending fetches
       // with a hard document load while the recovery readers are catching up.
-      if (width === 1440 && name !== "messages") {
+      if (width === 1440 && name !== "members") {
         if (name === "profile") {
           await page
             .locator('a[href^="/members/demo-eddie"]:visible')
@@ -137,7 +119,7 @@ try {
         .locator('[data-realtime-connection="live"]')
         .waitFor({ state: "attached" });
       await status(page, "demo-eddie", "online");
-      if (name === "members" || (name === "messages" && width === 1440)) {
+      if (name === "members") {
         assert.equal(
           await idlePeer.evaluate(() => document.visibilityState),
           "hidden",
@@ -157,16 +139,13 @@ try {
   }
   // Closing the last tab clears presence after the reconnect grace period.
   await page.setViewportSize({ width: 1440, height: 960 });
-  await page.locator('a[href="/messages"]:visible').first().click();
-  await page
-    .locator(`a[href="/messages?chat=${chat.id}"]:visible`)
-    .first()
-    .click();
+  await page.goto(`${app}/squad?view=members`);
+  await status(page, "demo-eddie", "online");
   await peer.close();
   await status(page, "demo-eddie", "offline");
   assert.deepEqual(errors, []);
   console.log(
-    `Presence browser checks passed: online/idle/offline, background socket, multiple tabs, unavailable/reconnect, draft preservation, four surfaces at desktop/mobile. PNGs: ${output}`,
+    `Presence browser checks passed: online/idle/offline, background socket, multiple tabs, unavailable/reconnect, three surfaces at desktop/mobile. PNGs: ${output}`,
   );
 } finally {
   await browser.close();

@@ -53,30 +53,17 @@ export class RealtimeHub {
   private presenceQueue = new LiveRefresh(
     async () => {
       const revision = this.presenceRevision;
-      // Presence follows the same audience as the circle directory and existing DMs.
       await Promise.all(
         [...this.listeners.keys()].map(async (viewerId) => {
-          const [members, conversations] = await Promise.all([
-            getPrisma().membership.findMany({
-              where: {
-                circle: { memberships: { some: { userId: viewerId } } },
-              },
-              select: { userId: true },
-            }),
-            getPrisma().directConversation.findMany({
-              where: { OR: [{ userAId: viewerId }, { userBId: viewerId }] },
-              select: { userAId: true, userBId: true },
-            }),
-          ]);
+          const members = await getPrisma().membership.findMany({
+            where: { circle: { memberships: { some: { userId: viewerId } } } },
+            select: { userId: true },
+          });
           if (!this.ready || revision !== this.presenceRevision) return;
           const allowed = new Set([
             viewerId,
             ...members.map((member) => member.userId),
           ]);
-          for (const chat of conversations) {
-            if (chat.userAId) allowed.add(chat.userAId);
-            if (chat.userBId) allowed.add(chat.userBId);
-          }
           const snapshot = this.presence.snapshot();
           const event: RealtimeEvent = {
             type: "presence",
@@ -174,10 +161,7 @@ export class RealtimeHub {
         const parsed = realtimeEnvelopeSchema.safeParse(JSON.parse(payload));
         if (!parsed.success) return;
         const envelope = parsed.data;
-        if (
-          envelope.event.type === "typing" ||
-          envelope.event.type === "session"
-        ) {
+        if (envelope.event.type === "session") {
           void this.deliver(envelope).catch(disconnected);
           return;
         }
@@ -232,11 +216,7 @@ export class RealtimeHub {
   }
 
   private async deliver(envelope: RealtimeEnvelope) {
-    if (
-      affects(envelope.event, "circles", "profile") ||
-      envelope.event.type === "messages"
-    )
-      this.refreshPresence();
+    if (affects(envelope.event, "circles", "profile")) this.refreshPresence();
     if (envelope.scope === "global") {
       this.broadcast(envelope.event);
       return;

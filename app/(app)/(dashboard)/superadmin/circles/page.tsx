@@ -66,7 +66,6 @@ export default async function SuperAdminCirclesPage({
                   <TableHead className="text-right">Tasks</TableHead>
                   <TableHead className="text-right">Proofs</TableHead>
                   <TableHead className="text-right">Check-ins</TableHead>
-                  <TableHead className="text-right">Bucket list</TableHead>
                   <TableHead>Last activity</TableHead>
                   <TableHead className="pr-5">Created</TableHead>
                 </TableRow>
@@ -116,9 +115,6 @@ export default async function SuperAdminCirclesPage({
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatNumber(circle._count.checkInUpdates)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatNumber(circle._count.bucketItems)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       <RelativeTime date={circle.activities[0]?.createdAt} />

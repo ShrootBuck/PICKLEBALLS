@@ -1,29 +1,14 @@
 import "server-only";
-import { auth as sessionAuth } from "@/lib/auth";
-import { directParticipant } from "@/lib/direct-messages";
 import { visibility } from "@/lib/moderation";
 import { getPrisma } from "@/lib/prisma";
+import { immutableImageResponse } from "@/lib/r2";
 import { getRequestMembership } from "@/lib/request";
 
 // Shared by files and playback tickets. Never authorize by ID alone.
 export async function authorizedMedia(headers: Headers, id: string) {
   const prisma = getPrisma();
   const media = await prisma.mediaUpload.findUnique({ where: { id } });
-  if (!media?.ready) return null;
-  if (media.directConversationId) {
-    const session = await sessionAuth.api.getSession({ headers });
-    if (!session || !media.claimed) return null;
-    const message = await prisma.directMessage.findFirst({
-      where: {
-        conversationId: media.directConversationId,
-        mediaIds: { has: id },
-        deletedAt: null,
-        conversation: directParticipant(session.user.id),
-      },
-      select: { id: true },
-    });
-    return message ? media : null;
-  }
+  if (!media?.ready || !media.circleId) return null;
   const auth = await getRequestMembership(headers);
   if (!auth || auth.membership.circleId !== media.circleId) return null;
   const circleId = auth.membership.circleId;
@@ -41,6 +26,7 @@ export async function authorizedMedia(headers: Headers, id: string) {
     prisma.socialReply.findFirst({
       where: {
         id: { notIn: hidden.ids("reply") },
+        OR: [{ postId: { not: null } }, { commitmentId: { not: null } }],
         circleId,
         mediaIds: { has: id },
       },
@@ -55,13 +41,40 @@ export async function authorizedMedia(headers: Headers, id: string) {
   return post || reply || screenTime ? media : null;
 }
 
-// A DM upload stays attached to its conversation when the active circle changes.
 export function ownedMediaScope(userId: string, circleId: string) {
-  return {
-    ownerId: userId,
-    OR: [
-      { circleId, directConversationId: null },
-      { directConversation: directParticipant(userId) },
-    ],
-  };
+  return { ownerId: userId, circleId };
+}
+
+export async function proofPhotoResponse(
+  proofId: string,
+  circleId: string,
+  viewerId: string | null,
+) {
+  const hidden =
+    viewerId !== null ? await visibility(viewerId, circleId) : null;
+  const image = await getPrisma().taskProofImage.findFirst({
+    where: {
+      proofId,
+      proof: {
+        post: {
+          circleId,
+          ...(hidden && {
+            authorId: { notIn: hidden.users },
+            id: { notIn: hidden.ids("post") },
+          }),
+        },
+      },
+    },
+  });
+  if (!image) return null;
+  if (image.objectKey)
+    return immutableImageResponse(image.objectKey, image.mimeType);
+  if (!image.data) return null;
+  return new Response(image.data, {
+    headers: {
+      "content-type": image.mimeType,
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
 }

@@ -276,8 +276,13 @@ for (const [name, relation, field, target, url] of [
     "task",
     "commitment",
     "commitmentId",
-    { id: "target", userId: "owner", title: "Task" },
-    "/squad?circle=circle&focus=target",
+    {
+      id: "target",
+      userId: "owner",
+      title: "Task",
+      day: new Date("2026-09-12"),
+    },
+    "/members/owner?circle=circle&tab=tasks&day=2026-09-12&focus=target",
   ],
   [
     "proof",
@@ -299,13 +304,6 @@ for (const [name, relation, field, target, url] of [
     "postId",
     post("SCREEN_TIME"),
     "/posts/screen-time/target?circle=circle",
-  ],
-  [
-    "bucket item",
-    "bucketItem",
-    "bucketItemId",
-    { id: "target", proposerId: "owner", title: "Go skydiving" },
-    "/bucket-list/target?circle=circle",
   ],
 ] as const) {
   test(`${name} replies notify owners and participants once, excluding self and former members`, async () => {

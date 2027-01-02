@@ -293,7 +293,7 @@ try {
   const name = `Layout circle ${Date.now()}`;
   const circle = await context.request.post(`${origin}/api/circles`, {
     headers: { origin },
-    data: { name },
+    data: { name, timeZone: "America/Phoenix" },
   });
   assert.equal(circle.status(), 201);
   await page.goto(origin);

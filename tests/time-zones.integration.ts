@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, mock, test } from "bun:test";
-import { Client } from "pg";
 
 if (
   process.env.PB_TEST_DATABASE !== "disposable-docker" ||
@@ -178,7 +177,7 @@ test("stale wall-time forms cannot silently move entries to a different calendar
       streak.id,
       owner,
       east,
-      { action: "log", day: "2026-10-25" },
+      { action: "log", day: "2026-10-25", timeZone: "America/Phoenix" },
       now,
     ),
   ).rejects.toThrow("time zone changed");
@@ -222,27 +221,4 @@ test("reminders use each circle's local hour and deduplicate fractional offsets"
   expect(rows.every((row) => row.dedupeKey?.endsWith(":2026-10-26"))).toBe(
     true,
   );
-});
-
-test("a live old runtime blocks new calendars and rollout completion fences old restarts", async () => {
-  const legacy = new Client({ connectionString: process.env.DATABASE_URL });
-  await legacy.connect();
-  try {
-    await legacy.query("SELECT pg_advisory_lock_shared(706270, 2)");
-    await expect(
-      createCircle(owner, "Blocked", "Europe/London"),
-    ).rejects.toThrow("finishing its rollout");
-    await expect(
-      updateCircleSettings(owner, east, "East", "Europe/London"),
-    ).rejects.toThrow("finishing its rollout");
-    expect(await db.circle.count({ where: { name: "Blocked" } })).toBe(0);
-    await legacy.query("SELECT pg_advisory_unlock_shared(706270, 2)");
-    await updateCircleSettings(owner, east, "East", "Europe/London");
-    const [floor] = await db.$queryRaw<
-      { minimumGeneration: number }[]
-    >`SELECT "minimumGeneration" FROM "DeploymentCompatibility" WHERE id=1`;
-    expect(floor.minimumGeneration).toBe(3);
-  } finally {
-    await legacy.end();
-  }
 });

@@ -10,21 +10,11 @@ export const realtimeEventSchema = z.discriminatedUnion("type", [
     // full catch-up instead of dropping an otherwise valid event.
     resources: z.array(z.enum(realtimeResources)).optional().catch(undefined),
   }),
-  z.object({ type: z.literal("messages"), conversationId: id.optional() }),
-  z.object({ type: z.literal("support"), threadId: id.optional() }),
   z.object({ type: z.literal("banners") }),
   z.object({
     type: z.literal("presence"),
     onlineUserIds: z.array(id),
     idleUserIds: z.array(id),
-  }),
-  z.object({
-    type: z.literal("typing"),
-    conversationId: id,
-    userId: id,
-    clientId: z.string().uuid(),
-    active: z.boolean(),
-    expiresAt: z.number().finite(),
   }),
   z.object({ type: z.literal("media") }),
   z.object({ type: z.literal("session") }),
@@ -53,4 +43,3 @@ export const realtimeEnvelopeSchema = z.union([
 ]);
 export type RealtimeEnvelope = z.infer<typeof realtimeEnvelopeSchema>;
 export const realtimeChannel = "pickleballs_realtime";
-export const typingLifetimeMs = 6000;

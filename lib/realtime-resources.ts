@@ -11,7 +11,6 @@ export const realtimeResources = [
   "screen-time",
   "sleep",
   "circles",
-  "bucket-list",
   "activity",
 ] as const;
 export type RealtimeResource = (typeof realtimeResources)[number];
@@ -34,10 +33,7 @@ export function refreshesRoute(pathname: string, event: RealtimeEvent) {
   if (event.type !== "refresh") return false;
   if (!event.resources) return true;
   // These also supply shared navigation/task controls in DashboardShell.
-  if (
-    affects(event, "tasks", "circles", "profile", "bucket-list", "screen-time")
-  )
-    return true;
+  if (affects(event, "tasks", "circles", "profile", "screen-time")) return true;
   if (pathname.startsWith("/superadmin")) return true;
   if (pathname.startsWith("/streaks")) return affects(event, "streaks");
   if (pathname === "/sleep") return affects(event, "sleep");
@@ -64,8 +60,7 @@ export function mutationResources(url: string): RealtimeResource[] | undefined {
   if (path.startsWith("/api/superadmin/banners")) return [];
   if (path.startsWith("/api/notifications/preferences")) return ["preferences"];
   if (path.startsWith("/api/notifications")) return ["notifications"];
-  if (path.startsWith("/api/commitments") || path.startsWith("/api/proofs"))
-    return ["tasks", "feed"];
+  if (path.startsWith("/api/commitments")) return ["tasks", "feed"];
   if (path.startsWith("/api/post-reviews"))
     return ["feed", "comments", "tasks"];
   if (path.startsWith("/api/replies")) return ["comments", "feed"];
@@ -73,14 +68,8 @@ export function mutationResources(url: string): RealtimeResource[] | undefined {
   if (path.startsWith("/api/streaks")) return ["streaks", "feed"];
   if (path.startsWith("/api/sleep/")) return ["sleep"];
   if (path.startsWith("/api/screen-time")) return ["screen-time", "feed"];
-  if (path.startsWith("/api/bucket-list")) return ["bucket-list"];
   if (path.startsWith("/api/mood")) return ["feed"];
   if (path.startsWith("/api/settings")) return ["profile"];
-  if (
-    path.startsWith("/api/push") ||
-    path.startsWith("/api/messages") ||
-    path.startsWith("/api/support")
-  )
-    return [];
+  if (path.startsWith("/api/push")) return [];
   return undefined;
 }

@@ -1,6 +1,6 @@
 # Pickle Balls
 
-Pickle Balls is a private accountability app for groups of friends. Members set daily commitments, post photos or videos as proof, and review each other's progress. Each circle also has a shared feed, chat, a bucket list, and weekly screen-time check-ins.
+Pickle Balls is a private accountability app for groups of friends. Members set daily commitments, post photos or videos as proof, and review each other's progress. Each circle also has a shared feed, task discussions, streaks, and weekly screen-time check-ins.
 
 ## Explore the code
 
@@ -8,9 +8,9 @@ The Next.js web app and Expo iPhone app share a PostgreSQL database through the 
 
 | Follow a feature              | Where to start                                                                                                                                                                  |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| How a friend’s review counts  | [Task rules](lib/task-policy.ts) define the approval threshold. [Proof reconciliation](lib/proof-approvals.ts) handles pending reviews when someone leaves a circle.            |
+| How a friend’s review counts  | [Task rules](lib/task-policy.ts) define the approval threshold. [Proof reconciliation](lib/post-approvals.ts) handles pending reviews when someone leaves a circle.             |
 | How a video reaches the feed  | The [media delivery guide](docs/media-delivery.md) describes upload, processing, and playback. The [encoder](lib/video-encoding.ts) uses FFmpeg to prepare videos for delivery. |
-| How messages stay in sync     | The [realtime protocol](lib/realtime-protocol.ts) and [connection recovery logic](lib/realtime-recovery.ts) support live updates across the app.                                |
+| How live updates work         | The [realtime protocol](lib/realtime-protocol.ts) and [connection recovery logic](lib/realtime-recovery.ts) support live updates across the app.                                |
 | How the iPhone client fits in | The [native client](mobile/src) calls the [mobile API](app/api/mobile). The [iOS guide](mobile/README.md) covers simulator builds and distribution.                             |
 
 ## Run locally

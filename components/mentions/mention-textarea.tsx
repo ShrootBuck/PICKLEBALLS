@@ -2,7 +2,6 @@
 
 import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTitle } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { appFetch } from "@/lib/app-refresh";
@@ -14,12 +13,10 @@ import {
   mentionQuery,
 } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
-import { zedUserId } from "@/lib/zed";
 
 type Props = Omit<ComponentProps<typeof Textarea>, "value" | "onChange"> & {
   value: string;
   onValueChange: (value: string) => void;
-  conversationId?: string;
   circleId?: string;
   mentionsDisabled?: boolean;
 };
@@ -27,7 +24,6 @@ type Props = Omit<ComponentProps<typeof Textarea>, "value" | "onChange"> & {
 export function MentionTextarea({
   value,
   onValueChange,
-  conversationId,
   circleId,
   mentionsDisabled,
   ref,
@@ -68,8 +64,7 @@ export function MentionTextarea({
     if (!active) return;
     const controller = new AbortController();
     const params = new URLSearchParams();
-    if (conversationId) params.set("conversationId", conversationId);
-    else if (circleId) params.set("circleId", circleId);
+    if (circleId) params.set("circleId", circleId);
     setStatus("loading");
     setPeople([]);
     void appFetch(`/api/mentions?${params}`, {
@@ -88,7 +83,7 @@ export function MentionTextarea({
         if (!controller.signal.aborted) setStatus("error");
       });
     return () => controller.abort();
-  }, [active, circleId, conversationId]);
+  }, [active, circleId]);
 
   useEffect(() => {
     if (active)
@@ -269,9 +264,6 @@ export function MentionTextarea({
                     <span className="min-w-0 truncate font-medium">
                       {person.name}
                     </span>
-                    {person.id === zedUserId && (
-                      <Badge variant="secondary">AI</Badge>
-                    )}
                   </div>
                 );
               })

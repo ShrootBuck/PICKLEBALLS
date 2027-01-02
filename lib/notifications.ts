@@ -3,12 +3,7 @@ import "server-only";
 import type { ActivityKind, Prisma } from "@/generated/prisma/client";
 import { mentionText, readMentions } from "@/lib/mentions";
 import { isBlockedPair, notificationContentHidden } from "@/lib/moderation";
-import {
-  bucketItemHref,
-  postHref,
-  safeAppPath,
-  squadHref,
-} from "@/lib/navigation";
+import { memberHref, postHref, safeAppPath, squadHref } from "@/lib/navigation";
 import {
   defaultNotificationPrefs,
   type NotificationPrefs,
@@ -48,9 +43,6 @@ export async function withNotifications<T>(
 }
 
 export const notificationPrefsSelect = {
-  directMessages: true,
-  groupMessages: true,
-  supportReplies: true,
   proofsSubmitted: true,
   streakReminders: true,
   streakWarnings: true,
@@ -124,7 +116,7 @@ export async function createNotificationAndPush(
     return null;
   const prefs =
     input.prefs ?? (await getNotificationPrefs(input.recipientId, prisma));
-  const fallbackUrl = squadHref(input.circleId, input.entityId);
+  const fallbackUrl = squadHref(input.circleId);
   const path = safeAppPath(input.data?.url, fallbackUrl);
   const destination = new URL(path, "https://app.invalid");
   destination.searchParams.set("circle", input.circleId);
@@ -205,8 +197,9 @@ export async function notifyReplyReceived(
       authorId: true,
       reviewDecision: true,
       author: { select: { name: true } },
-      commitment: { select: { id: true, userId: true, title: true } },
-      bucketItem: { select: { id: true, proposerId: true, title: true } },
+      commitment: {
+        select: { id: true, userId: true, title: true, day: true },
+      },
       post: { select: postLabelSelect },
     },
   });
@@ -218,7 +211,7 @@ export async function notifyReplyReceived(
     recipientId: string;
     context: string;
     entityId: string;
-    url?: string;
+    url: string;
   }> = [];
 
   if (reply.post) {
@@ -233,22 +226,14 @@ export async function notifyReplyReceived(
       recipientId: reply.commitment.userId,
       context: `your task “${reply.commitment.title}”`,
       entityId: reply.commitment.id,
-    });
-  } else if (reply.bucketItem?.proposerId) {
-    jobs.push({
-      recipientId: reply.bucketItem.proposerId,
-      context: `your bucket list idea “${reply.bucketItem.title}”`,
-      entityId: reply.bucketItem.id,
-      url: `${bucketItemHref(input.circleId, reply.bucketItem.id)}#comments`,
+      url: `${memberHref(input.circleId, reply.commitment.userId, "tasks", reply.commitment.day.toISOString().slice(0, 10))}&focus=${encodeURIComponent(reply.commitment.id)}`,
     });
   }
   const target = reply.post
     ? { postId: reply.post.id }
     : reply.commitment
       ? { commitmentId: reply.commitment.id }
-      : reply.bucketItem
-        ? { bucketItemId: reply.bucketItem.id }
-        : null;
+      : null;
   const destination = jobs[0];
   if (!target || !destination) return [];
 
@@ -320,7 +305,7 @@ export async function notifyReplyReceived(
         reply.post?.authorId === job.recipientId
           ? reply.reviewDecision
           : null;
-      const url = job.url ?? squadHref(input.circleId, job.entityId);
+      const url = job.url;
       return createNotificationAndPush(
         {
           recipientId: job.recipientId,
@@ -482,117 +467,6 @@ export async function notifyProofSubmitted(
           data: {
             url: postHref(input.circleId, "proof", proof.id),
             proofId: proof.id,
-          },
-          prefs: prefsFor(member.userId),
-        },
-        context,
-      ),
-    ),
-  );
-}
-
-export type BucketItemEvent =
-  | "PROPOSED"
-  | "APPROVED"
-  | "COMPLETION_REQUESTED"
-  | "COMPLETED";
-
-export async function notifyBucketItem(
-  input: {
-    itemId: string;
-    actorId: string;
-    circleId: string;
-    event: BucketItemEvent;
-  },
-  context?: NotificationContext,
-) {
-  const prisma = context?.prisma ?? getPrisma();
-  const item = await prisma.bucketItem.findFirst({
-    where: { id: input.itemId, circleId: input.circleId },
-    select: {
-      id: true,
-      title: true,
-      details: true,
-      completionRequestedAt: true,
-      scheduledFor: true,
-      planVersion: true,
-    },
-  });
-  if (!item) return [];
-  const [actor, members] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: input.actorId },
-      select: { name: true },
-    }),
-    prisma.membership.findMany({
-      where: { circleId: input.circleId, userId: { not: input.actorId } },
-      select: { userId: true },
-    }),
-  ]);
-  const name = actor?.name ?? "Someone";
-  const messages = {
-    PROPOSED: {
-      kind: "BUCKET_ITEM_PROPOSED",
-      title: item.scheduledFor
-        ? `${name} set a plan for “${item.title}”`
-        : `${name} proposed “${item.title}”`,
-      body:
-        snippet(item.details) ||
-        (item.scheduledFor
-          ? "Check the date and RSVP. Previous RSVPs do not carry over."
-          : "Interested? Say so, then make a plan together."),
-    },
-    APPROVED: {
-      kind: "BUCKET_ITEM_APPROVED",
-      title: `“${item.title}” made the bucket list`,
-      body: "Enough people are going. The plan is on.",
-    },
-    COMPLETION_REQUESTED: {
-      kind: "BUCKET_ITEM_COMPLETION_REQUESTED",
-      title: `${name} wants to check off “${item.title}”`,
-      body: "Participants can confirm they did it. The circle can follow along.",
-    },
-    COMPLETED: {
-      kind: "BUCKET_ITEM_COMPLETED",
-      title: `“${item.title}” is checked off the bucket list`,
-      body: "The participants confirmed. One less thing for someday.",
-    },
-  } satisfies Record<
-    BucketItemEvent,
-    { kind: ActivityKind; title: string; body: string }
-  >;
-  const message = messages[input.event];
-  const mentioned = new Set(
-    input.event === "PROPOSED"
-      ? readMentions(item.details ?? "").map((mention) => mention.userId)
-      : [],
-  );
-  // A cancelled check-off can be requested again, so each request is its own round.
-  const round =
-    input.event === "COMPLETION_REQUESTED"
-      ? `:${item.completionRequestedAt?.getTime() ?? 0}`
-      : "";
-  const prefsFor = await getNotificationPrefsByUser(
-    members.map((member) => member.userId),
-    prisma,
-  );
-  return Promise.all(
-    members.map((member) =>
-      createNotificationAndPush(
-        {
-          recipientId: member.userId,
-          actorId: input.actorId,
-          circleId: input.circleId,
-          dedupeKey: `bucket:${input.event.toLowerCase()}:${item.id}:v${item.planVersion}${round}:${member.userId}`,
-          kind: message.kind,
-          entityId: item.id,
-          title: mentioned.has(member.userId)
-            ? `${name} mentioned you in “${item.title}”`
-            : message.title,
-          body: message.body,
-          data: {
-            url: bucketItemHref(input.circleId, item.id),
-            bucketItemId: item.id,
           },
           prefs: prefsFor(member.userId),
         },

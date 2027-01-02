@@ -71,22 +71,16 @@ async function register<N extends JobName>(
 // Video encodes and background copies share this queue: one job at a time, in
 // the order queued.
 await register("process-media");
-// Jobs an earlier release queued separately are re-queued by the sweep.
-await boss.deleteQueue("media-variants").catch(() => {});
 // A member's request is waiting on each photo, so pick them up quickly.
 await register("process-image", 1, 0.5);
 await register("read-screen-time");
-await register("reply-as-zed", 2);
-await register("recover-zed-replies");
 await register("publish-media-proof", 5);
 await register("publish-media-post", 3);
 await register("notification", 3);
-await register("message-notification", 3);
 await register("banner-notification", 3);
 await register("native-push-receipts");
-await register("recover-message-pushes");
+await register("recover-banner-pushes");
 await register("reconcile-missed-tasks");
-await register("auto-approve-posts");
 await register("prune-expired-data");
 await register("recover-media-posts");
 await register("streak-reminders");
@@ -108,19 +102,14 @@ await boss.work<JobPayloads["publish-media-post"]>(
       "Could not finish your post. Retry processing below.",
     ),
 );
+// pg-boss persists schedules across deployments.
+for (const retired of [
+  "recover-zed-replies",
+  "recover-message-pushes",
+  "auto-approve-posts",
+])
+  await boss.unschedule(retired);
 if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
-  await boss.schedule(
-    "recover-zed-replies",
-    "* * * * *",
-    {},
-    {
-      tz: "UTC",
-      singletonKey: "schedule",
-      group: { id: "recover-zed-replies" },
-      missed: "once",
-    },
-  );
-  await boss.unschedule("auto-approve-posts");
   await boss.schedule(
     "native-push-receipts",
     "*/5 * * * *",
@@ -133,13 +122,13 @@ if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
     },
   );
   await boss.schedule(
-    "recover-message-pushes",
+    "recover-banner-pushes",
     "* * * * *",
     {},
     {
       tz: "UTC",
       singletonKey: "schedule",
-      group: { id: "recover-message-pushes" },
+      group: { id: "recover-banner-pushes" },
       missed: "once",
     },
   );
@@ -190,12 +179,10 @@ if (process.env.WORKER_SCHEDULES_ENABLED === "true") {
 } else {
   for (const name of [
     "reconcile-missed-tasks",
-    "auto-approve-posts",
     "prune-expired-data",
     "recover-media-posts",
     "streak-reminders",
-    "recover-message-pushes",
-    "recover-zed-replies",
+    "recover-banner-pushes",
   ])
     await boss.unschedule(name);
 }

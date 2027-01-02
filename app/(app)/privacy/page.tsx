@@ -29,9 +29,7 @@ export default function PrivacyPage() {
         <h1 className="text-4xl font-semibold tracking-tight">
           Privacy policy
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Updated December 29, 2026
-        </p>
+        <p className="text-sm text-muted-foreground">Updated January 1, 2027</p>
         <p>
           Pickle Balls is a project operated by Zayd Krunz. This page explains
           the information the app uses to provide shared tasks, habits, circles,

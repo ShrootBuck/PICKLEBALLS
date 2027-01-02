@@ -33,19 +33,11 @@ const queueVariants = (id: string) =>
   );
 
 export const handlers = {
-  // Drain jobs created before messaging was retired.
-  "reply-as-zed": async (_data: JobPayloads["reply-as-zed"]) => {},
-  "recover-zed-replies": async () => {},
-  // Drain jobs queued before hourly task reconciliation took over all posts.
-  "auto-approve-posts": async () => {},
   "banner-notification": async ({
     deliveryId,
   }: JobPayloads["banner-notification"]) => deliverBannerPush(deliveryId),
-  "message-notification": async ({
-    deliveryId,
-  }: JobPayloads["message-notification"]) => ({ retired: true, deliveryId }),
   "native-push-receipts": async () => checkNativePushReceipts(),
-  "recover-message-pushes": async () => recoverBannerPushes(),
+  "recover-banner-pushes": async () => recoverBannerPushes(),
   "read-screen-time": async (data: JobPayloads["read-screen-time"]) => {
     try {
       return {
@@ -212,7 +204,7 @@ export const handlers = {
         ready: true,
         variantsAt: null,
         variantAttempts: { lt: maxVariantAttempts },
-        NOT: { id: { startsWith: "f_" } },
+        circleId: { not: null },
       },
       select: { id: true },
       orderBy: { createdAt: "desc" },

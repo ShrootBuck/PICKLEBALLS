@@ -60,7 +60,7 @@ Every five minutes `recover-media-posts` re-queues pending posts, archives any o
 
 ## Delivery
 
-`/api/media/<id>` checks membership on every request and streams from Garage without buffering. Videos are served with byte ranges. Versioned video URLs (`?v=<hash of the object key>`), photos and posters are cached privately for a year; a `?w=` photo URL is cached for five minutes until its smaller copies exist. Direct-message attachments are never cached.
+`/api/media/<id>` checks membership on every request and streams from Garage without buffering. Videos are served with byte ranges. Versioned video URLs (`?v=<hash of the object key>`), photos and posters are cached privately for a year; a `?w=` photo URL is cached for five minutes until its smaller copies exist. Stored proof photos appear in the same media list under `proof_<postId>`. The server checks circle membership and post visibility before returning the original photo. New uploads use regular image or video IDs.
 
 ## Local development
 

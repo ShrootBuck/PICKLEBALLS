@@ -125,20 +125,12 @@ export function ScreenTimeUpload({
       const result = await response.json();
       if (!response.ok)
         throw new Error(result.error ?? "Could not read this screenshot.");
-      if (result.runId) {
-        try {
-          localStorage.setItem(storageKey, result.runId);
-        } catch {}
-        setRunId(result.runId);
-      } else {
-        setSavedAverage(result.reading.dailyAverageMinutes);
-        setCaption("");
-        setFile(null);
-        if (inputRef.current) inputRef.current.value = "";
-        uploadedId.current = null;
-        requestAppRefresh();
-        onSaved?.(result.reading.dailyAverageMinutes);
-      }
+      if (!result.runId)
+        throw new Error("Could not start the screenshot read.");
+      try {
+        localStorage.setItem(storageKey, result.runId);
+      } catch {}
+      setRunId(result.runId);
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "Upload failed. Try again.",

@@ -1,7 +1,13 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useTransition } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useTransition,
+} from "react";
 import { RealtimeProvider } from "@/components/layout/realtime-provider";
 import {
   activeMutations,
@@ -21,6 +27,20 @@ import { refreshesRoute } from "@/lib/realtime-resources";
 import type { RealtimeEvent } from "@/lib/realtime-types";
 import { RefreshScheduler } from "@/lib/refresh-scheduler";
 
+const LoadedBuild = createContext("unknown");
+
+export function WebVersion() {
+  const build = useContext(LoadedBuild);
+  return (
+    <p className="px-3 text-xs text-muted-foreground" title={build}>
+      Web build{" "}
+      <span className="font-mono">
+        {build === "development" ? "development" : build.slice(0, 8)}
+      </span>
+    </p>
+  );
+}
+
 export function AppRefreshProvider({
   children,
   userId,
@@ -33,6 +53,34 @@ export function AppRefreshProvider({
   release: string | null;
 }) {
   const originalRelease = useRef(release);
+  const build =
+    originalRelease.current ||
+    (process.env.NODE_ENV === "development" ? "development" : "unknown");
+  useEffect(() => {
+    if (!userId) return;
+    let last = 0;
+    function report() {
+      if (document.hidden || Date.now() - last < 900_000) return;
+      last = Date.now();
+      void fetch("/api/release", {
+        method: "POST",
+        headers: { "x-pb-web-release": build },
+      })
+        .then((res) => {
+          if (!res.ok) last = 0;
+        })
+        .catch(() => {
+          last = 0;
+        });
+    }
+    report();
+    document.addEventListener("visibilitychange", report);
+    window.addEventListener("online", report);
+    return () => {
+      document.removeEventListener("visibilitychange", report);
+      window.removeEventListener("online", report);
+    };
+  }, [userId, build]);
   useEffect(() => {
     initializeDeployment(originalRelease.current);
     return installDeploymentRecovery();
@@ -40,7 +88,7 @@ export function AppRefreshProvider({
   return (
     <RealtimeProvider userId={userId}>
       <RefreshDriver version={version} />
-      {children}
+      <LoadedBuild.Provider value={build}>{children}</LoadedBuild.Provider>
     </RealtimeProvider>
   );
 }

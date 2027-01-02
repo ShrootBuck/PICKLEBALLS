@@ -4,7 +4,6 @@ import { createServer, type IncomingMessage } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import { type AuthSession, auth } from "@/lib/auth";
 import { DomainError } from "@/lib/errors";
-import type { LiveRefresh } from "@/lib/live-refresh";
 import { getPrisma } from "@/lib/prisma";
 import { limitAction } from "@/lib/rate-limit";
 import {
@@ -12,7 +11,6 @@ import {
   type RealtimeFrame,
   realtimeCommandSchema,
 } from "@/lib/realtime-protocol";
-import { affects } from "@/lib/realtime-resources";
 import { getRealtimeHub } from "@/lib/realtime-server";
 import { releaseCommit } from "@/lib/release-id";
 import { hasSameOrigin } from "@/lib/request-origin";
@@ -29,10 +27,6 @@ function requestHeaders(request: IncomingMessage) {
 
 function connectClient(socket: WebSocket, session: AuthSession) {
   const hub = getRealtimeHub();
-  const watches = new Map<
-    string,
-    { conversationId: string; queue: LiveRefresh }
-  >();
   let unsubscribe: (() => void) | undefined;
   let presence: ReturnType<typeof hub.trackPresence> | undefined;
   let alive = true;
@@ -87,28 +81,7 @@ function connectClient(socket: WebSocket, session: AuthSession) {
     })();
     return authCheck;
   };
-  const errorFrame = (
-    error: unknown,
-    ids: { requestId?: string; subscriptionId?: string },
-  ) => {
-    const expected = error instanceof DomainError;
-    if (!expected) console.error("Realtime operation failed", error);
-    send({
-      type: "error",
-      ...ids,
-      status: expected ? error.status : 503,
-      error: expected
-        ? error.message
-        : "Couldn't refresh messages. Retrying shortly.",
-    });
-  };
-  const unwatch = (id: string) => {
-    watches.get(id)?.queue.dispose();
-    watches.delete(id);
-  };
   const handle = async (command: RealtimeCommand) => {
-    if (command.type !== "presence") return;
-
     if (!(await checkSession())) return;
     presence?.setStatus(command.status);
   };
@@ -130,7 +103,6 @@ function connectClient(socket: WebSocket, session: AuthSession) {
     unsubscribe?.();
     presence?.leave();
     clearInterval(heartbeat);
-    for (const id of watches.keys()) unwatch(id);
   });
   socket.on("message", (data, binary) => {
     // Bound both incoming frames and unfinished asynchronous work. A flood
@@ -153,12 +125,8 @@ function connectClient(socket: WebSocket, session: AuthSession) {
         if (!alive) return;
         try {
           await handle(command);
-        } catch (error) {
-          errorFrame(error, {
-            requestId: "requestId" in command ? command.requestId : undefined,
-            subscriptionId:
-              "subscriptionId" in command ? command.subscriptionId : undefined,
-          });
+        } catch {
+          end();
         }
       })
       .finally(() => {
@@ -178,15 +146,6 @@ function connectClient(socket: WebSocket, session: AuthSession) {
           : event,
       );
       if (event.type === "reconnect") socket.close(1012);
-      if (event.type === "messages" || affects(event, "profile", "circles")) {
-        for (const watch of watches.values())
-          if (
-            event.type !== "messages" ||
-            !event.conversationId ||
-            event.conversationId === watch.conversationId
-          )
-            watch.queue.request();
-      }
     });
     presence = hub.trackPresence(session.user.id);
     void checkSession();

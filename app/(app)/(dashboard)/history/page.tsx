@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/empty";
 import { visibility } from "@/lib/moderation";
 import { formatFeelings, moodStyle } from "@/lib/mood";
-import { postHref, squadHref } from "@/lib/navigation";
+import { postHref } from "@/lib/navigation";
 import { getPrisma } from "@/lib/prisma";
 import { requirePageMembership } from "@/lib/request";
 import { getPosts, toSocialTask } from "@/lib/social-data";
@@ -360,21 +360,19 @@ export default async function HistoryPage({
                                 </MentionText>
                               </p>
                             ) : null}
-                            <Link
-                              className="-mb-1 inline-flex min-h-9 w-fit items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                              href={
-                                userUpdates.length
-                                  ? postHref(
-                                      membership.circleId,
-                                      "check-in",
-                                      item.id,
-                                    )
-                                  : squadHref(membership.circleId, item.id)
-                              }
-                            >
-                              View discussion
-                              <ChevronRight className="size-3.5" />
-                            </Link>
+                            {userUpdates.length > 0 && (
+                              <Link
+                                className="-mb-1 inline-flex min-h-9 w-fit items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                href={postHref(
+                                  membership.circleId,
+                                  "check-in",
+                                  item.id,
+                                )}
+                              >
+                                View discussion
+                                <ChevronRight className="size-3.5" />
+                              </Link>
+                            )}
                           </div>
                         );
                       })}

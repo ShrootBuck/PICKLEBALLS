@@ -53,9 +53,6 @@ async function openSocket(userId: string) {
   await until(() => frames.some((frame) => frame.type === "ready"));
   return { socket, frames };
 }
-const { POST: typing } = await import("@/app/api/messages/[id]/typing/route");
-const { sendDirectMessage, directThread, directInbox, readDirectMessages } =
-  await import("@/lib/direct-messages");
 const db = getPrisma();
 const hub = getRealtimeHub();
 const writer = new Client({ connectionString: process.env.DATABASE_URL });
@@ -187,107 +184,6 @@ test("private streaks and processing updates stay owner-scoped", async () => {
   expect(events.get(outsider)).toEqual([]);
 });
 
-test("DMs, typing and read receipts reach exactly the two participants", async () => {
-  const conversation = (await directInbox(a, circle)).find(
-    (chat) => chat.person?.id === b,
-  );
-  if (!conversation) throw new Error("Missing direct conversation");
-  await Bun.sleep(100);
-  clear();
-  const message = await sendDirectMessage(a, conversation.id, {
-    body: "Instant",
-    clientId: randomUUID(),
-    mediaIds: [],
-  });
-  await until(() =>
-    (events.get(b) ?? []).some((event) => event.type === "messages"),
-  );
-  expect(events.get(a)).toContainEqual({
-    type: "messages",
-    conversationId: conversation.id,
-  });
-  expect(events.get(outsider)).toEqual([]);
-  clear();
-  const request = (user: string, origin = "http://localhost") =>
-    new Request("http://localhost/api/messages/typing", {
-      method: "POST",
-      headers: {
-        "x-test-user": user,
-        origin,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ active: true, clientId: randomUUID() }),
-    });
-  const context = { params: Promise.resolve({ id: conversation.id }) };
-  expect((await typing(request(outsider), context)).status).toBe(404);
-  expect(
-    (await typing(request(a, "https://attacker.invalid"), context)).status,
-  ).toBe(403);
-  expect((await typing(request(a), context)).status).toBe(200);
-  await until(() =>
-    (events.get(b) ?? []).some((event) => event.type === "typing"),
-  );
-  expect(events.get(a)).toEqual([]);
-  expect(events.get(outsider)).toEqual([]);
-  clear();
-  await readDirectMessages(b, conversation.id, message.sequence);
-  await until(() =>
-    (events.get(a) ?? []).some((event) => event.type === "messages"),
-  );
-  expect(
-    (
-      await directThread(a, conversation.id, {
-        sinceRevision: message.revision,
-      })
-    ).readThrough,
-  ).toBe(message.sequence);
-});
-
-test("group messages and typing reach current members, and group reads only refresh the reader", async () => {
-  const group = (await directInbox(a, circle)).find(
-    (chat) => chat.kind === "group",
-  );
-  if (!group) throw new Error("Missing group conversation");
-  await Bun.sleep(100);
-  clear();
-  const message = await sendDirectMessage(a, group.id, {
-    body: "Circle hello",
-    clientId: randomUUID(),
-  });
-  await until(() =>
-    (events.get(b) ?? []).some(
-      (event) => event.type === "messages" && event.conversationId === group.id,
-    ),
-  );
-  expect(events.get(outsider)).toEqual([]);
-  await Bun.sleep(100);
-  clear();
-  const response = await typing(
-    new Request("http://localhost/api/messages/typing", {
-      method: "POST",
-      headers: {
-        "x-test-user": a,
-        origin: "http://localhost",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ active: true, clientId: randomUUID() }),
-    }),
-    { params: Promise.resolve({ id: group.id }) },
-  );
-  expect(response.status).toBe(200);
-  await until(() =>
-    (events.get(b) ?? []).some((event) => event.type === "typing"),
-  );
-  expect(events.get(outsider)).toEqual([]);
-  clear();
-  await readDirectMessages(b, group.id, message.sequence);
-  await until(() =>
-    (events.get(b) ?? []).some((event) => event.type === "messages"),
-  );
-  expect(events.get(a)).toEqual([]);
-  expect(events.get(outsider)).toEqual([]);
-});
-
 test("membership revocation refreshes the removed user but cuts off later circle events", async () => {
   clear();
   await db.membership.delete({
@@ -298,14 +194,6 @@ test("membership revocation refreshes the removed user but cuts off later circle
   );
   await Bun.sleep(100);
   clear();
-  const group = (await directInbox(a, circle)).find(
-    (chat) => chat.kind === "group",
-  );
-  if (!group) throw new Error("Missing group conversation");
-  await sendDirectMessage(a, group.id, {
-    body: "After removal",
-    clientId: randomUUID(),
-  });
   await writer.query('UPDATE "Circle" SET name = $1 WHERE id = $2', [
     "After removal",
     circle,
@@ -344,22 +232,9 @@ test("WebSocket upgrades reject missing auth and cross-origin connections", asyn
   expect(await rejected({ "x-test-user": a })).toBe(403);
 });
 
-test("older chat commands leave retired threads closed while active circle updates still arrive", async () => {
+test("active circle updates reach authenticated sockets", async () => {
   const { socket, frames } = await openSocket(a);
   try {
-    const conversation = await db.directConversation.findFirstOrThrow({
-      where: { userAId: a, userBId: b },
-    });
-    const conversationId = conversation.id;
-    const requestId = randomUUID();
-    const subscriptionId = randomUUID();
-    for (const command of [
-      { type: "watch-thread", conversationId, subscriptionId },
-      { type: "typing", conversationId, clientId: randomUUID(), active: true },
-      { type: "read", conversationId, through: 1, requestId },
-      { type: "unwatch-thread", subscriptionId },
-    ])
-      socket.send(JSON.stringify(command));
     await writer.query('UPDATE "Circle" SET name = $1 WHERE id = $2', [
       "Socket refresh",
       circle,
@@ -372,11 +247,6 @@ test("older chat commands leave retired threads closed while active circle updat
           frame.resources?.includes("circles"),
       ),
     );
-    expect(
-      frames.some((frame) =>
-        ["thread", "typing", "result"].includes(frame.type),
-      ),
-    ).toBe(false);
   } finally {
     socket.terminate();
     await until(() => socket.readyState === WebSocket.CLOSED);
@@ -391,7 +261,11 @@ test("revoking a session immediately closes its open socket", async () => {
 });
 
 test("oversized or invalid commands close the socket instead of allocating unbounded work", async () => {
-  for (const value of ['{"type":"arbitrary-command"}', "x".repeat(5000)]) {
+  for (const value of [
+    '{"type":"watch-thread"}',
+    '{"type":"arbitrary-command"}',
+    "x".repeat(5000),
+  ]) {
     const { socket } = await openSocket(a);
     socket.send(value);
     await until(() => socket.readyState === WebSocket.CLOSED);

@@ -46,11 +46,11 @@ const rename = (
 ) =>
   context.request.patch(`${app}/api/circles/${id}`, {
     headers: { origin },
-    data: { action: "rename", name },
+    data: { action: "settings", name, timeZone: original.timeZone },
   });
 let createdId: string | undefined;
 const original = (
-  await db.query('SELECT name, slug FROM "Circle" WHERE id = $1', [
+  await db.query('SELECT name, slug, "timeZone" FROM "Circle" WHERE id = $1', [
     "demo-circle",
   ])
 ).rows[0];
@@ -79,21 +79,6 @@ try {
   for (const name of ["", "   ", "x".repeat(41), 123, null])
     assert.equal((await rename(owner, "demo-circle", name)).status(), 400);
 
-  const inbox = await (await owner.request.get(`${app}/api/messages`)).json();
-  const group = inbox.conversations.find(
-    (item: { kind: string }) => item.kind === "group",
-  );
-  assert.ok(group);
-  const body = `Our chat survives a circle rename. ${randomUUID().slice(0, 8)}`;
-  const sent = await owner.request.post(`${app}/api/messages/${group.id}`, {
-    headers: { origin: app },
-    data: { clientId: randomUUID(), body, mediaIds: [] },
-  });
-  assert.equal(sent.status(), 201);
-  await peer.goto(`${app}/messages?chat=${group.id}`);
-  await peer
-    .getByRole("textbox", { name: "Message After school", exact: true })
-    .waitFor();
   await openManager(page);
   await page.getByRole("heading", { name: "Circles.", exact: true }).waitFor();
   assert.equal(
@@ -126,38 +111,14 @@ try {
   await page
     .getByRole("heading", { name: "Physics & film club", exact: true })
     .waitFor();
-  await peer
-    .getByRole("textbox", { name: "Message Physics & film club", exact: true })
-    .waitFor({ timeout: 20_000 });
-  await peer
-    .locator('[data-slot="bubble-content"]')
-    .getByText(body, { exact: true })
-    .waitFor();
-  assert.equal(await peer.locator(".dm-inbox-header").innerText(), "Messages.");
-  assert.match(
-    await peer.locator(".dm-preview-time").first().innerText(),
-    /^\d{1,2}:\d{2} [AP]M$/,
-  );
-  assert.ok(
-    await peer.locator(".dm-preview-time").first().getAttribute("title"),
-  );
   const after = (
-    await db.query('SELECT name, slug FROM "Circle" WHERE id = $1', [
-      "demo-circle",
-    ])
+    await db.query(
+      'SELECT name, slug, "timeZone" FROM "Circle" WHERE id = $1',
+      ["demo-circle"],
+    )
   ).rows[0];
   assert.equal(after.name, "Physics & film club");
   assert.equal(after.slug, original.slug);
-  const renamedInbox = await (
-    await owner.request.get(`${app}/api/messages`)
-  ).json();
-  assert.equal(
-    renamedInbox.conversations.find(
-      (item: { kind: string }) => item.kind === "group",
-    ).id,
-    group.id,
-  );
-
   await openManager(peer);
   await peer
     .getByRole("heading", { name: "Physics & film club", exact: true })
@@ -294,7 +255,7 @@ try {
     .waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "Passed: owner-only rename, validation/auth/origin checks, live group name and preserved chat, member controls, create/switch/invite navigation, account access, and 320–1440px layouts.",
+    "Passed: owner-only rename, validation/auth/origin checks, member controls, create/switch/invite navigation, account access, and 320–1440px layouts.",
   );
 } finally {
   await db.query('UPDATE "Circle" SET name = $1 WHERE id = $2', [

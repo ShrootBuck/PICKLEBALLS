@@ -107,7 +107,7 @@ test("quit streaks count automatically, log slips, and post milestones", async (
       streak.id,
       friendId,
       circleId,
-      { action: "slip" },
+      { action: "slip", timeZone: "America/Phoenix" },
       at("2026-10-06", 9),
     ),
   ).rejects.toThrow("Only the person");
@@ -169,14 +169,23 @@ test("quit streaks count automatically, log slips, and post milestones", async (
     streak.id,
     ownerId,
     circleId,
-    { action: "slip", occurredAt: "2026-10-12T15:00", note: "Long day" },
+    {
+      action: "slip",
+      timeZone: "America/Phoenix",
+      occurredAt: "2026-10-12T15:00",
+      note: "Long day",
+    },
     slipNow,
   );
   const slipped = await addStreakEntry(
     streak.id,
     ownerId,
     circleId,
-    { action: "slip", occurredAt: "2026-10-12T18:30" },
+    {
+      action: "slip",
+      timeZone: "America/Phoenix",
+      occurredAt: "2026-10-12T18:30",
+    },
     slipNow,
   );
   expect(slipped.summary.current).toBe(0);
@@ -190,7 +199,11 @@ test("quit streaks count automatically, log slips, and post milestones", async (
       streak.id,
       ownerId,
       circleId,
-      { action: "slip", occurredAt: "2026-10-10T12:00" },
+      {
+        action: "slip",
+        timeZone: "America/Phoenix",
+        occurredAt: "2026-10-10T12:00",
+      },
       slipNow,
     ),
   ).rejects.toThrow("yesterday or today");
@@ -199,7 +212,11 @@ test("quit streaks count automatically, log slips, and post milestones", async (
       streak.id,
       ownerId,
       circleId,
-      { action: "slip", occurredAt: "2026-10-12T21:00" },
+      {
+        action: "slip",
+        timeZone: "America/Phoenix",
+        occurredAt: "2026-10-12T21:00",
+      },
       slipNow,
     ),
   ).rejects.toThrow("hasn’t happened");
@@ -209,7 +226,11 @@ test("quit streaks count automatically, log slips, and post milestones", async (
     streak.id,
     ownerId,
     circleId,
-    { action: "slip", occurredAt: "2026-10-11T22:00" },
+    {
+      action: "slip",
+      timeZone: "America/Phoenix",
+      occurredAt: "2026-10-11T22:00",
+    },
     slipNow,
   );
   expect(
@@ -255,14 +276,20 @@ test("build streaks add up logs, keep yesterday open, and stay private", async (
     streak.id,
     ownerId,
     circleId,
-    { action: "log", day: monday },
+    { action: "log", timeZone: "America/Phoenix", day: monday },
     at(monday, 9),
   );
   const more = await addStreakEntry(
     streak.id,
     ownerId,
     circleId,
-    { action: "log", day: monday, units: 1500, note: "Couldn’t stop" },
+    {
+      action: "log",
+      timeZone: "America/Phoenix",
+      day: monday,
+      units: 1500,
+      note: "Couldn’t stop",
+    },
     at(monday, 21),
   );
   expect(more.summary.current).toBe(1);
@@ -271,7 +298,7 @@ test("build streaks add up logs, keep yesterday open, and stay private", async (
     streak.id,
     ownerId,
     circleId,
-    { action: "log", day: monday },
+    { action: "log", timeZone: "America/Phoenix", day: monday },
     at("2026-10-06", 9),
   );
   await expect(
@@ -279,7 +306,7 @@ test("build streaks add up logs, keep yesterday open, and stay private", async (
       streak.id,
       ownerId,
       circleId,
-      { action: "log", day: monday },
+      { action: "log", timeZone: "America/Phoenix", day: monday },
       at("2026-10-07", 9),
     ),
   ).rejects.toThrow("today or yesterday");
@@ -288,7 +315,7 @@ test("build streaks add up logs, keep yesterday open, and stay private", async (
       streak.id,
       ownerId,
       circleId,
-      { action: "slip" },
+      { action: "slip", timeZone: "America/Phoenix" },
       at("2026-10-07", 9),
     ),
   ).rejects.toThrow("can’t slip");
@@ -300,7 +327,7 @@ test("build streaks add up logs, keep yesterday open, and stay private", async (
       streak.id,
       ownerId,
       circleId,
-      { action: "log", day },
+      { action: "log", timeZone: "America/Phoenix", day },
       at(day, 20),
     );
   }
@@ -385,7 +412,7 @@ test("nudges need an unlogged today and go out once per friend per day", async (
     streak.id,
     ownerId,
     circleId,
-    { action: "log", day: "2026-10-06" },
+    { action: "log", timeZone: "America/Phoenix", day: "2026-10-06" },
     at("2026-10-06", 14),
   );
   await expect(
@@ -460,7 +487,7 @@ test("retiring freezes a streak into a trophy and deleting removes its posts", a
       streak.id,
       ownerId,
       circleId,
-      { action: "slip" },
+      { action: "slip", timeZone: "America/Phoenix" },
       at("2026-10-08", 8),
     ),
   ).rejects.toThrow("retired");
@@ -522,7 +549,7 @@ test("undo is limited to open days and milestones post once per run", async () =
       streak.id,
       ownerId,
       circleId,
-      { action: "log", day },
+      { action: "log", timeZone: "America/Phoenix", day },
       at(day, 20),
     );
   }
@@ -531,7 +558,7 @@ test("undo is limited to open days and milestones post once per run", async () =
     streak.id,
     ownerId,
     circleId,
-    { action: "log", day: seventh },
+    { action: "log", timeZone: "America/Phoenix", day: seventh },
     at(seventh, 20),
   );
   expect(hit.milestone).toBe(7);
@@ -547,7 +574,7 @@ test("undo is limited to open days and milestones post once per run", async () =
     streak.id,
     ownerId,
     circleId,
-    { action: "log", day: seventh },
+    { action: "log", timeZone: "America/Phoenix", day: seventh },
     at(seventh, 22),
   );
   expect(again.milestone).toBe(7);
@@ -579,7 +606,11 @@ test("scheduled days reject off-day entries and count automatic milestones acros
       streak.id,
       ownerId,
       circleId,
-      { action: "slip", occurredAt: "2026-10-10T12:00" },
+      {
+        action: "slip",
+        timeZone: "America/Phoenix",
+        occurredAt: "2026-10-10T12:00",
+      },
       at("2026-10-11"),
     ),
   ).rejects.toThrow("off day");
@@ -588,7 +619,7 @@ test("scheduled days reject off-day entries and count automatic milestones acros
       streak.id,
       ownerId,
       circleId,
-      { action: "slip" },
+      { action: "slip", timeZone: "America/Phoenix" },
       at("2026-10-11"),
     ),
   ).rejects.toThrow("off day");
@@ -628,7 +659,7 @@ test("schedule edits apply tomorrow without rewriting existing results or omissi
     streak.id,
     ownerId,
     circleId,
-    { action: "log", day: "2026-10-09" },
+    { action: "log", timeZone: "America/Phoenix", day: "2026-10-09" },
     at("2026-10-09", 20),
   );
   const details = {
@@ -678,7 +709,7 @@ test("breaks preserve results, resume automatically, and can end early", async (
     streak.id,
     ownerId,
     circleId,
-    { action: "log", day: monday },
+    { action: "log", timeZone: "America/Phoenix", day: monday },
     at(monday, 10),
   );
   await changeStreak(
@@ -704,7 +735,7 @@ test("breaks preserve results, resume automatically, and can end early", async (
       streak.id,
       ownerId,
       circleId,
-      { action: "log", day: "2026-10-06" },
+      { action: "log", timeZone: "America/Phoenix", day: "2026-10-06" },
       at("2026-10-06"),
     ),
   ).rejects.toThrow("off day");
@@ -728,7 +759,7 @@ test("breaks preserve results, resume automatically, and can end early", async (
     streak.id,
     ownerId,
     circleId,
-    { action: "log", day: "2026-10-08" },
+    { action: "log", timeZone: "America/Phoenix", day: "2026-10-08" },
     at("2026-10-08", 20),
   );
   detail = await getStreakDetail(
@@ -774,7 +805,7 @@ test("pause is owner-only, idempotent, preserves clean days, and cannot hide sli
     streak.id,
     ownerId,
     circleId,
-    { action: "slip" },
+    { action: "slip", timeZone: "America/Phoenix" },
     at("2026-10-07", 10),
   );
   await Promise.all([
@@ -885,6 +916,7 @@ test("backdated slips and undo recompute automatic days without losing saved amo
     circleId,
     {
       action: "slip",
+      timeZone: "America/Phoenix",
       occurredAt: `${monday}T22:00`,
     },
     now,

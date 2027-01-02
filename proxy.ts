@@ -8,28 +8,6 @@ import { SESSION_COOKIES } from "@/lib/session-cookies";
 // future route forgets its check — no session cookie, no dashboard.
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (
-    path === "/api/messages" ||
-    path.startsWith("/api/messages/") ||
-    path === "/api/bucket-list" ||
-    path.startsWith("/api/bucket-list/")
-  )
-    return NextResponse.json(
-      { error: "This feature has been retired." },
-      { status: 410 },
-    );
-  // Old links and installed shortcuts to retired pages land on Today.
-  if (
-    path === "/messages" ||
-    path.startsWith("/messages/") ||
-    path === "/bucket-list" ||
-    path.startsWith("/bucket-list/")
-  ) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    url.search = "";
-    return NextResponse.redirect(url);
-  }
   const hasSession = SESSION_COOKIES.some((name) => request.cookies.has(name));
   const publisherHome = path === "/" && !hasSession;
   const publisherFeed = path === "/feed" && hasSession;
@@ -59,9 +37,6 @@ export function proxy(request: NextRequest) {
     path === "/support" ||
     path.startsWith("/join/") ||
     request.nextUrl.pathname === "/privacy" ||
-    request.nextUrl.pathname === "/ingest" ||
-    request.nextUrl.pathname.startsWith("/ingest/") ||
-    request.nextUrl.pathname === "/help" ||
     request.nextUrl.pathname === "/api/health" ||
     // These two routes authenticate a scoped device or site token themselves.
     path === "/api/sleep/sync" ||

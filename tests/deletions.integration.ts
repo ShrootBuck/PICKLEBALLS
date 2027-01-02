@@ -18,7 +18,9 @@ const { deleteContent, changeCircleLifecycle, deleteOwnAccount } = await import(
   "@/lib/deletions"
 );
 const { removeCircleMember } = await import("@/lib/circles");
-const { deleteSocialReply } = await import("@/lib/social-replies");
+const { deleteSocialReply, updateSocialReply } = await import(
+  "@/lib/social-replies"
+);
 const { canSubmitProof } = await import("@/lib/task-policy");
 const { updateCommitment, submitProof } = await import("@/lib/tasks");
 const { queueObjectDeletion, drainObjectDeletions } = await import(
@@ -308,30 +310,6 @@ test("screen-time deletion removes earlier reads and screenshots for that week o
   ).toBe(0);
 });
 
-test("shared ideas can be permanently deleted by proposer or owner, never peers or outsiders", async () => {
-  const f = await fixture();
-  for (const actor of [f.member, f.owner]) {
-    const item = await db.bucketItem.create({
-      data: {
-        proposerId: f.member,
-        circleId: f.circleId,
-        title: "Trip",
-        status: "COMPLETED",
-      },
-    });
-    await expect(
-      deleteContent("bucket-item", item.id, f.peer, f.circleId),
-    ).rejects.toThrow();
-    await expect(
-      deleteContent("bucket-item", item.id, f.outsider, f.circleId),
-    ).rejects.toThrow();
-    await deleteContent("bucket-item", item.id, actor, f.circleId);
-    expect(
-      await db.bucketItem.findUnique({ where: { id: item.id } }),
-    ).toBeNull();
-  }
-});
-
 test("leaving preserves history and lowers thresholds; owners must transfer or delete", async () => {
   const f = await fixture();
   const t = await task(f.member, f.circleId);
@@ -434,6 +412,60 @@ test("account deletion requires confirmation, a fresh live session, and resolved
     deleteOwnAccount(f.member, f.sessionId, "DELETE"),
   ).rejects.toThrow("Transfer ownership");
   expect(await db.user.findUnique({ where: { id: f.member } })).not.toBeNull();
+});
+
+test("account deletion removes archived group content and preserves other authors", async () => {
+  const f = await fixture();
+  const chat = await db.directConversation.create({
+    data: { circleId: f.circleId },
+  });
+  const first = await db.directMessage.create({
+    data: {
+      conversationId: chat.id,
+      senderId: f.member,
+      body: "Personal text",
+      clientId: randomUUID(),
+      sequence: 1,
+      revision: 1,
+    },
+  });
+  const reply = await db.directMessage.create({
+    data: {
+      conversationId: chat.id,
+      senderId: f.peer,
+      body: "Their reply",
+      replyToId: first.id,
+      clientId: randomUUID(),
+      sequence: 2,
+      revision: 2,
+    },
+  });
+  await deleteOwnAccount(f.member, f.sessionId, "DELETE");
+  expect(
+    await db.directMessage.findMany({
+      where: { conversationId: chat.id },
+      select: { id: true, body: true, replyToId: true },
+    }),
+  ).toEqual([{ id: reply.id, body: "Their reply", replyToId: null }]);
+});
+
+test("retired plan discussions cannot be edited or removed through reply endpoints", async () => {
+  const f = await fixture();
+  const item = await db.bucketItem.create({
+    data: { proposerId: f.member, circleId: f.circleId, title: "Archived" },
+  });
+  const reply = { id: randomUUID() };
+  await db.$executeRaw`INSERT INTO "SocialReply" (id,"authorId","circleId","bucketItemId",body,"updatedAt")
+    VALUES (${reply.id},${f.member},${f.circleId},${item.id},'Stored',now())`;
+  await expect(
+    updateSocialReply(reply.id, f.member, f.circleId, { body: "Edited" }),
+  ).rejects.toThrow("Reply not found.");
+  await expect(
+    deleteSocialReply(reply.id, f.member, f.circleId),
+  ).rejects.toThrow("Reply not found.");
+  expect(
+    (await db.socialReply.findUniqueOrThrow({ where: { id: reply.id } })).body,
+  ).toBe("Stored");
 });
 
 test("account deletion preserves shared plans, other people's approvals and replies, while erasing personal data and sessions", async () => {

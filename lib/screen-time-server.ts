@@ -144,25 +144,3 @@ export async function publishScreenTime(
     data: { readingId: reading.id },
   });
 }
-
-export async function confirmScreenTime(
-  userId: string,
-  circleId: string,
-  readingId: string,
-) {
-  return serializable(async (tx) => {
-    const weekStart = requireDateKey(
-      latestScreenTimeWeek(await circleTimeZone(circleId, tx)),
-    );
-    const reading = await tx.screenTimeReading.findFirst({
-      where: { id: readingId, userId, circleId, weekStart },
-    });
-    if (!reading)
-      throw new DomainError(
-        "That read is unavailable or its reporting week has closed. Upload the dates shown.",
-        409,
-      );
-    // Values are taken from the server's validated read, never the request body.
-    return publishScreenTime(tx, userId, circleId, reading);
-  });
-}

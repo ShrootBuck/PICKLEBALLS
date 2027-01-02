@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-
+import { z } from "zod";
 import { jsonError, readJson } from "@/lib/api";
 import { startPendingProof } from "@/lib/media-dispatch";
+import { mediaIdsSchema } from "@/lib/media-policy";
 import { queueProof } from "@/lib/pending-proof";
 import { limitAction } from "@/lib/rate-limit";
 import { getRequestMembership, hasSameOrigin } from "@/lib/request";
-import { readBoundedBody } from "@/lib/request-body";
 import { submitProof } from "@/lib/tasks";
 
 export const runtime = "nodejs";
@@ -23,60 +23,28 @@ async function handlePOST(
   try {
     await limitAction(auth.session.user.id, "uploads", 30, 600_000);
     const { id } = await context.params;
-    const isJson = request.headers
-      .get("content-type")
-      ?.includes("application/json");
-    let input: Record<string, unknown> = {};
-    if (isJson) {
-      const value = await readJson(request);
-      if (!value || typeof value !== "object" || Array.isArray(value))
-        return NextResponse.json({ error: "Invalid proof." }, { status: 400 });
-      input = value as Record<string, unknown>;
-    }
-    const bytes = isJson
-      ? new Uint8Array()
-      : await readBoundedBody(request, 4 * 1024 * 1024 + 64 * 1024);
-    let form: FormData;
-    try {
-      form = isJson
-        ? new FormData()
-        : await new Response(bytes, {
-            headers: {
-              "content-type": request.headers.get("content-type") ?? "",
-            },
-          }).formData();
-    } catch {
+    const parsed = z
+      .object({
+        mediaIds: mediaIdsSchema,
+        note: z.string().trim().max(500).nullish(),
+      })
+      .safeParse(await readJson(request));
+    if (!parsed.success || !parsed.data.mediaIds.length)
       return NextResponse.json(
-        { error: "Invalid photo upload. Try choosing the file again." },
+        {
+          error:
+            "Attach a photo or video and keep the note within 500 characters.",
+        },
         { status: 400 },
       );
-    }
-    const file = isJson ? input.mediaIds : form.get("image");
-    if (
-      !(file instanceof File) &&
-      !(
-        Array.isArray(file) &&
-        file.length > 0 &&
-        file.every((id) => typeof id === "string")
-      )
-    )
-      return NextResponse.json(
-        { error: "Attach a proof photo." },
-        { status: 400 },
-      );
-    // Cap before trim so a multi-MB note never gets fully materialized
-    // into a string that Zod just rejects anyway.
-    const note =
-      String((isJson ? input.note : form.get("note")) ?? "")
-        .slice(0, 5000)
-        .trim() || null;
-    if (Array.isArray(file) && file.some((id) => String(id).startsWith("v_"))) {
+    const { mediaIds, note } = parsed.data;
+    if (mediaIds.some((mediaId) => mediaId.startsWith("v_"))) {
       const pending = await queueProof(
         id,
         auth.session.user.id,
         auth.membership.circleId,
-        file as string[],
-        note,
+        mediaIds,
+        note || null,
       );
       try {
         await startPendingProof(pending.id);
@@ -94,8 +62,8 @@ async function handlePOST(
       id,
       auth.session.user.id,
       auth.membership.circleId,
-      file as File | string[],
-      note,
+      mediaIds,
+      note || null,
     );
 
     return NextResponse.json({ proof }, { status: 201 });

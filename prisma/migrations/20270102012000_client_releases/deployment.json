@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Adds optional release observations for existing sessions. No client or session changes are required. Rollback leaves the table unused. Session removal deletes only its own observations."
+}

@@ -8,7 +8,7 @@ import {
 import type { MediaUpload } from "@/generated/prisma/client";
 import { maxVideoBytes, mediaPartBytes } from "@/lib/media-policy";
 
-test("a 10 GB video resumes and completes across two S3 part pages", async () => {
+test("a 10 GB video completes across two S3 part pages", async () => {
   const client = new S3Client({ region: "auto" });
   const media = {
     sizeBytes: BigInt(maxVideoBytes),
@@ -47,10 +47,7 @@ test("a 10 GB video resumes and completes across two S3 part pages", async () =>
   };
   Object.assign(client, { send });
   mock.module("@/lib/r2", () => ({ r2: () => ({ client, bucket: "test" }) }));
-  const { mediaUploadProgress, completeMediaUpload } = await import(
-    "@/lib/media-multipart"
-  );
-  expect((await mediaUploadProgress(media)).parts).toHaveLength(1280);
+  const { completeMediaUpload } = await import("@/lib/media-multipart");
   parts[1279].Size--;
   await expect(completeMediaUpload(media)).rejects.toThrow("missing");
   parts[1279].Size++;

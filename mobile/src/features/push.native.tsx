@@ -7,7 +7,8 @@ import * as SecureStore from "expo-secure-store";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform } from "react-native";
 
-import { localPath, request } from "../data/api";
+import { request } from "../data/api";
+import { notificationPath } from "../data/notification-path";
 import { invalidate, useAction, useApp } from "../data/state";
 import { Button, c, go, Notice, T } from "../ui/kit";
 
@@ -224,7 +225,7 @@ export function PushEvents() {
       response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER
     )
       return;
-    const path = localPath(data.url);
+    const path = notificationPath(data.url);
     const url = new URL(path, "https://pickle-balls.com");
     if (url.origin !== "https://pickle-balls.com") return;
     const circle = url.searchParams.get("circle");

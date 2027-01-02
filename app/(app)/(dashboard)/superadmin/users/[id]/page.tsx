@@ -124,10 +124,6 @@ export default async function SuperAdminUserPage({
           hint={`${plural(user._count.postLikes, "like")} given`}
         />
         <Stat
-          label="Bucket list ideas"
-          value={formatNumber(user._count.bucketItems)}
-        />
-        <Stat
           label="Screen Time posts"
           value={formatNumber(user._count.screenTimeSubmissions)}
         />
@@ -135,10 +131,6 @@ export default async function SuperAdminUserPage({
           label="AI runs"
           value={formatNumber(user._count.aiRuns)}
           hint={`${formatCompact(aiUsage.inputTokens + aiUsage.outputTokens)} tokens`}
-        />
-        <Stat
-          label="Messages sent"
-          value={formatNumber(user._count.directMessagesSent)}
         />
         <Stat
           label="Active streaks"

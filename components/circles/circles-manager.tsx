@@ -136,8 +136,8 @@ export function CirclesManager({
             </EmptyMedia>
             <EmptyTitle>Create your group's space</EmptyTitle>
             <EmptyDescription>
-              A circle is your private group for tasks, habits, and chat. Create
-              one for your classmates or friends.
+              A circle is your private group for tasks, habits, and check-ins.
+              Create one for your classmates or friends.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
@@ -196,7 +196,7 @@ export function CirclesManager({
               </div>
               <p className="circles-directory-note">
                 <LockKeyhole className="size-3.5 shrink-0" />
-                Only members can see a circle's posts and group chat.
+                Only members can see a circle's posts and comments.
               </p>
             </aside>
             <section

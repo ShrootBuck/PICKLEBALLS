@@ -11,18 +11,14 @@ const { getPrisma } = await import("@/lib/prisma");
 const { mentionCandidates, normalizeMentions } = await import(
   "@/lib/mention-access"
 );
-const { mentionToken, readMentions } = await import("@/lib/mentions");
+const { mentionToken } = await import("@/lib/mentions");
 const { setCheckIn, createCommitment, submitProof } = await import(
   "@/lib/tasks"
 );
 const { reviewPost } = await import("@/lib/post-approvals");
-const { proposeBucketItem } = await import("@/lib/bucket-list");
 const { deleteContent } = await import("@/lib/deletions");
 const { createSocialReply, updateSocialReply } = await import(
   "@/lib/social-replies"
-);
-const { directInbox, sendDirectMessage } = await import(
-  "@/lib/direct-messages"
 );
 const { createStreak, addStreakEntry, removeStreakEntry } = await import(
   "@/lib/streaks"
@@ -60,7 +56,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-test("suggestions and normalization enforce circle and private chat audiences", async () => {
+test("suggestions and normalization enforce circle membership", async () => {
   expect(
     (await mentionCandidates(actor, { circleId }))
       .map((person) => person.id)
@@ -69,17 +65,6 @@ test("suggestions and normalization enforce circle and private chat audiences", 
   await expect(mentionCandidates(outsider, { circleId })).rejects.toThrow(
     "Circle not found",
   );
-  const inbox = await directInbox(actor, circleId);
-  const chat = inbox.find((item) => item.person?.id === peer);
-  if (!chat) throw new Error("Expected the peer's DM in the inbox.");
-  expect(
-    (await mentionCandidates(actor, { conversationId: chat.id }))
-      .map((person) => person.id)
-      .sort(),
-  ).toEqual([actor, peer]);
-  await expect(
-    mentionCandidates(owner, { conversationId: chat.id }),
-  ).rejects.toThrow("Conversation not found");
   const normalized = await prisma.$transaction((tx) =>
     normalizeMentions(
       `${mentionToken({ id: peer, name: "Spoofed name", circleId: other })} ${tag(outsider, other)}`,
@@ -90,21 +75,6 @@ test("suggestions and normalization enforce circle and private chat audiences", 
     ),
   );
   expect(normalized).toBe(`${tag(peer)} @${outsider}`);
-  const message = await sendDirectMessage(actor, chat.id, {
-    body: `${tag(peer)} ${tag(owner)}`,
-    clientId: randomUUID(),
-  });
-  expect(readMentions(message.body).map((mention) => mention.userId)).toEqual([
-    peer,
-  ]);
-  expect(
-    await prisma.messagePushDelivery.count({
-      where: { messageId: message.id },
-    }),
-  ).toBe(1);
-  expect(
-    await prisma.notification.count({ where: { entityId: message.id } }),
-  ).toBe(0);
 });
 
 test("post mentions notify one eligible recipient and never self or outsiders", async () => {
@@ -235,22 +205,4 @@ test("proof captions and review notes notify mentioned members without duplicate
   expect(reviewAlerts.map((alert) => alert.recipientId).sort()).toEqual(
     [owner, late].sort(),
   );
-});
-
-test("retired bucket list activity keeps mention text without sending alerts", async () => {
-  const bucket = await proposeBucketItem(actor, circleId, {
-    circleId,
-    title: "Saturday games",
-    details: tag(peer),
-  });
-  const stored = await prisma.bucketItem.findUniqueOrThrow({
-    where: { id: bucket.id },
-  });
-  const bucketAlerts = await prisma.notification.findMany({
-    where: { entityId: bucket.id, recipientId: peer },
-  });
-  expect(
-    readMentions(stored.details ?? "").map((mention) => mention.userId),
-  ).toEqual([peer]);
-  expect(bucketAlerts).toHaveLength(0);
 });

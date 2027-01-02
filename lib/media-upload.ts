@@ -5,15 +5,9 @@ import {
   mediaSizeHint,
   uploadTicketSchema,
 } from "@/lib/media-policy";
-import {
-  maxMessageFiles,
-  messageUploadSchema,
-  type SavedMessageFile,
-} from "@/lib/message-file-policy";
 import { watchRealtime } from "@/lib/watch-realtime";
 
 type UploadState = {
-  scope?: string;
   id: string;
   url?: string;
   partSize?: number;
@@ -168,17 +162,11 @@ async function withRetries<T>(
   }
 }
 
-function describe(files: File[], generic: boolean) {
+function describe(files: File[]) {
   const videos = files.filter((file) =>
     mediaMimeType(file).startsWith("video/"),
   ).length;
-  const noun = generic
-    ? "file"
-    : videos === files.length
-      ? "video"
-      : videos
-        ? "file"
-        : "photo";
+  const noun = videos === files.length ? "video" : videos ? "file" : "photo";
   return files.length === 1
     ? `your ${noun}`
     : `${files.length} ${noun === "file" ? "files" : `${noun}s`}`;
@@ -251,8 +239,6 @@ export async function uploadMedia(
   options?: {
     deferProcessing?: boolean;
     transferOnly?: boolean;
-    directConversationId?: string;
-    savedFiles?: SavedMessageFile[];
     signal?: AbortSignal;
   },
 ) {
@@ -268,16 +254,11 @@ export async function uploadMedia(
     ? AbortSignal.any([options.signal, stop.signal])
     : stop.signal;
   try {
-    if (
-      !files.length ||
-      files.length >
-        (options?.directConversationId ? maxMessageFiles : maxMediaCount)
-    )
+    if (!files.length || files.length > maxMediaCount)
       throw new Error(
         `Choose between 1 and ${maxMediaCount} photos or videos.`,
       );
-    const scope = options?.directConversationId;
-    const label = `Uploading ${describe(files, Boolean(scope))}`;
+    const label = `Uploading ${describe(files)}`;
     // One bar for the whole batch, weighted by size, that never moves back.
     const weights = files.map((file) => Math.max(1, file.size));
     const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
@@ -303,58 +284,26 @@ export async function uploadMedia(
 
     await inParallel(files, fileConcurrency, signal, async (file, index) => {
       let state = uploads.get(file);
-      if (
-        state?.scope !== scope ||
-        (options?.savedFiles?.[index] &&
-          !state?.id.endsWith(options.savedFiles[index].uploadKey))
-      )
-        state = undefined;
       const resumed = Boolean(state?.finalized);
-      const mimeType = scope ? file.type : mediaMimeType(file);
+      const mimeType = mediaMimeType(file);
       if (!state) {
         signal.throwIfAborted();
-        const input = scope
-          ? messageUploadSchema.safeParse({
-              mimeType,
-              sizeBytes: file.size,
-              fileName: file.name,
-              directConversationId: scope,
-              uploadKey:
-                options?.savedFiles?.[index]?.uploadKey ?? crypto.randomUUID(),
-            })
-          : uploadTicketSchema.safeParse({ mimeType, sizeBytes: file.size });
-        if (!input.success)
-          throw new Error(
-            scope
-              ? "Attach up to 10 nonempty files, each at most 1 GB."
-              : mediaSizeHint,
-          );
+        const input = uploadTicketSchema.safeParse({
+          mimeType,
+          sizeBytes: file.size,
+        });
+        if (!input.success) throw new Error(mediaSizeHint);
         const ticket = await jsonRequest(
           "/api/media",
           "POST",
-          { ...input.data, directConversationId: scope },
+          input.data,
           signal,
         );
-        state = {
-          ...ticket,
-          scope,
-          parts: new Set(),
-          finalized: ticket.finalized ?? false,
-        };
+        state = { ...ticket, parts: new Set(), finalized: false };
         uploads.set(file, state as UploadState);
       }
       const current = state as UploadState;
       const size = file.size || 1;
-      if (scope && current.partSize && !current.finalized) {
-        const progress = await jsonRequest(
-          `/api/media/${current.id}`,
-          "PATCH",
-          { resume: true },
-          signal,
-        );
-        current.parts = new Set<number>(progress.parts);
-        current.finalized = progress.finalized;
-      }
       if (!current.finalized && !current.transferred) {
         if (current.partSize) {
           const partSize = current.partSize;

@@ -10,9 +10,8 @@ export function safeAppPath(value: unknown, fallback = "/squad") {
   return value;
 }
 
-export function squadHref(circleId: string, focusId?: string | null) {
+export function squadHref(circleId: string) {
   const query = new URLSearchParams({ circle: circleId });
-  if (focusId) query.set("focus", focusId);
   return `/squad?${query}`;
 }
 
@@ -26,10 +25,6 @@ export function postHref(
 
 export function todayTaskHref(taskId: string) {
   return `/?${new URLSearchParams({ focus: taskId })}`;
-}
-
-export function bucketItemHref(circleId: string, id: string) {
-  return `/bucket-list/${encodeURIComponent(id)}?${new URLSearchParams({ circle: circleId })}`;
 }
 
 // A hash, not a search param, so opening the form never changes the page key.

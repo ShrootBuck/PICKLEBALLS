@@ -210,10 +210,7 @@ export function NotificationBell({ circleId }: { circleId: string }) {
                   <li key={item.id}>
                     <Link
                       prefetch={true}
-                      href={safeAppPath(
-                        item.data?.url,
-                        squadHref(circleId, item.entityId),
-                      )}
+                      href={safeAppPath(item.data?.url, squadHref(circleId))}
                       onClick={() => {
                         if (!item.readAt) void markRead(item.id);
                         setOpen(false);

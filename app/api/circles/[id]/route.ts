@@ -4,8 +4,8 @@ import { z } from "zod";
 import { jsonError, readJson } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { ACTIVE_CIRCLE_COOKIE, parseActiveCircleId } from "@/lib/circle-cookie";
-import { circleNameError, circleNameSchema } from "@/lib/circle-name";
-import { renameCircle, updateCircleSettings } from "@/lib/circles";
+import { circleNameSchema } from "@/lib/circle-name";
+import { updateCircleSettings } from "@/lib/circles";
 import { drainObjectDeletions } from "@/lib/deletion-storage";
 import { changeCircleLifecycle } from "@/lib/deletions";
 import { DomainError } from "@/lib/errors";
@@ -18,10 +18,6 @@ const schema = z.object({
   action: z.enum(["leave", "transfer", "delete"]),
   confirmation: z.string().optional(),
   successorId: z.string().optional(),
-});
-const renameSchema = z.object({
-  action: z.literal("rename"),
-  name: circleNameSchema,
 });
 const settingsSchema = z.object({
   action: z.literal("settings"),
@@ -38,19 +34,6 @@ async function handlePATCH(request: Request, { params }: Context) {
   try {
     const { id } = await params;
     const input = await readJson(request);
-    if (
-      input &&
-      typeof input === "object" &&
-      "action" in input &&
-      input.action === "rename"
-    ) {
-      const parsed = renameSchema.safeParse(input);
-      if (!parsed.success) throw new DomainError(circleNameError);
-      await limitAction(session.user.id, "circle-rename", 20, 60_000);
-      return NextResponse.json(
-        await renameCircle(session.user.id, id, parsed.data.name),
-      );
-    }
     if (
       input &&
       typeof input === "object" &&

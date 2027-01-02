@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/lib/errors";
+import { postMediaIds } from "@/lib/media-policy";
 import type { ModerationKind, SafetyState } from "@/lib/moderation-types";
 import { visiblePost } from "@/lib/posts";
 import { getPrisma } from "@/lib/prisma";
@@ -95,8 +96,6 @@ export async function visibility(viewerId: string, circleId: string) {
   };
 }
 
-export const legacyProofAttachment = "legacy-proof";
-
 export async function moderationTarget(
   circleId: string,
   kind: ModerationKind,
@@ -106,7 +105,10 @@ export async function moderationTarget(
   const where = { id, circleId };
   if (kind === "reply") {
     const r = await db.socialReply.findFirst({
-      where,
+      where: {
+        ...where,
+        OR: [{ postId: { not: null } }, { commitmentId: { not: null } }],
+      },
       select: { authorId: true, body: true, mediaIds: true },
     });
     return r && { authorId: r.authorId, text: r.body, mediaIds: r.mediaIds };
@@ -137,10 +139,7 @@ export async function moderationTarget(
     text:
       [heading, post.body].filter(Boolean).join(" · ") ||
       (post.kind === "CHECK_IN" ? "Check-in" : "Post"),
-    mediaIds:
-      !post.mediaIds.length && post.proof?.image
-        ? [legacyProofAttachment]
-        : post.mediaIds,
+    mediaIds: postMediaIds(post.mediaIds, post.proof?.image),
   };
 }
 

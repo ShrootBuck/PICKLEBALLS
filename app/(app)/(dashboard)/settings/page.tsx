@@ -11,6 +11,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { CircleSettings } from "@/components/circles/circle-settings";
 import { GithubMark } from "@/components/github-mark";
+import { WebVersion } from "@/components/layout/app-refresh-provider";
 import { PageHeader } from "@/components/layout/page-header";
 import { NotificationPreferences } from "@/components/notifications/notification-preferences";
 import { PushToggle } from "@/components/notifications/push-toggle";
@@ -125,6 +126,7 @@ export default async function SettingsPage({
               <ArrowUpRight data-icon="inline-end" />
             </a>
           </div>
+          <WebVersion />
         </div>
       </div>
     </>

@@ -171,54 +171,21 @@ try {
       console.log(
         "Notifications require a tap, report missing server configuration, and enable/disable successfully.",
       );
-      for (const name of ["Direct messages", "Group messages"]) {
-        const control = settings.getByRole("checkbox", { name, exact: true });
-        await control.waitFor();
-        assert.equal(await control.getAttribute("aria-checked"), "true");
-        const savedPreference = page.waitForResponse(
-          (response) =>
-            response.url().endsWith("/api/notifications/preferences") &&
-            response.request().method() === "PUT",
-        );
-        await control.click();
-        assert.equal((await savedPreference).status(), 200);
-        await page.reload();
-        await control.waitFor();
-        assert.equal(await control.getAttribute("aria-checked"), "false");
-      }
-      const restore = await page.evaluate(async () => {
-        const url = "/api/notifications/preferences";
-        const { preferences } = await (await fetch(url)).json();
-        const response = await fetch(url, {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            ...preferences,
-            directMessages: true,
-            groupMessages: true,
-          }),
-        });
-        return response.status;
-      });
-      assert.equal(restore, 200);
-      await page.reload();
-      await settings
-        .getByRole("checkbox", { name: "Direct messages", exact: true })
-        .waitFor();
-      assert.equal(
-        await settings
-          .getByRole("checkbox", { name: "Direct messages", exact: true })
-          .getAttribute("aria-checked"),
-        "true",
-      );
-      assert.equal(
-        await settings
-          .getByRole("checkbox", { name: "Group messages", exact: true })
-          .getAttribute("aria-checked"),
-        "true",
-      );
-      console.log(
-        "DM and group notification preferences persist independently after reload.",
+      const preferences = (
+        await (
+          await page.request.get(
+            "http://localhost:3317/api/notifications/preferences",
+            { headers: { origin: "http://localhost:3317" } },
+          )
+        ).json()
+      ).preferences;
+      assert.equal(typeof preferences.proofsSubmitted, "boolean");
+      assert(
+        !(
+          "directMessages" in preferences ||
+          "groupMessages" in preferences ||
+          "supportReplies" in preferences
+        ),
       );
     }
     const sizes = await settings.evaluate((node) => ({

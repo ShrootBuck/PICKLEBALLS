@@ -10,7 +10,7 @@ mock.module("../lib/prisma", () => ({
     $transaction: transaction,
     user: model,
     commitment: model,
-    directMessage: model,
+    post: model,
     mediaUpload: model,
     notification: model,
   }),

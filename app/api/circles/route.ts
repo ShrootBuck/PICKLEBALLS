@@ -4,38 +4,15 @@ import { z } from "zod";
 import { jsonError, readJson } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { circleNameSchema } from "@/lib/circle-name";
-import {
-  ACTIVE_CIRCLE_COOKIE,
-  createCircle,
-  listMyCircles,
-} from "@/lib/circles";
+import { ACTIVE_CIRCLE_COOKIE, createCircle } from "@/lib/circles";
 import { limitAction } from "@/lib/rate-limit";
 import { hasSameOrigin } from "@/lib/request";
-import { legacyTimeZone, timeZoneSchema } from "@/lib/time-zone-schema";
+import { timeZoneSchema } from "@/lib/time-zone-schema";
 
 const createSchema = z.object({
   name: circleNameSchema,
-  timeZone: timeZoneSchema.default(legacyTimeZone),
+  timeZone: timeZoneSchema,
 });
-
-async function handleGET(request: Request) {
-  const session = await auth.api.getSession({ headers: request.headers });
-
-  if (!session) {
-    return NextResponse.json({ error: "Sign in first." }, { status: 401 });
-  }
-  const memberships = await listMyCircles(session.user.id);
-  return NextResponse.json({
-    circles: memberships.map((membership) => ({
-      id: membership.circle.id,
-      slug: membership.circle.slug,
-      name: membership.circle.name,
-      timeZone: membership.circle.timeZone,
-      role: membership.role,
-      joinedAt: membership.createdAt,
-    })),
-  });
-}
 
 async function handlePOST(request: Request) {
   if (!hasSameOrigin(request))
@@ -83,5 +60,4 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const GET = handleGET;
 export const POST = handlePOST;

@@ -76,8 +76,6 @@ test("serves the refreshed image with short private caching", async () => {
               some: { circle: { memberships: { some: { userId: "viewer" } } } },
             },
           },
-          { directConversationsA: { some: { userBId: "viewer" } } },
-          { directConversationsB: { some: { userAId: "viewer" } } },
         ],
       },
     }),

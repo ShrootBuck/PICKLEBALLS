@@ -15,14 +15,9 @@ Production moved to the Ubuntu laptop on September 26, 2026. Coolify project
 ## Realtime
 
 Every signed-in, visible browser tab opens one authenticated WebSocket at
-`/api/realtime`. Chat, typing, read receipts, unread badges, shared pages,
-notifications and media processing share that
-connection. Typing and read acknowledgements travel back over the same socket.
-Open conversations subscribe to server-pushed message deltas, including
-reactions, deletions, and receipts, without an HTTP read for each change.
-Durable message sends retain their existing authenticated HTTP endpoint,
-idempotent client IDs, and recoverable outbox. History pagination and the rest
-of the app read authorized snapshots when invalidated, with no idle polling.
+`/api/realtime`. The browser sends presence changes over this connection.
+Shared pages, notifications and media processing use the same socket to
+signal when clients should refresh authorized data.
 
 `instrumentation.ts` starts a private WebSocket listener in the **same Node
 process** as Next.js. The listener binds only to `127.0.0.1:3010`. Next's
@@ -40,11 +35,9 @@ must be a direct or session-pooled connection, never a transaction pooler.
 Both Coolify services use the same database. The `realtime_events` migration
 adds triggers, so committed web and worker writes publish automatically;
 rolled-back transactions publish nothing. Postgres payloads contain routing
-identifiers, not message bodies or private drafts. Private events go only to
-their user, and circle delivery checks current membership. Subscribed thread
-snapshots use the same conversation authorization as the HTTP API. Session
-revocation closes the socket, expiry is checked during commands and snapshots,
-and idle sessions are checked every minute.
+identifiers. Private events go only to their user, and circle delivery checks
+current membership. Session revocation closes the socket, expiry is checked
+during commands, and idle sessions are checked every minute.
 
 The upgrade requires an allowed browser Origin and a valid Better Auth cookie.
 Connection, command, subscription, input-size, and outgoing-buffer limits keep
@@ -71,24 +64,16 @@ See Cloudflare's [WebSocket guidance](https://developers.cloudflare.com/network/
 An authenticated normal HTTP GET returns 426 (upgrade required); the public
 route still rejects unsigned requests with 401. Verify a real authenticated
 **101 Switching Protocols** connection through the public hostname after a
-release, then typing, message delivery, receipts, and recovery across two
-browsers. A health response or a successful local socket is not production
-transport verification.
+release. Check presence, feed updates and recovery across two browsers.
 
-Notifications are invalidations, not a durable event log. Connection setup,
-reconnect, or returning to a hidden tab reads fresh authorized snapshots.
-Subscribed chat catches up through every page of database revisions. The
-server coalesces bursts, retains changes arriving during reads, and retries
-failed snapshots. Read acknowledgements are monotonic, so a lost socket reply
-can safely fall back to HTTP. A dropped database listener closes sockets to
-force a resync, including when Coolify replaces a container during a deploy.
+Connection setup, reconnect and returning to a hidden tab trigger fresh reads.
+A dropped database listener closes sockets to force a resync, including when
+Coolify replaces a container during a deploy.
 
 Run `bun run test:integration` for transaction, privacy, membership, session,
 and actual WebSocket checks. With `bun run test:fixture --video` running, use
 `bun run test:browser realtime` and `bun run test:browser realtime --webkit`
-for socket frames, multi-user delivery, idle traffic, and recovery. Run
-`bun run test:browser messages` and `bun run test:browser messages-reliability`
-for messaging and outbox behavior.
+for socket frames, multi-user delivery, idle traffic and recovery.
 
 `pickle-balls.com` and `*.pickle-balls.com` route to `http://localhost:80` in the
 tunnel. HTTPS terminates at Cloudflare; the connection to cloudflared is encrypted.
@@ -207,7 +192,7 @@ changes. All three are managed in Coolify.
 Web deployments overlap old and new containers. Each new web container applies
 its release's Prisma migrations, publishes its immutable build assets, starts
 Next.js, and passes `/api/health` (including generated queries for users, tasks,
-messages, uploads and notifications) before Coolify
+posts, uploads and notifications) before Coolify
 stops the old container. Failed health checks keep the previous release serving.
 No host port mappings or fixed container names are configured for web.
 Next.js receives SIGTERM and has up to 300 seconds to finish active requests.
@@ -353,13 +338,11 @@ Do not bypass validation or restart a healthy container to clear a failed badge.
 This checks sampled HTTP availability and asset continuity, not every user action.
 An old tab checks `/api/release` before automatic route refreshes and receives
 the server release on WebSocket connection. A newer release pauses automatic
-route refreshes until the page can upgrade safely. API-backed messages, badges,
-comments continue syncing through compatible APIs. An idle page
+route refreshes until the page can upgrade safely. Badges and comments continue syncing through compatible APIs. An idle page
 reloads after ten seconds without interaction, preserving scroll position.
-Unsaved form fields, open dialogs, active writes, uploads block
+Unsaved form fields, open dialogs, active writes and uploads block
 that automatic reload. Closing a task/proof editor retains its in-memory draft
-and continues blocking the upgrade until it is saved or cleared. Existing
-persisted chat drafts survive it.
+and continues blocking the upgrade until it is saved or cleared.
 Normal navigation may still trigger Next's version-skew reload; a before-unload
 guard protects in-memory edits. Browser crashes, abrupt device shutdown and
 storage denial cannot be made lossless by this guard. The web allows 300 seconds for requests to drain during shutdown. The
@@ -425,9 +408,8 @@ those clients can upgrade safely. Retaining static assets alone does not do this
 One browser connection carries typed invalidations. Database events identify the
 affected resources; missing hints remain a full catch-up for older releases.
 One route scheduler updates server-rendered data. The feed reuses its first page
-from that snapshot and fetches only already-loaded older pages. Notifications,
-chat owns their API data, so unrelated route refreshes cannot
-overwrite those snapshots. Focus, online, visibility and cross-tab recovery are
+from that snapshot and fetches only already-loaded older pages. The notification
+inbox fetches its own data so unrelated route refreshes cannot overwrite it. Focus, online, visibility and cross-tab recovery are
 coordinated centrally. Healthy connections do not poll; reconnecting connections
 retain the fifteen-second fallback and always fetch authoritative state on return.
 
@@ -445,7 +427,7 @@ upgrade. Confirm the
 static script URLs carry the new `dpl` commit and the hidden
 `[data-realtime-connection]` marker returns to `live`. That marker is set only
 after the authenticated WebSocket receives its ready frame. Keep this production
-check read-only; use disposable fixtures for messages, uploads and timer writes.
+check read-only; use disposable fixtures for posts, uploads and timer writes.
 
 When changing shutdown behavior, the first deployment only installs the new
 handler: the retiring process still runs the old code. Validate a subsequent
@@ -529,56 +511,47 @@ uploaded media or server configuration.
 
 ## Circle time zones
 
-Circle calendars use stored IANA zones. Existing circles and old create requests
-retain America/Phoenix; new forms explicitly send the creator's selected zone.
+Circle calendars use stored IANA zones. Creating a circle requires the
+creator’s selected zone.
 Changing a zone leaves date-only history, task deadlines (24 elapsed hours),
 plans, and other UTC instants intact. Streak start days and retirement zones are
 preserved. Active streaks, check-ins, report weeks, and future reminders use the
 new calendar. A large zone change can change which day is currently open.
 
-Generation 3 understands these calendars. Creating a non-legacy circle or
-changing a circle's zone takes exclusive transaction locks for generations 1
-and 2. While either old service is running, the request returns a retryable 409.
-After both drain, the same transaction raises the database runtime floor to 3,
-preventing an old worker from restarting against new calendars. This is an
-additive migration; roll back by leaving the added columns in place. After any
-new zone is enabled, fixes must use generation 3 or later, not an old image.
-Existing sessions and old request shapes remain supported. Stale streak forms
+Stale streak forms
 are rejected when their displayed zone no longer matches the circle.
 
 The worker checks streak reminders at minutes 2, 17, 32, and 47 UTC, evaluates
 local hours per circle, and deduplicates by user, circle, local date, and slot.
 This covers half-hour and quarter-hour zones and repeated DST hours. Missed-task
 reconciliation uses elapsed instants; retention runs globally at 10:30 UTC.
-Personal messages and support use the viewer's zone; banner editors send their
+Banner editors send their
 own zone along with local inputs. Date-only labels are formatted without a zone
 conversion. Nonexistent input times are rejected; repeated wall times choose the
 first occurrence. The calendar helpers use Temporal for day boundaries and DST.
 
-### Files in messages
+## Retired features and client rollout
 
-DMs and circle chats accept up to 10 attachments per message, with a 1 GiB
-(1,073,741,824-byte) limit per file. Proof upload rules are separate. Supported
-photos and videos retain their previews; other file types are private downloads.
+Generation 6 retires chat, bucket lists and support tickets. It preserves
+archived records and their account and circle deletion rules. The only new
+migration adds session release reports. Do not remove the historical SQL.
 
-Each user can start 100 message uploads per hour and reserve 50 GiB per day
-(accounted in rounded-up MiB). Reservations are atomic and survive attachment
-or message deletion. Reusing an upload ticket does not spend the budget again.
-There are separate generous request limits for ticket creation, chunk signing,
-and finalization. These limits use the shared database, not process memory.
+Deploy the web and worker together. Check both release stamps, test the iOS
+preview against that deployment and promote the tested group as described
+in [the iOS guide](../mobile/README.md). Check Versions in the admin console
+for the production iOS update ID as well as the installed binary. An old app
+can report an unknown build. A session with no report or a stale report does
+not establish adoption. Session deletion removes its reports.
 
-Uploads go directly to S3-compatible storage in 8 MiB parts. The message outbox
-saves upload IDs and file descriptors in session storage. After a reload, users
-reselect unchanged originals; the server checks the storage manifest and skips
-completed parts. File bytes are not copied into browser storage. Unclaimed new
-message uploads expire after 24 hours and the deletion worker aborts multipart
-uploads and removes abandoned objects. Existing conversations retain access to
-claimed attachments until the message or its owning account/conversation is
-deleted. General files are streamed with byte-range support and attachment
-headers, with access checked on every download.
+During adoption, installed iOS clients can still use the previous review
+endpoint, proof photo endpoint and notification resolver. Authenticated use
+produces an `ios-compat` log entry without account or content identifiers.
+Run `bun run test:browser web-restore` and `bun run test:browser review-media`
+against the disposable fixture to cover the transition.
 
-The filename migration is additive. Older open clients receive a refresh notice
-for general files through both HTTP and realtime. Deploy web and worker together
-as usual; during overlap an older web process can reject the new file type, and
-the saved outbox can be retried after rollout. Keep the new migration applied if
-rolling application code back, and redeploy this release to restore file sending.
+Keep these paths until adoption is confirmed, the store binary supports a
+fresh install without an OTA, and the compatibility logs stay quiet for the
+agreed observation period. Review any later contract migration separately.
+Require both services on the preparation generation, a verified backup and
+populated-data tests. Take the exclusive transaction lock (706271, 6) before
+changing archived tables used by account or circle cleanup.

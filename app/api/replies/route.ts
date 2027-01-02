@@ -64,7 +64,6 @@ async function handleGET(request: Request) {
     const field = {
       POST: "postId",
       COMMITMENT: "commitmentId",
-      BUCKET_ITEM: "bucketItemId",
     }[targetType];
     const where = {
       authorId: { notIn: hidden.users },

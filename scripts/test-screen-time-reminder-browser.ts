@@ -155,11 +155,7 @@ try {
     .locator('[data-realtime-connection="live"]')
     .waitFor({ state: "attached" });
   await banner.waitFor();
-  const accepted = await context.request.post(`${origin}/api/screen-time`, {
-    headers: { origin },
-    data: { readingId: saved.readingId, circleId },
-  });
-  assert(accepted.ok(), await accepted.text());
+  await restoreSubmission();
   await page.evaluate((eventName) => {
     window.dispatchEvent(
       new CustomEvent(eventName, {
@@ -180,6 +176,12 @@ try {
   console.log(`Renders: ${output}`);
 } finally {
   // Restore the seeded submission if any assertion failed before acceptance.
+  await restoreSubmission();
+  await browser.close();
+  await db.end();
+}
+
+async function restoreSubmission() {
   const restored = await db.query(
     'SELECT 1 FROM "ScreenTimeSubmission" WHERE "userId" = $1 AND "circleId" = $2 AND "weekStart" = $3',
     [userId, circleId, week],
@@ -196,6 +198,4 @@ try {
        SELECT id, $3, $2, $4, $5, now() FROM post`,
       [saved.id, circleId, userId, week, saved.readingId],
     );
-  await browser.close();
-  await db.end();
 }

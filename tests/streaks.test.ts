@@ -370,11 +370,16 @@ test("streak validation", () => {
     createStreakSchema.safeParse({ ...base, visibility: "SECRET" }).success,
   ).toBe(false);
   expect(
-    streakEntrySchema.safeParse({ action: "log", day: "2026-02-30" }).success,
+    streakEntrySchema.safeParse({
+      action: "log",
+      timeZone: "America/Phoenix",
+      day: "2026-02-30",
+    }).success,
   ).toBe(false);
   expect(
     streakEntrySchema.safeParse({
       action: "slip",
+      timeZone: "America/Phoenix",
       occurredAt: "2026-10-01T15:30",
       note: "Long day",
     }).success,

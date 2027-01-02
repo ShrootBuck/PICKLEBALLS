@@ -189,7 +189,7 @@ export function PostBody({ post }: { post: InteractivePost }) {
         {post.title}
       </Link>
       <div className="feed-media">
-        <MediaGallery ids={post.mediaIds} legacyProofId={post.id} />
+        <MediaGallery ids={post.mediaIds} />
       </div>
       {post.body && (
         <p className="social-post-caption">

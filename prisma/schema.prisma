@@ -215,11 +215,27 @@ model Session {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  clientReleases ClientRelease[]
   nativePushDevices NativePushDevice[]
   sleepSync SleepSync?
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+// Last observation per authenticated session and client. No device identifier.
+model ClientRelease {
+  sessionId String
+  platform  String
+  version   String?
+  build     String?
+  channel   String?
+  updateId  String?
+  runtime   String?
+  reportedAt DateTime @default(now())
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, platform])
 }
 
 model Account {
@@ -685,7 +701,7 @@ model SocialReply {
   circleId     String
   postId       String?
   commitmentId String?
-  bucketItemId String?
+  bucketItemId String? @ignore
   body         String           @db.VarChar(500)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -829,9 +845,9 @@ model Notification {
 model NotificationPreference {
   userId String @id
 
-  directMessages Boolean @default(true)
-  groupMessages Boolean @default(true)
-  supportReplies Boolean @default(true)
+  directMessages Boolean @default(true) @ignore
+  groupMessages Boolean @default(true) @ignore
+  supportReplies Boolean @default(true) @ignore
   proofsSubmitted Boolean @default(true)
   streakReminders Boolean @default(true)
   streakWarnings  Boolean @default(true)
@@ -935,10 +951,10 @@ model SupportPushDelivery {
 // Upload tickets belong to either a circle or a private conversation.
 model MediaUpload {
   id String @id
-  fileName String?
+  fileName String? @ignore
   ownerId String
   circleId String?
-  directConversationId String?
+  directConversationId String? @ignore
   directConversation DirectConversation? @relation(fields: [directConversationId], references: [id], onDelete: Cascade)
   mimeType String
   sizeBytes BigInt

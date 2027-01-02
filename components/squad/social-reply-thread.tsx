@@ -81,7 +81,7 @@ export type ThreadReply = {
   };
 };
 
-type ReplyTargetType = "POST" | "COMMITMENT" | "BUCKET_ITEM";
+type ReplyTargetType = "POST" | "COMMITMENT";
 
 type SocialReply = ThreadReply;
 
@@ -681,22 +681,24 @@ export function SocialReplyThread({
         clearComposer();
         return;
       }
-      const reviewUrl = `/api/post-reviews${mediaIds.length ? "/media" : ""}`;
-      const response = await appFetch(decision ? reviewUrl : "/api/replies", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(
-          decision && review
-            ? {
-                decision,
-                note: trimmedBody,
-                mediaIds,
-                id: review.id,
-                revision: review.approvalRevision,
-              }
-            : { targetType, targetId, body: trimmedBody, mediaIds },
-        ),
-      });
+      const response = await appFetch(
+        decision ? "/api/post-reviews" : "/api/replies",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(
+            decision && review
+              ? {
+                  decision,
+                  note: trimmedBody,
+                  mediaIds,
+                  id: review.id,
+                  revision: review.approvalRevision,
+                }
+              : { targetType, targetId, body: trimmedBody, mediaIds },
+          ),
+        },
+      );
       const result = (await response.json()) as {
         reply?: SocialReply;
         error?: string;

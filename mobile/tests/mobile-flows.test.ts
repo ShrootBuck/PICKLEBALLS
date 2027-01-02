@@ -8,6 +8,7 @@ import {
   viewfinder,
 } from "../src/data/capture";
 import { feedPosts } from "../src/data/feed";
+import { notificationPath } from "../src/data/notification-path";
 import { readAmount } from "../src/data/streaks";
 import { taskDue, taskState, todayPlan } from "../src/data/today";
 
@@ -88,7 +89,6 @@ test("Streak fields send hundredths from both decimal keypads and reject invalid
   expect(() => readAmount("-1", true)).toThrow();
 });
 
-// Feed data arrives over the wire and can span two versions of the API.
 function page(...items: unknown[]): FeedPage {
   return { items, nextCursor: null } as FeedPage;
 }
@@ -108,19 +108,23 @@ test("Profile keeps the first copy of a paged post and retains distinct post kin
     ]),
   ).toEqual([post, checkIn]);
 });
-test("A damaged post does not hide the rest of a profile or break older screen time photos", () => {
-  const legacy = {
+test("Malformed posts do not hide valid screen time photos", () => {
+  const post = {
     id: "2",
     author: { id: "author" },
     kind: "screen-time",
-    mediaId: "screen",
+    mediaIds: ["screen"],
   };
-  const noPhotos = { id: "3", author: { id: "author" }, kind: "check-in" };
-  const items = feedPosts([
-    page(null, { id: "1", author: null }, legacy, noPhotos),
-  ]);
-  expect(items.map((item) => item.mediaIds)).toEqual([["screen"], []]);
-  expect(legacy).not.toHaveProperty("mediaIds");
+  expect(
+    feedPosts([
+      page(
+        null,
+        { id: "1", author: null },
+        { ...post, mediaIds: undefined },
+        post,
+      ),
+    ]),
+  ).toEqual([post]);
 });
 test("Fit and speed match the native export duration, including the one and 600 second bounds", () => {
   const fit = { lengthMode: "fit", targetSeconds: 15, speed: 120 } as const;
@@ -168,4 +172,16 @@ test("The viewfinder fits both axes in compact portrait and landscape layouts", 
       expect(size.width / size.height).toBeCloseTo(landscape ? 4 / 3 : 3 / 4);
     }
   }
+});
+
+test("task replies open their discussion in the right circle", () => {
+  expect(
+    notificationPath(
+      "/members/u?circle=c&tab=tasks&day=2026-12-23&focus=task-1#reply-1",
+    ),
+  ).toBe("/tasks/task-1?circle=c");
+  expect(notificationPath("/posts/proof/p?circle=c#reply-1")).toBe(
+    "/posts/proof/p?circle=c#reply-1",
+  );
+  expect(notificationPath("//outside.invalid")).toBe("/");
 });

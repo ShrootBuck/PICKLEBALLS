@@ -37,6 +37,7 @@ const admin = `banner-admin-${randomUUID()}`;
 const user = `banner-user-${randomUUID()}`;
 const origin = "http://localhost:3317";
 const draft = () => ({
+  timeZone: "America/Phoenix",
   message: "An arbitrary announcement",
   color: "#3344ff",
   dismissible: true,
@@ -268,9 +269,6 @@ test("new banners notify every enrolled user once, including the creator and use
   await db.notificationPreference.create({
     data: {
       userId: user,
-      directMessages: false,
-      groupMessages: false,
-      supportReplies: false,
       proofsSubmitted: false,
       streakReminders: false,
       streakWarnings: false,

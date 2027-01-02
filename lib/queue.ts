@@ -7,8 +7,6 @@ export const usesLocalWorker = () =>
   process.env.BACKGROUND_BACKEND === "postgres";
 
 export type JobPayloads = {
-  "reply-as-zed": { messageId: string };
-  "recover-zed-replies": Record<string, never>;
   "read-screen-time": {
     userId: string;
     circleId: string;
@@ -23,11 +21,9 @@ export type JobPayloads = {
   "publish-media-proof": { id: string; attempt: number };
   "publish-media-post": { id: string; attempt: number };
   notification: { notificationId: string };
-  "message-notification": { deliveryId: string };
   "banner-notification": { deliveryId: string };
   "native-push-receipts": Record<string, never>;
-  "recover-message-pushes": Record<string, never>;
-  "auto-approve-posts": Record<string, never>;
+  "recover-banner-pushes": Record<string, never>;
   "reconcile-missed-tasks": Record<string, never>;
   "prune-expired-data": Record<string, never>;
   "recover-media-posts": Record<string, never>;
@@ -35,8 +31,6 @@ export type JobPayloads = {
 };
 export type JobName = keyof JobPayloads;
 export const queues: Record<JobName, Omit<Queue, "name">> = {
-  "reply-as-zed": { policy: "exclusive", expireInSeconds: 180 },
-  "recover-zed-replies": { policy: "exclusive", expireInSeconds: 120 },
   "read-screen-time": { policy: "exclusive", expireInSeconds: 300 },
   "process-media": {
     policy: "exclusive",
@@ -56,19 +50,13 @@ export const queues: Record<JobName, Omit<Queue, "name">> = {
     deadLetter: "media-post-failures",
   },
   notification: { policy: "exclusive", expireInSeconds: 120 },
-  "message-notification": {
-    policy: "exclusive",
-    expireInSeconds: 120,
-    retryLimit: 0,
-  },
   "native-push-receipts": { policy: "exclusive", expireInSeconds: 120 },
-  "recover-message-pushes": { policy: "exclusive", expireInSeconds: 120 },
+  "recover-banner-pushes": { policy: "exclusive", expireInSeconds: 120 },
   "banner-notification": {
     policy: "exclusive",
     expireInSeconds: 120,
     retryLimit: 0,
   },
-  "auto-approve-posts": { policy: "exclusive", expireInSeconds: 3600 },
   "reconcile-missed-tasks": { policy: "exclusive", expireInSeconds: 3600 },
   "prune-expired-data": { policy: "exclusive", expireInSeconds: 600 },
   "recover-media-posts": { policy: "exclusive", expireInSeconds: 300 },

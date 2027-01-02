@@ -1,9 +1,11 @@
 import { jsonError } from "@/lib/api";
 import { DomainError } from "@/lib/errors";
-import { legacyProofAttachment, moderationTarget } from "@/lib/moderation";
+import { proofPhotoResponse } from "@/lib/media-access";
+import { proofPhotoPrefix } from "@/lib/media-policy";
+import { moderationTarget } from "@/lib/moderation";
 import type { ModerationKind } from "@/lib/moderation-types";
 import { getPrisma } from "@/lib/prisma";
-import { immutableImageResponse, videoResponse } from "@/lib/r2";
+import { videoResponse } from "@/lib/r2";
 import { getRequestMembership } from "@/lib/request";
 import { isSuperAdmin } from "@/lib/super-admin-policy";
 
@@ -38,33 +40,23 @@ export async function GET(
       report.targetId,
     );
     if (!target?.mediaIds.includes(mediaId)) throw missing;
-    if (report.targetKind === "post" && mediaId === legacyProofAttachment) {
-      const image = await db.taskProofImage.findUnique({
-        where: { proofId: report.targetId },
-      });
-      if (!image) throw missing;
-      if (image.objectKey) {
-        const res = await immutableImageResponse(
-          image.objectKey,
-          image.mimeType,
-        );
-        res.headers.set("cache-control", "private, no-store");
-        return res;
-      }
-      if (!image.data) throw missing;
-      return new Response(image.data, {
-        headers: {
-          "content-type": image.mimeType,
-          "cache-control": "private, no-store",
-          "x-content-type-options": "nosniff",
-        },
-      });
+    if (
+      report.targetKind === "post" &&
+      mediaId === proofPhotoPrefix + report.targetId
+    ) {
+      const photo = await proofPhotoResponse(
+        report.targetId,
+        report.circleId,
+        null,
+      );
+      if (!photo) throw missing;
+      photo.headers.set("cache-control", "private, no-store");
+      return photo;
     }
     const media = await db.mediaUpload.findFirst({
       where: {
         id: mediaId,
         circleId: report.circleId,
-        directConversationId: null,
         ready: true,
       },
     });

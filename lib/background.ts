@@ -37,11 +37,8 @@ export async function screenTimeReadStatus(
   if (!usesLocalWorker())
     throw new DomainError("That screenshot read is unavailable.", 404);
   const { localReadStatus } = await import("@/lib/worker-status");
-  const run = /^[0-9a-f-]{36}$/i.test(runId)
-    ? await (await getQueue()).getJobById<JobPayloads["read-screen-time"]>(
-        "read-screen-time",
-        runId,
-      )
-    : null;
+  const run = await (await getQueue()).getJobById<
+    JobPayloads["read-screen-time"]
+  >("read-screen-time", runId);
   return localReadStatus(run, userId, circleId);
 }

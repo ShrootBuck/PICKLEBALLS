@@ -120,9 +120,7 @@ try {
     .getByRole("textbox", { name: "Why it checks out" })
     .fill("Both passes are visible in the submitted image.");
   const verdict = peer.waitForResponse(
-    (r) =>
-      r.url().includes("/post-reviews/media") &&
-      r.request().method() === "POST",
+    (r) => r.url().includes("/post-reviews") && r.request().method() === "POST",
   );
   await peer.getByRole("button", { name: "Approve post", exact: true }).click();
   assert.ok((await verdict).ok());

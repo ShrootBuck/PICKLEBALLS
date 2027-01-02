@@ -9,26 +9,22 @@ import {
   keepableMimeTypes,
   stripImageMetadata,
 } from "@/lib/image-metadata";
-import { maxPhotoBytes } from "@/lib/media-policy";
 import {
   animatedPhotoEdge,
   photoMasterEdge,
   photoWidthsFor,
 } from "@/lib/media-variants";
 
-const allowedFormats = new Set(["jpeg", "png", "webp", "heif"]);
-const allowedMimeTypes = new Set([
+const attachmentFormats = new Set(["jpeg", "png", "webp", "heif", "gif"]);
+const attachmentMimeTypes = new Set([
+  "image/gif",
   "image/jpeg",
   "image/png",
   "image/webp",
   "image/heic",
   "image/heif",
 ]);
-// Attachments also accept GIFs, which stay animated as animated WebP.
-const attachmentFormats = new Set([...allowedFormats, "gif"]);
-const attachmentMimeTypes = new Set([...allowedMimeTypes, "image/gif"]);
 const pixelLimit = 100_000_000;
-export const maxUploadBytes = maxPhotoBytes;
 
 function needsHevcDecoder(metadata: Metadata) {
   return metadata.format === "heif" && metadata.compression === "hevc";
@@ -78,56 +74,6 @@ async function photoInput(
   } finally {
     clearTimeout(timeout);
     await worker.terminate();
-  }
-}
-
-export async function sanitizeImage(file: File) {
-  if (file.size <= 0 || file.size > maxUploadBytes) {
-    throw new DomainError("Image must be between 1 byte and 100 MB.");
-  }
-  if (!allowedMimeTypes.has(file.type.toLowerCase())) {
-    throw new DomainError("Use a PNG, JPEG, WebP, or HEIC image.");
-  }
-
-  const input = Buffer.from(await file.arrayBuffer());
-  let metadata: Metadata;
-  try {
-    metadata = await sharp(input, {
-      failOn: "error",
-      limitInputPixels: pixelLimit,
-    }).metadata();
-  } catch {
-    throw new DomainError("Could not read that image. Try another file.");
-  }
-  if (!metadata.format || !allowedFormats.has(metadata.format)) {
-    throw new DomainError("Use a real PNG, JPEG, WebP, or HEIC image.");
-  }
-
-  try {
-    const image = await photoInput(input, metadata);
-    const { data, info } = await image
-      .rotate()
-      .resize({
-        width: 2048,
-        height: 2048,
-        fit: "inside",
-        withoutEnlargement: true,
-      })
-      .webp({ quality: 86, effort: 4 })
-      .toBuffer({ resolveWithObject: true });
-    if (!info.width || !info.height)
-      throw new DomainError("Could not decode image.");
-
-    return {
-      data: new Uint8Array(data),
-      mimeType: "image/webp",
-      sizeBytes: data.byteLength,
-      width: info.width,
-      height: info.height,
-    };
-  } catch (error) {
-    if (error instanceof DomainError) throw error;
-    throw new DomainError("Could not process that image. Try another file.");
   }
 }
 

@@ -617,7 +617,7 @@ export const streakActionSchema = z.discriminatedUnion("action", [
 export const streakEntrySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("slip"),
-    timeZone: timeZoneSchema.optional(),
+    timeZone: timeZoneSchema,
     // Circle wall time from a datetime-local input. Omitted means now.
     occurredAt: z
       .string()
@@ -627,7 +627,7 @@ export const streakEntrySchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("log"),
-    timeZone: timeZoneSchema.optional(),
+    timeZone: timeZoneSchema,
     day: dayKey,
     units: amount.nullable().default(null),
     note: note.default(""),

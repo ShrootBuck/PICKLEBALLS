@@ -79,10 +79,7 @@ assert(
   profile.status === 404 ||
     profileHtml.includes("NEXT_HTTP_ERROR_FALLBACK;404"),
 );
-assert.equal(
-  (await get("/api/proofs/demo-proof-0/image", outside)).status,
-  404,
-);
+assert.equal((await get("/api/media/proof_demo-proof-0", outside)).status, 404);
 const like = { targetType: "POST", targetId: proof.id, liked: true };
 assert.equal((await put(like, mine, "https://untrusted.example")).status, 403);
 assert.equal((await put(like, outside)).status, 404);
@@ -153,11 +150,9 @@ const ids = [...first.replies, ...second.replies].map((r) => r.id);
 assert.equal(new Set(ids).size, ids.length);
 assert(ids.length >= 61);
 assert.deepEqual((await (await get(query, outside)).json()).replies, []);
-const canonical = await get(`/squad?focus=${proof.id}&circle=test-circle`);
-const canonicalHtml = await canonical.text();
-assert(
-  canonical.headers.get("location")?.includes(`/posts/proof/${proof.id}`) ||
-    canonicalHtml.includes(`/posts/proof/${proof.id}`),
+assert.equal(
+  (await get("/api/replies?targetType=BUCKET_ITEM&targetId=test")).status,
+  400,
 );
 async function postMood(body: unknown, session = mine, requestOrigin = origin) {
   return fetch(`${origin}/api/mood`, {
@@ -212,5 +207,5 @@ assert(
   !outsideFeed.items.some((item: { id: string }) => item.id === moodPost.id),
 );
 console.log(
-  "HTTP checks passed: auth, profile/post/media isolation, legacy links, duplicate likes, CSRF, comment pagination, and mood validation/persistence.",
+  "HTTP checks passed: auth, profile/post/media isolation, retired targets, duplicate likes, CSRF, comment pagination, and mood validation/persistence.",
 );

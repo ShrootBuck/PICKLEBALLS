@@ -18,6 +18,7 @@ try {
       serviceWorkers: "block",
       reducedMotion: "reduce",
     });
+    context.setDefaultTimeout(90000);
     const page = await context.newPage();
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -41,10 +42,57 @@ try {
       assert.equal(await page.locator('a[href="/bucket-list"]').count(), 0);
       await page.screenshot({ path: `${output}/${label}-${name}.png` });
     }
-    for (const path of ["/messages", "/bucket-list/example"]) {
-      await page.goto(`${app}${path}`);
-      assert.equal(new URL(page.url()).pathname, "/", `${path} redirects`);
+    for (const path of [
+      "/messages",
+      "/bucket-list/example",
+      "/superadmin/feedback",
+      "/api/messages",
+      "/api/bucket-list",
+      "/api/sleep",
+      "/api/screen-time",
+      "/api/support",
+      "/api/superadmin/support",
+    ]) {
+      const response = await context.request.get(app + path, {
+        maxRedirects: 0,
+      });
+      assert.equal(response.status(), 404, path);
     }
+    const oldPhoto = await context.request.get(
+      `${app}/api/proofs/demo-proof-0/image`,
+    );
+    assert.equal(oldPhoto.status(), 200);
+    const oldLink = await context.request.get(
+      `${app}/api/mobile/legacy-focus?id=demo-proof-0`,
+    );
+    assert.equal(
+      (await oldLink.json()).path,
+      "/posts/proof/demo-proof-0?circle=demo-circle",
+    );
+    const photoUrl = `${app}/api/media/proof_demo-proof-0`;
+    const photo = await context.request.get(photoUrl);
+    assert.equal(photo.status(), 200);
+    assert.deepEqual(await oldPhoto.body(), await photo.body());
+    assert.equal(photo.headers()["content-type"], "image/png");
+    const otherCircle = await context.request.get(photoUrl, {
+      headers: { "x-pb-circle": "demo-other" },
+    });
+    assert.equal(otherCircle.status(), 404);
+    for (const path of [
+      "/api/replies?targetType=BUCKET_ITEM&targetId=x",
+      "/api/mentions?conversationId=x",
+    ]) {
+      assert.equal((await context.request.get(app + path)).status(), 400, path);
+    }
+    assert.equal(
+      (await context.request.get(`${app}/api/circles`)).status(),
+      405,
+    );
+    const privateUpload = await context.request.post(`${app}/api/media`, {
+      headers: { origin: app },
+      data: { mimeType: "image/png", sizeBytes: 1, directConversationId: "x" },
+    });
+    assert.equal(privateUpload.status(), 400);
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`Rendered the ${name} web interface.`);

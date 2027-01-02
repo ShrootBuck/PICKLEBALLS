@@ -9,6 +9,7 @@ import {
 import { realtimeEnvelopeSchema } from "@/lib/realtime-types";
 
 const input = {
+  timeZone: "America/Phoenix",
   message: "Any announcement",
   color: "#abcdef",
   dismissible: true,
@@ -23,7 +24,7 @@ const banner: Banner = {
   updatedAt: "2026-10-20T00:00:00.000Z",
 };
 
-test("legacy banner requests retain their original wall-time interpretation", () => {
+test("banner times use the supplied calendar", () => {
   const parsed = bannerInputSchema.parse(input);
   expect(parsed.startsAt.toISOString()).toBe("2026-10-24T03:00:00.000Z");
   expect(
@@ -39,6 +40,7 @@ test("legacy banner requests retain their original wall-time interpretation", ()
 
 test("invalid windows, dates, colors, empty messages, and non-boolean dismissal are rejected", () => {
   for (const patch of [
+    { timeZone: undefined },
     { endsAt: input.startsAt },
     { endsAt: "2026-10-23T19:00" },
     { startsAt: "2026-02-30T20:00" },

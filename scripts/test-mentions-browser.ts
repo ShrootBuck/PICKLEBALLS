@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { launchFixtureBrowser } from "./browser-fixture";
 
 const browser = await launchFixtureBrowser();
@@ -16,83 +15,6 @@ try {
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`${app}/messages`);
-  await page
-    .getByRole("navigation", { name: "Conversations", exact: true })
-    .getByRole("link")
-    .filter({ hasText: "Eddie" })
-    .click();
-  await page.waitForURL(/messages\?chat=/);
-  const chat = new URL(page.url()).searchParams.get("chat");
-  assert.ok(chat);
-  const post = await peer.request.post(`${app}/api/messages/${chat}`, {
-    headers: { origin: app },
-    data: {
-      clientId: randomUUID(),
-      body: "Are we still on for Saturday? I can bring the paddles.",
-    },
-  });
-  assert.equal(post.status(), 201);
-  const input = page.getByRole("textbox", { name: "Message Eddie" });
-  await input.fill("Hey @Ed");
-  await page.getByRole("option", { name: "Eddie", exact: true }).waitFor();
-  await input.press("Enter");
-  assert.equal(await input.inputValue(), "Hey @Eddie ");
-  assert.equal(await page.locator('[data-message-id^="pending-"]').count(), 0);
-  await input.press("End");
-  await input.pressSequentially("Saturday at 4 works. See you on the court!");
-  await input.press("Enter");
-  const mention = page
-    .locator(".dm-text .mention-link")
-    .filter({ hasText: "@Eddie" });
-  await mention.first().waitFor();
-  assert.equal(
-    await mention.first().getAttribute("href"),
-    "/members/demo-eddie?circle=demo-circle",
-  );
-  await input.fill("Also, @Ed");
-  await page.getByRole("option", { name: "Eddie", exact: true }).waitFor();
-  await page.screenshot({
-    animations: "disabled",
-    path: "/private/tmp/pickleballs-mentions-dm-desktop.png",
-  });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({
-    animations: "disabled",
-    path: "/private/tmp/pickleballs-mentions-dm-mobile.png",
-  });
-  await page.getByRole("option", { name: "Eddie", exact: true }).tap();
-  assert.equal(await input.inputValue(), "Also, @Eddie ");
-  await page.reload();
-  await input.waitFor();
-  assert.equal(await input.inputValue(), "Also, @Eddie ");
-  await input.fill("contact@example.com");
-  assert.equal(
-    await page.getByRole("listbox", { name: "People to mention" }).count(),
-    0,
-  );
-  await input.fill("@NobodyMatchesThis");
-  await page.getByText("No matching people.").waitFor();
-  await input.press("Enter");
-  await page
-    .locator(".dm-text")
-    .filter({ hasText: "@NobodyMatchesThis" })
-    .first()
-    .waitFor();
-  await input.fill("@Ed");
-  await page.getByRole("option", { name: "Eddie", exact: true }).waitFor();
-  await input.press("Escape");
-  await page
-    .getByRole("listbox", { name: "People to mention" })
-    .waitFor({ state: "hidden" });
-  await input.fill("");
-  assert.equal(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth > innerWidth,
-    ),
-    false,
-  );
-
   // Comments share the picker, preserve Markdown, and retain IDs through edits/reloads.
   const checkIn = await peer.request.post(`${app}/api/mood`, {
     headers: { origin: app },
@@ -178,29 +100,9 @@ try {
     .waitFor();
   await page.keyboard.press("Escape");
 
-  await page.goto(`${app}/messages`);
-  await page
-    .getByRole("navigation", { name: "Conversations", exact: true })
-    .getByRole("link")
-    .filter({ hasText: "After school" })
-    .click();
-  await page.waitForURL(/messages\?chat=/);
-  const groupInput = page.getByRole("textbox", {
-    name: "Message After school",
-  });
-  await groupInput.fill("@Sa");
-  await page.getByRole("option", { name: "Sam", exact: true }).waitFor();
-  await groupInput.press("Enter");
-  assert.equal(await groupInput.inputValue(), "@Sam ");
-  await groupInput.press("Enter");
-  await page
-    .locator(".dm-text .mention-link")
-    .filter({ hasText: "@Sam" })
-    .last()
-    .waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "Passed: DM selection without premature send, account links, touch selection, persisted drafts, email/no-match handling, Markdown comment mentions, edit/reload persistence, deduplicated alerts, and desktop/mobile screenshots.",
+    "Passed: touch selection, Markdown comment mentions, edit/reload persistence, deduplicated alerts, and desktop/mobile screenshots.",
   );
 } finally {
   await browser.close();

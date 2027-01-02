@@ -1,9 +1,7 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
 import { circleTimeZone } from "@/lib/circle-time";
 import { DomainError } from "@/lib/errors";
-import { sanitizeImage } from "@/lib/image";
 import { claimMedia } from "@/lib/media";
 import { mediaIdsSchema } from "@/lib/media-policy";
 import { normalizeMentions } from "@/lib/mention-access";
@@ -17,7 +15,6 @@ import {
 import { settlePostApprovals } from "@/lib/post-approvals";
 import { createPost } from "@/lib/posts";
 import { getPrisma } from "@/lib/prisma";
-import { putMedia } from "@/lib/r2";
 import { scheduleRecurringTasks } from "@/lib/recurring-tasks";
 import {
   commitmentInputSchema,
@@ -219,20 +216,13 @@ export async function submitProof(
   taskId: string,
   userId: string,
   circleId: string,
-  file: File | string[],
+  mediaIds: string[],
   ownerNote: string | null,
   now = new Date(),
   pendingProofId?: string,
 ) {
-  const mediaIds = Array.isArray(file) ? file : [];
-  if (
-    Array.isArray(file) &&
-    (!file.length || !mediaIdsSchema.safeParse(file).success)
-  )
+  if (!mediaIds.length || !mediaIdsSchema.safeParse(mediaIds).success)
     throw new DomainError("Attach a photo or video.");
-  const image = file instanceof File ? await sanitizeImage(file) : null;
-  const objectKey = image ? `proofs/${randomUUID()}` : null;
-  if (image && objectKey) await putMedia(objectKey, image.data, image.mimeType);
 
   return withNotifications(async (transaction, notifications) => {
     const normalizedOwnerNote = ownerNote
@@ -339,9 +329,6 @@ export async function submitProof(
         id: post.id,
         commitmentId: task.id,
         isLate,
-        ...(image && objectKey
-          ? { image: { create: { ...image, data: null, objectKey } } }
-          : {}),
       },
     });
     const proof = { ...post, commitmentId: task.id, isLate };

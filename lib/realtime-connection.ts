@@ -10,20 +10,6 @@ export type RealtimeStatus =
   | "reconnecting"
   | "offline"
   | "paused";
-export class RealtimeUnavailable extends Error {
-  constructor() {
-    super("The live connection was interrupted.");
-  }
-}
-export class RealtimeRequestError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-  }
-}
-
 /** One connection, bounded work, and an explicit resync on every new session. */
 export class RealtimeConnection {
   private socket: WebSocket | null = null;
@@ -34,10 +20,6 @@ export class RealtimeConnection {
   private lastFrame = 0;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private watchdog: ReturnType<typeof setInterval>;
-  private pending = new Map<
-    string,
-    { resolve: () => void; reject: (error: Error) => void }
-  >();
   live = false;
 
   constructor(
@@ -72,34 +54,6 @@ export class RealtimeConnection {
       this.reconnect();
       return false;
     }
-  }
-
-  acknowledgeRead(
-    conversationId: string,
-    through: number,
-    signal?: AbortSignal,
-  ): Promise<void> | null {
-    if (!this.live || this.pending.size >= 32) return null;
-    if (signal?.aborted) return Promise.reject(signal.reason);
-    const requestId = crypto.randomUUID();
-    return new Promise<void>((resolve, reject) => {
-      const finish = (error?: Error) => {
-        clearTimeout(timeout);
-        signal?.removeEventListener("abort", abort);
-        this.pending.delete(requestId);
-        if (error) reject(error);
-        else resolve();
-      };
-      const abort = () => finish(signal?.reason ?? new RealtimeUnavailable());
-      const timeout = setTimeout(() => {
-        finish(new RealtimeUnavailable());
-        this.reconnect();
-      }, 10_000);
-      this.pending.set(requestId, { resolve: () => finish(), reject: finish });
-      signal?.addEventListener("abort", abort, { once: true });
-      if (!this.send({ type: "read", requestId, conversationId, through }))
-        finish(new RealtimeUnavailable());
-    });
   }
 
   private connect() {
@@ -138,12 +92,6 @@ export class RealtimeConnection {
         this.attempts = 0;
         this.onStatus("live");
         this.onFrame(frame);
-      } else if (frame.type === "result") {
-        this.pending.get(frame.requestId)?.resolve();
-      } else if (frame.type === "error" && frame.requestId) {
-        this.pending
-          .get(frame.requestId)
-          ?.reject(new RealtimeRequestError(frame.error, frame.status));
       } else if (frame.type !== "ping") this.onFrame(frame);
     };
     socket.onclose = (event) => {
@@ -168,9 +116,6 @@ export class RealtimeConnection {
     this.socket = null;
     this.live = false;
     socket?.close();
-    for (const pending of this.pending.values())
-      pending.reject(new RealtimeUnavailable());
-    this.pending.clear();
   }
 
   private reconnect() {

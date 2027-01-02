@@ -7,7 +7,7 @@ import { fixturePaths } from "./fixture-paths";
 const db = new Client({ connectionString: fixtureEnvironment.DATABASE_URL });
 await db.connect();
 const run = randomUUID();
-const proofIds = [0, 1].map((i) => `review-media-${run}-${i}`);
+const proofIds = [0, 1, 2].map((i) => `review-media-${run}-${i}`);
 for (const id of proofIds) {
   await db.query(
     `INSERT INTO "Commitment" (id,"circleId","userId",day,title,status,"updatedAt","dueAt","requiredApprovals") VALUES ($1,'demo-circle','demo-eddie',CURRENT_DATE,'Check the physics solution','AWAITING_REVIEW',now(),now()+interval '1 day',2)`,
@@ -35,6 +35,21 @@ try {
     mimeType: "image/png",
     buffer: Buffer.from(await Bun.file(fixturePaths.proofImage).arrayBuffer()),
   };
+  const legacyId = proofIds.pop();
+  const compatibility = await context.request.post(
+    "http://localhost:3317/api/post-reviews/media",
+    {
+      headers: { origin: "http://localhost:3317" },
+      data: {
+        id: legacyId,
+        revision: 0,
+        note: "Review from installed iOS",
+        decision: "APPROVED",
+        mediaIds: [],
+      },
+    },
+  );
+  assert.equal(compatibility.status(), 201, await compatibility.text());
   let uploads = 0;
   for (const [index, id] of proofIds.entries()) {
     const page = await context.newPage();
@@ -74,7 +89,7 @@ try {
       );
     await dialog.getByRole("button", { name: "Attach", exact: true }).click();
     await dialog.locator('input[type="file"][multiple]').setInputFiles(file);
-    await dialog.getByText("1 of 6 attachments selected").waitFor();
+    await dialog.getByText("1 of 10 attachments selected").waitFor();
     await dialog
       .getByText("Your response", { exact: true })
       .evaluate((el) => el.scrollIntoView({ block: "start" }));
@@ -115,7 +130,7 @@ try {
       ),
       false,
     );
-    const endpoint = "**/api/post-reviews/media";
+    const endpoint = "**/api/post-reviews";
     let attempts = 0;
     let firstIds: string[] = [];
     await page.route(endpoint, async (route) => {

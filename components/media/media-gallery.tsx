@@ -19,28 +19,16 @@ import {
 
 export function MediaGallery({
   ids,
-  legacyProofId,
   compact = false,
 }: {
   ids: string[];
-  legacyProofId?: string;
   compact?: boolean;
 }) {
-  const items = ids.length
-    ? ids.map((id) => ({
-        id,
-        video: id.startsWith("v_"),
-        src: `/api/media/${id}`,
-      }))
-    : legacyProofId
-      ? [
-          {
-            id: legacyProofId,
-            video: false,
-            src: `/api/proofs/${legacyProofId}/image`,
-          },
-        ]
-      : [];
+  const items = ids.map((id) => ({
+    id,
+    video: id.startsWith("v_"),
+    src: `/api/media/${encodeURIComponent(id)}`,
+  }));
   const scroller = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0);
   // Slides take the first attachment's shape, so a wide video is not boxed

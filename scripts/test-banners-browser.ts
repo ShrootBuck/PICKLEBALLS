@@ -270,6 +270,7 @@ try {
   await guest.goto(`${origin}/sign-in`);
   await strip(guest, first).waitFor();
   const secondInput = {
+    timeZone: "Europe/London",
     message: `${prefix}: This second banner stays until its end time.`,
     color: "#fbbf24",
     dismissible: false,

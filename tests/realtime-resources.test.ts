@@ -13,8 +13,8 @@ test("screen time submissions update the shared reminder on every route", () => 
   });
   for (const path of [
     "/",
-    "/messages",
-    "/help",
+    "/feed",
+    "/squad",
     "/settings",
     "/streaks",
     "/screen-time",
@@ -22,13 +22,13 @@ test("screen time submissions update the shared reminder on every route", () => 
     expect(refreshesRoute(path, event)).toBe(true);
 });
 
-test("notification/preferences changes leave the feed and open chat alone", () => {
+test("notification/preferences changes leave Today and the feed alone", () => {
   const event = { type: "refresh", resources: ["notifications"] } as const;
   const parsed = realtimeEventSchema.parse(event);
   expect(affects(parsed, "notifications")).toBe(true);
   expect(affects(parsed, "profile", "circles")).toBe(false);
   expect(refreshesRoute("/", parsed)).toBe(false);
-  expect(refreshesRoute("/messages", parsed)).toBe(false);
+  expect(refreshesRoute("/feed", parsed)).toBe(false);
   expect(mutationResources("/api/notifications/preferences")).toEqual([
     "preferences",
   ]);

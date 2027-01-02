@@ -4,6 +4,8 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { sleepDevice } from "../../modules/pickle-sleep";
 
+import { mobileReleaseHeader } from "./client-release";
+
 const web = Platform.OS === "web";
 export const apiOrigin =
   web && typeof window !== "undefined"
@@ -105,6 +107,8 @@ export async function request<T>(
 ): Promise<T> {
   if (!path.startsWith("/api/")) throw new Error("Invalid API path.");
   const headers = await credentials(options.circle);
+  if (path === "/api/mobile/bootstrap" && mobileReleaseHeader)
+    headers["x-pb-ios-release"] = mobileReleaseHeader;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(apiOrigin + path, {
     method: options.method ?? "GET",
@@ -121,14 +125,6 @@ export async function request<T>(
         : `Pickle Balls could not load this request (${response.status}).`,
     );
   return payload as T;
-}
-export function localPath(value: unknown) {
-  return typeof value === "string" &&
-    value.startsWith("/") &&
-    !value.startsWith("//") &&
-    !/[\\\s]/.test(value)
-    ? value
-    : "/";
 }
 export const savedCircle = {
   async read(user: string) {

@@ -5,12 +5,9 @@ import {
   CheckCircle2,
   CircleDashed,
   ClockAlert,
-  Flag,
   Flame,
   History,
   MessageCircle,
-  Mountain,
-  PartyPopper,
   PencilLine,
   TriangleAlert,
   Trophy,
@@ -39,13 +36,6 @@ export function activityIcon(kind: string) {
     case "INVITE_CREATED":
     case "INVITE_REVOKED":
       return MessageCircle;
-    case "BUCKET_ITEM_PROPOSED":
-    case "BUCKET_ITEM_APPROVED":
-      return Mountain;
-    case "BUCKET_ITEM_COMPLETION_REQUESTED":
-      return Flag;
-    case "BUCKET_ITEM_COMPLETED":
-      return PartyPopper;
     case "STREAK_STARTED":
     case "STREAK_MILESTONE":
     case "STREAK_REMINDER":

@@ -178,12 +178,10 @@ function Attachment({
   id,
   reportId,
   active,
-  legacyProof = false,
 }: {
   id: string;
   reportId?: string;
   active: boolean;
-  legacyProof?: boolean;
 }) {
   const { circle } = useApp();
   const [headers, setHeaders] = useState(() => knownCredentials(circle?.id)),
@@ -204,11 +202,9 @@ function Attachment({
       live = false;
     };
   }, [circle?.id]);
-  const uri = legacyProof
-    ? `${apiOrigin}/api/proofs/${encodeURIComponent(id)}/image`
-    : reportId
-      ? `${apiOrigin}/api/moderation/media/${reportId}/${id}`
-      : `${apiOrigin}/api/media/${encodeURIComponent(id)}`;
+  const uri = reportId
+    ? `${apiOrigin}/api/moderation/media/${reportId}/${id}`
+    : `${apiOrigin}/api/media/${encodeURIComponent(id)}`;
   if (!headers) return <ActivityIndicator />;
   if (failed)
     return (
@@ -220,7 +216,7 @@ function Attachment({
         onPress={() => setFailed(false)}
       />
     );
-  return !legacyProof && id.startsWith("v_") ? (
+  return id.startsWith("v_") ? (
     <Video
       active={active}
       uri={uri}
@@ -275,26 +271,21 @@ function Attachment({
     </>
   );
 }
-type MediaProps = { ids: string[]; reportId?: string; legacyProof?: boolean };
+type MediaProps = { ids: string[]; reportId?: string };
 
 export function Attachments(props: MediaProps) {
   if (!props.ids.length) return null;
   return <MediaPager key={JSON.stringify(props.ids)} {...props} />;
 }
 
-function MediaPager({ ids, reportId, legacyProof }: MediaProps) {
+function MediaPager({ ids, reportId }: MediaProps) {
   const pager = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const multiple = ids.length > 1;
   const slide = (id: string, i: number) => (
     <View key={id} style={{ width, height: "100%", justifyContent: "center" }}>
-      <Attachment
-        id={id}
-        reportId={reportId}
-        legacyProof={legacyProof}
-        active={i === index}
-      />
+      <Attachment id={id} reportId={reportId} active={i === index} />
     </View>
   );
   const arrow = (delta: number) => {
@@ -503,13 +494,7 @@ function PostContent({
         ) : (
           words
         ))}
-      {post.kind === "proof" && !post.mediaIds.length ? (
-        <Attachments ids={[post.id]} legacyProof />
-      ) : post.kind === "proof" || post.kind === "check-in" ? (
-        <Attachments ids={post.mediaIds} />
-      ) : post.kind === "screen-time" ? (
-        <Attachments ids={post.mediaIds} />
-      ) : null}
+      {post.mediaIds.length ? <Attachments ids={post.mediaIds} /> : null}
     </View>
   );
 }
@@ -1352,7 +1337,7 @@ function Verdict({ post, id }: { post: FeedPost; id: string }) {
         onPress={() =>
           a.run(async () => {
             const note = body;
-            await a.mutate("/api/post-reviews/media", "POST", {
+            await a.mutate("/api/post-reviews", "POST", {
               id,
               revision: post.approvalRevision,
               note,

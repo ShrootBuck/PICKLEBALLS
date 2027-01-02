@@ -38,7 +38,6 @@ function activeUserCount(since: Date) {
       OR: [
         { activities: { some: { createdAt: { gte: since } } } },
         { sessions: { some: { updatedAt: { gte: since } } } },
-        { directMessagesSent: { some: { createdAt: { gte: since } } } },
       ],
     },
   });
@@ -48,7 +47,7 @@ async function dailySeries(since: Date) {
   const rows = await getPrisma().$queryRaw<
     Array<{
       day: string;
-      kind: "signups" | "activity" | "messages";
+      kind: "signups" | "activity";
       count: number;
     }>
   >`
@@ -59,10 +58,6 @@ async function dailySeries(since: Date) {
     SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/Phoenix', 'YYYY-MM-DD') AS day,
       'activity' AS kind, count(*)::int AS count
     FROM "ActivityEvent" WHERE "createdAt" >= ${since} GROUP BY 1
-    UNION ALL
-    SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/Phoenix', 'YYYY-MM-DD') AS day,
-      'messages' AS kind, count(*)::int AS count
-    FROM "DirectMessage" WHERE "createdAt" >= ${since} GROUP BY 1
   `;
   const now = Date.now();
   // Phoenix has no DST, so fixed 24-hour steps always land on distinct days.
@@ -77,7 +72,6 @@ async function dailySeries(since: Date) {
     day,
     signups: lookup.get(`signups:${day}`)?.count ?? 0,
     activity: lookup.get(`activity:${day}`)?.count ?? 0,
-    messages: lookup.get(`messages:${day}`)?.count ?? 0,
   }));
 }
 
@@ -135,7 +129,6 @@ export async function getAdminOverview() {
     checkIns,
     replies,
     likes,
-    bucketStatuses,
     screenTime,
     pushSubscriptions,
     liveSessions,
@@ -147,13 +140,11 @@ export async function getAdminOverview() {
     recentUsers,
     recentActivity,
     busyCircleCounts,
-    messagesThisWeek,
     pendingReports,
     blocks,
     nativeDevices,
     activeStreaks,
     activeRecurring,
-    zedFailures,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { createdAt: { gte: weekAgo } } }),
@@ -174,7 +165,6 @@ export async function getAdminOverview() {
     prisma.checkInUpdate.count(),
     prisma.socialReply.count(),
     prisma.postLike.count(),
-    prisma.bucketItem.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.screenTimeSubmission.count(),
     prisma.pushSubscription.count(),
     prisma.session.count({ where: { expiresAt: { gt: new Date(now) } } }),
@@ -226,15 +216,11 @@ export async function getAdminOverview() {
       orderBy: { _count: { circleId: "desc" } },
       take: 6,
     }),
-    prisma.directMessage.count({ where: { createdAt: { gte: weekAgo } } }),
     prisma.contentReport.count({ where: { status: "PENDING" } }),
     prisma.userBlock.count(),
     prisma.nativePushDevice.count(),
     prisma.streak.count({ where: { status: "ACTIVE" } }),
     prisma.recurringTask.count({ where: { pausedAt: null } }),
-    prisma.zedReply.count({
-      where: { status: "FAILED", createdAt: { gte: weekAgo } },
-    }),
   ]);
 
   const busyCircleNames = await prisma.circle.findMany({
@@ -259,9 +245,6 @@ export async function getAdminOverview() {
   const taskCounts = Object.fromEntries(
     taskStatuses.map((row) => [row.status, row._count._all]),
   ) as Partial<Record<(typeof taskStatuses)[number]["status"], number>>;
-  const bucketCounts = Object.fromEntries(
-    bucketStatuses.map((row) => [row.status, row._count._all]),
-  ) as Partial<Record<(typeof bucketStatuses)[number]["status"], number>>;
 
   return {
     users: {
@@ -291,12 +274,6 @@ export async function getAdminOverview() {
       replies,
       likes,
       screenTime,
-      bucketItems: bucketStatuses.reduce(
-        (sum, row) => sum + row._count._all,
-        0,
-      ),
-      bucketCompleted: bucketCounts.COMPLETED ?? 0,
-      messagesThisWeek,
       activeStreaks,
       activeRecurring,
     },
@@ -304,7 +281,6 @@ export async function getAdminOverview() {
     system: {
       pushSubscriptions,
       nativeDevices,
-      zedFailures,
       liveSessions,
       mediaFailures,
       stuckProofs,
@@ -439,14 +415,12 @@ export async function getAdminUser(userId: string) {
           commitments: true,
           socialReplies: true,
           postLikes: true,
-          bucketItems: true,
           screenTimeSubmissions: true,
           pushSubscriptions: true,
           invitesCreated: true,
           aiRuns: true,
           recurringTasks: { where: { pausedAt: null } },
           streaks: { where: { status: "ACTIVE" } },
-          directMessagesSent: true,
           blockedAccounts: true,
           blockedBy: true,
           abuseReports: true,
@@ -553,7 +527,6 @@ export async function listAdminCircles(query: string, page: number) {
           select: {
             memberships: true,
             commitments: true,
-            bucketItems: true,
           },
         },
       },
@@ -604,24 +577,12 @@ export async function getAdminCircle(circleId: string) {
           usedBy: { select: { id: true, name: true } },
         },
       },
-      bucketItems: {
-        orderBy: { createdAt: "desc" },
-        take: 20,
-        select: {
-          id: true,
-          title: true,
-          status: true,
-          createdAt: true,
-          proposer: { select: { id: true, name: true } },
-        },
-      },
       _count: {
         select: {
           memberships: true,
           commitments: true,
           socialReplies: true,
           postLikes: true,
-          bucketItems: true,
           screenTimeSubmissions: true,
           invites: true,
           aiRuns: true,
@@ -666,9 +627,6 @@ export async function getAdminCircle(circleId: string) {
         _max: { createdAt: true },
       }),
     ]);
-  const groupMessages = await prisma.directMessage.count({
-    where: { conversation: { circleId } },
-  });
   const activity = await prisma.activityEvent.findMany({
     where: { circleId },
     orderBy: { createdAt: "desc" },
@@ -699,7 +657,53 @@ export async function getAdminCircle(circleId: string) {
     taskStatuses: Object.fromEntries(
       taskStatuses.map((row) => [row.status, row._count._all]),
     ) as Record<string, number>,
-    groupMessages,
     activity,
   };
+}
+
+type SessionVersion = {
+  rowKey: string;
+  id: string;
+  name: string;
+  initials: string;
+  image: string | null;
+  email: string;
+  platform: string | null;
+  version: string | null;
+  build: string | null;
+  channel: string | null;
+  updateId: string | null;
+  runtime: string | null;
+  reportedAt: Date | null;
+};
+export async function listSessionVersions(query: string, page: number) {
+  const db = getPrisma();
+  const [counts, sessions] = await Promise.all([
+    db.$queryRaw<
+      Array<{
+        platform: string | null;
+        version: string | null;
+        build: string | null;
+        updateId: string | null;
+        sessions: number;
+      }>
+    >`
+    SELECT r.platform,r.version,r.build,r."updateId",count(*)::int AS sessions
+    FROM "Session" s LEFT JOIN "ClientRelease" r ON r."sessionId"=s.id
+    WHERE s."expiresAt" > CURRENT_TIMESTAMP
+    GROUP BY r.platform,r.version,r.build,r."updateId" ORDER BY r.platform, sessions DESC
+  `,
+    db.$queryRaw<Array<SessionVersion & { total: number }>>`
+    SELECT md5(s.id) AS "rowKey",u.id,u.name,u.initials,u.image,u.email,r.platform,r.version,r.build,r.channel,
+      r."updateId",r.runtime,r."reportedAt", count(*) OVER()::int AS total
+    FROM "Session" s JOIN "User" u ON u.id=s."userId"
+      LEFT JOIN "ClientRelease" r ON r."sessionId"=s.id
+    WHERE s."expiresAt" > CURRENT_TIMESTAMP AND
+      strpos(lower(concat_ws(' ',u.name,u.email,r.platform,r.version,r.build,r."updateId", r.channel,
+        CASE WHEN r.platform IS NULL THEN 'no report' WHEN r.build IS NULL THEN 'unreported' END)), lower(${query}::text)) > 0
+    ORDER BY r."reportedAt" DESC NULLS LAST, s.id,r.platform
+    LIMIT ${ADMIN_PAGE_SIZE} OFFSET ${(page - 1) * ADMIN_PAGE_SIZE}
+  `,
+  ]);
+  return { counts, sessions, total: sessions[0]?.total ?? 0 };
 }

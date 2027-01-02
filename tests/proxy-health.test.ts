@@ -46,33 +46,3 @@ test("health, bootstrap and public announcements stay accessible", () => {
       ),
     ).toBe("1");
 });
-
-test("retired features reject requests from old sessions", () => {
-  for (const path of [
-    "/api/messages",
-    "/api/messages/example",
-    "/api/bucket-list",
-    "/api/bucket-list/example",
-  ])
-    expect(
-      proxy(
-        new NextRequest(`https://pickle-balls.com${path}`, {
-          headers: { cookie: "pickle-balls.session_token=old-session" },
-        }),
-      ).status,
-    ).toBe(410);
-  for (const path of [
-    "/messages",
-    "/messages?chat=example",
-    "/bucket-list",
-    "/bucket-list/example",
-  ]) {
-    const response = proxy(
-      new NextRequest(`https://pickle-balls.com${path}`, {
-        headers: { cookie: "pickle-balls.session_token=old-session" },
-      }),
-    );
-    expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe("https://pickle-balls.com/");
-  }
-});

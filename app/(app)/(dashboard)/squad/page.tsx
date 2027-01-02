@@ -1,7 +1,7 @@
 import { ArrowUpRight, History } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { CircleDestination } from "@/components/circles/circle-destination";
 import { PageHeader } from "@/components/layout/page-header";
 import { MentionText } from "@/components/mentions/mention-text";
@@ -16,21 +16,16 @@ import { memberHref } from "@/lib/navigation";
 import { getPrisma } from "@/lib/prisma";
 import { requirePageMembership } from "@/lib/request";
 import { getFeedPage, getSocialMembers } from "@/lib/social-data";
-import { resolveLegacyFocus } from "@/lib/social-routing";
 import { formatReplyTime } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Squad" };
 export default async function SquadPage({
   searchParams,
 }: {
-  searchParams: Promise<{ circle?: string; focus?: string; view?: string }>;
+  searchParams: Promise<{ circle?: string; view?: string }>;
 }) {
   const { session, membership } = await requirePageMembership();
   const params = await searchParams;
-  const focus =
-    typeof params.focus === "string" && params.focus.length <= 100
-      ? params.focus
-      : undefined;
   if (
     typeof params.circle === "string" &&
     params.circle !== membership.circleId
@@ -41,14 +36,9 @@ export default async function SquadPage({
       },
     });
     if (!allowed) notFound();
-    return <CircleDestination circleId={params.circle} focusId={focus} />;
+    return <CircleDestination circleId={params.circle} />;
   }
   const circleId = membership.circleId;
-  if (focus) {
-    const destination = await resolveLegacyFocus(circleId, focus);
-    if (!destination) notFound();
-    redirect(destination);
-  }
   const view =
     params.view === "members" || params.view === "log" ? params.view : "review";
   const [members, memberCount, pending, events] = await Promise.all([

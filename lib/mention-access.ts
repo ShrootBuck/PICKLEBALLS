@@ -3,7 +3,6 @@ import type { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/lib/errors";
 import { type MentionPerson, mentionToken, readMentions } from "@/lib/mentions";
 import { getPrisma } from "@/lib/prisma";
-import { zedMentionPerson } from "@/lib/zed";
 
 const personSelect = {
   id: true,
@@ -14,51 +13,10 @@ const personSelect = {
 
 export async function mentionCandidates(
   userId: string,
-  scope: { circleId?: string; conversationId?: string },
+  scope: { circleId: string },
   tx: Prisma.TransactionClient = getPrisma(),
 ): Promise<MentionPerson[]> {
-  let circleId = scope.circleId;
-  if (scope.conversationId) {
-    const conversation = await tx.directConversation.findFirst({
-      where: {
-        id: scope.conversationId,
-        OR: [
-          { userAId: userId },
-          { userBId: userId },
-          { circle: { memberships: { some: { userId } } } },
-        ],
-      },
-    });
-    if (!conversation) throw new DomainError("Conversation not found.", 404);
-    if (conversation.circleId) circleId = conversation.circleId;
-    else {
-      // A profile is visible through a shared circle. Do not expose a private chat to other members.
-      const people = await tx.user.findMany({
-        where: {
-          id: {
-            in: [conversation.userAId, conversation.userBId].filter(
-              (id): id is string => Boolean(id),
-            ),
-          },
-        },
-        select: {
-          ...personSelect,
-          memberships: {
-            where: { circle: { memberships: { some: { userId } } } },
-            select: { circleId: true },
-            orderBy: { createdAt: "asc" },
-            take: 1,
-          },
-        },
-        orderBy: [{ name: "asc" }, { id: "asc" }],
-      });
-      return people.flatMap(({ memberships, ...person }) =>
-        memberships[0]
-          ? [{ ...person, circleId: memberships[0].circleId }]
-          : [],
-      );
-    }
-  }
+  const { circleId } = scope;
   if (
     !circleId ||
     !(await tx.membership.findUnique({
@@ -72,17 +30,13 @@ export async function mentionCandidates(
     select: { user: { select: personSelect } },
     orderBy: [{ user: { name: "asc" } }, { userId: "asc" }],
   });
-  const people = members.map(({ user }) => ({ ...user, circleId }));
-  // Zed belongs in the group chat picker, never in posts, DMs or private notes.
-  return scope.conversationId
-    ? [zedMentionPerson(circleId), ...people]
-    : people;
+  return members.map(({ user }) => ({ ...user, circleId }));
 }
 
 export async function normalizeMentions(
   body: string,
   userId: string,
-  scope: { circleId?: string; conversationId?: string },
+  scope: { circleId: string },
   tx: Prisma.TransactionClient,
   maxLength: number,
 ) {

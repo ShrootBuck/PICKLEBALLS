@@ -645,7 +645,6 @@ type ScreenData = {
   }[];
 };
 type ReadResult = {
-  runId?: string;
   pending?: boolean;
   error?: string;
   reading?: { id: string; dailyAverageMinutes: number };
@@ -741,7 +740,7 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
             onPress={() =>
               action.run(async () => {
                 setReadError("");
-                const result = await action.mutate<ReadResult>(
+                const result = await action.mutate<{ runId: string }>(
                   "/api/screen-time/read",
                   "POST",
                   {
@@ -751,12 +750,7 @@ export function ScreenTimeForm({ close }: { close: () => void }) {
                     weekStart: data.latest,
                   },
                 );
-                if (result.error) throw new Error(result.error);
-                setReading(result.reading);
-                if (result.reading) {
-                  setIds([]);
-                  setCaption("");
-                }
+                setReading(undefined);
                 setRunId(result.runId);
               })
             }
@@ -883,7 +877,7 @@ export function Privacy({ standalone = false }: { standalone?: boolean }) {
       <Heading
         embedded={standalone}
         title="Privacy policy"
-        detail="Updated December 29, 2026"
+        detail="Updated January 1, 2027"
       />
       <T color={c.muted}>
         Pickle Balls is a project operated by Zayd Krunz. The app uses account

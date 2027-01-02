@@ -115,7 +115,7 @@ export default async function JoinPage({
           </h2>
           <p className="text-sm text-muted-foreground">
             {memberCount} {memberCount === 1 ? "person" : "people"} here. Plan
-            your day, share progress, and chat with your circle.
+            your day, share progress, and review posts with your circle.
           </p>
           <p className="text-sm text-muted-foreground">
             {session

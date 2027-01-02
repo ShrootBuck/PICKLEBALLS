@@ -249,7 +249,10 @@ try {
   );
   // The owner can manage this circle only, including after switching circles.
   const otherCircle = await (
-    await post(other, "/api/circles", { name: "Another circle" })
+    await post(other, "/api/circles", {
+      name: "Another circle",
+      timeZone: "America/Phoenix",
+    })
   ).json();
   try {
     assert.equal(

@@ -248,6 +248,7 @@ export async function GET(
           }),
         );
       case "legacy-focus":
+        console.info("ios-compat legacy-focus");
         return json({ path: await resolveLegacyFocus(circleId, id) });
       case "streaks":
         return json(await getStreakBoard(circleId, userId));

@@ -73,7 +73,7 @@ try {
   page.on("pageerror", (error) => {
     if (
       process.argv.includes("--webkit") &&
-      /^\/localhost:3317\/api\/(?:release|banners|media\/pending|messages\?unread=1|notifications|auth\/get-session) due to access control checks\.$/.test(
+      /^\/localhost:3317\/api\/(?:release|banners|media\/pending|notifications|auth\/get-session) due to access control checks\.$/.test(
         error.message,
       )
     ) {
@@ -157,10 +157,10 @@ try {
     mimeType: "image/png",
     buffer: Buffer.from(await Bun.file(fixturePaths.proofImage).arrayBuffer()),
   });
-  await dialog.getByText("1 of 6 attachments selected").waitFor();
+  await dialog.getByText("1 of 10 attachments selected").waitFor();
   let attempts = 0;
   let firstIds: string[] = [];
-  await page.route("**/api/post-reviews/media", async (route) => {
+  await page.route("**/api/post-reviews", async (route) => {
     attempts++;
     const body = route.request().postDataJSON();
     if (attempts === 1) {
@@ -180,7 +180,7 @@ try {
   await dialog.getByRole("button", { name: "Approve & comment" }).click();
   await dialog.waitFor({ state: "hidden" });
   assert.equal(attempts, 2);
-  await page.unroute("**/api/post-reviews/media");
+  await page.unroute("**/api/post-reviews");
   await card.waitFor({ state: "hidden" });
   await page.goto(`http://localhost:3317/posts/check-in/${post.id}`);
   await page.getByText("1/3 approvals", { exact: true }).waitFor();

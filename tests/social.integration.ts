@@ -28,7 +28,6 @@ const {
   setCheckIn,
   reconcileMissedTasks,
 } = await import("@/lib/tasks");
-const { resolveLegacyFocus } = await import("@/lib/social-routing");
 const { reviewPost } = await import("@/lib/post-approvals");
 // Proof reviews are post reviews of the first revision.
 function reviewProof(
@@ -47,7 +46,7 @@ function reviewProof(
   );
 }
 const { notifyReplyReceived } = await import("@/lib/notifications");
-const { confirmScreenTime } = await import("@/lib/screen-time-server");
+const { publishScreenTime } = await import("@/lib/screen-time-server");
 const { latestScreenTimeWeek } = await import("@/lib/screen-time");
 const { requireDateKey } = await import("@/lib/time");
 const prisma = getPrisma();
@@ -142,9 +141,6 @@ test("migration backfills only missing updates, preserves timestamps and day dis
     where: { id: "old-reply" },
   });
   expect(reply.postId).toBe("legacy_old-day");
-  expect(await resolveLegacyFocus("legacy-circle", "old-day")).toContain(
-    "/posts/check-in/legacy_old-day",
-  );
 });
 
 test("pagination visits every record exactly once across equal timestamps and kinds", async () => {
@@ -528,6 +524,25 @@ test("each check-in has independent comments and likes", async () => {
   });
 });
 
+test("task comments link to the author’s task and date without going through Squad", async () => {
+  const commitment = await task();
+  const reply = await createSocialReply(ids.peer, ids.circle, {
+    targetType: "COMMITMENT",
+    targetId: commitment.id,
+    body: "Good luck!",
+  });
+  const notice = await prisma.notification.findFirstOrThrow({
+    where: {
+      recipientId: ids.owner,
+      entityId: commitment.id,
+      kind: "REPLY_POSTED",
+    },
+  });
+  expect(notice.data).toMatchObject({
+    url: `/members/${ids.owner}?circle=${ids.circle}&tab=tasks&day=2026-09-08&focus=${commitment.id}#reply-${reply.id}`,
+  });
+});
+
 test("challenge, deliberate replacement restrictions, and old URLs preserve proof history", async () => {
   const posted = await proof();
   await expect(
@@ -592,10 +607,6 @@ test("challenge, deliberate replacement restrictions, and old URLs preserve proo
     (await prisma.taskProof.findUniqueOrThrow({ where: { id: posted.id } }))
       .replacedById,
   ).toBe(replacement.id);
-  expect(await resolveLegacyFocus(ids.circle, posted.id)).toContain(
-    `/posts/proof/${posted.id}`,
-  );
-  expect(await resolveLegacyFocus(ids.other, posted.id)).toBeNull();
   await expect(
     updateCommitment(
       posted.commitmentId,
@@ -753,7 +764,11 @@ test("solo queued proof verifies after processing past the deadline and retries 
 
 test("solo tasks retain zero approvals after a peer joins; new tasks need review", async () => {
   const { createCircle } = await import("@/lib/circles");
-  const { circle } = await createCircle(ids.owner, "Solo becoming a group");
+  const { circle } = await createCircle(
+    ids.owner,
+    "Solo becoming a group",
+    "America/Phoenix",
+  );
   const original = await task(ids.owner, circle.id);
   await prisma.membership.create({
     data: { userId: ids.peer, circleId: circle.id },
@@ -774,75 +789,6 @@ test("solo tasks retain zero approvals after a peer joins; new tasks need review
       now,
     );
     expect(posted.reviewStatus).toBe(status);
-  }
-});
-
-test("one-person plans can RSVP and complete without waiting for another member", async () => {
-  const { createCircle } = await import("@/lib/circles");
-  const {
-    proposeBucketItem,
-    planBucketItem,
-    voteOnBucketItem,
-    requestBucketItemCompletion,
-  } = await import("@/lib/bucket-list");
-  const { getBucketItem, countBucketVotesAwaiting } = await import(
-    "@/lib/bucket-list-data"
-  );
-  const { circle } = await createCircle(ids.owner, "Solo plans");
-  const scheduledFor = new Date(now.getTime() + 86_400_000);
-  for (const everyoneRequired of [false, true]) {
-    const idea = await proposeBucketItem(
-      ids.owner,
-      circle.id,
-      { circleId: circle.id, title: "Watch a film" },
-      now,
-    );
-    const plan = await planBucketItem(
-      idea.id,
-      ids.owner,
-      circle.id,
-      {
-        scheduledFor: scheduledFor.toISOString(),
-        minimumParticipants: 1,
-        everyoneRequired,
-        planVersion: 0,
-      },
-      now,
-    );
-    expect(
-      await voteOnBucketItem(
-        idea.id,
-        ids.owner,
-        circle.id,
-        {
-          stage: "RSVP",
-          inFavor: true,
-          planVersion: plan.planVersion,
-        },
-        now,
-      ),
-    ).toEqual({ status: "ACTIVE" });
-    expect(
-      await requestBucketItemCompletion(
-        idea.id,
-        ids.owner,
-        circle.id,
-        {
-          participantIds: [ids.owner],
-          planVersion: plan.planVersion,
-        },
-        scheduledFor,
-      ),
-    ).toEqual({ status: "COMPLETED" });
-    expect(
-      (await getBucketItem(circle.id, idea.id, ids.owner))?.item,
-    ).toMatchObject({
-      status: "COMPLETED",
-      stage: null,
-      needsMyVote: false,
-      completionParticipantIds: [ids.owner],
-    });
-    expect(await countBucketVotesAwaiting(circle.id, ids.owner)).toBe(0);
   }
 });
 
@@ -906,7 +852,7 @@ test("feed access rejects nonmembers and foreign profile filters", async () => {
   expect(privatePage.items).toEqual([]);
 });
 
-test("screen-time readings stay private until confirmation and confirmation is idempotent", async () => {
+test("screen time publication is idempotent and shares the validated reading", async () => {
   const reading = await prisma.screenTimeReading.create({
     data: {
       userId: ids.owner,
@@ -921,9 +867,6 @@ test("screen-time readings stay private until confirmation and confirmation is i
       where: { readingId: reading.id },
     }),
   ).toBe(0);
-  await expect(
-    confirmScreenTime(ids.peer, ids.circle, reading.id),
-  ).rejects.toThrow();
   const before = await getFeedPage({
     viewerId: ids.peer,
     circleId: ids.circle,
@@ -934,8 +877,12 @@ test("screen-time readings stay private until confirmation and confirmation is i
         post.kind === "screen-time" && post.mediaIds.includes(reading.mediaId),
     ),
   ).toBe(false);
-  const first = await confirmScreenTime(ids.owner, ids.circle, reading.id);
-  const second = await confirmScreenTime(ids.owner, ids.circle, reading.id);
+  const first = await prisma.$transaction((tx) =>
+    publishScreenTime(tx, ids.owner, ids.circle, reading),
+  );
+  const second = await prisma.$transaction((tx) =>
+    publishScreenTime(tx, ids.owner, ids.circle, reading),
+  );
   expect(first.id).toBe(second.id);
   const after = await getFeedPage({ viewerId: ids.peer, circleId: ids.circle });
   expect(
@@ -1464,10 +1411,6 @@ test("verdicts join the post's discussion and count as comments", async () => {
     56,
   );
   await expect(getPost(ids.outsider, ids.other, posted.id)).resolves.toBeNull();
-  expect(await resolveLegacyFocus(ids.circle, review.replyId)).toContain(
-    "#comments",
-  );
-  expect(await resolveLegacyFocus(ids.other, review.replyId)).toBeNull();
 });
 
 test("check-in media is claimed atomically and included in the feed", async () => {
@@ -2052,202 +1995,4 @@ test("a late challenge reopens an on-time task and permits replacement proof", a
       )
     ).reviewStatus,
   ).toBe("APPROVED");
-});
-
-test("bucket ideas become opt-in dated plans, resist stale RSVPs, and confirm only actual participants", async () => {
-  const {
-    proposeBucketItem,
-    planBucketItem,
-    voteOnBucketItem,
-    requestBucketItemCompletion,
-  } = await import("@/lib/bucket-list");
-  const { getBucketItem, countBucketVotesAwaiting } = await import(
-    "@/lib/bucket-list-data"
-  );
-  const { removeCircleMember } = await import("@/lib/circles");
-  const circleId = `plans-${randomUUID()}`;
-  const people = Array.from({ length: 8 }, () => `planner-${randomUUID()}`);
-  await prisma.user.createMany({
-    data: people.map((id) => ({
-      id,
-      email: `${id}@example.invalid`,
-      name: id,
-    })),
-  });
-  await prisma.circle.create({
-    data: { id: circleId, slug: circleId, name: "Topgolf" },
-  });
-  await prisma.membership.createMany({
-    data: people.map((userId, index) => ({
-      userId,
-      circleId,
-      role: index === 0 ? ("OWNER" as const) : ("MEMBER" as const),
-    })),
-  });
-  const idea = await proposeBucketItem(
-    people[0],
-    circleId,
-    { circleId, title: "Topgolf" },
-    now,
-  );
-  expect(idea.status).toBe("PROPOSED");
-  const when = new Date(now.getTime() + 86_400_000);
-  const settings = {
-    scheduledFor: when.toISOString(),
-    minimumParticipants: 3,
-    everyoneRequired: false,
-    planVersion: 0,
-  };
-  await expect(
-    planBucketItem(idea.id, people[1], circleId, settings, now),
-  ).rejects.toThrow("proposer");
-  await planBucketItem(idea.id, people[0], circleId, settings, now);
-  await expect(
-    voteOnBucketItem(
-      idea.id,
-      people[1],
-      circleId,
-      { stage: "RSVP", inFavor: true, planVersion: 0 },
-      now,
-    ),
-  ).rejects.toThrow("changed");
-  for (const userId of people.slice(0, 7))
-    await voteOnBucketItem(
-      idea.id,
-      userId,
-      circleId,
-      { stage: "RSVP", inFavor: true, planVersion: 1 },
-      now,
-    );
-  await voteOnBucketItem(
-    idea.id,
-    people[7],
-    circleId,
-    { stage: "RSVP", inFavor: false, planVersion: 1 },
-    now,
-  );
-  expect((await getBucketItem(circleId, idea.id, people[7]))?.item.status).toBe(
-    "ACTIVE",
-  );
-  // Rescheduling clears RSVPs, not interest, and old browser actions cannot carry over.
-  await planBucketItem(
-    idea.id,
-    people[0],
-    circleId,
-    { ...settings, planVersion: 1 },
-    now,
-  );
-  const fresh = (await getBucketItem(circleId, idea.id, people[0]))?.item;
-  expect(fresh).toMatchObject({
-    stage: "RSVP",
-    myVote: null,
-    status: "PROPOSED",
-    planVersion: 2,
-  });
-  for (const userId of people.slice(0, 3))
-    await voteOnBucketItem(
-      idea.id,
-      userId,
-      circleId,
-      { stage: "RSVP", inFavor: true, planVersion: 2 },
-      now,
-    );
-  // Dropping below the minimum reopens attendance, and people can rejoin.
-  await voteOnBucketItem(
-    idea.id,
-    people[2],
-    circleId,
-    { stage: "RSVP", inFavor: false, planVersion: 2 },
-    now,
-  );
-  expect((await getBucketItem(circleId, idea.id, people[0]))?.item.status).toBe(
-    "PROPOSED",
-  );
-  await voteOnBucketItem(
-    idea.id,
-    people[2],
-    circleId,
-    { stage: "RSVP", inFavor: true, planVersion: 2 },
-    now,
-  );
-  await expect(
-    requestBucketItemCompletion(
-      idea.id,
-      people[7],
-      circleId,
-      { planVersion: 2, participantIds: people.slice(0, 2) },
-      when,
-    ),
-  ).rejects.toThrow("someone going");
-  // Third RSVP was a no-show. Only two actual attendees need to confirm.
-  await requestBucketItemCompletion(
-    idea.id,
-    people[0],
-    circleId,
-    { planVersion: 2, participantIds: people.slice(0, 2) },
-    when,
-  );
-  expect(await countBucketVotesAwaiting(circleId, people[7])).toBe(0);
-  await expect(
-    voteOnBucketItem(
-      idea.id,
-      people[7],
-      circleId,
-      { stage: "COMPLETION", inFavor: true, planVersion: 2 },
-      when,
-    ),
-  ).rejects.toThrow("participants");
-  await removeCircleMember(people[1], circleId, people[0]);
-  expect((await getBucketItem(circleId, idea.id, people[0]))?.item.status).toBe(
-    "ACTIVE",
-  );
-  // Removing a member must not silently finish the vote. Rejoining can finish it.
-  await prisma.membership.create({ data: { userId: people[1], circleId } });
-  expect(
-    (
-      await voteOnBucketItem(
-        idea.id,
-        people[1],
-        circleId,
-        { stage: "COMPLETION", inFavor: true, planVersion: 2 },
-        when,
-      )
-    ).status,
-  ).toBe("COMPLETED");
-
-  const all = await proposeBucketItem(
-    people[0],
-    circleId,
-    { circleId, title: "Everyone trip" },
-    now,
-  );
-  await planBucketItem(
-    all.id,
-    people[0],
-    circleId,
-    { ...settings, everyoneRequired: true },
-    now,
-  );
-  for (const userId of people.slice(0, 7))
-    await voteOnBucketItem(
-      all.id,
-      userId,
-      circleId,
-      { stage: "RSVP", inFavor: true, planVersion: 1 },
-      now,
-    );
-  await removeCircleMember(people[7], circleId, people[0]);
-  expect((await getBucketItem(circleId, all.id, people[0]))?.item.status).toBe(
-    "PROPOSED",
-  );
-  await planBucketItem(
-    all.id,
-    people[0],
-    circleId,
-    { ...settings, everyoneRequired: true, planVersion: 1 },
-    now,
-  );
-  expect(
-    (await getBucketItem(circleId, all.id, people[0]))?.item.requiredMemberIds,
-  ).toHaveLength(7);
 });

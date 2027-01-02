@@ -40,7 +40,6 @@ import {
   shiftDateKey,
   zonedHour,
 } from "@/lib/time";
-import { legacyTimeZone } from "@/lib/time-zone-schema";
 import { serializable } from "@/lib/transaction";
 
 const entrySelect = {
@@ -487,7 +486,7 @@ export async function addStreakEntry(
     const streak = await loadOwnStreak(tx, streakId, userId, circleId);
     if (streak.status !== "ACTIVE")
       throw new DomainError("This streak is retired.", 409);
-    if ((action.timeZone ?? legacyTimeZone) !== timeZone)
+    if (action.timeZone !== timeZone)
       throw new DomainError(
         "Your circle's time zone changed. Refresh before logging this entry.",
         409,

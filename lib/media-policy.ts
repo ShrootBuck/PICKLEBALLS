@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { timelapseSchema } from "@/lib/timelapse-policy";
 
+// Stored proof photos (including App Review samples) are read-only media.
+export const proofPhotoPrefix = "proof_";
+export function postMediaIds(
+  ids: string[],
+  image?: { proofId: string } | null,
+) {
+  return !ids.length && image ? [proofPhotoPrefix + image.proofId] : ids;
+}
+
 export const maxMediaCount = 10;
 export const maxPhotoBytes = 100 * 1024 * 1024;
 export const maxVideoBytes = 10 * 1024 ** 3;
@@ -13,8 +22,7 @@ export const mediaIdsSchema = z
   .max(maxMediaCount)
   .refine((ids) => new Set(ids).size === ids.length, "Duplicate attachments.");
 export const uploadTicketSchema = z
-  .object({
-    directConversationId: z.string().min(1).max(100).optional(),
+  .strictObject({
     mimeType: z.enum([
       "image/jpeg",
       "image/png",

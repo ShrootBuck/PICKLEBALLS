@@ -166,13 +166,13 @@ test("membership removal immediately removes presence access, and rejoining rest
   await until(() => viewer.snapshot().onlineUserIds.includes(bob));
 });
 
-test("existing direct conversations keep their participants visible outside a shared circle", async () => {
+test("archived conversations grant no presence access outside a shared circle", async () => {
   await db.directConversation.create({
     data: { userAId: alice, userBId: stranger },
   });
-  // Creation alone has no message trigger; a new socket also resyncs the audience.
   const refreshed = await open(alice);
-  await until(() => refreshed.snapshot().onlineUserIds.includes(stranger));
+  await until(() => refreshed.snapshot().onlineUserIds.includes(bob));
+  expect(refreshed.snapshot().onlineUserIds).not.toContain(stranger);
   refreshed.socket.close();
 });
 

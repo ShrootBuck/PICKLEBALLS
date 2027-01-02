@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseLocalDateTime } from "@/lib/time";
-import { legacyTimeZone, timeZoneSchema } from "@/lib/time-zone-schema";
+import { timeZoneSchema } from "@/lib/time-zone-schema";
 
 export const bannerChangedEvent = "pb:banners-changed";
 export const bannerMessageLimit = 500;
@@ -14,7 +14,7 @@ export const bannerInputSchema = z
       .max(bannerMessageLimit),
     color: bannerColorSchema,
     dismissible: z.boolean(),
-    timeZone: timeZoneSchema.default(legacyTimeZone),
+    timeZone: timeZoneSchema,
     startsAt: z.string().max(30),
     endsAt: z.string().max(30),
   })

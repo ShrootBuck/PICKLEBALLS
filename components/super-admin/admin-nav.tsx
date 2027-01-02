@@ -1,6 +1,12 @@
 "use client";
 
-import { Building2, LayoutDashboard, Megaphone, Users } from "lucide-react";
+import {
+  Building2,
+  Layers,
+  LayoutDashboard,
+  Megaphone,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -13,6 +19,7 @@ const sections = [
     exact: true,
   },
   { href: "/superadmin/users", label: "Users", icon: Users },
+  { href: "/superadmin/versions", label: "Versions", icon: Layers },
   { href: "/superadmin/circles", label: "Circles", icon: Building2 },
   { href: "/superadmin/banners", label: "Banners", icon: Megaphone },
 ];
