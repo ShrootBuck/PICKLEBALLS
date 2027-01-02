@@ -1,0 +1,4 @@
+{
+  "kind": "expand",
+  "reason": "Only new tickets opt into source expiry. Existing uploads and older writers default to false. Older workers ignore the flag. Rollback stops scheduling new expirations and leaves already processed media available."
+}

@@ -16,7 +16,11 @@ Everything runs on the home server: the browser uploads to Garage (S3-compatible
 
 `MediaUpload` records `objectKey` (the full-size file), `width` and `height`, `originalKey`, and `variants` (the smaller copies with their sizes). `variantsAt` is set once every smaller copy exists.
 
-Originals are kept so a future change to quality, codecs or sizes can be re-run over old uploads. They are private, are never sent to a browser, and are deleted with their upload. Uploads from before this pipeline have no original (it was discarded at the time); they keep their existing files and gain smaller copies made from those. Web and iPhone upload HEIC files unchanged. For HEVC photos, a short-lived server worker decodes the primary image with libheif before sharp creates the sanitized WebP and feed sizes. Earlier web uploads keep the JPEG the browser sent at the time.
+Only new upload tickets set `expireOriginal`. Existing originals and uploads already in flight keep their prior retention policy. Originals are private and never served.
+
+The daily cleanup at 10:30 UTC considers claimed, ready uploads at least 24 hours after all variants finish. It skips pending proofs, unfinished staging cleanup and processing errors. It checks storage for the full file, video poster and required smaller copies, comparing byte lengths where recorded. Missing or unverifiable files leave the original in place for another sweep. A transaction rechecks the published snapshot, clears the original pointer and queues deletion of that exact private key. The durable deletion worker retries failures after restarts. Future renditions can use the processed master once the original expires.
+
+Uploads from before this pipeline have no original (it was discarded at the time); they keep their existing files and gain smaller copies made from those. Web and iPhone upload HEIC files unchanged. For HEVC photos, a short-lived server worker decodes the primary image with libheif before sharp creates the sanitized WebP and feed sizes. Earlier web uploads keep the JPEG the browser sent at the time.
 
 ## Photos
 

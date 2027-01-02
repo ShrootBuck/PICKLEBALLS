@@ -82,6 +82,7 @@ async function handlePOST(request: Request) {
             sizeBytes,
             ...(timelapse ? { timelapse } : null),
             objectKey: key,
+            expireOriginal: true,
             uploadId: multipart?.UploadId,
           },
         });

@@ -973,7 +973,8 @@ model MediaUpload {
   // Pixel size of objectKey after rotation.
   width Int?
   height Int?
-  // The private upload as received. Never served; kept for future reprocessing.
+  // Only new upload tickets opt in. Existing and in-flight uploads keep their source.
+  expireOriginal Boolean @default(false)
   originalKey String?
   // Smaller copies of objectKey: [{ key, width, height, sizeBytes }].
   variants Json @default("[]")

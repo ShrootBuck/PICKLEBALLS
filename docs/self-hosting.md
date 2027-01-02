@@ -468,9 +468,8 @@ then confirm both release stamps and the signed-in WebSocket connection.
 - Tunnel: `895f9e5c-e4cc-4761-84c3-861b4cda945d`
 
 Garage has one node with a 150 GB placement capacity, not a disk quota or a
-replicated second copy. Every upload now also keeps its original and smaller
-copies, so media grows faster than before; raise the capacity in Garage's
-layout before it fills. The app key can read/write only the media bucket.
+replicated second copy. Allow space for processed copies, existing originals and temporary
+sources. See [media retention](media-delivery.md) for expiry rules. The app key can read/write only the media bucket.
 Server credentials and migration artifacts are under root-only
 `/data/pickleballs/`. Never commit secrets or print them in logs.
 

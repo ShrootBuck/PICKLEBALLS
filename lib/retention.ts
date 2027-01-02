@@ -1,4 +1,5 @@
 import { drainObjectDeletions } from "@/lib/deletion-storage";
+import { expireOriginals } from "@/lib/original-retention";
 import { getPrisma } from "@/lib/prisma";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,8 +26,10 @@ export async function pruneExpiredData(now = new Date()) {
         },
       }),
     ]);
+  const originalsQueued = await expireOriginals(now);
   await drainObjectDeletions(now);
   return {
+    originalsQueued,
     sessions: sessions.count,
     verifications: verifications.count,
     rateLimits: rateLimits.count,

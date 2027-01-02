@@ -28,6 +28,9 @@ const { putMedia } = await import("@/lib/r2");
 const sharp = (await import("sharp")).default;
 const objects = new Map<string, { bytes: Uint8Array; type: string }>();
 const uploads = new Map<string, Map<number, Uint8Array>>();
+const { expireOriginals } = await import("@/lib/original-retention");
+const { drainObjectDeletions } = await import("@/lib/deletion-storage");
+let failOriginalDelete = false;
 let failDelete = false;
 let failVideoUpload = false;
 const xml = (body: string, status = 200) =>
@@ -104,7 +107,10 @@ const server = Bun.serve({
       return new Response(null, { headers: { etag: '"saved"' } });
     }
     if (request.method === "DELETE") {
-      if (failDelete && key.includes("staging/"))
+      if (
+        (failDelete && key.includes("staging/")) ||
+        (failOriginalDelete && key.includes("/originals/"))
+      )
         return xml("<Error><Code>AccessDenied</Code></Error>", 403);
       objects.delete(key);
       return new Response(null, { status: 204 });
@@ -354,6 +360,10 @@ test("a large video gets a smaller rendition from its original, and an interrupt
     data: { uploadedAt: new Date() },
   });
   await processVideoMedia(media.id, new AbortController().signal);
+  await prisma.mediaUpload.update({
+    where: { id: media.id },
+    data: { expireOriginal: true, claimed: true },
+  });
   const stopped = new AbortController();
   stopped.abort();
   await processMediaVariants(media.id, stopped.signal);
@@ -362,6 +372,9 @@ test("a large video gets a smaller rendition from its original, and an interrupt
   });
   expect(interrupted.variantsAt).toBeNull();
   expect(interrupted.variantAttempts).toBe(0);
+  const later = new Date(Date.now() + 48 * 3600000);
+  expect(await expireOriginals(later)).toBe(0);
+  expect(objects.has(`/media/${interrupted.originalKey}`)).toBe(true);
   await processMediaVariants(media.id, new AbortController().signal);
   const done = await prisma.mediaUpload.findUniqueOrThrow({
     where: { id: media.id },
@@ -379,6 +392,18 @@ test("a large video gets a smaller rendition from its original, and an interrupt
   // The full-quality file is untouched.
   expect(done.objectKey).toEndWith("/video.mp4");
   expect([done.width, done.height]).toEqual([1100, 880]);
+  const path = `/media/${variants[0].key}`;
+  const copy = objects.get(path);
+  if (!copy) throw new Error("Missing fixture");
+  objects.delete(path);
+  expect(await expireOriginals(later)).toBe(0);
+  objects.set(path, copy);
+  expect(await expireOriginals(later)).toBe(1);
+  expect(
+    await prisma.objectDeletion.count({
+      where: { key: done.originalKey ?? "", prefix: false },
+    }),
+  ).toBe(1);
 }, 60_000);
 
 async function photoTicket(content: Uint8Array, mimeType = "image/png") {
@@ -548,4 +573,58 @@ test("multipart finalization rejects a wrong size and closed uploads cannot obta
   await expect(
     signMediaPart({ ...media, createdAt: new Date(0) }, 1),
   ).rejects.toThrow("closed");
+});
+
+test("source expiry protects existing and unclaimed photos, checks bytes and retries after restart", async () => {
+  const content = await photo(600, 400);
+  const old = await photoTicket(content);
+  const fresh = await photoTicket(content);
+  await prisma.mediaUpload.update({
+    where: { id: old.id },
+    data: { claimed: true },
+  });
+  await prisma.mediaUpload.update({
+    where: { id: fresh.id },
+    data: { expireOriginal: true },
+  });
+  await processImageMedia(old.id);
+  await processImageMedia(fresh.id);
+  const load = (id: string) =>
+    prisma.mediaUpload.findUniqueOrThrow({ where: { id } });
+  const original = (await load(old.id)).originalKey;
+  const ready = await load(fresh.id);
+  if (!ready.variantsAt || !ready.originalKey || !original)
+    throw new Error("Missing fixture");
+  const due = new Date(ready.variantsAt.getTime() + 86400000);
+  expect(await expireOriginals(due)).toBe(0);
+  await prisma.mediaUpload.update({
+    where: { id: fresh.id },
+    data: { claimed: true },
+  });
+  expect(await expireOriginals(new Date(due.getTime() - 1))).toBe(0);
+  const path = `/media/${ready.objectKey}`;
+  const master = objects.get(path);
+  if (!master) throw new Error("Missing master");
+  objects.set(path, { ...master, bytes: master.bytes.slice(0, 2) });
+  expect(await expireOriginals(due)).toBe(0);
+  expect((await load(fresh.id)).originalKey).toBe(ready.originalKey);
+  objects.set(path, master);
+  expect(await expireOriginals(due)).toBe(1);
+  expect(await expireOriginals(due)).toBe(0);
+  expect((await load(fresh.id)).originalKey).toBeNull();
+  const key = ready.originalKey;
+  failOriginalDelete = true;
+  try {
+    await drainObjectDeletions(due);
+  } finally {
+    failOriginalDelete = false;
+  }
+  expect(objects.has(`/media/${key}`)).toBe(true);
+  const job = await prisma.objectDeletion.findUniqueOrThrow({ where: { key } });
+  expect(job.attempts).toBe(1);
+  await drainObjectDeletions(job.nextAttemptAt);
+  expect(objects.has(`/media/${key}`)).toBe(false);
+  expect(objects.has(path)).toBe(true);
+  expect(objects.has(`/media/${original}`)).toBe(true);
+  expect((await load(old.id)).originalKey).toBe(original);
 });
