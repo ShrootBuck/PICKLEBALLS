@@ -65,8 +65,8 @@ source ancestry, and the live web and worker commits. A later backend-only
 commit can qualify after testing the candidate against that deployment. It
 republishes the selected group's existing iOS bundle and assets to production.
 If the new functionality requires a new native binary, test its exact build
-number in TestFlight and select it manually in App Store Connect for review
-and release. An OTA reaches only devices running a compatible binary.
+number in TestFlight and follow the [App Store checklist](#app-store-submission).
+An OTA reaches only devices running a compatible binary.
 
 The root `.easignore` selects shared modules for the mobile build. When adding
 a new shared import, include its path there and in the candidate workflow's
@@ -118,8 +118,15 @@ Sleep requires a new native build. Check the signed HealthKit and background del
 5. Follow the [reviewer walkthrough](../docs/app-review.md) to reuse the
    isolated App Review circle. Verify the active invitation is in the private
    review notes and the sign-in instructions match this build. Supply a monitored
-   contact, select the tested build and submit for review.
+   contact and select the tested build.
    [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
+6. For each version, default to **Automatically release this version** in
+   [App Store Version Release](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/select-an-app-store-version-release-option/).
+   Under [Phased Release for App Store Automatic Updates](https://developer.apple.com/help/app-store-connect/update-your-app/release-a-version-update-in-phases/),
+   select **Release update to all users immediately**. Save, reopen the version
+   and verify both selections and the build number before submitting for review.
+7. After approval, verify the version is available in the intended storefronts.
+   Check actual adoption in the admin Versions view before retiring client APIs.
 
 ## Expo Observe
 

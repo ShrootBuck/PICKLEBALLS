@@ -83,3 +83,11 @@ Treat `lib/changelog.ts` as a curated list of product updates, not a development
 Whenever making UI changes, once you're done, show me a render that I can just, like, click and I can see a PNG or something of mobile and desktop views of the relevant affected UI.
 
 Never add those renders (or any other screenshots) to the repo or to git. Write them to a temp or scratchpad directory and send them from there.
+
+# iOS releases
+
+For every authorized App Store submission, default to automatic release on
+approval for all users immediately. Verify both choices on the specific
+version in App Store Connect before submitting, following the
+[iOS release checklist](mobile/README.md#app-store-submission). EAS uploads
+the build to TestFlight. Public App Review is a separate submission.
